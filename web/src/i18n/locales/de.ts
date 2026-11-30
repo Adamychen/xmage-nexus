@@ -1360,6 +1360,7 @@ export const de: TranslationSchema = {
     recap_dest_gone: 'Hat das Schlachtfeld verlassen',
     recap_mark_new: 'Neu',
     recap_mark_changed: 'Geändert',
+    prompt_source_badge: 'Fragt',
     recap_dismiss: 'Zusammenfassung schließen',
     notify_your_turn: 'Du bist am Zug',
     notify_your_turn_body: 'Zug {turn} – du bist dran',

@@ -1360,6 +1360,7 @@ export const fr: TranslationSchema = {
     recap_dest_gone: 'A quitté le champ de bataille',
     recap_mark_new: 'Nouveau',
     recap_mark_changed: 'Modifié',
+    prompt_source_badge: 'Demande',
     recap_dismiss: 'Fermer le résumé',
     notify_your_turn: 'Votre tour',
     notify_your_turn_body: 'Tour {turn} — à vous de jouer',

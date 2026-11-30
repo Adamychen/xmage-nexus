@@ -1360,6 +1360,7 @@ export const zhs: TranslationSchema = {
     recap_dest_gone: '离开战场',
     recap_mark_new: '新',
     recap_mark_changed: '变化',
+    prompt_source_badge: '询问中',
     recap_dismiss: '关闭回顾',
     notify_your_turn: '你的回合',
     notify_your_turn_body: '第{turn}回合：轮到你了',

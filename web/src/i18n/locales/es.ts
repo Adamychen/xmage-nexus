@@ -1360,6 +1360,7 @@ export const es: TranslationSchema = {
     recap_dest_gone: 'Dejó el campo de batalla',
     recap_mark_new: 'Nuevo',
     recap_mark_changed: 'Cambió',
+    prompt_source_badge: 'Pregunta',
     recap_dismiss: 'Cerrar resumen',
     notify_your_turn: 'Tu turno',
     notify_your_turn_body: 'Turno {turn}: te toca',

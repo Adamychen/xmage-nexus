@@ -1501,6 +1501,47 @@ html.fx-off .card-slot[data-recap] {
   }
 }
 
+.card-slot[data-prompt-source] {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+  box-shadow: 0 0 18px 4px rgb(var(--brand-rgb) / 0.65), 0 4px 12px var(--shade-2);
+  animation: promptSourcePulse calc(1.4s / var(--fx-speed, 1)) ease-in-out infinite;
+}
+
+.prompt-source-badge {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 0 var(--sp-1);
+  border-radius: 0 0 var(--r-xs) var(--r-xs);
+  background: var(--brand);
+  color: var(--brand-fg);
+  font-size: var(--fs-3xs);
+  font-weight: 700;
+  line-height: 1.5;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@keyframes promptSourcePulse {
+  0%, 100% { outline-offset: 3px; }
+  50% { outline-offset: 6px; }
+}
+
+html.fx-off .card-slot[data-prompt-source] {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-slot[data-prompt-source] {
+    animation: none;
+  }
+}
+
 .pt-value[data-trend='up'] {
   color: var(--ok);
 }

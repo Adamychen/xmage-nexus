@@ -1360,6 +1360,7 @@ export const ja: TranslationSchema = {
     recap_dest_gone: '戦場を離れた',
     recap_mark_new: '新規',
     recap_mark_changed: '変化',
+    prompt_source_badge: '確認中',
     recap_dismiss: 'まとめを閉じる',
     notify_your_turn: 'あなたのターン',
     notify_your_turn_body: 'ターン{turn}：あなたの番です',

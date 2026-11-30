@@ -31,6 +31,7 @@ import {
   feedbackCardsFrom,
   multiAmountItems,
   optionEntries,
+  promptSourceIdOf,
   secondMessageOf,
   splitSourceSuffix,
   stringValue,
@@ -47,6 +48,19 @@ export function parseFeedback(
   objectId: string | null,
   raw: unknown,
   t: FeedbackTextFn = defaultText,
+): FeedbackPrompt | null {
+  const fp = parseFeedbackPrompt(method, objectId, raw, t)
+  if (!fp) return fp
+  const sourceId = promptSourceIdOf(asRecord(raw))
+  if (sourceId) fp.sourceId = sourceId
+  return fp
+}
+
+function parseFeedbackPrompt(
+  method: string,
+  objectId: string | null,
+  raw: unknown,
+  t: FeedbackTextFn,
 ): FeedbackPrompt | null {
   const data = asRecord(raw)
   const gameId = objectId ?? stringValue(data.gameId)

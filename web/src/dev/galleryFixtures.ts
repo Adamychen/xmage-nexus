@@ -5250,12 +5250,52 @@ export function buildGalleryEntries(): GalleryEntry[] {
   }
 
   const slicerFrame = recordedFrames.find((frame) => frame.file === 'slicer.json')
+  const slicerId = slicerFrame?.gameView.players
+    ?.flatMap((p) => Object.entries(p.battlefield ?? {}))
+    .find(([, card]) => card?.name === 'Slicer, Hired Muscle')?.[0]
   const slicerAsk = slicerFrame
     ? parseFeedback('GAME_ASK', slicerFrame.gameId, {
         message: SLICER_ASK_RULE,
-        options: { secondMessage: 'Slicer, Hired Muscle' },
+        options: { secondMessage: slicerId ? logObject(slicerId, 'Slicer, Hired Muscle') : 'Slicer, Hired Muscle' },
       })
     : null
+  const revealFrame = recordedFrames.find((frame) => frame.file === 'opponent-reveal.json')
+  const revealedGroups = (revealFrame?.gameView as unknown as { revealed?: { cards?: Record<string, CardView> }[] } | undefined)?.revealed ?? []
+  const vialCard = revealedGroups
+    .flatMap((group) => Object.values(group.cards ?? {}))
+    .find((card) => card.name === 'Aether Vial')
+  const vialMe = slicerFrame ? controlledPlayer(slicerFrame.gameView) : undefined
+  const vialTemplate = vialMe ? Object.values(vialMe.battlefield ?? {})[0] : undefined
+  if (slicerFrame && vialCard && vialMe && vialTemplate) {
+    const vialIds = ['a37f0c1e-0000-4000-8000-000000000001', 'b52e9d4a-0000-4000-8000-000000000002', 'c18b6e7f-0000-4000-8000-000000000003']
+    const vials = Object.fromEntries(vialIds.map((id, i) => [id, {
+      ...vialTemplate,
+      ...vialCard,
+      id,
+      summoningSickness: false,
+      counters: [{ name: 'charge', count: [3, 1, 2][i] }],
+    }]))
+    const game = {
+      ...slicerFrame.gameView,
+      players: (slicerFrame.gameView.players ?? []).map((p) => (p.playerId === vialMe.playerId ? { ...p, battlefield: { ...p.battlefield, ...vials } } : p)),
+    } as GameView
+    const vialAsk = parseFeedback('GAME_ASK', slicerFrame.gameId, {
+      message: 'Put a charge counter on Aether Vial?',
+      options: { secondMessage: logObject(vialIds[1], 'Aether Vial'), autoAnswerMessage: 'Put a charge counter on {this}?' },
+    })
+    if (vialAsk) {
+      entries.push({
+        id: 'prompt:ask-duplicate-source',
+        group: 'Prompts',
+        label: 'GAME_ASK from one of three Aether Vials (PRM-18)',
+        description: 'Three Aether Vials in play; the upkeep ask comes from the middle one, which the board rings and tags.',
+        phase: 'game',
+        game,
+        gameId: slicerFrame.gameId,
+        feedback: vialAsk,
+      })
+    }
+  }
   if (slicerFrame && slicerAsk) {
     entries.push({
       id: 'prompt:ask-slicer',

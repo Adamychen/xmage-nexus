@@ -198,3 +198,15 @@ or rejects the pick.
   re-ask had arrived before the second acknowledgement, so PRM-9 kept it. The discard bar and the
   highlighted hand stayed until a reload (reported 2026-11-16).
 - Guard: `src/game/useTargetPick.test.ts`
+
+### PRM-18 · The board marks the exact card a prompt comes from
+While a prompt is open, the card it comes from is ringed on the board and tagged "Asking"; the mark
+goes away with the prompt. The card is the object the server names as the prompt's source
+(`object_id` in the source name it sends with a yes/no ask, a target, a choice or an amount), so with
+several copies of a card only the one asking is marked. A prompt that names no object marks nothing.
+On that card the tag replaces the turn recap's New/Changed tag.
+
+- Why: with three Aether Vials out, the upkeep asked "Put a charge counter on Aether Vial?" three
+  times and the bar named only "Aether Vial", so the player could not tell which Vial each answer
+  went to (reported 2026-11-30). The same holds for any card with several copies in play.
+- Guard: `src/game/feedback.promptSource.test.ts` · `src/board/CardSlot.promptSource.test.tsx` · `e2e/gallery.spec.ts`
