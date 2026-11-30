@@ -80,10 +80,24 @@ const presetOf = (host: string): ServerPreset =>
  * `git shortlog -sn -- web Mage.Proxy scripts docs site` and adding up the names a person commits
  * under; refresh them the same way when somebody joins. The list is drawn in that order, so a name
  * appended at the end still lands where it belongs.
+ *
+ * One person commits under several names and emails, so the sum is per person and the identities
+ * each name covers are written down here. Reading the output without this map is what put another
+ * person's 746 commits under a name with 16: `git log --format='%an|%ae'` is the check, not
+ * `shortlog` alone, and a name in the list is the GitHub login, not the name on a commit.
+ *
+ *   Adamychen          Adam <adam@MacBook-Pro-de-Adam.local>, Adam Chen <achenabolacio@gmail.com>,
+ *                      Adam <achenabolacio@gmail.com>, Adam Chen <adamchen@adamymacbook.local>,
+ *                      Adam Leiyi Chen Abolacio <…+Adamychen@users.noreply.github.com>,
+ *                      Adamychen <Adamychen@users.noreply.github.com>
+ *   DarioBarrabinoDev  DarioBarrabinoDev and Darío Barrabino <dariobarrabinoartero@gmail.com>
+ *   NovaGlow           Dilyn Corbett <…+NovaGlow@users.noreply.github.com>,
+ *                      NovaGlow <dilyncorbett@gmail.com>
  */
 const CONTRIBUTORS: ReadonlyArray<{ name: string; commits: number }> = [
-  { name: 'NovaGlow', commits: 746 },
+  { name: 'Adamychen', commits: 747 },
   { name: 'DarioBarrabinoDev', commits: 83 },
+  { name: 'NovaGlow', commits: 16 },
 ]
 
 export const contributorsByWork = (people: ReadonlyArray<{ name: string; commits: number }> = CONTRIBUTORS): string[] =>

@@ -194,7 +194,12 @@ instead of beside it, centred with it. It does not take focus or clicks.
   (`LoginScreen.tsx`) and needs no translation per name. Each entry carries the commits that person
   has in the repository, a snapshot taken with `git shortlog -sn -- web Mage.Proxy scripts docs
   site`, and the screen sorts by it, so a name appended at the end of the list still lands where it
-  belongs and nobody has to keep the file in order by hand (asked for on 28-nov-2026).
+  belongs and nobody has to keep the file in order by hand (asked for on 28-nov-2026). The sum is
+  per person, not per line of that output: one person commits under several names and emails, and
+  reading the lines as people put 746 commits that belong to the repository's owner under another
+  contributor's name, who had 16, leaving the user's 83 below both (user report, 2026-11-30). The
+  identities each name covers are written down beside `CONTRIBUTORS`, and the way to check them is
+  `git log --format='%an|%ae'`, not `shortlog` alone.
 - Guard: `src/lobby/LoginScreen.test.tsx`
 
 ### LBY-17 · The account password is never saved on the device
