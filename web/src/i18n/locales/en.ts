@@ -1358,6 +1358,7 @@ export const en = {
     recap_dest_gone: 'Left the battlefield',
     recap_mark_new: 'New',
     recap_mark_changed: 'Changed',
+    prompt_source_badge: 'Asking',
     recap_dismiss: 'Dismiss recap',
     notify_your_turn: 'Your turn',
     notify_your_turn_body: 'Turn {turn} — it\'s your move',

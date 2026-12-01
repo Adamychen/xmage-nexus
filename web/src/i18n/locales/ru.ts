@@ -1360,6 +1360,7 @@ export const ru: TranslationSchema = {
     recap_dest_gone: 'Покинула поле битвы',
     recap_mark_new: 'Новое',
     recap_mark_changed: 'Изменилось',
+    prompt_source_badge: 'Спрашивает',
     recap_dismiss: 'Закрыть сводку',
     notify_your_turn: 'Ваш ход',
     notify_your_turn_body: 'Ход {turn} — ваша очередь',

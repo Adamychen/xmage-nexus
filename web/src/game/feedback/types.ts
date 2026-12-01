@@ -54,6 +54,8 @@ export interface FeedbackPrompt {
    *  being played (the desktop client's Cancel), so the prompt offers Cancel and Escape (PRM-13). */
   cancelable?: boolean
   sourceName?: string
+  /** The object the prompt comes from (`object_id` in the server's source name), ringed on the board (PRM-18). */
+  sourceId?: string
   chosenTargets?: string[]
   /** Zone declared by the server for the target (`options.targetZone` from
    *  `HumanPlayer.getOptions`, e.g. HAND/GRAVEYARD/EXILED/LIBRARY). The board
