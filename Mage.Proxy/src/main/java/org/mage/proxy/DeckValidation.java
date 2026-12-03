@@ -178,13 +178,12 @@ public final class DeckValidation {
         return name.replaceAll("\\s*/{1,2}\\s*", " // ");
     }
 
-    /** Minúsculas y sin diacríticos: "Andúril" y "Anduril" son la misma carta. */
+    /** Lowercase and normalized to XMage's ASCII rules ("Ratonhnhaké꞉ton" == "Ratonhnhaketon", "Human—Time Lord" == "Human-Time Lord"). */
     private static String foldName(String name) {
         if (name == null) {
             return "";
         }
-        String decomposed = java.text.Normalizer.normalize(name.trim(), java.text.Normalizer.Form.NFD);
-        return decomposed.replaceAll("\\p{M}+", "").toLowerCase(java.util.Locale.ROOT);
+        return CardCatalog.normalizeCardName(name.trim().replace("—", "-")).toLowerCase(java.util.Locale.ROOT);
     }
 
     /**
@@ -290,7 +289,7 @@ public final class DeckValidation {
      */
     private static String rejectionReason(DeckCardInfo info) {
         try {
-            List<CardInfo> others = CardRepository.instance.findCards(info.getCardName(), MAX_SUGGESTIONS);
+            List<CardInfo> others = CardCatalog.findCards(info.getCardName(), MAX_SUGGESTIONS);
             return others != null && !others.isEmpty() ? "OUTDATED_PRINTING" : "UNIMPLEMENTED";
         } catch (Throwable ex) {
             return "UNIMPLEMENTED";
@@ -300,7 +299,7 @@ public final class DeckValidation {
     private static JsonArray suggestionsJson(String cardName) {
         JsonArray suggestions = new JsonArray();
         try {
-            List<CardInfo> others = CardRepository.instance.findCards(cardName, MAX_SUGGESTIONS);
+            List<CardInfo> others = CardCatalog.findCards(cardName, MAX_SUGGESTIONS);
             if (others != null) {
                 for (CardInfo ci : others) {
                     JsonObject s = new JsonObject();
@@ -354,8 +353,8 @@ public final class DeckValidation {
         String num = info.getCardNumber() == null ? "" : info.getCardNumber().trim();
         String name = info.getCardName() == null ? "" : info.getCardName().trim();
         if (set.isEmpty() && num.isEmpty() && !name.isEmpty()) {
-            CardInfo byName = CardRepository.instance.findPreferredCoreExpansionCard(name, "");
-            return byName != null ? byName : CardRepository.instance.findCard(name, true);
+            CardInfo byName = CardCatalog.resolve(name, "default", null);
+            return byName != null ? byName : CardCatalog.findCard(name, true);
         }
         return CardRepository.instance.findCard(set, num);
     }
@@ -585,7 +584,7 @@ public final class DeckValidation {
                 if (name == null || name.isBlank()) continue;
                 boolean eligible = false;
                 try {
-                    CardInfo ci = CardRepository.instance.findCard(name, true);
+                    CardInfo ci = CardCatalog.findCard(name, true);
                     eligible = ci != null && canBeCommander(ci.createCard());
                 } catch (Throwable ignored) {
                 }
