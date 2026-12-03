@@ -5,14 +5,23 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import mage.cards.decks.DeckCardInfo;
 import mage.cards.decks.DeckCardLists;
+import mage.cards.repository.CardCriteria;
 import mage.cards.repository.CardInfo;
 import mage.cards.repository.CardRepository;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -125,5 +134,151 @@ class CardCatalogTest {
         Set<List<String>> raw = sources.get("Sol Ring|" + expected.getSetCode() + "|" + expected.getCardNumber());
         assertNotNull(raw);
         assertTrue(raw.contains(Arrays.asList("", "")));
+    }
+
+    private static String foldAlnum(String name) {
+        String nfd = Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        return nfd.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    private static List<String> loadScryfallNonAsciiNames() throws Exception {
+        try (InputStream is = CardCatalogTest.class.getResourceAsStream("/scryfall-non-ascii-names.txt")) {
+            assertNotNull(is, "scryfall-non-ascii-names.txt test resource missing");
+            List<String> names = new ArrayList<>();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    String trimmed = line.trim();
+                    if (!trimmed.isEmpty()) {
+                        names.add(trimmed);
+                    }
+                }
+            }
+            return names;
+        }
+    }
+
+    @Test
+    void allNonAsciiScryfallCardsMatchXmageOneToOne() throws Exception {
+        List<String> scryfallNames = loadScryfallNonAsciiNames();
+        assertTrue(scryfallNames.size() >= 90, "expected full Scryfall non-ASCII catalog snapshot");
+
+        // Index every card name in XMage's live DB by loose alphanumeric fold so we can detect
+        // any Scryfall non-ASCII card that exists in XMage but fails CardCatalog/DeckValidation.
+        Set<String> xmageAlnum = new HashSet<>();
+        for (CardInfo ci : CardRepository.instance.findCards(new CardCriteria())) {
+            xmageAlnum.add(foldAlnum(ci.getName()));
+        }
+
+        List<String> failures = new ArrayList<>();
+        int matched = 0;
+
+        for (String scryfallName : scryfallNames) {
+            String front = scryfallName.contains(" // ")
+                    ? scryfallName.substring(0, scryfallName.indexOf(" // "))
+                    : scryfallName;
+            boolean existsInXmage = xmageAlnum.contains(foldAlnum(scryfallName))
+                    || xmageAlnum.contains(foldAlnum(front));
+
+            JsonObject printingsReport = CardCatalog.cardPrintings(Collections.singletonList(scryfallName), 1);
+            JsonObject printingsEntry = result(printingsReport, scryfallName);
+            boolean hasPrintings = printingsEntry != null
+                    && printingsEntry.getAsJsonArray("printings").size() > 0;
+
+            JsonObject resolveReport = CardCatalog.resolvePrintings(Collections.singletonList(scryfallName), "default", null);
+            JsonObject resolveEntry = result(resolveReport, scryfallName);
+            boolean resolved = resolveEntry != null && resolveEntry.get("found").getAsBoolean();
+
+            if (!existsInXmage) {
+                continue;
+            }
+            matched++;
+
+            if (!hasPrintings) {
+                failures.add("cardPrintings missed: " + scryfallName);
+                continue;
+            }
+            if (!resolved) {
+                failures.add("resolvePrintings missed: " + scryfallName);
+                continue;
+            }
+
+            String xmageName = resolveEntry.get("cardName").getAsString();
+            String setCode = resolveEntry.get("setCode").getAsString();
+            String cardNumber = resolveEntry.get("cardNumber").getAsString();
+
+            // Validating a deck entry with Scryfall's Unicode name + real printing must have 0 missing/mismatches
+            DeckCardLists validDeck = new DeckCardLists();
+            validDeck.setName("UnicodeCheck");
+            validDeck.getCards().add(new DeckCardInfo(scryfallName, cardNumber, setCode, 1));
+            JsonObject validReport = DeckValidation.validate(validDeck);
+            if (validReport.getAsJsonArray("missing").size() != 0
+                    || validReport.getAsJsonArray("mismatches").size() != 0) {
+                failures.add("DeckValidation flagged valid printing for: " + scryfallName
+                        + " (" + setCode + " #" + cardNumber + ", xmage=" + xmageName + "): " + validReport);
+            }
+
+            // Outdated printing with Scryfall's Unicode name must be OUTDATED_PRINTING with suggestions, never UNIMPLEMENTED
+            DeckCardLists outdatedDeck = new DeckCardLists();
+            outdatedDeck.setName("OutdatedCheck");
+            outdatedDeck.getCards().add(new DeckCardInfo(scryfallName, "9999", "ZZZ", 1));
+            JsonObject outdatedReport = DeckValidation.validate(outdatedDeck);
+            JsonArray missing = outdatedReport.getAsJsonArray("missing");
+            if (missing.size() != 1
+                    || !"OUTDATED_PRINTING".equals(missing.get(0).getAsJsonObject().get("reason").getAsString())
+                    || missing.get(0).getAsJsonObject().getAsJsonArray("suggestions").size() == 0) {
+                failures.add("DeckValidation failed outdated-printing check for: " + scryfallName + ": " + outdatedReport);
+            }
+
+            // Commander eligibility with Scryfall's Unicode name must match XMage's canonical name
+            JsonObject elig = DeckValidation.commanderEligibility(Arrays.asList(scryfallName, xmageName));
+            JsonArray eligResults = elig.getAsJsonArray("results");
+            boolean scryElig = eligResults.get(0).getAsJsonObject().get("eligible").getAsBoolean();
+            boolean xmageElig = eligResults.get(1).getAsJsonObject().get("eligible").getAsBoolean();
+            if (scryElig != xmageElig) {
+                failures.add("commanderEligibility diverged for: " + scryfallName + " (" + scryElig
+                        + ") vs " + xmageName + " (" + xmageElig + ")");
+            }
+        }
+
+        assertTrue(failures.isEmpty(),
+                "1:1 Scryfall non-ASCII vs XMage failures (" + failures.size() + "):\n" + String.join("\n", failures));
+        assertTrue(matched >= 89, "expected at least 89 implemented non-ASCII cards, got " + matched);
+    }
+
+    @Test
+    void reportedSpecialCharacterCardsAndCommandersResolve() {
+        List<String> reported = Arrays.asList(
+                "Arna Kenner\u00fcd, Skycaptain",
+                "Alta\u00efr Ibn-La'Ahad",
+                "Ratonhnhak\u00e9\ua789ton",
+                "Chicken \u00e0 la King",
+                "\u00c6ther Vial",
+                "And\u00faril, Flame of the West",
+                "\u00c9owyn, Shieldmaiden",
+                "Lim-D\u00fbl's Vault"
+        );
+        JsonObject printings = CardCatalog.cardPrintings(reported, 1);
+        for (String name : reported) {
+            JsonObject entry = result(printings, name);
+            assertNotNull(entry, "missing result for " + name);
+            assertTrue(entry.getAsJsonArray("printings").size() > 0, "expected printings for " + name);
+        }
+
+        // Em-dash fallback keeps hyphenated XMage names reachable too
+        assertTrue(CardCatalog.lookupNames("Human\u2014Time Lord Meta-Crisis").contains("Human-Time Lord Meta-Crisis"));
+
+        // The three reported commanders must all be eligible via their Scryfall names
+        JsonObject elig = DeckValidation.commanderEligibility(Arrays.asList(
+                "Arna Kenner\u00fcd, Skycaptain",
+                "Alta\u00efr Ibn-La'Ahad",
+                "Ratonhnhak\u00e9\ua789ton"
+        ));
+        JsonArray results = elig.getAsJsonArray("results");
+        assertEquals(3, results.size());
+        for (int i = 0; i < results.size(); i++) {
+            JsonObject r = results.get(i).getAsJsonObject();
+            assertTrue(r.get("eligible").getAsBoolean(), "expected commander eligible: " + r.get("name"));
+        }
     }
 }
