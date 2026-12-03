@@ -400,3 +400,17 @@ seats nobody reported. A table of two Commander seats is still a pod, not a duel
   already held, which `GameController.watch` refuses, so a bare "Command failed" sat over that room
   while no game view ever came.
 - Guard: `src/lobby/SpectatorStagingScreen.test.tsx` · `src/state/events/game.test.ts` · `e2e/spectate-staging.spec.ts`
+
+### LBY-34 · Leaving a table the server will not release keeps you where you are and says why
+The server only lets a player leave a table that is waiting or ready to start. When it refuses, the
+waiting room stays open (with its chat) and says that the match has already started and only the host
+can delete the table; it never sends the player to the lobby while the table still holds their seat,
+and never shows a bare "Command failed". In the lobby, a table in `STARTING` reads as starting, not as
+waiting for players.
+
+- Why: a table whose host pressed Start but whose game never launched sits in `STARTING` on the
+  server, which refuses `leaveTable` in that state, never expires it, and keeps the seat through a
+  logout. The client sent the player to the lobby before the answer came, showed "Command failed",
+  and listed the table as "Your table waiting (2/2)", so every retry looked like a broken button
+  (report of 2026-12-02).
+- Guard: `src/state/store.test.ts` · `src/lobby/ActiveTablesBar.test.tsx`

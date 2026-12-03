@@ -234,8 +234,21 @@ async function exitStagingVia(action: (tableId: string) => Promise<unknown>) {
   }
 }
 
-export function leaveStagingTable() {
-  return exitStagingVia((tableId) => cmds.leaveTable(tableId))
+export async function leaveStagingTable() {
+  const tableId = getState().stagingTableId
+  if (!tableId) return exitStagingVia(async () => undefined)
+  let res: Awaited<ReturnType<typeof cmds.leaveTable>> | undefined
+  try {
+    res = await cmds.leaveTable(tableId)
+  } catch {
+    res = undefined
+  }
+  if (res && !res.ok && getState().stagingTableId === tableId) {
+    const code = (res as { errorCode?: string }).errorCode
+    setState({ error: translateError(res.error || code || 'FAILED', 'leaveTable', code) })
+    return
+  }
+  return exitStagingVia(async () => undefined)
 }
 
 export function removeStagingTable() {
