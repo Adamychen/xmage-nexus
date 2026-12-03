@@ -2,9 +2,13 @@ package org.mage.proxy;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import mage.cards.decks.CardNameUtil;
 import mage.cards.repository.CardInfo;
 import mage.cards.repository.CardRepository;
 
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -51,7 +55,84 @@ public final class CardCatalog {
         return info == null ? null : new String[]{info.getSetCode(), info.getCardNumber()};
     }
 
-    private static CardInfo resolve(String name, String strategy, String setCode) {
+    /**
+     * Normalizes a Scryfall/third-party card name to XMage's ASCII naming rules
+     * ({@link CardNameUtil#normalizeCardName} plus NFD diacritic stripping for any
+     * remaining accented or decomposed characters).
+     */
+    static String normalizeCardName(String name) {
+        if (name == null) {
+            return "";
+        }
+        String mapped = CardNameUtil.normalizeCardName(name.trim())
+                .replace("æ", "ae")
+                .replace("œ", "oe")
+                .replace("Œ", "Oe");
+        String decomposed = Normalizer.normalize(mapped, Normalizer.Form.NFD);
+        return decomposed.replaceAll("\\p{M}+", "");
+    }
+
+    /**
+     * Candidate names to query in {@link CardRepository}, in priority order:
+     * exact input first (handles cards XMage stores with accents, e.g.
+     * "Chicken à la King"), then XMage-normalized ASCII, then em-dash as ASCII
+     * hyphen (e.g. "Human—Time Lord Meta-Crisis" -> "Human-Time Lord Meta-Crisis").
+     */
+    static List<String> lookupNames(String name) {
+        if (name == null) {
+            return Collections.emptyList();
+        }
+        String trimmed = name.trim();
+        if (trimmed.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<String> candidates = new LinkedHashSet<>(3);
+        candidates.add(trimmed);
+        String normalized = normalizeCardName(trimmed);
+        if (!normalized.isEmpty()) {
+            candidates.add(normalized);
+        }
+        if (trimmed.indexOf('—') >= 0) {
+            String hyphenated = normalizeCardName(trimmed.replace("—", "-"));
+            if (!hyphenated.isEmpty()) {
+                candidates.add(hyphenated);
+            }
+        }
+        return new ArrayList<>(candidates);
+    }
+
+    static List<CardInfo> findCards(String name, int limit) {
+        int lim = Math.max(0, limit);
+        for (String candidate : lookupNames(name)) {
+            List<CardInfo> found = CardRepository.instance.findCards(candidate, lim);
+            if (found != null && !found.isEmpty()) {
+                return found;
+            }
+        }
+        return Collections.emptyList();
+    }
+
+    static CardInfo findCard(String name, boolean returnAnySet) {
+        for (String candidate : lookupNames(name)) {
+            CardInfo found = CardRepository.instance.findCard(candidate, returnAnySet);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    static CardInfo resolve(String name, String strategy, String setCode) {
+        for (String candidate : lookupNames(name)) {
+            CardInfo info = resolveCandidate(candidate, strategy, setCode);
+            if (info != null) {
+                return info;
+            }
+        }
+        return null;
+    }
+
+    private static CardInfo resolveCandidate(String name, String strategy, String setCode) {
         try {
             switch (strategy) {
                 case "oldest":
@@ -133,7 +214,7 @@ public final class CardCatalog {
             JsonArray printings = new JsonArray();
             Set<String> seen = new LinkedHashSet<>();
             try {
-                List<CardInfo> found = CardRepository.instance.findCards(name, Math.max(0, limit));
+                List<CardInfo> found = findCards(name, Math.max(0, limit));
                 for (CardInfo ci : found) {
                     if (!seen.add(ci.getSetCode() + "|" + ci.getCardNumber())) {
                         continue;
