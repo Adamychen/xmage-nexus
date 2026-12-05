@@ -604,17 +604,26 @@ describe('CombatArrowsOverlay — stacking', () => {
       './BoardShell.css',
       '../game/PhaseLadder.css',
       '../game/PlayerInfoBar.css',
+      '../game/GameDock.css',
     ].flatMap(layers).filter((l) => !/ghost|overlay|preview/i.test(l.selector))
 
-    // DLG-15: a strip holding an open dropdown is not resting chrome, it is a menu the player is
-    // reading, and it covers the arrows as it covers everything else on the board. It is the one
-    // layer allowed above them, and only while something is open in it.
-    const open = (selector: string) => /:has\(\.ui-popover|:has\(\.game-drawer/.test(selector)
-    const chrome = boardSheets.filter((l) => !open(l.selector))
+    // Two layers rank above an arrow and neither is resting chrome: the line the order is read on
+    // (PRM-18, an arrow across the letters makes it unreadable) and a strip or dock holding an
+    // open dropdown (DLG-15, a menu the player is reading covers the board, arrows included).
+    const exception = (selector: string) =>
+      selector === '.board-order-slot' || /:has\(\.ui-popover|:has\(\.game-drawer/.test(selector)
+    const chrome = boardSheets.filter((l) => !exception(l.selector))
+    // Anything else arriving up there is the bug this guard is for.
     expect(
-      boardSheets.filter((l) => l.z > arrowsZ() && !open(l.selector)).map((l) => l.selector),
-      'only an open dropdown may rank above the arrows',
-    ).toEqual([])
+      boardSheets.filter((l) => l.z > arrowsZ()).map((l) => l.selector).sort(),
+      'the layers above an arrow are the ones the rules name',
+    ).toEqual(
+      [
+        '.board-order-slot',
+        '.board-shell-top-strip:has(.ui-popover), .board-shell-top-strip:has(.game-drawer)',
+        '.game-dock:has(.ui-popover)',
+      ].sort(),
+    )
 
     expect(chrome.length).toBeGreaterThan(5)
     const highest = chrome.reduce((a, b) => (b.z > a.z ? b : a))

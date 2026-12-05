@@ -19,6 +19,13 @@
   pointer-events: auto;
 }
 
+/* DLG-15: the dock is a stacking context, so the dropdown beside the action button cannot climb
+   out of it on its own and the stack (z 38) painted over it. While it is open the dock rises over
+   the stack and the arrows; closed, it goes back under them. */
+.game-dock:has(.ui-popover) {
+  z-index: 40;
+}
+
 .game-dock-prompt {
   display: flex;
   flex-direction: column;

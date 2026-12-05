@@ -108,3 +108,43 @@ test('DLG-15: the game menu opens over the stack and a click on the board closes
   await page.mouse.click(300, 700)
   await expect(page.getByTestId('game-menu')).toHaveCount(0)
 })
+
+/**
+ * DLG-15: the dock's own dropdown has the same shape of bug as the strip's: it lives inside a
+ * layer ranked under the stack, so its `z-index` never reaches the cards.
+ */
+test('DLG-15: the priority menu opens over the stack', { tag: '@board' }, async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.goto('/')
+  await dismissSetupWizard(page)
+  await expect(page.locator('body')).toBeVisible({ timeout: 10_000 })
+  await page.evaluate((game) => {
+    const store = (globalThis as unknown as { __mageStore?: { getState: () => Record<string, any>; setState: (s: unknown) => void } }).__mageStore
+    const st = store?.getState() as { settings: Record<string, unknown> }
+    store?.setState({ phase: 'game', gameId: 'g1', settings: { ...st.settings, boardFill: true }, game })
+  }, {
+    players: [seat('p1', 'Alice', true), seat('p2', 'Bob', false)],
+    myPlayerId: 'p1', myHand: {}, opponentHands: {}, watchedHands: {},
+    turn: 5, phase: 'PRECOMBAT_MAIN', step: 'PRECOMBAT_MAIN', activePlayerId: 'p1',
+    activePlayerName: 'Alice', priorityPlayerName: 'Alice',
+    stack: { s1: onStack('s1', 'Counterspell'), s2: onStack('s2', 'Lightning Bolt'), s3: onStack('s3', 'Shock') },
+    combat: [], canPlayObjects: {}, revealed: [], exiles: {},
+  })
+  await expect(page.getByTestId('stack-zone')).toBeVisible({ timeout: 10_000 })
+  await page.getByTestId('pass-split-toggle').click()
+  await expect(page.getByTestId('pass-menu')).toBeVisible()
+
+  const hit = await page.evaluate(() => {
+    const menu = document.querySelector('[data-testid="pass-menu"]')!.getBoundingClientRect()
+    const stack = document.querySelector('[data-testid="stack-zone"]')!.getBoundingClientRect()
+    const left = Math.max(menu.left, stack.left)
+    const right = Math.min(menu.right, stack.right)
+    const top = Math.max(menu.top, stack.top)
+    const bottom = Math.min(menu.bottom, stack.bottom)
+    if (left >= right || top >= bottom) return null
+    const el = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+    return { inMenu: !!el?.closest('[data-testid="pass-menu"]'), tag: el ? `${el.tagName}.${el.className}`.slice(0, 80) : 'none' }
+  })
+  expect(hit, 'the menu must overlap the stack in this viewport').not.toBeNull()
+  expect(hit!.inMenu, `the stack paints over the menu: ${hit!.tag}`).toBe(true)
+})
