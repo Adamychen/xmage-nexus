@@ -26,10 +26,11 @@ export default function ActiveTablesBar({ tables, username, busyTable, onOpenSta
       {tables.map((tTable) => {
         const isReady = tTable.tableState === 'READY_TO_START'
         const isPlaying = tTable.tableState === 'DUELING' || tTable.tableState === 'SIDEBOARDING'
+        const isStarting = tTable.tableState === 'STARTING'
 
         const statusClass = isReady
           ? 'state-ready'
-          : isPlaying
+          : isPlaying || isStarting
           ? 'state-playing'
           : 'state-waiting'
 
@@ -49,6 +50,10 @@ export default function ActiveTablesBar({ tables, username, busyTable, onOpenSta
                   {isReady ? (
                     <>
                       <Icon name="check" size={12} /> {t('lobby', 'active_table_ready')}
+                    </>
+                  ) : isStarting ? (
+                    <>
+                      <Icon name="hourglass" size={12} /> {t('lobby', 'active_table_starting')}
                     </>
                   ) : isPlaying ? (
                     <>

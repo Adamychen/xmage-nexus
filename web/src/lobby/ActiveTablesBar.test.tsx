@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import ActiveTablesBar from './ActiveTablesBar'
 import type { TableView } from '../net/types'
+import { t } from '../i18n'
 
 afterEach(() => {
   cleanup()
@@ -68,6 +69,21 @@ describe('ActiveTablesBar', () => {
       />,
     )
     expect(container.firstChild).toBeNull()
+  })
+
+  it('LBY-35: a table the server is starting reads as starting, not waiting', () => {
+    const { container } = render(
+      <ActiveTablesBar
+        tables={[{ ...MOCK_READY_TABLE, tableState: 'STARTING', tableStateText: 'Starting' }]}
+        onOpenStaging={vi.fn()}
+        onStart={vi.fn()}
+        onWatch={vi.fn()}
+        onResume={vi.fn()}
+      />,
+    )
+    const badge = container.querySelector('.active-status-badge') as HTMLElement
+    expect(badge.textContent).toContain(t('lobby', 'active_table_starting'))
+    expect(badge.textContent).not.toContain(t('lobby', 'active_table_waiting'))
   })
 
   it('renders waiting table with staging button', () => {

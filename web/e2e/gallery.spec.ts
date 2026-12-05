@@ -180,6 +180,18 @@ test.describe('galería de estados (P3)', () => {
     await expect(dialog).not.toContainText('upkeep')
   })
 
+  test('PRM-23: the board marks the permanent the ask comes from', async ({ page }) => {
+    await openGallery(page)
+    await showEntry(page, 'prompt:ask-slicer')
+
+    await expect(page.locator('.ask-prompt-bar')).toBeVisible()
+    const marked = page.locator('.card-slot[data-prompt-source]')
+    await expect(marked).toHaveCount(1)
+    await expect(marked).toHaveAttribute('data-card-name', /Slicer, Hired Muscle/)
+    await expect(marked.getByTestId('prompt-source')).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('prompt-source.png') })
+  })
+
   test('los visores revelados se pintan por encima de la galería', async ({ page }) => {
     await openGallery(page)
     await showEntry(page, 'frame:opponent-reveal')

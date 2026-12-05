@@ -598,15 +598,23 @@ describe('CombatArrowsOverlay — stacking', () => {
     // The board's chrome: the zones and their piles, the seat strip, the phase ladder, the player
     // chips. A ghost or an overlay is not chrome, it is an effect painted over the board on
     // purpose, and the arrows share that range with it.
-    const chrome = [
+    const boardSheets = [
       './BoardZone.css',
       './ArenaBoard.css',
       './BoardShell.css',
       '../game/PhaseLadder.css',
       '../game/PlayerInfoBar.css',
-    ]
-      .flatMap(layers)
-      .filter((l) => !/ghost|overlay|preview/i.test(l.selector))
+    ].flatMap(layers).filter((l) => !/ghost|overlay|preview/i.test(l.selector))
+
+    // DLG-15: a strip holding an open dropdown is not resting chrome, it is a menu the player is
+    // reading, and it covers the arrows as it covers everything else on the board. It is the one
+    // layer allowed above them, and only while something is open in it.
+    const open = (selector: string) => /:has\(\.ui-popover|:has\(\.game-drawer/.test(selector)
+    const chrome = boardSheets.filter((l) => !open(l.selector))
+    expect(
+      boardSheets.filter((l) => l.z > arrowsZ() && !open(l.selector)).map((l) => l.selector),
+      'only an open dropdown may rank above the arrows',
+    ).toEqual([])
 
     expect(chrome.length).toBeGreaterThan(5)
     const highest = chrome.reduce((a, b) => (b.z > a.z ? b : a))

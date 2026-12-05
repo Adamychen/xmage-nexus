@@ -140,6 +140,7 @@ export default function CardSlot({
 
   const effectiveId = cardId || card.id
   const recapMark = useStore((s) => (effectiveId ? s.turnRecap?.marks[effectiveId] : undefined))
+  const isPromptSource = useStore((s) => !!effectiveId && s.feedback?.sourceId === effectiveId)
   const enteredThisTurn = useStore((s) => (effectiveId ? s.enteredThisTurn[effectiveId] === true : false))
   const shownDamage = useCombatHeld(effectiveId ? String(effectiveId) : null, (card as PermanentView).damage ?? 0)
   const targetOptional = useStore((s) => s.feedback?.method === 'GAME_TARGET' && s.feedback.required === false)
@@ -507,6 +508,7 @@ const showPtBadge =
       data-pt={showPt && isRealCreature && perm.power != null && perm.toughness != null ? `${perm.power}/${perm.toughness}` : undefined}
       data-damage={showDamage && isRealCreature && (perm.damage ?? 0) > 0 ? String(perm.damage) : undefined}
       data-recap={recapMark}
+      data-prompt-source={isPromptSource ? '1' : undefined}
       data-entered={enteredThisTurn ? 'turn' : undefined}
       data-counters={showCounters && counters.length > 0 ? counters.map((c) => `${c.name}:${c.count}`).join('|') : undefined}
       /* BRD-70: one state at a time, decided here and not by the order of the stylesheet. */
@@ -747,7 +749,13 @@ const showPtBadge =
         <span key={`flare-${allKeywordIdsKey}`} className={`kw-aura-flare kw-aura-flare--${auraKeyword}`} aria-hidden="true" />
       )}
 
-      {recapMark && (
+      {isPromptSource && (
+        <div className="prompt-source-badge" data-testid="prompt-source">
+          {t('game', 'prompt_source_badge')}
+        </div>
+      )}
+
+      {recapMark && !isPromptSource && (
         <div className="recap-mark-badge" data-mark={recapMark} data-testid="recap-mark">
           {t('game', recapMark === 'new' ? 'recap_mark_new' : 'recap_mark_changed')}
         </div>

@@ -5,7 +5,8 @@ import { DEFAULT_PHASE_STOPS, clonePhaseStops, togglePhaseStop } from '../game/p
 import { getState, setState, addLog } from './state'
 import { applyGameplayPreset, handleMessage, maybeAutoPass, reset, setSetting, returnToLobby, enterTableChat, exitTableChat, openStagingTable, leaveStagingTable, enterTournamentChat, exitTournamentChat } from './store'
 import { handleWatchGame } from './events/game'
-import { getTableChatId, getTournamentChatId, joinChat, leaveChat } from '../net/commands'
+import { t } from '../i18n'
+import { getTableChatId, getTournamentChatId, joinChat, leaveChat, leaveTable } from '../net/commands'
 import { loadActiveGame, loadGameplayPreset, loadPhaseStops, saveGameplayPreset } from './persistence'
 
 vi.mock('../net/commands', () => ({
@@ -1499,6 +1500,29 @@ describe('table chat (U4-11)', () => {
     expect(leaveChat).toHaveBeenCalledWith('chat-table-9')
     expect(getState().tableChatId).toBeNull()
     expect(getState().phase).toBe('lobby')
+  })
+
+  it('LBY-35: a leave the server refuses keeps the waiting room and says why', async () => {
+    vi.mocked(getTableChatId).mockResolvedValue('chat-table-7')
+    setState({ lobby: { tables: [], users: [], rooms: [] } as never })
+    openStagingTable('table-7')
+    await vi.waitFor(() => expect(getState().tableChatId).toBe('chat-table-7'))
+    vi.mocked(leaveTable).mockResolvedValueOnce({ type: 'result', action: 'leaveTable', ok: false, error: 'Command failed' } as never)
+    await leaveStagingTable()
+    expect(getState().phase).toBe('staging')
+    expect(getState().stagingTableId).toBe('table-7')
+    expect(getState().tableChatId).toBe('chat-table-7')
+    expect(getState().error).toBe(t('errors', 'leave_table_started'))
+    expect(getState().error).not.toBe('Command failed')
+  })
+
+  it('LBY-35: a leave the server accepts returns to the lobby', async () => {
+    setState({ phase: 'staging', stagingTableId: 'table-8', lobby: { tables: [], users: [], rooms: [] } as never })
+    vi.mocked(leaveTable).mockResolvedValueOnce({ type: 'result', action: 'leaveTable', ok: true } as never)
+    await leaveStagingTable()
+    expect(leaveTable).toHaveBeenCalledWith('table-8')
+    expect(getState().phase).toBe('lobby')
+    expect(getState().stagingTableId).toBeNull()
   })
 
   it('CHATMESSAGE from the table chat is accepted in staging, strays are dropped', () => {

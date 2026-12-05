@@ -16,6 +16,23 @@ export function secondMessageOf(data: JsonRecord): string | undefined {
   return raw ? stripHtml(raw) : undefined
 }
 
+const OBJECT_ID_RE = /object_id='([0-9a-fA-F-]{36})'/
+
+/**
+ * The object a prompt comes from. The engine names it with `MageObject.getLogName()`, whose HTML
+ * carries `object_id='<uuid>'` of that exact object: in `options.secondMessage` (`HumanPlayer.chooseUse`,
+ * the target prompts), in `subMessage` (choices) or in the " (source: …)" suffix of the message (amounts).
+ */
+export function promptSourceIdOf(data: JsonRecord): string | undefined {
+  const candidates = [asRecord(data.options).secondMessage, data.subMessage, data.message, data.question]
+  for (const value of candidates) {
+    const raw = stringValue(value)
+    const match = raw ? OBJECT_ID_RE.exec(raw) : null
+    if (match) return match[1]
+  }
+  return undefined
+}
+
 /**
  * `Choice.subMessage` (ChoiceImpl.java): el motor lo usa para llevar el nombre
  * de la fuente en GAME_CHOOSE_CHOICE (p.ej. ChoiceCreatureType/ChoicePlaneswalkerType
