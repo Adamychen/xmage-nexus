@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import MulliganDialog, { mulliganOptionHint } from './MulliganDialog'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import MulliganDialog, { MulliganWaitScreen, mulliganOptionHint } from './MulliganDialog'
 import type { FeedbackPrompt } from './feedback'
 import * as cmds from '../net/commands'
 import { confirmDialog } from '../ui/confirmDialog'
@@ -339,5 +339,80 @@ describe('mulliganOptionHint', () => {
     expect(mulliganOptionHint('Mulligan <font color=#00ff00>for free</font>, draw another 7 cards?', t)).toBe('Roba 7, gratis')
     expect(mulliganOptionHint('Mulligan <font color=#ffff00>down to 6 cards</font>?', t)).toBe('Baja a 6 cartas')
     expect(mulliganOptionHint('Keep your hand or mulligan?', t)).toBeNull()
+  })
+})
+
+describe('PRM-24: the screen stays while the others decide', () => {
+  const preGame = (over: Partial<ReturnType<typeof makeGameView>> = {}) =>
+    makeGameView({
+      phase: null,
+      step: null,
+      myPlayerId: 'p1',
+      myHand: { 'c-1': { id: 'c-1', name: 'Plains' }, 'c-2': { id: 'c-2', name: 'Island' } },
+      players: [
+        { playerId: 'p1', name: 'Alice', controlled: true, hasPriority: false },
+        { playerId: 'p2', name: 'Bob', controlled: false, hasPriority: true, priorityTimeLeftSecs: 95 },
+      ],
+      ...over,
+    } as never)
+
+  /** The screen as the player sees it after answering: the question is gone, the game has not started. */
+  function renderAfterAnswer(over: Partial<ReturnType<typeof makeGameView>> = {}) {
+    setState({ game: preGame(over), gameId: 'game-1', feedback: mulliganPrompt() })
+    const view = render(<MulliganWaitScreen />)
+    act(() => setState({ feedback: null }))
+    return view
+  }
+
+  beforeEach(() => {
+    reset()
+    setLanguage('es')
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => cleanup())
+
+  it('PRM-24: the hand stays on screen with no keep and no mulligan to press', () => {
+    renderAfterAnswer()
+    expect(screen.getByTestId('mulligan-screen')).toBeTruthy()
+    expect(screen.getAllByTestId('mulligan-fan')[0].querySelectorAll('.card-slot').length).toBe(2)
+    expect(screen.queryByTestId('mulligan-keep')).toBeNull()
+    expect(screen.queryByTestId('mulligan-take')).toBeNull()
+  })
+
+  it('PRM-24: it says who is deciding and how long they have left', () => {
+    renderAfterAnswer()
+    expect(screen.getByTestId('mulligan-title').textContent).toContain('Bob')
+    expect(screen.getByTestId('mulligan-wait').textContent).toContain('1:35')
+  })
+
+  it('PRM-24: with no clock from the server it counts the wait instead', () => {
+    renderAfterAnswer({
+      players: [
+        { playerId: 'p1', name: 'Alice', controlled: true, hasPriority: false },
+        { playerId: 'p2', name: 'Bob', controlled: false, hasPriority: true },
+      ],
+    } as never)
+    expect(screen.getByTestId('mulligan-wait').textContent).toContain('0:00')
+    expect(screen.getByTestId('mulligan-wait').textContent).toContain(t('dialogs', 'mulligan_waiting_elapsed', { time: '0:00' }))
+  })
+
+  it('PRM-24: the board is still one button away, and so is conceding', () => {
+    renderAfterAnswer()
+    expect(screen.getByTestId('mulligan-peek-open')).toBeTruthy()
+    expect(screen.getByTestId('mulligan-concede')).toBeTruthy()
+  })
+
+  it('PRM-24: nothing is held up before the first question, or once the game is running', () => {
+    setState({ game: preGame(), gameId: 'game-1', feedback: null })
+    const { container } = render(<MulliganWaitScreen />)
+    expect(container.querySelector('[data-testid="mulligan-screen"]')).toBeNull()
+  })
+
+  it('PRM-24: the screen goes when the game starts', () => {
+    renderAfterAnswer()
+    expect(screen.getByTestId('mulligan-screen')).toBeTruthy()
+    act(() => setState({ game: preGame({ phase: 'MAIN', step: 'PRECOMBAT_MAIN' } as never) }))
+    expect(screen.queryByTestId('mulligan-screen')).toBeNull()
   })
 })

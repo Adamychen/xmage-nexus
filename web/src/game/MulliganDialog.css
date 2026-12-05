@@ -360,3 +360,27 @@ html.fx-off .mulligan-backdrop {
     transition: none;
   }
 }
+
+/* PRM-24: the screen with nothing left to answer. Where the keep and the mulligan stood there is
+   one line saying who is still deciding and how long that has to run; it is read, not pressed. */
+.mulligan-bar-wait {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1h);
+  min-height: 42px;
+  padding: var(--sp-1) var(--sp-5);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: rgb(var(--ink-2-rgb) / 0.92);
+  color: var(--gold-300);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mulligan-bar-wait > svg {
+  color: var(--fg-2);
+}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import CardGrid from './CardGrid'
-import MulliganDialog from './MulliganDialog'
+import MulliganDialog, { MulliganWaitScreen } from './MulliganDialog'
 import PileDialog from './PileDialog'
 import TriggerOrderDialog from './TriggerOrderDialog'
 import VotingDialog from './VotingDialog'
@@ -38,7 +38,8 @@ export default function FeedbackDialog() {
     )
   }
 
-  if (!prompt) return null
+  // PRM-24: with nothing to answer, the opening-hand screen stays up until the game starts.
+  if (!prompt) return <MulliganWaitScreen />
 
   const forceGrid = expandedPrompt === prompt
   const handPick = !forceGrid && myHand ? handPickIds(prompt, new Set(Object.keys(myHand))) : null

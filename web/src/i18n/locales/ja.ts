@@ -1694,6 +1694,8 @@ export const ja: TranslationSchema = {
     mulligan_btn: 'Mulligan',
     mulligan_concede: '投了',
     mulligan_view_board: '戦場を見る',
+    mulligan_waiting_left: '残り {time}',
+    mulligan_waiting_elapsed: '待機 {time}',
     arena_view_battlefield: '戦場を見る',
     arena_back_to_prompt: '質問に戻る',
     arena_surveil_title: '諜報',

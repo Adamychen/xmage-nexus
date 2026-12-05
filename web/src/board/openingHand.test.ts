@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isOpeningHandDecision, openingHandHeld, openingHandKey } from './openingHand'
+import { isOpeningHandDecision, openingHandHeld, openingHandKey, openingHandScreenHeld } from './openingHand'
 import type { GameView } from '../net/types'
 import type { FeedbackPrompt } from '../game/feedback'
 
@@ -43,5 +43,26 @@ describe('HND-14: the hand in the pre-game', () => {
     expect(isOpeningHandDecision(ask({ isMulligan: true, isMulliganLondon: true }))).toBe(true)
     expect(isOpeningHandDecision(ask({}))).toBe(false)
     expect(isOpeningHandDecision(null)).toBe(false)
+  })
+})
+
+describe('PRM-24: the opening-hand screen while nobody is asking', () => {
+  it('PRM-24: stays once the question of this game has been asked, with nothing to answer', () => {
+    expect(openingHandScreenHeld(preGame, null, 'g1', 'g1')).toBe(true)
+  })
+
+  it('PRM-24: is not up before the first question', () => {
+    expect(openingHandScreenHeld(preGame, null, null, 'g1')).toBe(false)
+  })
+
+  it('PRM-24: yields to the next question instead of standing in front of it', () => {
+    expect(openingHandScreenHeld(preGame, ask({ isMulligan: true }), 'g1', 'g1')).toBe(false)
+    expect(openingHandScreenHeld(preGame, ask({ isMulligan: false }), 'g1', 'g1')).toBe(false)
+  })
+
+  it('PRM-24: goes as soon as the game starts, and never shows for another game', () => {
+    expect(openingHandScreenHeld(running, null, 'g1', 'g1')).toBe(false)
+    expect(openingHandScreenHeld(preGame, null, 'g1', 'g2')).toBe(false)
+    expect(openingHandScreenHeld(null, null, 'g1', 'g1')).toBe(false)
   })
 })

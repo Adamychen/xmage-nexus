@@ -1692,6 +1692,8 @@ export const en = {
     mulligan_btn: 'Mulligan',
     mulligan_concede: 'Concede',
     mulligan_view_board: 'View Battlefield',
+    mulligan_waiting_left: '{time} left',
+    mulligan_waiting_elapsed: 'waiting {time}',
     arena_view_battlefield: 'View Battlefield',
     arena_back_to_prompt: 'Back to the question',
     arena_surveil_title: 'Surveil',

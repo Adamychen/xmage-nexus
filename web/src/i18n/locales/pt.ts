@@ -1694,6 +1694,8 @@ export const pt: TranslationSchema = {
     mulligan_btn: 'Mulligan',
     mulligan_concede: 'Conceder',
     mulligan_view_board: 'Ver o campo de batalha',
+    mulligan_waiting_left: 'restam {time}',
+    mulligan_waiting_elapsed: 'esperando {time}',
     arena_view_battlefield: 'Ver o campo de batalha',
     arena_back_to_prompt: 'Voltar à pergunta',
     arena_surveil_title: 'Vigiar',

@@ -1694,6 +1694,8 @@ export const ru: TranslationSchema = {
     mulligan_btn: 'Mulligan',
     mulligan_concede: 'Сдаться',
     mulligan_view_board: 'Посмотреть поле битвы',
+    mulligan_waiting_left: 'осталось {time}',
+    mulligan_waiting_elapsed: 'ожидание {time}',
     arena_view_battlefield: 'Посмотреть поле битвы',
     arena_back_to_prompt: 'Вернуться к вопросу',
     arena_surveil_title: 'Слежка',

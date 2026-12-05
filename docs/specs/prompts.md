@@ -361,3 +361,21 @@ On that card the tag replaces the turn recap's New/Changed tag.
   times and the bar named only "Aether Vial", so the player could not tell which Vial each answer
   went to (reported 2026-11-30). The same holds for any card with several copies in play.
 - Guard: `src/game/feedback.promptSource.test.ts` · `src/board/CardSlot.promptSource.test.tsx` · `e2e/gallery.spec.ts`
+
+### PRM-24 · The opening-hand screen stays until the game starts
+From the first keep-or-mulligan question of a game until the game is running, the opening-hand
+screen is up. Answering it does not close it: the keep and the mulligan give way to one line
+saying who is still deciding and how long, their time left when the server sends one and the time
+waited when it does not, and the hand stays on screen behind it (the hand already shown, until
+another is dealt). The board is still one button away (BRD-58) and so is conceding. The screen
+yields to the next question instead of standing in front of it, and goes as soon as the game
+leaves the pre-game, or if the view belongs to another game.
+
+- Why: the screen closed on the answer and came back when the next question arrived, so between
+  the two the player was on a board that was not playing, with nothing saying what was being
+  waited for: "hacía mulligan, se cerraba y no sabía qué estaba pasando hasta que me abría otra
+  vez el mulligan" (user report, 2026-12-05, asking for EDHPlay's line in that place, which reads
+  "Game starts in 28s"; here it names the player instead of counting down to a start nobody has
+  promised). The pieces were already there: the dock says "Mulligan — waiting for X" (`waitingState`)
+  behind a screen nobody could see.
+- Guard: `src/board/openingHand.test.ts` · `src/game/MulliganDialog.test.tsx`

@@ -3,6 +3,8 @@ import Chip from '../ui/Chip'
 import * as cmds from '../net/commands'
 import type { CardView } from '../net/types'
 import { useStore } from '../state/store'
+import { waitingState, formatElapsed, useElapsedSeconds } from './waitingState'
+import { useOpeningHandScreen } from '../board/openingHand'
 import type { FeedbackPrompt } from './feedback'
 import Modal from '../ui/Modal'
 import Icon from '../ui/Icon'
@@ -75,6 +77,50 @@ function MulliganHandEvaluator({ evaluation, t }: { evaluation: MulliganEvaluati
           {t('dialogs', 'mulligan_eval_third_land', { pct: evaluation.thirdLandProbability })}
         </Chip>
       )}
+    </div>
+  )
+}
+
+/** BRD-58: the opening hand reads as a hand — one fan of cards at the size of a card, not a grid
+ *  of thumbnails, with the arc narrowing as the hand grows. */
+function MulliganFan({
+  cards,
+  preview,
+  pickable,
+  london,
+  chosen,
+  onPick,
+}: {
+  cards: Array<[string, CardView]>
+  preview: ReturnType<typeof usePromptCardPreview>
+  pickable: boolean
+  london: boolean
+  chosen: string[]
+  onPick?: (id: string) => void
+}) {
+  return (
+    <div
+      className={`mulligan-fan${london ? ' is-pickable' : ''}`}
+      data-testid={london ? 'mulligan-london-grid' : 'mulligan-fan'}
+      data-count={cards.length}
+    >
+      {cards.map(([id, card], i) => (
+        <PromptCardZoomable
+          key={id}
+          preview={preview}
+          previewKey={id}
+          card={card}
+          className={`mulligan-card-wrap${chosen.includes(id) ? ' is-chosen' : ''}`}
+          style={{ '--fan-i': i, '--fan-mid': (cards.length - 1) / 2 } as CSSProperties}
+        >
+          <CardSlot cardId={id} card={card} isPlayable={pickable} onClick={onPick ? () => onPick(id) : undefined} />
+          {london && chosen.includes(id) && (
+            <span className="mulligan-card-mark" data-testid={`mulligan-chosen-${id}`} aria-hidden="true">
+              <Icon name="chevronDown" size={14} />
+            </span>
+          )}
+        </PromptCardZoomable>
+      ))}
     </div>
   )
 }
@@ -211,36 +257,14 @@ export default function MulliganDialog({ prompt, send, sendNow, cancel, busy }: 
         )}
       </header>
 
-      {/* BRD-58: the opening hand reads as a hand — one fan of cards at the size of a card,
-          not a grid of thumbnails, with the arc narrowing as the hand grows. */}
-      <div
-        className={`mulligan-fan${isLondon ? ' is-pickable' : ''}`}
-        data-testid={isLondon ? 'mulligan-london-grid' : 'mulligan-fan'}
-        data-count={cards.length}
-      >
-        {cards.map(([id, card], i) => (
-          <PromptCardZoomable
-            key={id}
-            preview={cardPreview}
-            previewKey={id}
-            card={card}
-            className={`mulligan-card-wrap${chosen.includes(id) ? ' is-chosen' : ''}`}
-            style={{ '--fan-i': i, '--fan-mid': (cards.length - 1) / 2 } as CSSProperties}
-          >
-            <CardSlot
-              cardId={id}
-              card={card}
-              isPlayable={isLondon && !busy && !sending}
-              onClick={isLondon ? () => togglePick(id) : undefined}
-            />
-            {isLondon && chosen.includes(id) && (
-              <span className="mulligan-card-mark" data-testid={`mulligan-chosen-${id}`} aria-hidden="true">
-                <Icon name="chevronDown" size={14} />
-              </span>
-            )}
-          </PromptCardZoomable>
-        ))}
-      </div>
+      <MulliganFan
+        cards={cards}
+        preview={cardPreview}
+        pickable={isLondon && !busy && !sending}
+        london={isLondon}
+        chosen={chosen}
+        onPick={isLondon ? togglePick : undefined}
+      />
 
       <MulliganHandEvaluator evaluation={evaluation} t={t} />
 
@@ -297,6 +321,90 @@ export default function MulliganDialog({ prompt, send, sendNow, cancel, busy }: 
           className="mulligan-bar-concede"
           data-testid="mulligan-concede"
           disabled={busy}
+          onClick={() => void concede()}
+        >
+          <Icon name="flag" size={13} /> {t('dialogs', 'mulligan_concede')}
+        </Button>
+      </div>
+    </Modal>
+  )
+}
+
+/**
+ * PRM-24: the same screen with nothing left to answer. It stays from the moment the hand is kept
+ * (or a mulligan taken) until the game starts, and says who is still deciding and how long that
+ * has to run, so the wait is a line on the screen and not an empty board.
+ */
+export function MulliganWaitScreen() {
+  const { t } = useTranslation()
+  const game = useStore((s) => s.game)
+  const gameId = useStore((s) => s.gameId)
+  const waitingFor = useStore((s) => s.waitingFor)
+  const { held, cards } = useOpeningHandScreen()
+  const cardPreview = usePromptCardPreview()
+  const [peeking, setPeeking] = useState(false)
+  const waiting = waitingState(game, null, waitingFor)
+  const elapsed = useElapsedSeconds(held ? waiting?.key ?? 'pregame' : null)
+
+  if (!held) return null
+
+  const name = waiting?.name ?? ''
+  const timeLeft = waiting?.timeLeftSecs ?? null
+  const concede = async () => {
+    if (await confirmDialog(t('game', 'concede_confirm'), { danger: true })) {
+      void cmds.sendPlayerAction('CONCEDE', gameId ?? '')
+    }
+  }
+
+  return (
+    <Modal
+      backdropClassName={`mulligan-backdrop${peeking ? ' is-peeking' : ''}`}
+      dialogClassName="mulligan-screen is-waiting"
+      labelledBy="mulligan-title"
+      testId="mulligan-screen"
+      trailing={
+        <>
+          {peeking && (
+            <div className="mulligan-peek-bar" data-testid="mulligan-peek">
+              <Button variant="primary" onClick={() => setPeeking(false)} data-testid="mulligan-peek-back">
+                <Icon name="undo" size={13} /> {t('dialogs', 'mulligan_back_to_hand')}
+              </Button>
+            </div>
+          )}
+          {cardPreview.preview}
+        </>
+      }
+    >
+      <header className="mulligan-screen-head">
+        <h2 id="mulligan-title" className="mulligan-screen-title" data-testid="mulligan-title">
+          {name ? t('game', 'mulligan_waiting_for', { name }) : t('game', 'mulligan_waiting_others')}
+        </h2>
+        <p className="mulligan-screen-sub" data-testid="mulligan-sub">
+          {t('game', 'mulligan_waiting_hint')}
+        </p>
+      </header>
+
+      <MulliganFan cards={Object.entries(cards)} preview={cardPreview} pickable={false} london={false} chosen={[]} />
+
+      <div className="mulligan-screen-actions" data-testid="mulligan-bar">
+        <Button
+          variant="subtle"
+          className="mulligan-bar-peek"
+          onClick={() => setPeeking(true)}
+          data-testid="mulligan-peek-open"
+        >
+          <Icon name="eye" size={13} /> {t('dialogs', 'mulligan_view_board')}
+        </Button>
+        <span className="mulligan-bar-wait" data-testid="mulligan-wait">
+          <Icon name="hourglass" size={14} />
+          {timeLeft === null
+            ? t('dialogs', 'mulligan_waiting_elapsed', { time: formatElapsed(elapsed) })
+            : t('dialogs', 'mulligan_waiting_left', { time: formatElapsed(timeLeft) })}
+        </span>
+        <Button
+          variant="ghost"
+          className="mulligan-bar-concede"
+          data-testid="mulligan-concede"
           onClick={() => void concede()}
         >
           <Icon name="flag" size={13} /> {t('dialogs', 'mulligan_concede')}

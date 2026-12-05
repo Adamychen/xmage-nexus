@@ -1694,6 +1694,8 @@ export const zhs: TranslationSchema = {
     mulligan_btn: 'Mulligan',
     mulligan_concede: '认输',
     mulligan_view_board: '查看战场',
+    mulligan_waiting_left: '剩余 {time}',
+    mulligan_waiting_elapsed: '已等待 {time}',
     arena_view_battlefield: '查看战场',
     arena_back_to_prompt: '返回提问',
     arena_surveil_title: '探查',
