@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { BOARD_RELAYOUT_EVENT } from './layout/relayout'
 import { isPlayerOut } from './boardShared'
 import type { CardView, CombatGroupView, GameView } from '../net/types'
@@ -132,9 +132,6 @@ export default function CombatArrowsOverlay({
   stackFocusIds = null,
 }: CombatArrowsOverlayProps) {
   const [arrows, setArrows] = useState<ArrowItem[]>([])
-
-  const me = useMemo(() => game?.players?.find((p) => p.controlled), [game?.players])
-  const opp = useMemo(() => game?.players?.find((p) => !p.controlled), [game?.players])
 
   const computeArrows = useCallback((): ArrowItem[] => {
     const boardEl = boardRef.current
@@ -373,7 +370,7 @@ export default function CombatArrowsOverlay({
     }
 
     return newArrows
-  }, [game, boardRef, targetSourceId, chosenTargetIds, combatChosen, combatMode, me, opp, stackFocusIds])
+  }, [game, boardRef, targetSourceId, chosenTargetIds, combatChosen, combatMode, stackFocusIds])
 
   useEffect(() => {
     const update = () => {

@@ -217,7 +217,7 @@ for (const vp of VIEWPORTS) {
       await loadSpotlight(page)
       const list = page.getByTestId('spotlight-panel-list')
       const kept = await list.evaluate((el) => ({
-        reserved: el.offsetWidth - el.clientWidth,
+        reserved: (el as HTMLElement).offsetWidth - (el as HTMLElement).clientWidth,
         bar: parseFloat(getComputedStyle(el).getPropertyValue('--panel-scroll-w')),
       }))
       expect(kept.bar, 'the panel declares how wide its scrollbar is drawn').toBeGreaterThan(0)

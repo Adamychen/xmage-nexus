@@ -227,11 +227,18 @@ When a tap regroups a pile the cards it displaced slide in from where they were,
 were" is the position the layout had given them, not wherever an animation had them at that instant.
 The reference is read with any slide the card is carrying taken back out: the one this animation is
 playing and the lunge an attacker or a blocker holds in CSS. A card whose only movement is such an
-offset has not changed place and is not animated at all.
+offset has not changed place and is not animated at all. The slide runs on its own: the card's CSS
+transition on `transform` is taken out while the tween writes it, because a transition on the same
+property interpolates towards every frame the animation writes instead of towards the destination.
 
 - Why: the reference was the plain bounding box, taken on every commit, so a commit landing in the
   middle of a slide recorded a transient position and the next tap animated that card in from a
   place it had never occupied. The user saw cards moving and returning "very fast, and it looks
   random" (25-nov-2026). The jump that report started from was the chip reserve (BRD-21); this is
   the other half, and it is what made the movement look arbitrary rather than like a regroup.
-- Guard: `src/board/useTapFlip.test.ts`
+  When the board's animations moved to GSAP (2026-12) the slide kept starting from the right place
+  but stopped being visible: the card landed in its new pile and bounced ~50 px there, because
+  `.card-slot` transitions `transform` and the transition chased each frame. The guard could not see
+  it — it watched for a Web Animations call, which GSAP does not make — so it now samples the card's
+  centre inside the page, frame by frame, and asks for a frame between the two piles.
+- Guard: `src/board/useTapFlip.test.ts` · `e2e/mana-stack.spec.ts`

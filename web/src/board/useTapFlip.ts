@@ -7,6 +7,27 @@ const STAGGER_S = 0.024
 const MIN_MOVE_PX = 2
 const MAX_MOVE_PX = 900
 
+/**
+ * The slide writes `transform` frame by frame, and the CSS transition of `.card-slot` on that
+ * property interpolates towards every frame instead of towards the destination: the card landed in
+ * its new pile and bounced ~50 px there (measured 2026-12-09). The transition is taken out for as
+ * long as the tween runs, and the original value is kept because a second tap can start before the
+ * first one ends.
+ */
+const silentTransitions = new WeakMap<HTMLElement, string>()
+
+function silenceTransition(node: HTMLElement): void {
+  if (!silentTransitions.has(node)) silentTransitions.set(node, node.style.transition)
+  node.style.transition = 'none'
+}
+
+function restoreTransition(node: HTMLElement): void {
+  const original = silentTransitions.get(node)
+  if (original === undefined) return
+  silentTransitions.delete(node)
+  node.style.transition = original
+}
+
 interface Spot {
   x: number
   y: number
@@ -80,6 +101,10 @@ export function useTapFlip(el: HTMLElement | null): void {
     fxRun(() => {
       let order = 0
       for (const { node, dx, dy, tapChanged } of moves) {
+        silenceTransition(node)
+        const release = () => {
+          if (!gsap.isTweening(node)) restoreTransition(node)
+        }
         gsap.fromTo(
           node,
           { x: dx, y: dy },
@@ -91,6 +116,8 @@ export function useTapFlip(el: HTMLElement | null): void {
             ease: ARENA_EASE.snapOut,
             overwrite: 'auto',
             clearProps: 'x,y',
+            onComplete: release,
+            onInterrupt: release,
           },
         )
       }

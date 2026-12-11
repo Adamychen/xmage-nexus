@@ -557,6 +557,7 @@ html.fx-off .card-slot.stack-source-pulse {
 }
 
 .card-slot.clickable:focus-visible,
+.card-slot.playable:focus-visible,
 .card-slot[data-state]:focus-visible {
   outline: 2px solid var(--slot-ring);
   outline-offset: 2px;
@@ -2093,12 +2094,12 @@ html.fx-off .card-slot.fx-behold {
   right: 2px;
   bottom: 2px;
   z-index: 40;
-  padding: 1px 3px;
-  border-radius: 3px;
-  background: rgb(0 0 0 / 0.78);
-  color: #7cf3c6;
+  padding: 1px var(--sp-1);
+  border-radius: var(--r-xs);
+  background: var(--shade-4);
+  color: var(--ok);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 9px;
+  font-size: var(--fs-3xs);
   line-height: 1.25;
   text-align: center;
   overflow-wrap: anywhere;
