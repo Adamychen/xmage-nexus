@@ -19,6 +19,16 @@
   </tr>
 </table>
 
+## What's new in 0.10.0
+
+- **One board for every game**: the Arena board replaces the 2x2 pod layout and the table layout — your board at the bottom, opponents in columns, a turn strip on top. A seat is sized by what it holds, a player who is out of the game folds away and says why, and the players panel moved to the left edge, where the stack is not.
+- **The stack and the zone viewers read as cards**: the stack cascades over the board, an ability reaches it from the card that made it, and its bubble says what the ability does and what it aims at. Zone viewers are an Arena fan with a pile at each side; a card is shown by lifting it instead of opening a preview beside it.
+- **Prompts are Arena overlays**: surveil and scry drag cards into a chain, and card selection, library search, pile selection (Fact or Fiction), modes, colour, X cost, planeswalker abilities, voting and the starting player share one shell and one drag engine. The opening hand takes the whole screen and stays until the game starts, and trigger ordering is a scrollable fan with no #N ranks.
+- **Combat is read by position, not by arrows**: attackers and blockers sit in columns inside each player's own board, joined by a beam. The pairing is read from the game state, so an attacker that was stopped stays stopped even once its blocker is dead.
+- **Cards carry their own printing**: loyalty and defense on the plates that print them, saga chapters, the Commander coin, counters with the symbol of the game they belong to, keyword badges as one square per keyword, damage read on the creature's own toughness, a token that says it is one, and identical permanents stacked into a single pile.
+- **Animations**: a new engine for the board — cards fly, strike, pop and untap in a wave — with the animation speed setting, reduced motion and the effects switch all respected.
+- **Also here**: the Arena draft screen (Booster, Deck and Sideboard fans), deck screens that round cards the way the board does, smart mana payment that reads commander identity and the lands behind Exotic Orchard and Reflecting Pool, commander damage as a dropdown under each life, and a chat panel whose badge counts what the chat actually shows.
+
 ## What's new in 0.9.1
 
 - **XMage 1.4.63-V2**: the server, the proxy and the desktop app's bundled engine move to the latest upstream XMage release.
