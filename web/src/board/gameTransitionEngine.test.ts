@@ -41,8 +41,8 @@ describe('gameTransitionEngine', () => {
           <div class="graveyard-stack" style="width: 80px; height: 112px;"></div>
         </div>
         <div class="stack-zone" style="width: 250px; height: 400px;">
-          <div data-card-id="spell-bolt" class="stack-tl-entry">
-            <div class="stack-tl-card">
+          <div data-card-id="spell-bolt" class="stack-card">
+            <div class="stack-thumb">
               <div class="stack-thumb" style="width: 40px; height: 56px;"></div>
             </div>
           </div>
@@ -400,10 +400,10 @@ describe('gameTransitionEngine', () => {
     }
   })
 
-  it('flies a cast spell to the StackDeck when the stack is shown as a deck', () => {
+  it('flies a cast spell to the stack on the board', () => {
     document.querySelector('.stack-zone')?.remove()
     const deck = document.createElement('section')
-    deck.className = 'stack-deck'
+    deck.className = 'stack-zone'
     document.body.appendChild(deck)
     vi.spyOn(deck, 'getBoundingClientRect').mockReturnValue(mockRect(800, 300, 250, 400))
     const bolt = makeCard({
@@ -469,6 +469,32 @@ describe('gameTransitionEngine', () => {
 
     const flights = getActiveFlights()
     expect(flights.some((f) => f.card.name === 'Grizzly Bears')).toBe(true)
+  })
+
+  it('FX-5: a token created on the battlefield pops in place and does not fly in from the hand', () => {
+    const token = makePermanent({ id: 'perm-grizzly', name: 'Soldier', isToken: true } as never)
+    const alice1 = makePlayer({ playerId: 'p-alice', name: 'Alice', battlefield: {} })
+    const prevGame = makeGameView({ players: [alice1] })
+    const alice2 = makePlayer({ playerId: 'p-alice', name: 'Alice', battlefield: { 'perm-grizzly': token } })
+    const nextGame = makeGameView({ players: [alice2] })
+
+    detectAndAnimateTransitions(prevGame, nextGame)
+    vi.advanceTimersByTime(200)
+
+    expect(getActiveFlights().some((f) => f.card.name === 'Soldier')).toBe(false)
+  })
+
+  it('FX-5: a nontoken permanent that enters from the hand still flies in', () => {
+    const bear = makePermanent({ id: 'perm-grizzly', name: 'Grizzly Bears' })
+    const alice1 = makePlayer({ playerId: 'p-alice', name: 'Alice', battlefield: {} })
+    const prevGame = makeGameView({ players: [alice1] })
+    const alice2 = makePlayer({ playerId: 'p-alice', name: 'Alice', battlefield: { 'perm-grizzly': bear } })
+    const nextGame = makeGameView({ players: [alice2] })
+
+    detectAndAnimateTransitions(prevGame, nextGame)
+    vi.advanceTimersByTime(200)
+
+    expect(getActiveFlights().some((f) => f.card.name === 'Grizzly Bears')).toBe(true)
   })
 
   it('does not fly a ghost to the graveyard when a token vanishes without arrival', () => {

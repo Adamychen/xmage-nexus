@@ -28,14 +28,6 @@ export function normalizeSicknessStyle(value: unknown): SicknessStyle {
   return SICKNESS_STYLES.includes(value as SicknessStyle) ? (value as SicknessStyle) : 'badge'
 }
 
-export type KeywordIconSet = 'coins' | 'outline'
-
-export const KEYWORD_ICON_SETS: readonly KeywordIconSet[] = ['coins', 'outline']
-
-export function normalizeKeywordIconSet(value: unknown): KeywordIconSet {
-  return KEYWORD_ICON_SETS.includes(value as KeywordIconSet) ? (value as KeywordIconSet) : 'coins'
-}
-
 export type KeywordAuraMode = 'off' | 'subtle' | 'vivid'
 
 export const KEYWORD_AURA_MODES: readonly KeywordAuraMode[] = ['off', 'subtle', 'vivid']
@@ -78,6 +70,11 @@ export function normalizeStackCaption(value: unknown): boolean {
 }
 
 export function normalizeBoardSpotlight(value: unknown): boolean {
+  return value === true
+}
+
+/** BRD-71: whether the turn brings the active player's board to the main area, off unless asked. */
+export function normalizeSpotlightFollowTurn(value: unknown): boolean {
   return value === true
 }
 

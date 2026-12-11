@@ -141,10 +141,14 @@ describe('FloatingCardPreview', () => {
     )
 
     expect(container.textContent).toContain('TOKEN')
-    expect(container.textContent).toContain('+2 contadores')
+    // BRD-46: a +1/+1 counter is its own chip here too, not a line of text.
+    const chip = container.querySelector('.floating-card-plusminus .counter-badge.p1p1')!
+    expect(chip.querySelector('.counter-text-val')?.textContent).toBe('2')
+    expect(chip.querySelector('.counter-mark.is-plus')).not.toBeNull()
+    expect(container.querySelector('.floating-card-counters')).toBeNull()
   })
 
-  it('shows only the keywords the card has, not ones its rules merely name', () => {
+  it('BRD-51: shows only the keywords the card has, each on its own ficha', () => {
     const anchor = { left: 200, top: 200, right: 290, bottom: 326, width: 90, height: 126 } as DOMRect
     setLanguage('en')
     const lord: CardView = { name: 'Lord of Wings', manaValue: 3, rules: ['Creatures you control have flying.'] }
@@ -158,7 +162,7 @@ describe('FloatingCardPreview', () => {
       rules: ['Blitz {2}{R}{R} (You may cast this spell for its blitz cost. If you do, it gains haste and "When this creature dies, draw a card," and it\'s sacrificed at the beginning of the next end step.)'],
     }
     const blitzRender = render(<FloatingCardPreview card={blitzer} anchorRect={anchor} boardRect={dummyBoardRect} />)
-    const names = [...blitzRender.container.querySelectorAll('.kw-box-name')].map((el) => el.textContent)
+    const names = [...blitzRender.container.querySelectorAll('.ability-card-name')].map((el) => el.textContent)
     expect(names).toEqual(['Blitz'])
     blitzRender.unmount()
     setLanguage('es')
@@ -199,8 +203,44 @@ describe('FloatingCardPreview', () => {
     const { container: pwContainer } = render(
       <FloatingCardPreview card={pwCard} anchorRect={kwAnchor} boardRect={dummyBoardRect} />,
     )
-    expect(pwContainer.querySelector('.floating-card-loyalty')).not.toBeNull()
-    expect(pwContainer.textContent).toContain('3')
+    // BRD-43: the preview draws the loyalty on the same plate the board does.
+    expect(pwContainer.querySelector('.loyalty-badge .loyalty-plate path')).not.toBeNull()
+    expect(pwContainer.querySelector('.loyalty-val')?.textContent).toBe('3')
+  })
+
+  it('BRD-43, BRD-44: the preview draws the defense and the chapters on their plates, and leaves them out of the counter count', () => {
+    const anchor = { left: 200, top: 200, right: 290, bottom: 326, width: 90, height: 126 } as DOMRect
+    const battle: PermanentView = {
+      name: 'Invasion of Zendikar',
+      manaValue: 4,
+      cardTypes: ['Battle'],
+      subTypes: ['Siege'],
+      defense: '3',
+      counters: [{ name: 'defense', count: 3 }],
+    } as unknown as PermanentView
+    const { container: battleBox, unmount } = render(
+      <FloatingCardPreview card={battle} anchorRect={anchor} boardRect={dummyBoardRect} />,
+    )
+    expect(battleBox.querySelector('.defense-badge .defense-plate path')).not.toBeNull()
+    expect(battleBox.querySelector('.defense-val')?.textContent).toBe('3')
+    expect(battleBox.querySelector('.floating-card-counters')).toBeNull()
+    unmount()
+
+    const saga: PermanentView = {
+      name: 'History of Benalia',
+      manaValue: 3,
+      cardTypes: ['Enchantment'],
+      subTypes: ['Saga'],
+      rules: ['I, II — Create a 2/2 white Knight creature token with vigilance.', 'III — Knights you control get +2/+1 until end of turn.'],
+      counters: [{ name: 'lore', count: 2 }, { name: 'charge', count: 1 }],
+    } as unknown as PermanentView
+    const { container: sagaBox } = render(
+      <FloatingCardPreview card={saga} anchorRect={anchor} boardRect={dummyBoardRect} />,
+    )
+    const track = sagaBox.querySelector('.saga-badge .saga-track')!
+    expect(track.getAttribute('data-chapters')).toBe('3')
+    expect(track.getAttribute('data-current')).toBe('2')
+    expect(sagaBox.querySelector('.floating-card-counters')?.textContent).toContain('1')
   })
 
   it('KEY-9: renders flip badge for double-faced cards and toggles face on Shift key', async () => {

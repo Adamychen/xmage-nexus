@@ -25,14 +25,17 @@ import { groupStackables, TOKEN_PILE_FAN_DELAY_MS } from './stackGroups'
 import type { StackGroup } from './stackGroups'
 import StackPile from './StackPile'
 import { isMarqueePermanent } from './marquee'
+import { chipReserve, chipSignature } from './chipReserve'
+import { combatArrangement, combatOrder, combatPileKeys } from './combatColumns'
 import { bandFill, bandShares, permanentKind } from './bandWeights'
 import { EMPTY_TARGET_ZONES, type TargetZoneKind } from './targetZones'
-import { isPlayerDefeated, isPlayerOut } from './boardShared'
+import { isPlayerDefeated, isPlayerOut, useOutReason } from './boardShared'
+import { OUT_ICON, OUT_STATUS } from './outReason'
+import { useCommanderInHand, useHandCommander } from './handCommander'
 import { useBattlefieldPulse } from './seatFocus'
 import { pileCornerReaches } from './pileCorner'
 import { useSeatColor } from './seatColor'
 import './BoardZone.css'
-import './PortraitBoard.css'
 import './targetZone.css'
 
 export interface BoardZoneProps {
@@ -66,12 +69,19 @@ export interface BoardZoneProps {
   /** BRD-12: the piles are cards in a corner of the board instead of chips on the status row. */
   pileCards?: boolean
   stackHand?: boolean
+  /** BRD-32: the own board of the Arena layout, framed around the hand. */
+  arenaOwn?: boolean
+  /** BRD-32: the player chip with no frame (Arena opponents). */
+  bareChip?: boolean
 }
 
 export interface SeatFocusControl {
   focused: boolean
   onToggle: () => void
   showAll: () => void
+  /** BRD-37: the seat's pill in the turn strip takes the click, so the board
+   *  draws no button of its own (the way back stays, BRD-3). */
+  inStrip?: boolean
 }
 
 /** BRD-12: whether the pile corner reaches into the lands/others row, which then keeps room for it. */
@@ -126,8 +136,10 @@ export default function BoardZone({
   kindColumns = false,
   statusOnly = false,
   seatFocus,
-  pileCards = false,
+  pileCards: pileCardsProp = false,
   stackHand = false,
+  arenaOwn = false,
+  bareChip = false,
 }: BoardZoneProps) {
   const effectivePosition = position ?? (mirrored ? 'bottom' : 'top')
   const effectiveControlled = isControlled ?? (player?.controlled === true)
@@ -135,7 +147,24 @@ export default function BoardZone({
   const isTop = effectivePosition === 'top'
 
   const rendered = useStore((s) => s.settings.cardRender) === 'rendered'
-  const portrait = useStore((s) => s.settings.gameUi) === 'v2'
+  const arenaBottom = arenaOwn && !isTop && !compactPod
+  const pileCards = pileCardsProp && !arenaBottom
+  // BRD-32: the commander follows the hand in every chrome, so the zone on the board keeps only
+  // what a hand cannot hold (emblems, planes, dungeons).
+  const commanderFollowsHand = useCommanderInHand()
+  // BRD-34: a seat whose hand is drawn here (a watched player in the main area) carries its
+  // commander at the end of that hand; my own goes with the hand the shell draws.
+  // A seat whose own hand is drawn here as cards (the watched seat of the main area) carries its
+  // commander at the end of it; a hand collapsed into a stack of backs is not a hand to read, so
+  // that seat keeps its command zone.
+  // BRD-34: a seat drawn at full size (the main area of the main-board mode) shows its hand where
+  // its own board would, whatever the chrome, and its commander trails that hand. Its hand is a
+  // stack of backs, which is still the place its owner would look for the card.
+  const seatDrawnBig = arenaOwn && !compactPod && !isTop && !statusOnly
+  const handDrawnHere = showHand && !statusOnly && !compactPod && !isTop && (!stackHand || seatDrawnBig)
+  const commanderToHand = !isTop && (effectiveControlled || handDrawnHere) && commanderFollowsHand
+  const seatCommander = useHandCommander(player, commanderToHand && !effectiveControlled, effectiveControlled ? helperEmblems : undefined)
+  const arenaOppPiles = bareChip && !effectiveControlled && !statusOnly
   const seatColor = useSeatColor(player?.playerId)
   const isTurnZone = useStore((s) => (s.game?.activePlayerId ? s.game.activePlayerId === player?.playerId : !!player?.isActive))
   const cardStyle = useStore((s) => s.settings.cardStyle)
@@ -153,9 +182,91 @@ export default function BoardZone({
   const [creaturesRowEl, setCreaturesRowEl] = useState<HTMLDivElement | null>(null)
   const [permanentsRowEl, setPermanentsRowEl] = useState<HTMLDivElement | null>(null)
   const [commanderEl, setCommanderEl] = useState<HTMLDivElement | null>(null)
+  const [arenaChipEl, setArenaChipEl] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!zoneEl) return
+    if (!arenaChipEl) {
+      zoneEl.style.removeProperty('--arena-chip-w')
+      return
+    }
+    let reservedFor: string | null = null
+    let lastKey = ''
+    let stableFrames = 0
+    let frame: number | null = null
+    const sync = (fromFrame = false) => {
+      const chipW = `${arenaChipEl.offsetWidth}px`
+      if (zoneEl.style.getPropertyValue('--arena-chip-w') !== chipW) zoneEl.style.setProperty('--arena-chip-w', chipW)
+      const row = zoneEl.querySelector<HTMLElement>(':scope > .bz-creatures-row')
+      if (!row) return
+      const cards = Array.from(row.querySelectorAll<HTMLElement>('.bz-band > *'))
+      const signature = chipSignature({
+        zoneW: zoneEl.clientWidth,
+        zoneH: zoneEl.clientHeight,
+        chipW: arenaChipEl.offsetWidth,
+        chipH: arenaChipEl.offsetHeight,
+        cards: cards.length,
+      })
+      const cardsTop = cards.reduce((top, el) => Math.min(top, el.getBoundingClientRect().top), Infinity)
+      const key = `${signature}|${Math.round(cardsTop)}`
+      if (key !== lastKey) stableFrames = 0
+      else if (fromFrame) stableFrames++
+      lastKey = key
+      const next = chipReserve({ reservedFor, signature, cardsTop, chipBottom: arenaChipEl.getBoundingClientRect().bottom, stableFrames })
+      reservedFor = next.reservedFor
+      if (next.reserve !== zoneEl.hasAttribute('data-chip-reserve')) zoneEl.toggleAttribute('data-chip-reserve', next.reserve)
+      if (next.recheck && frame === null && typeof requestAnimationFrame !== 'undefined') {
+        frame = requestAnimationFrame(() => {
+          frame = null
+          sync(true)
+        })
+      }
+    }
+    zoneEl.removeAttribute('data-chip-reserve')
+    sync()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => sync())
+    ro.observe(arenaChipEl)
+    ro.observe(zoneEl)
+    const row = zoneEl.querySelector<HTMLElement>(':scope > .bz-creatures-row')
+    if (row) {
+      ro.observe(row)
+      row.querySelectorAll<HTMLElement>(':scope > .bz-band').forEach((band) => ro.observe(band))
+    }
+    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => sync())
+    mo?.observe(zoneEl, { attributes: true, attributeFilter: ['style'] })
+    return () => {
+      ro.disconnect()
+      mo?.disconnect()
+      if (frame !== null) cancelAnimationFrame(frame)
+      zoneEl.removeAttribute('data-chip-reserve')
+    }
+  }, [zoneEl, arenaChipEl])
   const [creaturesBandEl, setCreaturesBandEl] = useState<HTMLDivElement | null>(null)
   const [permanentsBandEl, setPermanentsBandEl] = useState<HTMLDivElement | null>(null)
   const [marqueeEl, setMarqueeEl] = useState<HTMLDivElement | null>(null)
+  const [arenaPermSpan, setArenaPermSpan] = useState(0)
+  useEffect(() => {
+    if (!arenaBottom || !zoneEl || !permanentsRowEl) {
+      zoneEl?.style.removeProperty('--arena-perm-span')
+      zoneEl?.style.removeProperty('--arena-marquee-w')
+      return
+    }
+    const sync = () => {
+      const gap = parseFloat(getComputedStyle(zoneEl).rowGap) || 0
+      const span = permanentsRowEl.offsetHeight + gap
+      setArenaPermSpan((prev) => (Math.abs(prev - span) < 1 ? prev : span))
+      const spanPx = `${span}px`
+      if (zoneEl.style.getPropertyValue('--arena-perm-span') !== spanPx) zoneEl.style.setProperty('--arena-perm-span', spanPx)
+      const markW = marqueeEl ? `${marqueeEl.offsetWidth}px` : '0px'
+      if (zoneEl.style.getPropertyValue('--arena-marquee-w') !== markW) zoneEl.style.setProperty('--arena-marquee-w', markW)
+    }
+    sync()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(sync)
+    ro.observe(permanentsRowEl)
+    if (marqueeEl) ro.observe(marqueeEl)
+    return () => ro.disconnect()
+  }, [arenaBottom, zoneEl, permanentsRowEl, marqueeEl])
   const setCreaturesBand = useCallback((node: HTMLDivElement | null) => setCreaturesBandEl(node), [])
   const setPermanentsBand = useCallback((node: HTMLDivElement | null) => setPermanentsBandEl(node), [])
   const [landsBandEl, setLandsBandEl] = useState<HTMLDivElement | null>(null)
@@ -172,6 +283,7 @@ export default function BoardZone({
   useTapFlip(othersBandEl)
   const gameId = useStore((s) => s.gameId)
   const gamePlayers = useStore((s) => s.game?.players)
+  const storeGame = useStore((s) => s.game)
   const gameCycle = useStore((s) => s.game?.gameCycle)
   const bandEls = useMemo(
     () => [permanentsBandEl, landsBandEl, othersBandEl, creaturesBandEl],
@@ -213,13 +325,18 @@ export default function BoardZone({
   const promptChosenSet = useMemo(() => new Set(promptChosenTargets ?? []), [promptChosenTargets])
   const attackingSet = useMemo(() => new Set(attackingIds), [attackingIds])
   const blockingSet = useMemo(() => new Set(blockingIds), [blockingIds])
+  // CMB-15: only a creature that is already committed leaves its pile (picked, blocking). One that
+  // merely could be picked stays in it: at the declare step every untapped creature can be picked,
+  // and taking them all out broke every pile on the board at once. CMB-17: an attacker does not
+  // leave either; its pile key gains who it attacks, so copies attacking one seat pile together.
+  // A blocker stays out, tied as it is to one attacker.
   const busyIds = useMemo(() => {
     const busy = new Set<string>()
-    for (const s of [combatSelectableSet, combatChosenSet, attackingSet, blockingSet]) {
+    for (const s of [combatChosenSet, blockingSet]) {
       for (const id of s) busy.add(id)
     }
     return busy
-  }, [combatSelectableSet, combatChosenSet, attackingSet, blockingSet])
+  }, [combatChosenSet, blockingSet])
   const stackExcludedIds = useMemo(() => new Set([...busyIds, ...targetIds]), [busyIds, targetIds])
 
   const finalHand = useMemo((): CardsView => {
@@ -261,7 +378,9 @@ export default function BoardZone({
         res[id] = {
           ...card,
           id,
-          faceDown: false,
+          // BRD-7: a card that is face down stays face down, known or not. Only the ones the
+          // viewer may read are turned over here.
+          faceDown: card.faceDown === true,
         }
       })
 
@@ -329,6 +448,9 @@ export default function BoardZone({
     )
   }, [player, effectiveControlled, helperEmblems, statusSide])
 
+  // BRD-65: read before the empty-zone return, as a hook must be.
+  const outReason = useOutReason(player)
+
   if (!player) {
     return (
       <div
@@ -354,6 +476,12 @@ export default function BoardZone({
   })
 
   const creatures = permanents.filter(([id, p]) => permanentKind(p) === 'creatures' && !attachedIds.has(id))
+  // CMB-14: creatures in combat gather in a column of their own inside this board, one per combat
+  // group and in the same order on both sides, so who fights whom reads by position.
+  const combatArrangementNow = combatArrangement(storeGame ?? null)
+  const combatColumnOf = combatOrder(combatArrangementNow)
+  const combatPileKeyOf = combatPileKeys(combatArrangementNow)
+  const combatLive = combatColumnOf.size > 0
   const others = permanents.filter(([id, p]) => permanentKind(p) === 'other' && !attachedIds.has(id))
   const lands = permanents.filter(([id, p]) => permanentKind(p) === 'lands' && !attachedIds.has(id))
   // Dock marquee (sagas/planeswalkers/batallas): sale de `others` antes del
@@ -362,19 +490,8 @@ export default function BoardZone({
   const marqueeIds = new Set(marqueeEntries.map(([id]) => id))
   const restOthers = others.filter(([id]) => !marqueeIds.has(id))
 
-  // Target zone on the battlefield: highlight the row holding the pointed
-  // card (or both when the server declares BATTLEFIELD and nothing resolved).
-  const battlefieldFallback = targetZone === 'battlefield' && !targetZones.has('battlefield')
-  const permanentsRowTargeted =
-    battlefieldFallback ||
-    lands.some(([id]) => targetIds.has(id)) ||
-    restOthers.some(([id]) => targetIds.has(id))
-  const creaturesRowTargeted =
-    battlefieldFallback ||
-    creatures.some(([id]) => targetIds.has(id)) ||
-    marqueeEntries.some(([id]) => targetIds.has(id))
 
-  const renderCardItem = (id: string, perm: PermanentView, isCreature: boolean, noPreview = false) => {
+  const renderCardItem = (id: string, perm: PermanentView, isCreature: boolean, noPreview = false, extraClass = '') => {
     const isSelectable = combatSelectableSet.has(id)
     const isChosen = combatChosenSet.has(id)
     const isAttacking = attackingSet.has(id)
@@ -492,6 +609,7 @@ export default function BoardZone({
         key={id}
         cardId={id}
         card={perm}
+        className={extraClass.trim() || undefined}
         onClick={onCardClick ? () => onCardClick(id) : undefined}
         onHover={noPreview ? undefined : onCardHover}
         isTarget={isTarget}
@@ -510,15 +628,37 @@ export default function BoardZone({
     )
   }
 
-  const { groups: landGroups, solos: landSolos } = groupStackables(lands, 'lands', { excludeIds: stackExcludedIds })
+  const { groups: landGroups, solos: landSolos } = groupStackables(lands, 'lands', { excludeIds: stackExcludedIds, ...(arenaBottom ? { min: 2 } : null) })
   const { groups: tokenGroups, solos: otherSolos } = groupStackables(restOthers, 'other', { excludeIds: stackExcludedIds })
-  const { groups: creatureTokenGroups, solos: creatureSolos } = groupStackables(creatures, 'creatures', { excludeIds: stackExcludedIds })
+  const { groups: creatureTokenGroups, solos: creatureSolosRaw } = groupStackables(creatures, 'creatures', { excludeIds: stackExcludedIds, combatKeys: combatPileKeyOf })
+  /** CMB-14: in combat the engaged creatures come first, grouped by their column; the rest keep their order. */
+  const creatureSolos = combatLive
+    ? creatureSolosRaw
+        .map((entry, i) => ({ entry, i, column: combatColumnOf.get(entry[0]) }))
+        .sort((a, b) => (a.column ?? Infinity) - (b.column ?? Infinity) || a.i - b.i)
+        .map(({ entry }) => entry)
+    : creatureSolosRaw
+  /** CMB-14: the gap between two combat columns, in card widths (BoardZone.css draws it). */
+  const COMBAT_COLUMN_GAP = 0.34
+  /** The class a creature's slot carries while combat is live: its column, the gap before a new one, the rest dimmed. */
+  const combatSlotClass = (id: string, index: number): string => {
+    if (!combatLive) return ''
+    const column = combatColumnOf.get(id)
+    if (column === undefined) return ' combat-at-ease'
+    const previous = index > 0 ? combatColumnOf.get(creatureSolos[index - 1][0]) : undefined
+    return ` combat-engaged${previous === column ? '' : ' combat-column-start'}`
+  }
 
   const renderStackGroup = (group: StackGroup, isCreature: boolean) => {
     const isLand = group.kind === 'land'
     const noPreview = !isLand && fannedTokenPile === group.key
+    // CMB-15: with a combat selection open the pile is the button: each click takes one copy out
+    // of it and into the combat, and the rest stay piled until the player picks them or stops.
+    const pickable = onCardClick ? group.items.find(([id]) => combatSelectableSet.has(id) && !combatChosenSet.has(id)) : undefined
+    const onPick = pickable ? () => onCardClick?.(pickable[0]) : undefined
     return (
       <StackPile
+        onPick={onPick}
         key={`sg-${group.key}`}
         className={`stack-group${isLand ? ' land-group' : ' token-pile'} stack-group--${group.kind}`}
         name={group.name}
@@ -526,6 +666,7 @@ export default function BoardZone({
         cardIds={group.items.map(([id]) => id)}
         landName={isLand ? group.name : undefined}
         fanDelayMs={isLand ? 0 : TOKEN_PILE_FAN_DELAY_MS}
+        fanOnBadge={isLand}
         onFanChange={
           isLand
             ? undefined
@@ -554,7 +695,23 @@ export default function BoardZone({
     </button>
   )
 
-  const oppFloating = !effectiveControlled && Object.values(player.manaPool ?? {}).some((n) => (n ?? 0) > 0)
+
+  const commandZone = (
+    <CommandZone
+      player={player}
+      side={statusSide}
+      only={commanderToHand ? 'others' : undefined}
+      onCardClick={onCardClick}
+      onHover={onCardHover}
+      playableIds={playableIds}
+      targetIds={targetIds}
+      helperEmblems={effectiveControlled ? helperEmblems : undefined}
+      compact={compactPod}
+      compactCards={compactCards}
+    />
+  )
+
+  const oppCommanderInRow = arenaOppPiles && hasCommander
 
   const statusRow = (
     <div
@@ -565,6 +722,7 @@ export default function BoardZone({
         player={player}
         side={statusSide}
         compact={compactPod}
+        bare={bareChip}
         onClick={onCardClick ? () => onCardClick(player.playerId) : undefined}
         isTarget={targetIds.has(player.playerId)}
         onHover={onCardHover}
@@ -572,29 +730,8 @@ export default function BoardZone({
           e.preventDefault()
           setState({ playerMenu: { playerId: player.playerId, x: e.clientX, y: e.clientY } })
         }}
-        stats={portrait ? (
-          <>
-          <ResourceBar
-            player={player}
-            side={statusSide}
-            compact
-            stats
-            noPiles={pileCards}
-            crossZonePlayables={effectiveControlled ? crossZonePlayables : undefined}
-            onPlayCrossZone={effectiveControlled ? onPlayCrossZone : undefined}
-            onCardHover={onCardHover}
-            targetIds={targetIds}
-            targetZone={targetZone}
-            targetZones={targetZones}
-            onTargetClick={onCardClick}
-          />
-          {compactPod && (effectiveControlled || oppFloating) && <ResourceBar player={player} side={statusSide} poolOnly />}
-          </>
-        ) : undefined}
-        handView={portrait && handViewable ? { known: knownHandEntries.length, onOpen: () => setHandViewerOpen(true) } : undefined}
-        pool={portrait && !compactPod && (effectiveControlled || oppFloating) ? <ResourceBar player={player} side={statusSide} poolOnly /> : undefined}
       />
-      {seatFocus && (
+      {seatFocus && !seatFocus.inStrip && (
         <button
           type="button"
           data-testid={`seat-focus-${player.playerId}`}
@@ -624,7 +761,7 @@ export default function BoardZone({
           {t('board', 'seat_focus_all')}
         </button>
       )}
-      {!statusOnly && showHand && (!portrait || handTargeted || effectiveControlled) && (
+      {!statusOnly && showHand && (
         <HandZone
           cards={stackedHand}
           onCardClick={onHandCardClick ?? onCardClick}
@@ -635,21 +772,29 @@ export default function BoardZone({
           compact={isTop || compactPod || stackHand}
           stackBacks={compactPod || stackHand}
           alwaysStack={stackHand}
+          backsStyle={arenaOppPiles ? 'half-fan' : stackHand ? 'fan' : 'stack'}
           viewable={handViewable}
           viewKnownCount={knownHandEntries.length}
           onViewHand={() => setHandViewerOpen(true)}
+          trailing={seatCommander}
+          onTrailingClick={onCardClick}
         />
+      )}
+      {oppCommanderInRow && (
+        <div className="arena-opp-commander" data-testid="arena-opp-commander">
+          {commandZone}
+        </div>
       )}
       {canSwitchHands &&
         (shellEl
           ? createPortal(handSwitchButton, shellEl)
           : handSwitchButton)}
-      {!portrait && <ResourceBar
+      <ResourceBar
         player={player}
         side={statusSide}
         compact
         micro={compactPod}
-        noPiles={pileCards}
+        noPiles={pileCards || arenaOppPiles || statusOnly}
         crossZonePlayables={effectiveControlled ? crossZonePlayables : undefined}
         onPlayCrossZone={effectiveControlled ? onPlayCrossZone : undefined}
         onCardHover={onCardHover}
@@ -657,9 +802,99 @@ export default function BoardZone({
         targetZone={targetZone}
         targetZones={targetZones}
         onTargetClick={onCardClick}
-      />}
+      />
+      {arenaOppPiles && (
+        <div className="arena-opp-piles" data-testid="arena-opp-piles">
+          <ResourceBar
+            player={player}
+            side={statusSide}
+            pileCards
+            pileLabels
+            onCardHover={onCardHover}
+            targetIds={targetIds}
+            targetZone={targetZone}
+            targetZones={targetZones}
+            onTargetClick={onCardClick}
+          />
+        </div>
+      )}
     </div>
   )
+
+  const arenaChip = arenaBottom ? (
+    <div ref={setArenaChipEl} className="arena-own-chip" data-testid="arena-own-chip">
+      <PlayerInfoBar
+        player={player}
+        side={statusSide}
+        bare
+        onClick={onCardClick ? () => onCardClick(player.playerId) : undefined}
+        isTarget={targetIds.has(player.playerId)}
+        onHover={onCardHover}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          setState({ playerMenu: { playerId: player.playerId, x: e.clientX, y: e.clientY } })
+        }}
+      />
+    </div>
+  ) : null
+
+  const arenaCommandCounts = commanderToHand ? commandSlotCounts(player, helperEmblems, statusSide) : null
+  const arenaRestCommand = !!arenaCommandCounts && arenaCommandCounts.planes + arenaCommandCounts.emblems > 0
+  /** What the board still has to draw of the command zone once the commander followed the hand. */
+  const showCommandZone = commanderToHand ? arenaRestCommand : hasCommander
+
+  const arenaStatusRow = arenaBottom ? (
+    <div key="status-row" className="bz-row bz-status-row pz-bottom-row arena-own-row" data-testid="arena-own-row">
+      <div className="arena-own-piles hand-side-panel" data-testid="arena-own-piles">
+        <ResourceBar
+          player={player}
+          side={statusSide}
+          pileCards
+          pileLabels
+          crossZonePlayables={effectiveControlled ? crossZonePlayables : undefined}
+          onPlayCrossZone={effectiveControlled ? onPlayCrossZone : undefined}
+          onCardHover={onCardHover}
+          targetIds={targetIds}
+          targetZone={targetZone}
+          targetZones={targetZones}
+          onTargetClick={onCardClick}
+        />
+      </div>
+      <div className="arena-own-pool hand-side-panel" data-testid="arena-own-pool">
+        <ResourceBar player={player} side={statusSide} poolOnly poolSize={16} />
+      </div>
+      {!effectiveControlled && showHand && (
+        <div className="arena-opp-hand hand-side-panel" data-testid="arena-opp-hand">
+          <HandZone
+            cards={stackedHand}
+            onCardClick={onHandCardClick ?? onCardClick}
+            onHover={onCardHover}
+            playableIds={playableIds}
+            targetIds={targetIds}
+            isTargetZone={handTargeted}
+            compact
+            stackBacks
+            alwaysStack={stackHand}
+            backsStyle="fan"
+            viewable={handViewable}
+            viewKnownCount={knownHandEntries.length}
+            onViewHand={() => setHandViewerOpen(true)}
+            trailing={seatCommander}
+            onTrailingClick={onCardClick}
+          />
+        </div>
+      )}
+      {showCommandZone && (
+        <div className="arena-own-commander hand-side-panel" data-testid="arena-own-commander">
+          {commandZone}
+        </div>
+      )}
+      {canSwitchHands &&
+        (shellEl
+          ? createPortal(handSwitchButton, shellEl)
+          : handSwitchButton)}
+    </div>
+  ) : null
 
   if (statusOnly) {
     const stripTargetable = targetIds.has(player.playerId)
@@ -685,6 +920,23 @@ export default function BoardZone({
       >
         {pulseTick > 0 && <span key={pulseTick} className="seat-strip-pulse" aria-hidden="true" />}
         {statusRow}
+        <div className="seat-strip-counts" data-testid="seat-strip-counts">
+          <span className="resource-chip hand-chip" data-testid="strip-hand-count" title={t('game', 'hand')}>
+            <span className="chip-icon"><Icon name="hand" size={12} /></span>
+            <span className="chip-count">{player.handCount ?? 0}</span>
+          </span>
+          <ResourceBar
+            player={player}
+            side={statusSide}
+            compact
+            stats
+            onCardHover={onCardHover}
+            targetIds={targetIds}
+            targetZone={targetZone}
+            targetZones={targetZones}
+            onTargetClick={onCardClick}
+          />
+        </div>
       </div>
     )
   }
@@ -719,7 +971,7 @@ export default function BoardZone({
     <div
       key="permanents-row"
       ref={setPermanentsRowEl}
-      className={`bz-row bz-permanents-row oz-permanents-row pz-permanents-row${permanentsRowTargeted ? ' target-zone' : ''}${pileCornerReach ? ' pile-corner-reach' : ''}`}
+      className={`bz-row bz-permanents-row oz-permanents-row pz-permanents-row${pileCornerReach ? ' pile-corner-reach' : ''}`}
     >
       {kindColumns ? (
         <>
@@ -759,21 +1011,11 @@ export default function BoardZone({
     <div
       key="creatures-row"
       ref={setCreaturesRowEl}
-      className={`bz-row bz-creatures-row oz-creatures-row pz-creatures-row${creaturesRowTargeted ? ' target-zone' : ''}`}
+      className="bz-row bz-creatures-row oz-creatures-row pz-creatures-row"
     >
-      {hasCommander && (
+      {showCommandZone && !arenaBottom && !oppCommanderInRow && (
         <div ref={setCommanderEl} className="bz-commander oz-commander pz-commander">
-          <CommandZone
-            player={player}
-            side={statusSide}
-            onCardClick={onCardClick}
-            onHover={onCardHover}
-            playableIds={playableIds}
-            targetIds={targetIds}
-            helperEmblems={effectiveControlled ? helperEmblems : undefined}
-            compact={compactPod}
-            compactCards={compactCards}
-          />
+          {commandZone}
         </div>
       )}
       <div
@@ -781,7 +1023,7 @@ export default function BoardZone({
         className={`bz-band oz-band pz-band creatures-band${kindColumns && marqueeEntries.length > 0 ? ' bz-split-band' : ''}${!hasCommander && marqueeEntries.length === 0 ? ' full-width' : ''}`}
       >
         {creatureTokenGroups.map((group) => renderStackGroup(group, true))}
-        {creatureSolos.map(([id, perm]) => renderCardItem(id, perm, true))}
+        {creatureSolos.map(([id, perm], i) => renderCardItem(id, perm, true, false, combatSlotClass(id, i)))}
       </div>
       {marqueeEntries.length > 0 && kindColumns && (
         <div
@@ -802,11 +1044,12 @@ export default function BoardZone({
   )
 
   const isTappedPerm = (id: string, perm: PermanentView) => perm.tapped === true || (attackingSet.has(id) && !hasVigilance(perm))
-  const cardItem = (id: string, perm: PermanentView): ItemKind => ({
+  const cardItem = (id: string, perm: PermanentView, gapBefore = 0): ItemKind => ({
     kind: 'card',
     tapped: isTappedPerm(id, perm),
     attachments: (perm.attachments ?? []).filter((attId) => battlefield[attId]).length,
     mutateParts: perm.mutated ? Object.entries(perm.mutateView?.cards ?? {}).filter(([partId, part]) => part && partId !== id).length : 0,
+    ...(gapBefore ? { gapBefore } : null),
   })
   const pileItem = (group: StackGroup): ItemKind => ({
     kind: 'pile',
@@ -816,18 +1059,19 @@ export default function BoardZone({
   })
   const permanentsBands: BandRegistration[] = kindColumns
     ? [
-        ...(landsBandEl ? [{ id: 'lands', el: landsBandEl, items: [...landGroups.map(pileItem), ...landSolos.map(([id, perm]) => cardItem(id, perm))] }] : []),
-        ...(othersBandEl ? [{ id: 'others', el: othersBandEl, items: [...tokenGroups.map(pileItem), ...otherSolos.map(([id, perm]) => cardItem(id, perm))] }] : []),
+        ...(landsBandEl ? [{ id: 'lands', el: landsBandEl, items: [...landGroups.map(pileItem), ...landSolos.map(([id, perm]) => cardItem(id, perm))], evenLines: true }] : []),
+        ...(othersBandEl ? [{ id: 'others', el: othersBandEl, items: [...tokenGroups.map(pileItem), ...otherSolos.map(([id, perm]) => cardItem(id, perm))], evenLines: true }] : []),
       ]
     : permanentsBandEl
-      ? [{ id: 'permanents', el: permanentsBandEl, items: [...landGroups.map(pileItem), ...tokenGroups.map(pileItem), ...landSolos.map(([id, perm]) => cardItem(id, perm)), ...otherSolos.map(([id, perm]) => cardItem(id, perm))] }]
+      ? [{ id: 'permanents', el: permanentsBandEl, items: [...landGroups.map(pileItem), ...tokenGroups.map(pileItem), ...landSolos.map(([id, perm]) => cardItem(id, perm)), ...otherSolos.map(([id, perm]) => cardItem(id, perm))], evenLines: true }]
       : []
   const creaturesBands: BandRegistration[] = []
-  if (hasCommander && commanderEl) {
+  if (showCommandZone && commanderEl) {
+    const counts = commandSlotCounts(player, effectiveControlled ? helperEmblems : undefined, statusSide)
     creaturesBands.push({
       id: 'commander',
       el: commanderEl,
-      items: [{ kind: 'commander', ...commandSlotCounts(player, effectiveControlled ? helperEmblems : undefined, statusSide), compactPod }],
+      items: [{ kind: 'commander', ...counts, commanders: commanderToHand ? 0 : counts.commanders, compactPod }],
       maxLines: 1,
     })
   }
@@ -835,7 +1079,12 @@ export default function BoardZone({
     creaturesBands.push({
       id: 'creatures',
       el: creaturesBandEl,
-      items: [...creatureTokenGroups.map(pileItem), ...creatureSolos.map(([id, perm]) => cardItem(id, perm))],
+      items: [
+        ...creatureTokenGroups.map(pileItem),
+        ...creatureSolos.map(([id, perm], i) => cardItem(id, perm, combatSlotClass(id, i).includes('combat-column-start') && i > 0 ? COMBAT_COLUMN_GAP : 0)),
+      ],
+      evenLines: true,
+      ...(arenaBottom ? { preferOneLine: true } : null),
     })
   }
   if (marqueeEl && marqueeEntries.length > 0) {
@@ -845,7 +1094,7 @@ export default function BoardZone({
       items: marqueeEntries.map(([id, perm]) => cardItem(id, perm)),
       minWidthCards: 1,
       maxWidthNeed: true,
-      frameW: 3,
+      ...(arenaBottom ? { fixedLines: marqueeEntries.length === 1 ? 1 : 2, extraHeight: arenaPermSpan } : null),
     })
   }
   const layoutSeat: SeatRegistration | null = zoneEl && creaturesRowEl && permanentsRowEl && !statusOnly
@@ -873,6 +1122,7 @@ export default function BoardZone({
     compactPod ? 'compact-pod' : '',
     compactCards ? 'card-style-compact' : '',
     pileCards ? 'has-pile-corner' : '',
+    arenaBottom ? 'arena-own' : '',
     tiltedTaps ? 'tap-tilted' : '',
     noCreatures ? 'no-creatures' : '',
     noPermanents ? 'no-permanents' : '',
@@ -900,9 +1150,9 @@ export default function BoardZone({
       {isDefeated && (
         <div className="zone-defeated-overlay">
           <div className="zone-defeated-card">
-            <span className="zone-defeated-icon">{wasDefeated ? <Icon name="skull" size={28} /> : <Icon name="door" size={28} />}</span>
+            <span className="zone-defeated-icon"><Icon name={OUT_ICON[outReason]} size={28} /></span>
             <span className="zone-defeated-title">
-              {player.name} {wasDefeated ? t('game', 'player_defeated') : t('game', 'player_left')}
+              {player.name} {t('game', OUT_STATUS[outReason])}
             </span>
             <span className="zone-defeated-sub">
               {wasDefeated ? t('game', 'life_zero_desc') : t('game', 'player_left_desc')}
@@ -911,8 +1161,9 @@ export default function BoardZone({
         </div>
       )}
 
-      {isTop ? [statusRow, permanentsRow, creaturesRow] : [creaturesRow, permanentsRow, statusRow]}
+      {isTop ? [statusRow, permanentsRow, creaturesRow] : [creaturesRow, permanentsRow, arenaStatusRow ?? statusRow]}
       {pileCorner}
+      {arenaChip}
       <BoardLayoutSeat reg={layoutSeat} />
       {handViewerOpen && (
         <HandViewer

@@ -16,7 +16,7 @@ test.describe('Pila, Disparos y Prioridad Avanzada (Bloque B)', () => {
         prefix: 'stk',
       })
 
-      const board = page.locator('.game-board')
+      const board = page.locator('.arena-board').first()
       await expect(board).toBeVisible({ timeout: 10_000 })
 
       // ─────────────────────────────────────────────────────────────
@@ -37,7 +37,7 @@ test.describe('Pila, Disparos y Prioridad Avanzada (Bloque B)', () => {
       // 1.3 Comprobar que Infernal Tutor está en la pila y la prioridad sigue activa para el jugador
       const stackZone = page.locator('.stack-zone')
       await expect(stackZone, 'pila visible con Infernal Tutor').toBeVisible({ timeout: 10_000 })
-      await expect(page.locator('.stack-tl-entry', { hasText: 'Infernal Tutor' })).toBeVisible({ timeout: 10_000 })
+      await expect(page.locator('.stack-card[data-card-id="stack-tutor"]'), 'Infernal Tutor is drawn on the cascade').toBeVisible({ timeout: 10_000 })
 
       await page.screenshot({ path: 'e2e/shots/stack-priority-02-spell-on-stack-holding.png' })
 
@@ -45,7 +45,7 @@ test.describe('Pila, Disparos y Prioridad Avanzada (Bloque B)', () => {
       expect(await helper.playCard('card-led')).toBeTruthy()
 
       // 1.5 Comprobar que ambos hechizos están en la pila simultáneamente
-      await expect(page.locator('.stack-tl-entry', { hasText: "Lion's Eye Diamond" })).toBeVisible({ timeout: 10_000 })
+      await expect(page.locator('.stack-card[data-card-id="stack-led"]'), "Lion's Eye Diamond answers it on the same cascade").toBeAttached({ timeout: 10_000 })
 
       await page.screenshot({ path: 'e2e/shots/stack-priority-03-stacked-spells-in-response.png' })
 
@@ -68,7 +68,7 @@ test.describe('Pila, Disparos y Prioridad Avanzada (Bloque B)', () => {
       // 2.2 Seleccionar el orden y validar resolución de vida (humano 21, rival 19)
       await choiceBtn.click()
 
-      const humanLife = page.locator('.pz-bottom-row .life-value')
+      const humanLife = page.locator('.player-zone .player-info-bar .life-value').first()
       await expect(humanLife).toContainText('21', { timeout: 10_000 })
 
       // ─────────────────────────────────────────────────────────────
@@ -79,7 +79,7 @@ test.describe('Pila, Disparos y Prioridad Avanzada (Bloque B)', () => {
       expect(await helper.playCard('card-grapeshot')).toBeTruthy()
 
       // 3.2 Verificar que el prompt de objetivo para las copias aparece
-      const targetPrompt = page.locator('.feedback-dialog, .targeting-bar')
+      const targetPrompt = page.getByTestId('board-order')
       await expect(targetPrompt, 'prompt de selección de objetivo para copia de tormenta').toBeVisible({ timeout: 10_000 })
 
       await page.screenshot({ path: 'e2e/shots/stack-priority-05-storm-copies-targeting.png' })

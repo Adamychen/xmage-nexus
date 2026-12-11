@@ -2,8 +2,9 @@ import type { PermanentView } from '../net/types'
 import { isTokenCard } from '../cards/cardImages'
 
 export const STACK_GROUP_MIN = 3
-export const TOKEN_PILE_MAX = 5
 export const TOKEN_PILE_FAN_DELAY_MS = 1000
+/** BRD-20: the largest pile that still fans out; beyond it the fan is a smear, not a row of cards. */
+export const PILE_FAN_MAX = 12
 
 export type StackGroupKind = 'land' | 'token' | 'creature-token'
 
@@ -16,6 +17,11 @@ export interface StackGroup {
 
 export interface GroupStackablesOpts {
   excludeIds?: Set<string>
+  /** Smallest group that stacks (STACK_GROUP_MIN unless given). */
+  min?: number
+  /** CMB-17: what a creature is doing in the combat, so attackers of one seat pile together and
+   *  apart from the ones attacking someone else (`combatPileKeys`). */
+  combatKeys?: Map<string, string>
 }
 
 function hasCounters(perm: PermanentView): boolean {
@@ -36,11 +42,17 @@ function tappedFlag(perm: PermanentView): string {
   return perm.tapped === true ? 't' : 'u'
 }
 
+/** BRD-20: a creature that cannot act yet is not the same card to the player as one that can. */
+function sicknessFlag(perm: PermanentView): string {
+  return perm.summoningSickness === true ? 's' : 'r'
+}
+
 export function stackGroupKeyOf(
   id: string,
   perm: PermanentView,
   kind: 'creatures' | 'lands' | 'other',
   excludeIds?: Set<string>,
+  combatKey?: string,
 ): { key: string; name: string; groupKind: StackGroupKind } | null {
   const name = perm.name || 'Card'
   if (excludeIds?.has(id)) return null
@@ -56,17 +68,8 @@ export function stackGroupKeyOf(
     return { key: `token:${name}:${tappedFlag(perm)}`, name, groupKind: 'token' }
   }
   const pt = `${perm.power ?? ''}/${perm.toughness ?? ''}`
-  return { key: `ctoken:${name}:${tappedFlag(perm)}:${pt}`, name, groupKind: 'creature-token' }
-}
-
-function chunkPile(group: StackGroup): StackGroup[] {
-  const chunks: StackGroup[] = []
-  for (let i = 0; i < group.items.length; i += TOKEN_PILE_MAX) {
-    const items = group.items.slice(i, i + TOKEN_PILE_MAX)
-    if (items.length < 2) continue
-    chunks.push({ ...group, key: i === 0 ? group.key : `${group.key}#${i / TOKEN_PILE_MAX}`, items })
-  }
-  return chunks
+  const combat = combatKey ? `:${combatKey}` : ''
+  return { key: `ctoken:${name}:${tappedFlag(perm)}:${sicknessFlag(perm)}:${pt}${combat}`, name, groupKind: 'creature-token' }
 }
 
 export function groupStackables(
@@ -77,7 +80,7 @@ export function groupStackables(
   const byKey = new Map<string, StackGroup>()
   const order: StackGroup[] = []
   for (const [id, perm] of entries) {
-    const slot = stackGroupKeyOf(id, perm, kind, opts.excludeIds)
+    const slot = stackGroupKeyOf(id, perm, kind, opts.excludeIds, opts.combatKeys?.get(id))
     if (!slot) continue
     let group = byKey.get(slot.key)
     if (!group) {
@@ -87,7 +90,9 @@ export function groupStackables(
     }
     group.items.push([id, perm])
   }
-  const groups = order.filter((g) => g.items.length >= STACK_GROUP_MIN).flatMap(chunkPile)
+  /** BRD-20: a pile holds the whole group. Copies that the game is asking the player to pick leave
+   *  it through `excludeIds`, so a pile never hides a card that has to be reachable. */
+  const groups = order.filter((g) => g.items.length >= (opts.min ?? STACK_GROUP_MIN))
   const groupedIds = new Set<string>()
   for (const g of groups) for (const [id] of g.items) groupedIds.add(id)
   return { groups, solos: entries.filter(([id]) => !groupedIds.has(id)) }

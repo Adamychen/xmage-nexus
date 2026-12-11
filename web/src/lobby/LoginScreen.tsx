@@ -45,10 +45,6 @@ function usePrefersReducedMotion() {
   return reduced
 }
 
-function urlProxyPort(): number | null {
-  return parseAutoConnect(window.location.search).proxyPort ?? null
-}
-
 import { sortedFlags, countryName, type ServerPreset } from './flags'
 import Button from '../ui/Button'
 import Field from '../ui/Field'
@@ -78,7 +74,34 @@ function parsePort(raw: string): number | null {
 const presetOf = (host: string): ServerPreset =>
   host === 'beta.xmage.today' ? 'official' : host === XDHS_SERVER_HOST ? 'xdhs' : isLoopbackHost(host) ? 'local' : 'custom'
 
-const CONTRIBUTORS = ['NovaGlow', 'DarioBarrabinoDev']
+/**
+ * LBY-16: who has worked on the client, with the commits each one has in this repository. The
+ * numbers come from the repository itself and are a snapshot, taken with
+ * `git shortlog -sn -- web Mage.Proxy scripts docs site` and adding up the names a person commits
+ * under; refresh them the same way when somebody joins. The list is drawn in that order, so a name
+ * appended at the end still lands where it belongs.
+ *
+ * One person commits under several names and emails, so the sum is per person and the identities
+ * each name covers are written down here. Reading the output without this map is what put another
+ * person's 746 commits under a name with 16: `git log --format='%an|%ae'` is the check, not
+ * `shortlog` alone, and a name in the list is the GitHub login, not the name on a commit.
+ *
+ *   Adamychen          Adam <adam@MacBook-Pro-de-Adam.local>, Adam Chen <achenabolacio@gmail.com>,
+ *                      Adam <achenabolacio@gmail.com>, Adam Chen <adamchen@adamymacbook.local>,
+ *                      Adam Leiyi Chen Abolacio <…+Adamychen@users.noreply.github.com>,
+ *                      Adamychen <Adamychen@users.noreply.github.com>
+ *   DarioBarrabinoDev  DarioBarrabinoDev and Darío Barrabino <dariobarrabinoartero@gmail.com>
+ *   NovaGlow           Dilyn Corbett <…+NovaGlow@users.noreply.github.com>,
+ *                      NovaGlow <dilyncorbett@gmail.com>
+ */
+const CONTRIBUTORS: ReadonlyArray<{ name: string; commits: number }> = [
+  { name: 'Adamychen', commits: 747 },
+  { name: 'DarioBarrabinoDev', commits: 83 },
+  { name: 'NovaGlow', commits: 16 },
+]
+
+export const contributorsByWork = (people: ReadonlyArray<{ name: string; commits: number }> = CONTRIBUTORS): string[] =>
+  [...people].sort((a, b) => b.commits - a.commits || a.name.localeCompare(b.name)).map((p) => p.name)
 
 export default function LoginScreen() {
   const { t, tError, lang } = useTranslation()
@@ -149,21 +172,25 @@ export default function LoginScreen() {
     const applySetupConn = (e: Event) => {
       const conn = (e as CustomEvent<ConnectionInfo>).detail
       if (!conn) return
-      setProxyHost(conn.wsHost)
-      // un ?proxyPort= explícito en la URL SIEMPRE gana (lo fijan los e2e para
-      // el FixtureServer; el wizard/defaults no debe pisarlo)
-      setProxyPort(String(urlProxyPort() ?? conn.proxyPort))
-      setServerHost(conn.serverHost)
-      setPort(String(conn.port))
-      setUsername(conn.username)
+      // Whatever the link says wins, every field of it and not only the port: the wizard and the
+      // saved connection fire this long after the form was filled from the URL, and a link that
+      // names a proxy is a link meant to reach that proxy (the e2e use it for the FixtureServer,
+      // and a shared link for a server someone else is on).
+      const url = parseAutoConnect(window.location.search)
+      setProxyHost(url.proxyHost ?? conn.wsHost)
+      setProxyPort(String(url.proxyPort ?? conn.proxyPort))
+      setServerHost(url.serverHost ?? conn.serverHost)
+      setPort(String(url.serverPort ?? conn.port))
+      setUsername(url.username ?? conn.username)
       setPassword(conn.password)
       if (conn.flagName) setFlagName(conn.flagName)
       if (conn.avatarId) setAvatarId(conn.avatarId)
-      if (conn.serverHost === 'beta.xmage.today') {
+      const target = url.serverHost ?? conn.serverHost
+      if (target === 'beta.xmage.today') {
         setPreset('official')
-      } else if (conn.serverHost === XDHS_SERVER_HOST) {
+      } else if (target === XDHS_SERVER_HOST) {
         setPreset('xdhs')
-      } else if (conn.serverHost === 'localhost' || conn.serverHost === '127.0.0.1') {
+      } else if (target === 'localhost' || target === '127.0.0.1') {
         setPreset('local')
       } else {
         setPreset('custom')
@@ -440,7 +467,7 @@ export default function LoginScreen() {
         <aside className="login-contributors panel" data-testid="login-contributors">
           <h2 className="login-contributors-title">{t('login.contributors_title')}</h2>
           <ul className="login-contributors-list">
-            {CONTRIBUTORS.map((name) => (
+            {contributorsByWork().map((name) => (
               <li key={name}>{name}</li>
             ))}
           </ul>

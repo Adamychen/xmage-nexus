@@ -1,5 +1,4 @@
-import { beforeEach, describe, it, expect, vi } from 'vitest'
-import { setSetting } from '../state/store'
+import { describe, it, expect, vi } from 'vitest'
 import { act, render, fireEvent } from '@testing-library/react'
 import PlayerInfoBar from './PlayerInfoBar'
 import type { PlayerView } from '../net/types'
@@ -19,7 +18,6 @@ const basePlayer: PlayerView = makePlayer({
 })
 
 describe('PlayerInfoBar', () => {
-  beforeEach(() => setSetting('gameUi', 'v1'))
 
   it('renders basic player info (avatar, name, life)', () => {
     const { container } = render(<PlayerInfoBar player={basePlayer} side="my" />)
@@ -27,27 +25,14 @@ describe('PlayerInfoBar', () => {
     expect(container.querySelector('.life-value')?.textContent).toBe('20')
   })
 
-  it('shows the rank badge from the userData ratings the server sends', () => {
+  it('BRD-58: a seat in a game never carries its rank, however the server rates it', () => {
     const withRating: PlayerView = {
       ...basePlayer,
       userData: { generalRating: 1620, constructedRating: 1620, limitedRating: 1500 },
     }
     const { container } = render(<PlayerInfoBar player={withRating} side="my" />)
-    const badge = container.querySelector('.rank-badge')
-    expect(badge).not.toBeNull()
-    expect(badge?.textContent).toContain('1620')
-  })
-
-  it('draws no rank badge without userData, and none for non-human seats', () => {
-    const { container: plain } = render(<PlayerInfoBar player={basePlayer} side="my" />)
-    expect(plain.querySelector('.rank-badge')).toBeNull()
-    const bot: PlayerView = {
-      ...basePlayer,
-      isHuman: false,
-      userData: { generalRating: 1750, constructedRating: 1750 },
-    }
-    const { container: botBar } = render(<PlayerInfoBar player={bot} side="opp" />)
-    expect(botBar.querySelector('.rank-badge')).toBeNull()
+    expect(container.querySelector('.rank-badge')).toBeNull()
+    expect(container.textContent).not.toContain('1620')
   })
 
   it('renders Monarch badge and calls onHover with The Monarch token card', () => {

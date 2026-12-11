@@ -10,15 +10,20 @@ optional auto-tap solver is `web/src/game/smartManaPayment.ts`. That the payment
 never blocks the board is PRM-1 (`prompts.md`). The guiding principle: **the server decides what
 pays; the client sends what the player clicked, and only taps on its own when it is sure.**
 
-### MNA-1 · You pay by clicking your sources; the bar names the cost
-The mana bar shows the remaining cost (localised) and a hint naming what can be clicked: mana
-sources, creatures for Convoke, artifacts for Improvise. The hint is announced to screen readers.
-The bar has no colour buttons of its own: the player taps lands, rocks and creatures on the board.
+### MNA-1 · You pay by clicking your sources; the order names the cost
+The remaining cost (localised) is the order read across the board (PRM-18), and it is what gets
+announced to screen readers. The dock keeps the buttons and nothing else: no hint naming what can
+be clicked, and no colour buttons of its own, because the player taps lands, rocks and creatures on
+the board.
 
 - Why: `GAME_PLAY_MANA` carries only `queryType: PLAY_MANA`, never the colours that would pay, so
   the bar has nothing to build colour buttons from; the official client also pays by clicking
-  the sources.
-- Guard: `src/game/feedback.test.ts` · `src/game/feedbackModes/promptBars.test.tsx`
+  the sources. The hint ("click your mana sources, creatures for Convoke, artifacts for Improvise")
+  went with the move to the board: whatever is asking for the payment is on the stack and its legal
+  sources are lit, so the sentence repeated what the board was already showing (user request,
+  23-nov-2026). What it taught, that creatures and artifacts can be clicked for Convoke and
+  Improvise, is lost with it.
+- Guard: `src/game/feedback.test.ts` · `src/game/feedbackModes/promptBars.test.tsx` · `src/game/FeedbackDialog.test.tsx`
 
 ### MNA-2 · During a payment every permanent you click reaches the server
 While a mana prompt is open, a click on any permanent is sent to the server even when the server
@@ -74,9 +79,11 @@ on any yes/no answer and the spell or ability is not cast. Escape does the same 
   `e2e/complex-costs.spec.ts` clicks Special during Convoke without asserting the answer)
 
 ### MNA-7 · Smart payment is opt-in and steps aside when it is not sure
-*Smart mana payment* is off by default (the Simple and Balanced presets turn it on). When on, it
+*Smart mana payment* is what the Simple and Balanced presets turn on, and the Simple one is where a
+player who has set nothing starts (SET-15), so it is on until they say otherwise. When on, it
 taps one source per mana prompt and re-solves at the next one. It does nothing while an answer is
-in flight, when the cost holds a symbol it cannot model or cannot be paid from known sources. If
+in flight, when the cost holds a symbol it cannot model, or when nothing on your board could cover
+the cost (MNA-13). If
 the next prompt's cost did not drop by exactly one (the player clicked a source, or the engine
 did something else) it stops for the rest of that payment, and the player finishes by hand; a
 failed send also stops it and shows the error.
@@ -88,17 +95,42 @@ failed send also stops it and shows the error.
 
 ### MNA-8 · Smart payment taps like a careful player, from public information
 The solver reads sources from your battlefield's mana abilities (untapped, not summoning-sick
-creatures, not phased out; no sacrifice, restricted or multi-mana abilities) and spends floating
-mana first. It matches every coloured and hybrid pip exactly, reassigning sources when a greedy
-pick would strand a later pip; colourless sources pay generic before coloured ones and any-colour
-sources are kept for last. Among equal choices it keeps open the last producer of a colour an
-instant or flash card in your hand needs, weighted by the mana your opponents have untapped, but
-that reserve never makes a payable cost unpayable. It uses only your hand, your board and the
-opponents' visible untapped mana.
+creatures, not phased out; nothing that costs more than the tap, nothing whose mana may only be
+spent on something else) and spends floating mana first. The wordings it reads are the symbol runs
+(`{G}`, and `{C}{C}` for the two mana of a Sol Ring, whose count it records), the lists of symbols
+(`{W} or {U}`), "one mana of any color", "one mana of any color in your commander's color
+identity", "one mana of any of this creature's colors" and the two that ask the board back,
+"one mana of any color that a land an opponent controls could produce" (Exotic Orchard, Fellwar
+Stone) and "one mana of any type that a land you control could produce" (Reflecting Pool); a
+sentence after the mana clause is a bonus, not a restriction, so Path of Ancestry is read and
+Cavern of Souls is not. The commander's identity comes from `commandersOf` and
+`originalColorIdentity`, with partners united. The two board questions are answered from the
+lands in the view, tapped ones included, because "could produce" is about the abilities and not
+about being untapped (CR 106.7); "color" drops colourless and "type" keeps it, and while
+answering them those same wordings read as nothing, so two Reflecting Pools do not feed each
+other. It matches
+coloured and hybrid pips, reassigning sources when a greedy pick would strand a later pip;
+colourless sources pay generic before coloured ones and any-colour sources are kept for last.
+Among equal choices it keeps open the last producer of a colour an instant or flash card in your
+hand needs, weighted by the mana your opponents have untapped, but that reserve never makes a
+payable cost unpayable. It uses only your hand, your board and the opponents' visible untapped
+mana.
 
 - Why: `canPlayObjects` is empty in non-cast payments, so sources come from the battlefield
   `rules`; a client-side helper must not use hidden information (`d92e29804f`,
-  `docs/lessons.md`).
+  `docs/lessons.md`). The rule text is the only channel there is: the engine knows the answer
+  (`ManaAbility.getProducableManaTypes`) but no `mage.view.*` DTO carries it, and Nexus plays
+  against stock XMage servers, so a field added to our fork would arrive empty from
+  `beta.xmage.today`. It is safe to parse because the engine builds it from the ability classes'
+  own `staticText` and no card text is ever localised, server side or client side
+  (25-nov-2026). The commander's identity is not read from `PlayerView.commandList`: that list
+  holds a commander only while it waits in the command zone, so the Signet would have stopped
+  working the moment the commander was cast. The two board questions were left unread at first,
+  on the grounds that their answer moves with what the opponents play and a source that is
+  sometimes spent on its own is harder to explain than one that never is; the user asked for them
+  to be read anyway, after an Exotic Orchard was the only untapped source left for a black pip and
+  had to be tapped by hand (28-nov-2026). The shape copies the engine's own
+  `AnyColorLandsProduceManaEffect`, down to its `inManaTypeCalculation` loop guard.
 - Guard: `src/game/smartManaPayment.test.ts`
 
 ### MNA-9 · Smart payment never spends a pain land on generic while a painless source is open
@@ -122,11 +154,53 @@ desktop's shape, although the 1.4.62 engine never sends it (nothing calls `fireP
 - Guard: `src/game/feedbackModes/GenericDialog.test.tsx` · `src/game/feedback.test.ts`
 
 ### MNA-11 · In the v2 table, an opponent's floating mana shows in their panel
-While an opponent has mana in their pool, their v2 player panel shows it below the life total, one
-pip and count per colour holding mana (MNA-3's view, never clickable). With an empty pool the
-section is not drawn. The classic interface already shows every player's pool in its resource bar.
+Retired 2026-11-23: the Table (v2) interface was removed when every game moved to the one Arena layout; every player's pool shows in their resource bar, and over a copy in the side panel (MNA-12).
 
-- Why: floating mana tells you what an opponent can still cast or activate this step, and the v2
-  panel only showed your own pool. Hiding it when empty keeps every opponent panel free of a
-  permanent "—" for something that is empty almost all the time.
-- Guard: `src/board/BoardZone.oppPool.test.tsx`
+- Guard: none yet (retired)
+
+### MNA-12 · In the Arena panel, an opponent's floating mana is drawn over its copy
+With the side panel open, each seat's copy is scaled to fit its slot, which leaves the pool inside
+it a few pixels tall. The mana of that seat is therefore drawn over the copy, in its bottom corner
+and at the size the panel reads at, while the pool inside the scaled copy is not drawn at all. A
+seat with an empty pool shows nothing. The count of a colour sits against its own symbol, with more
+air between one colour and the next than inside the pair, so a number is never read as belonging to
+the symbol beside it.
+
+The own board draws its own pool in the strip it leaves between the lands and the piles: a line of
+its own right above the pile captions, which it never covers at any size. The line is laid out
+rather than floated over them, and both it and the piles hug the bottom of the status row, so the
+pips take the room the board already left empty and the row grows only where there is none.
+
+- Why: measured on the four-player board at 1920 and 1366 with the panel open, an opponent's pips
+  came out 6 px wide inside the copy, against 22 px for the player's own pool on the board
+  (17-nov-2026). It went in the head of the copy first, which the user did not want, so it moved
+  over the copy itself. The own pool needed nothing to be visible: the Arena board took it out of
+  the hand's way when its chip was rebuilt (BRD-32), and at 1920 and 1366, with and without the
+  panel, the topmost element over it is the pool itself; it was 362 px wide across the bottom of the board,
+  between the piles and the hand, and the user asked whether it fitted between the lands and the
+  piles: it does, in a line 292 px wide and 24 px tall, with the gap measuring 32 px at 1920 and
+  51 px at 1366. Floating it over that gap only held while a hand bar reserved the row's height:
+  watching a board (no hand bar, so the row is as tall as its piles) left 5 px of clearance at
+  1600×900 and none on the user's board, where the pips landed on "LIBRARY 84" (report of
+  25-nov-2026). Laid out as its own line the clearance is 12 px at every reserve measured (194 px
+  with a hand, 120 px watched, 90 px tight).
+- Guard: `src/board/SpotlightBoard.test.tsx` · `src/board/ArenaBoard.css.test.ts`
+
+### MNA-13 · Smart payment taps what it can read and hands the rest over
+Smart payment pays as far as it can instead of all or nothing: it taps the sources that cover the
+pips it can cover, and the player finishes the cost by hand. Before it taps anything it checks the
+cost against what the board could produce, counting each source for the mana one activation adds
+and counting, as one mana each, the untapped permanents whose tap-for-mana wording it could not
+read. So a cost nothing on the board could cover is still left untouched, while a single unreadable
+card no longer freezes the whole payment.
+
+- Why: with two Forests and an Arcane Signet on the board, the auto-payment of a Kodama's Reach
+  did nothing at all. The Signet's wording was unreadable, so the feasibility check saw two
+  sources against a three-mana cost and returned before tapping even the two Forests it did
+  understand; the player tapped all three by hand and read it as the feature being broken (report
+  of 25-nov-2026). Partial payment is safe because the mana of a tap the player does not finish
+  stays in the pool, where the next prompt spends it, and the "cost did not drop by exactly one"
+  stop of MNA-7 still catches a tap that did not help. The unknown count is what keeps it from
+  starting a payment it could never finish, which on an optional cost (an attack tax, a kicker)
+  would waste the lands it tapped.
+- Guard: `src/game/smartManaPayment.test.ts`

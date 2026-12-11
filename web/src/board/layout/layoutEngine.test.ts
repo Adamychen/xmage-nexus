@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { BoardLayoutEngine, registrationSignature, type SeatRegistration } from './layoutEngine'
+import { BoardLayoutEngine, balancedLineWidth, bandColumns, registrationSignature, settledCardW, type SeatRegistration } from './layoutEngine'
 import type { ItemKind } from './itemModel'
 
 function sized(el: HTMLElement, width: number, height: number): HTMLElement {
@@ -82,6 +82,23 @@ describe('BoardLayoutEngine', () => {
     expect(creaturesBand.style.flexBasis).toBe('900px')
   })
 
+  it('BRD-2: a marquee band is as wide as its card and its padding, and the spare its line leaves never counts as a frame', () => {
+    const { reg, creaturesBand } = seatFixture({ creatures: [card(), card()], permanents: [card()] })
+    const marquee = document.createElement('div')
+    marquee.style.paddingLeft = '2px'
+    marquee.style.paddingRight = '2px'
+    marquee.style.borderStyle = 'solid'
+    marquee.style.borderLeftWidth = '20px'
+    marquee.style.borderRightWidth = '20px'
+    creaturesBand.parentElement!.appendChild(marquee)
+    reg.rows.creatures.push({ id: 'marquee', el: marquee, items: [card()], minWidthCards: 1, maxWidthNeed: true })
+    const engine = new BoardLayoutEngine({ layout: 'arena', opponentsCappedByOwn: true })
+    engine.register('seat', reg)
+    engine.flush()
+    const cardW = parseFloat(marquee.style.getPropertyValue('--card-w'))
+    expect(parseFloat(marquee.style.flexBasis)).toBe(Math.ceil(cardW + 4))
+  })
+
   it('BRD-25: a seat without a size is left out and writes nothing', () => {
     const { reg, seat } = seatFixture({ creatures: [card()], permanents: [] }, 0, 0)
     const engine = new BoardLayoutEngine({ layout: 'standard', opponentsCappedByOwn: false })
@@ -109,5 +126,39 @@ describe('BoardLayoutEngine', () => {
     expect(registrationSignature(same)).toBe(registrationSignature(reg))
     const more = { ...reg, rows: { ...reg.rows, creatures: [{ ...reg.rows.creatures[0], items: [card(), card()] }] } }
     expect(registrationSignature(more)).not.toBe(registrationSignature(reg))
+  })
+})
+
+describe('BRD-35: even lines', () => {
+  it('BRD-35: a band in several lines holds the same count on each line', () => {
+    expect(bandColumns(10, 2)).toBe(5)
+    expect(bandColumns(10, 3)).toBe(4)
+    expect(bandColumns(7, 3)).toBe(3)
+    expect(bandColumns(8, 1)).toBe(0)
+  })
+
+  it('BRD-35: the line width is the widest even line, gaps included', () => {
+    expect(balancedLineWidth([100, 100, 100, 100], 2, 10)).toBe(210)
+    expect(balancedLineWidth([140, 100, 100, 100, 100], 3, 10)).toBe(360)
+  })
+})
+
+describe('BRD-21: a seat keeps the size it has when the next solve lands beside it', () => {
+  const seatWith = (written?: number) => {
+    const seat = document.createElement('div')
+    if (written !== undefined) seat.style.setProperty('--zone-card-w', `${written}px`)
+    return seat
+  }
+
+  it('BRD-21: a solve within a pixel and a half of the written size keeps it, so the two cannot chase each other', () => {
+    expect(settledCardW(seatWith(111), 112)).toBe(111)
+    expect(settledCardW(seatWith(112), 111)).toBe(112)
+    expect(settledCardW(seatWith(111), 112.4)).toBe(111)
+  })
+
+  it('BRD-21: a real change moves the size, and a seat with nothing written takes what it is given', () => {
+    expect(settledCardW(seatWith(111), 113)).toBe(113)
+    expect(settledCardW(seatWith(111), 64)).toBe(64)
+    expect(settledCardW(seatWith(), 111)).toBe(111)
   })
 })

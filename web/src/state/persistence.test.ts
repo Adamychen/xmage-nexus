@@ -502,13 +502,12 @@ describe('persistence', () => {
     it('reads the three overlay flags a player turned off', () => {
       mockStorage['mage-web-appearance'] = JSON.stringify({
         sleeveId: 'classic', boardLayout: 'standard', uiScale: 1, cjkBoost: true,
-        showHandCost: false, ptBadgeMode: 'changed', sicknessStyle: 'veil', keywordIcons: 'outline', keywordAura: 'vivid',
+        showHandCost: false, ptBadgeMode: 'changed', sicknessStyle: 'veil', keywordAura: 'vivid',
       })
       const loaded = loadAppearanceSettings()
       expect(loaded.showHandCost).toBe(false)
       expect(loaded.ptBadgeMode).toBe('changed')
       expect(loaded.sicknessStyle).toBe('veil')
-      expect(loaded.keywordIcons).toBe('outline')
       expect(loaded.keywordAura).toBe('vivid')
     })
 
@@ -520,31 +519,45 @@ describe('persistence', () => {
       expect(loaded.showHandCost).toBe(true)
       expect(loaded.ptBadgeMode).toBe('always')
       expect(loaded.sicknessStyle).toBe('badge')
-      expect(loaded.keywordIcons).toBe('coins')
       expect(loaded.keywordAura).toBe('subtle')
     })
 
     it('normalizes a hand-edited or corrupt value instead of leaking it into the UI', () => {
       mockStorage['mage-web-appearance'] = JSON.stringify({
         sleeveId: 'classic', boardLayout: 'standard', uiScale: 1, cjkBoost: true,
-        showHandCost: 'false', ptBadgeMode: 'sometimes', sicknessStyle: 'hourglass', keywordIcons: 'sparkles', keywordAura: 'loud',
+        showHandCost: 'false', ptBadgeMode: 'sometimes', sicknessStyle: 'hourglass', keywordAura: 'loud',
       })
       const loaded = loadAppearanceSettings()
       expect(loaded.showHandCost).toBe(true)
       expect(loaded.ptBadgeMode).toBe('always')
       expect(loaded.sicknessStyle).toBe('badge')
-      expect(loaded.keywordIcons).toBe('coins')
       expect(loaded.keywordAura).toBe('subtle')
     })
 
-    it('BRD-32: a player who had chosen the retired emoji icon set gets the coins back', () => {
+    it('BRD-6: a stored layout and interface choice is dropped on load and the main board switch is kept', () => {
+      mockStorage['mage-web-appearance'] = JSON.stringify({
+        sleeveId: 'classic', boardLayout: 'standard', boardLayoutManual: true, gameUi: 'v2', uiScale: 1, cjkBoost: true, boardSpotlight: true,
+      })
+      const loaded = loadAppearanceSettings()
+      expect('gameUi' in loaded).toBe(false)
+      expect('boardLayout' in loaded).toBe(false)
+      expect('boardLayoutManual' in loaded).toBe(false)
+      expect(loaded.boardSpotlight).toBe(true)
+    })
+
+    it('BRD-6: without a stored main board switch the column view is the default', () => {
+      mockStorage['mage-web-appearance'] = JSON.stringify({ sleeveId: 'classic', gameUi: 'v1', uiScale: 1, cjkBoost: true })
+      expect(loadAppearanceSettings().boardSpotlight).toBe(false)
+    })
+
+    it('BRD-47: a stored icon set is ignored now that there is only one', () => {
       mockStorage['mage-web-appearance'] = JSON.stringify({
         sleeveId: 'classic', boardLayout: 'standard', uiScale: 1, cjkBoost: true,
         ptBadgeMode: 'changed', sicknessStyle: 'veil', keywordIcons: 'emoji', keywordAura: 'vivid',
       })
       const loaded = loadAppearanceSettings()
-      expect(loaded.keywordIcons).toBe('coins')
-      // the rest of the blob is untouched: only the retired value is replaced
+      expect('keywordIcons' in loaded).toBe(false)
+      // the rest of the blob is untouched: only the retired key is dropped
       expect(loaded.ptBadgeMode).toBe('changed')
       expect(loaded.sicknessStyle).toBe('veil')
       expect(loaded.keywordAura).toBe('vivid')
@@ -635,7 +648,8 @@ describe('persistence', () => {
         masterVolume: 1,
         sfxVolume: 0,
         uiVolume: 0.8,
-        prioritySound: 'every-prompt',
+        // SET-14: a payload saved before the key reads as the default, the client's own stops.
+        prioritySound: 'on-stop',
       })
     })
 
@@ -708,7 +722,13 @@ describe('persistence', () => {
   })
 
   describe('gameplay preset persistence', () => {
-    it('returns null when nothing is stored', () => {
+    it('SET-15: a player who has configured no automation gets the simple preset', () => {
+      expect(loadGameplayPreset()).toBe('simple')
+      expect(DEFAULT_APPEARANCE.showHandCost).toBe(true)
+    })
+
+    it('SET-15: automation set by hand is left alone, with no preset over it', () => {
+      mockStorage['mage-web-smart-stops'] = 'false'
       expect(loadGameplayPreset()).toBeNull()
     })
 
@@ -719,6 +739,7 @@ describe('persistence', () => {
     })
 
     it('clears the selection when saved as null', () => {
+      mockStorage['mage-web-smart-stops'] = 'false'
       saveGameplayPreset('balanced')
       saveGameplayPreset(null)
       expect(loadGameplayPreset()).toBeNull()

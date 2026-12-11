@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { buildGalleryEntries, recordedFrames, type GalleryEntry } from './galleryFixtures'
+import { buildGalleryEntries, nextLadderStep, recordedFrames, type GalleryEntry } from './galleryFixtures'
+import { makeGameView, makePlayer } from '../__fixtures__/gameViews'
 import { getState, setState } from '../state/state'
 import { STORAGE_KEY as CREATE_TABLE_STORAGE_KEY } from '../lobby/CreateTable/constants'
 import { BOARD_WIPE_MIN, boardWipeIds } from '../board/boardWipe'
@@ -61,6 +62,7 @@ describe('galería de estados (P3)', () => {
       'Frames reales',
       'Prompts',
       'Animaciones',
+      'Visores',
       'Pila',
       'Pantallas',
       'Tablero',
@@ -171,23 +173,23 @@ describe('galería de estados (P3)', () => {
       'anim:flashback',
       'anim:cast-from-exile',
       'anim:board-wipe',
-      'anim:board-wipe-pod',
+      'anim:board-wipe-table',
       'anim:morph-face-up',
       'anim:manifest-face-up',
       'anim:poison',
       'anim:poison-lethal',
-      'anim:poison-pod',
+      'anim:poison-table',
       'anim:energy',
       'anim:player-counter',
       'anim:speed',
       'anim:gain-control',
       'anim:control-return',
-      'anim:gain-control-pod',
+      'anim:gain-control-table',
       'anim:commander-to-command',
       'anim:commander-to-command-v2',
       'anim:commander-grave-to-command',
       'anim:commander-cast',
-      'anim:commander-to-command-pod',
+      'anim:commander-to-command-table',
       'anim:tuck',
       'anim:tuck-classic',
       'anim:hand-to-library',
@@ -266,14 +268,11 @@ describe('galería de estados (P3)', () => {
     expect(Object.values(meOf(entry(entries, 'anim:token-fade'))?.battlefield ?? {}).some((perm) => perm.isToken === true)).toBe(true)
     expect(Object.values(entry(entries, 'anim:spell-slam').game?.myHand ?? {}).some((card) => (card.manaValue ?? 0) >= 7)).toBe(true)
     expect(meOf(entry(entries, 'anim:timer-low'))?.hasPriority).toBe(true)
-    expect(entry(entries, 'anim:exile').gameUi).toBe('v1')
 
     const wipe = entry(entries, 'anim:phase-wipe')
-    expect(wipe.gameUi).toBe('v1')
     expect(wipe.action?.apply?.(wipe.game!).step).toBe('BEGIN_COMBAT')
 
     const commander = entry(entries, 'anim:commander-lethal')
-    expect(commander.gameUi).toBe('v1')
     const rules = (commander.game?.players ?? []).flatMap((p) => (p.commandList ?? []).flatMap((item) => (item as { rules?: string[] }).rules ?? []))
     expect(rules.some((rule) => rule.includes('did 18 combat damage to player'))).toBe(true)
 
@@ -298,11 +297,10 @@ describe('galería de estados (P3)', () => {
       return { base: e.game!, next: next! }
     }
 
-    for (const id of ['anim:board-wipe', 'anim:board-wipe-pod']) {
+    for (const id of ['anim:board-wipe', 'anim:board-wipe-table']) {
       const { base, next } = changeOf(id)
       expect(boardWipeIds(base, next).length, id).toBeGreaterThanOrEqual(BOARD_WIPE_MIN)
     }
-    expect(entry(entries, 'anim:board-wipe-pod').boardLayout).toBe('pod')
 
     for (const [id, kind] of [['anim:morph-face-up', 'morph'], ['anim:manifest-face-up', 'manifest']] as const) {
       const { base, next } = changeOf(id)
@@ -316,18 +314,18 @@ describe('galería de estados (P3)', () => {
     }
     expect(counterOf('anim:poison')).toEqual([{ name: 'poison', from: 2, to: 3 }])
     expect(counterOf('anim:poison-lethal')).toEqual([{ name: 'poison', from: 9, to: 10 }])
-    expect(counterOf('anim:poison-pod')).toEqual([{ name: 'poison', from: 4, to: 5 }])
+    expect(counterOf('anim:poison-table')).toEqual([{ name: 'poison', from: 4, to: 5 }])
     expect(counterOf('anim:energy')).toEqual([{ name: 'energy', from: 1, to: 3 }])
     expect(counterOf('anim:player-counter')).toEqual([{ name: 'experience', from: 1, to: 2 }])
     expect(counterOf('anim:speed')).toEqual([{ name: 'speed', from: 1, to: 2 }])
 
-    for (const id of ['anim:gain-control', 'anim:control-return', 'anim:gain-control-pod']) {
+    for (const id of ['anim:gain-control', 'anim:control-return', 'anim:gain-control-table']) {
       const { base, next } = changeOf(id)
       expect(controlChanges(base, next), id).toHaveLength(1)
     }
     const taken = changeOf('anim:gain-control')
     expect(controlChanges(taken.base, taken.next)[0].to).toBe((taken.base.players ?? []).find((p) => p.controlled)?.playerId)
-    const pod = changeOf('anim:gain-control-pod')
+    const pod = changeOf('anim:gain-control-table')
     const podChange = controlChanges(pod.base, pod.next)[0]
     expect((pod.base.players ?? []).filter((p) => !p.controlled).map((p) => p.playerId)).toEqual(expect.arrayContaining([podChange.from, podChange.to]))
   })
@@ -349,15 +347,12 @@ describe('galería de estados (P3)', () => {
     }
     const pair = (base: GameView, next: GameView) => (base.players ?? []).map((p) => [p, (next.players ?? []).find((n) => n.playerId === p.playerId)!] as const)
 
-    for (const [id, origin] of [['anim:commander-to-command', 'battlefield'], ['anim:commander-to-command-v2', 'battlefield'], ['anim:commander-grave-to-command', 'graveyard'], ['anim:commander-to-command-pod', 'battlefield']] as const) {
+    for (const [id, origin] of [['anim:commander-to-command', 'battlefield'], ['anim:commander-to-command-v2', 'battlefield'], ['anim:commander-grave-to-command', 'graveyard'], ['anim:commander-to-command-table', 'battlefield']] as const) {
       const { base, next } = changeOf(id)
       expect(commanderReturns(base, next).map((r) => r.origin), id).toEqual([origin])
     }
-    const pod = changeOf('anim:commander-to-command-pod')
+    const pod = changeOf('anim:commander-to-command-table')
     expect(commanderReturns(pod.base, pod.next)[0].playerId).not.toBe((pod.base.players ?? []).find((p) => p.controlled)?.playerId)
-    expect(entry(entries, 'anim:commander-to-command').gameUi).toBe('v1')
-    expect(entry(entries, 'anim:commander-to-command-v2').gameUi).toBe('v2')
-    expect(entry(entries, 'anim:commander-to-command-pod').boardLayout).toBe('pod')
 
     const cast = changeOf('anim:commander-cast')
     const [spellId, spell] = Object.entries(cast.next.stack ?? {})[0]
@@ -406,8 +401,6 @@ describe('galería de estados (P3)', () => {
       const after = next.players!.flatMap((p) => Object.entries(p.battlefield ?? {})).find(([pid]) => pid === shifts[0].id)![1]
       expect(permanentKind(before), id).not.toBe(permanentKind(after))
     }
-    expect(entry(entries, 'anim:land-animate').gameUi).toBe('v1')
-    expect(entry(entries, 'anim:land-animate-v2').gameUi).toBe('v2')
 
     const emblem = changeOf('anim:emblem')
     expect(commandArrivals(emblem.base, emblem.next).emblems).toHaveLength(1)
@@ -420,8 +413,6 @@ describe('galería de estados (P3)', () => {
       const { base, next } = changeOf(id)
       expect(handReveals(base, next).map((r) => r.cards.length), id).toEqual([3])
     }
-    expect(entry(entries, 'anim:hand-revealed').gameUi).toBe('v1')
-    expect(entry(entries, 'anim:hand-revealed-v2').gameUi).toBe('v2')
 
     const flip = changeOf('anim:flip-card')
     expect(pair(flip.base, flip.next).flatMap(([p, n]) => flippedChanges(p, n))).toHaveLength(1)
@@ -641,7 +632,7 @@ describe('galería de estados (P3)', () => {
   })
 
   it('los tableros multi-jugador clonan rivales con ids únicos y un solo controlado', () => {
-    for (const id of ['board:pod-4', 'board:arena-4']) {
+    for (const id of ['board:table-4', 'board:arena-4']) {
       const game = entry(entries, id).game
       expect(game?.players?.length, id).toBe(4)
       const playerIds = (game?.players ?? []).map((p) => p.playerId)
@@ -651,21 +642,19 @@ describe('galería de estados (P3)', () => {
       expect(new Set(cardIds).size, `${id}: ids de carta únicos entre jugadores`).toBe(cardIds.length)
     }
 
-    const commander = entry(entries, 'board:pod-commander')
-    expect(commander.boardLayout).toBe('pod')
+    const commander = entry(entries, 'board:table-commander')
     expect(commander.game?.players?.length).toBe(3)
     expect((commander.game?.players ?? []).every((p) => (p.commandList ?? []).length > 0)).toBe(true)
   })
 
   it('los rivales clonados no heredan prioridad ni turno', () => {
-    const pod = entry(entries, 'board:pod-4').game
+    const pod = entry(entries, 'board:table-4').game
     expect((pod?.players ?? []).filter((p) => p.hasPriority).length).toBeLessThanOrEqual(1)
     expect((pod?.players ?? []).filter((p) => p.isActive).length).toBeLessThanOrEqual(1)
   })
 
   it('el marco de prioridad pone la prioridad en un rival no activo y la rota por la mesa', () => {
     const e = entry(entries, 'board:priority-frame')
-    expect(e.boardLayout).toBe('arena')
     const game = e.game
     const holders = (game?.players ?? []).filter((p) => p.hasPriority)
     expect(holders).toHaveLength(1)
@@ -685,10 +674,8 @@ describe('galería de estados (P3)', () => {
   })
 
   it('cada variante de tablero declara su layout y el frame base conserva su campo', () => {
-    expect(entry(entries, 'board:pod-4').boardLayout).toBe('pod')
-    expect(entry(entries, 'board:arena-4').boardLayout).toBe('arena')
     const base = recordedFrames.find((f) => f.file === 'gang-block.json')?.gameView
-    const pod = entry(entries, 'board:pod-4').game
+    const pod = entry(entries, 'board:table-4').game
     expect(pod?.myHand).toEqual(base?.myHand)
   })
 
@@ -750,5 +737,37 @@ describe('galería de estados (P3)', () => {
     expect(ja.cjkBoost).toBe(true)
     expect(entry(entries, 'global:zoom-lobby-125').uiScale).toBe(1.25)
     expect(entry(entries, 'global:reconnecting').connecting).toBe(true)
+  })
+})
+
+describe('phase ladder walk-through', () => {
+  const players = [makePlayer({ playerId: 'me', name: 'Alice', controlled: true }), makePlayer({ playerId: 'o1', name: 'Bob' })]
+
+  it('BRD-62: Next step moves to the following step of the same turn', () => {
+    const next = nextLadderStep(makeGameView({ players, activePlayerId: 'me', step: 'PRECOMBAT_MAIN', turn: 3 }))
+    expect(next.step).toBe('BEGIN_COMBAT')
+    expect(next.activePlayerId).toBe('me')
+    expect(next.turn).toBe(3)
+  })
+
+  it('BRD-62: past the end step the turn goes to the next player, at upkeep', () => {
+    const next = nextLadderStep(makeGameView({ players, activePlayerId: 'me', step: 'END_TURN', turn: 3 }))
+    expect(next.step).toBe('UPKEEP')
+    expect(next.activePlayerId).toBe('o1')
+    expect(next.turn).toBe(4)
+  })
+
+  it('BRD-62: ten steps walk a whole turn into the opponent upkeep', () => {
+    let game = makeGameView({ players, activePlayerId: 'me', step: 'UPKEEP', turn: 1 })
+    for (let i = 0; i < 10; i++) game = nextLadderStep(game)
+    expect(game.step).toBe('UPKEEP')
+    expect(game.activePlayerId).toBe('o1')
+  })
+
+  it('BRD-62: the gallery has a phase ladder entry driven by Next step', () => {
+    const e = entry(buildGalleryEntries(), 'board:phase-ladder')
+    expect(e.game?.step).toBe('UPKEEP')
+    expect(e.game?.activePlayerId).toBe(e.game?.players?.find((p) => p.controlled)?.playerId)
+    expect(e.action?.apply?.(e.game!).step).toBe('DRAW')
   })
 })

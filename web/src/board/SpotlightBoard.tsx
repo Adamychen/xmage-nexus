@@ -1,24 +1,27 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
+import ManaPoolView from '../game/ManaPoolView'
 import { useTranslation } from '../i18n'
 import type { PlayerView } from '../net/types'
 import OpponentZone from './OpponentZone'
 import PlayerZone from './PlayerZone'
-import BoardShell, { BoardDivider } from './BoardShell'
+import BoardShell, { BoardTopStrip } from './BoardShell'
 import { useBoardPresenter, useBoardPlayers } from './useBoardPresenter'
 import { opponentRevealedCards } from './revealedCards'
-import { isPlayerDefeated, isPlayerOut, useSeatStates, useSpectatorBottomHand, useSwitchedHand, type BoardProps } from './boardShared'
+import { isPlayerOut, useOutReason, useSeatStates, useSpectatorBottomHand, useSwitchedHand, type BoardProps } from './boardShared'
 import { useBattlefieldPulse } from './seatFocus'
 import { panelSeatIds } from './spotlight'
 import { pileCornerLift } from './pileCorner'
 import { turnOrderSeats } from './TurnOrderRing'
 import { EMPTY_TARGET_ZONES } from './targetZones'
 import DefeatedSeat from './DefeatedSeat'
+import { useHandCommander } from './handCommander'
+import { useNarrowScreen } from '../game/useNarrowScreen'
 import ScaledCopy, { useLayoutBox } from './ScaledCopy'
 import { seatColorVar, seatIndexOf } from './seatColor'
 import Icon from '../ui/Icon'
 import { normalizeBoardSpotlightPanel, SPOTLIGHT_PANEL_MAX, SPOTLIGHT_PANEL_MIN } from './cardOverlays'
-import { setSetting, useSettings, useStore } from '../state/store'
-import { outReasonKey, type OutReason } from './outReason'
+import { setSetting, useSettings } from '../state/store'
+import { OUT_ICON, OUT_STATUS } from './outReason'
 import './SpotlightBoard.css'
 
 export interface SpotlightBoardProps extends BoardProps {
@@ -90,19 +93,23 @@ function CopyPulse({ player }: { player: PlayerView | undefined }) {
 }
 
 /** Left edge of the panel: drag it, or press the arrow keys, to resize the panel (BRD-13). */
-const OUT_STATUS = { died: 'player_died', conceded: 'player_conceded', left: 'player_left' } as const
-const OUT_ICON = { died: 'skull', conceded: 'flag', left: 'door' } as const
 
 /** A copy's name and life at full size above it (BRD-31): a scaled copy is too small to tell whose it is. */
+/** MNA-12: whether a pool holds anything worth drawing. */
+function poolHasMana(pool: PlayerView['manaPool'] | undefined): boolean {
+  if (!pool) return false
+  return Object.values(pool).some((v) => typeof v === 'number' && v > 0)
+}
+
 function CopyHead({ player, players, active, onSelect }: { player: PlayerView; players: PlayerView[]; active: boolean; onSelect: () => void }) {
   const { t } = useTranslation()
   const lifeLabel = t('board', 'turn_life_label')
-  const loggedReason = useStore((s) => (s.gameId ? s.outReasons[outReasonKey(s.gameId, player.name)] : undefined))
+  const reason = useOutReason(player)
   const seat = { '--seat': seatColorVar(seatIndexOf(players, player.playerId)) } as CSSProperties
-  if (isPlayerOut(player) && !player.controlled) {
-    // BRD-30: an opponent out of the game folds to its head; there is no board left to show. Why they
-    // left comes from the log; without it, 0 life reads as a death and anything else as leaving.
-    const reason: OutReason = loggedReason ?? (isPlayerDefeated(player) ? 'died' : 'left')
+  if (isPlayerOut(player)) {
+    // BRD-30: a seat out of the game folds to its head, the player's own included; there is no
+    // board left to show, the server having emptied it. Why
+    // they left is read for every board the same way (BRD-65).
     const status = t('game', OUT_STATUS[reason])
     return (
       <div
@@ -127,13 +134,26 @@ function CopyHead({ player, players, active, onSelect }: { player: PlayerView; p
       aria-label={`${player.name} · ${lifeLabel}: ${player.life}`}
       onClick={onSelect}
     >
-      {active && <span className="spotlight-copy-head-turn">{t('board', 'turn_active_badge')}</span>}
-      <span className="spotlight-copy-head-name">{player.name}</span>
+      {/* BRD-31: in the panel the life leads, the turn badge follows, and the name ends at the
+          right edge. The column is narrow and a long name used to push the number off a tidy
+          edge, which is why the life goes first. */}
       <span className="spotlight-copy-head-life" title={lifeLabel}>
         <Icon name="heart" size={12} />
         {player.life}
       </span>
+      {active && <span className="spotlight-copy-head-turn">{t('board', 'turn_active_badge')}</span>}
+      <span className="spotlight-copy-head-name">{player.name}</span>
     </button>
+  )
+}
+
+/** BRD-6: the place a seat keeps in the panel while its board is the one drawn at full size. */
+function MainSeatMark() {
+  const { t } = useTranslation()
+  return (
+    <div className="spotlight-copy-slot is-main-slot" role="img" aria-label={t('board', 'spotlight_seat_in_main')}>
+      <Icon name="eye" size={22} />
+    </div>
   )
 }
 
@@ -161,7 +181,9 @@ function PanelHandle({ percent }: { percent: number }) {
     const body = ref.current?.closest('.spotlight-body')
     const rect = body?.getBoundingClientRect()
     if (!rect || rect.width <= 0) return null
-    return ((rect.right - clientX) / rect.width) * 100
+    // BRD-6/BRD-13: the panel grows rightwards from the left edge, so the pointer's distance from
+    // that edge is the width it is asking for.
+    return ((clientX - rect.left) / rect.width) * 100
   }
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -186,7 +208,7 @@ function PanelHandle({ percent }: { percent: number }) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
     e.stopPropagation()
-    apply(percent + (e.key === 'ArrowLeft' ? 1 : -1))
+    apply(percent + (e.key === 'ArrowRight' ? 1 : -1))
   }
 
   return (
@@ -251,16 +273,18 @@ export default function SpotlightBoard({
     onCardHover,
   })
   const { handleCardHover, handleCardClick, targetIdSet, playableIdSet } = presenter
+  const ownSeat = game?.players?.find((p) => p.controlled)
+  const narrow = useNarrowScreen()
+  const handCommander = useHandCommander(ownSeat, !narrow && !isSpectator && !!ownSeat, game?.myHelperEmblems)
   const switchedHand = useSwitchedHand(game)
   const { seatState, toggleSeat } = useSeatStates()
-  const { boardSpotlightPanel: panelPercent, gameUi } = useSettings()
-  const stripInDivider = gameUi !== 'v2'
+  const { boardSpotlightPanel: panelPercent } = useSettings()
 
   const players = useMemo(() => game?.players ?? [], [game?.players])
   const playerById = useMemo(() => new Map(players.map((p) => [p.playerId, p])), [players])
   const order = useMemo(
-    () => panelSeatIds(turnOrderSeats(players).map((p) => p.playerId), homeId, mainId),
-    [players, homeId, mainId],
+    () => panelSeatIds(turnOrderSeats(players).map((p) => p.playerId), homeId),
+    [players, homeId],
   )
   const pickable = useMemo(
     () => new Set([...targetIdSet, ...playableIdSet, ...combatSelectable, ...combatChosen]),
@@ -315,6 +339,7 @@ export default function SpotlightBoard({
             helperEmblems={game?.myHelperEmblems}
             showHand={false}
             kindColumns
+            arenaOwn={!narrow}
           />
         </div>
       )
@@ -342,6 +367,7 @@ export default function SpotlightBoard({
             attackingIds={attackingIds}
             blockingIds={blockingIds}
             kindColumns
+            arenaOwn={!narrow}
           />
         </div>
       )
@@ -362,6 +388,7 @@ export default function SpotlightBoard({
             targetZones={targetZones}
             revealedCards={opponentRevealedCards(game, player)}
             stackHand
+            arenaOwn={!narrow}
             playableIds={playableIdSet}
             combatSelectable={combatSelectable}
             combatMode={combatMode}
@@ -382,7 +409,6 @@ export default function SpotlightBoard({
       testId="spotlight-board"
       layout="spotlight"
       style={{
-        '--main-inset-right': `${panelPercent}%`,
         ...(cornerAnchor ? {
           '--spot-corner-lift': `${cornerAnchor.lift}px`,
           '--spot-switch-right': `${cornerAnchor.right}px`,
@@ -396,13 +422,14 @@ export default function SpotlightBoard({
         onHover: (card, rect) => handleCardHover(card, rect, { fromHand: true }),
         playableIds: playableIdSet,
         targetIds: targetIdSet,
+        trailing: handCommander,
+        onTrailingClick: handleCardClick,
       } : null}
     >
-      {stripInDivider && <BoardDivider />}
+      <BoardTopStrip />
       <div className="spotlight-body">
-        <div className="spotlight-main" data-testid="spotlight-main" data-main-seat={mainId} ref={mainRef}>
-          {seatBoard(mainId)}
-        </div>
+        {/* BRD-6: the panel sits on the left edge, where it leaves the stack, which rises on the
+            right, the whole side of the board it needs. */}
         <div
           className={`spotlight-panel${copyRatio ? ' has-copy-ratio' : ''}`}
           data-testid="spotlight-panel"
@@ -412,15 +439,36 @@ export default function SpotlightBoard({
           <div className="spotlight-panel-list" data-testid="spotlight-panel-list">
             {order.map((id) => {
               const player = playerById.get(id)
-              if (player && !player.controlled && isPlayerOut(player)) {
+              if (player && isPlayerOut(player) && id !== mainId) {
+                // BRD-30: out of the game, own seat included. It stays ahead of nothing but the
+                // main area: with every seat out the home seat still holds it (BRD-57), and a
+                // board drawn at full size keeps its mark in the panel.
                 return (
-                  <div key={id} className="spotlight-copy-item is-out">
+                  <div key={id} className="spotlight-copy-item is-out" data-seat-id={id}>
                     <CopyHead player={player} players={players} active={false} onSelect={() => {}} />
                   </div>
                 )
               }
+              if (id === mainId) {
+                // BRD-6: the seat already drawn at full size keeps its place in the panel, with the
+                // mark that says where it is instead of a second copy of the same board.
+                return (
+                  <div
+                    key={id}
+                    className="spotlight-copy-item is-main"
+                    data-seat-id={id}
+                    data-testid={`spotlight-main-seat-${id}`}
+                    style={{ '--seat': seatColorVar(seatIndexOf(players, id)) } as CSSProperties}
+                  >
+                    {player && (
+                      <CopyHead player={player} players={players} active={game?.activePlayerId === id} onSelect={() => {}} />
+                    )}
+                    <MainSeatMark />
+                  </div>
+                )
+              }
               return (
-                <div key={id} className="spotlight-copy-item">
+                <div key={id} className="spotlight-copy-item" data-seat-id={id}>
                   {player && (
                     <CopyHead player={player} players={players} active={game?.activePlayerId === id} onSelect={() => pickOrSwap(id)} />
                   )}
@@ -433,7 +481,16 @@ export default function SpotlightBoard({
                     onClick={(e) => {
                       if (!pickedInside(e.target, pickable, targetIdSet)) pickOrSwap(id)
                     }}
-                    overlay={<CopyPulse player={player} />}
+                    overlay={
+                      <>
+                        <CopyPulse player={player} />
+                        {player && poolHasMana(player.manaPool) && (
+                          <span className="spotlight-copy-pool" data-testid={`spotlight-pool-${id}`}>
+                            <ManaPoolView pool={player.manaPool} size={14} />
+                          </span>
+                        )}
+                      </>
+                    }
                   >
                     {seatBoard(id)}
                   </ScaledCopy>
@@ -441,6 +498,9 @@ export default function SpotlightBoard({
               )
             })}
           </div>
+        </div>
+        <div className="spotlight-main" data-testid="spotlight-main" data-main-seat={mainId} ref={mainRef}>
+          {seatBoard(mainId)}
         </div>
       </div>
     </BoardShell>

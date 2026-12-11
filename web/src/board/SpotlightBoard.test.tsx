@@ -131,11 +131,20 @@ describe('SpotlightBoard', () => {
     expect(picked).toEqual([])
   })
 
-  it('BRD-30: the own seat stays a copy even when the player is out', () => {
+  it('BRD-30: the own seat folds like any other once the player is out', () => {
     const game = withCarol({})
     const meOut = { ...game, players: game.players!.map((p) => (p.playerId === 'p1' ? { ...p, hasLeft: true } : p)) }
-    const { queryByTestId } = render(<SpotlightBoard game={meOut} homeId="p1" mainId="p2" onSelectSeat={() => {}} />)
-    expect(queryByTestId('spotlight-copy-p1')).not.toBeNull()
+    const { getByTestId, queryByTestId } = render(<SpotlightBoard game={meOut} homeId="p1" mainId="p2" onSelectSeat={() => {}} />)
+    expect(queryByTestId('spotlight-copy-p1'), 'no copy of an empty board kept at full size').toBeNull()
+    expect(getByTestId('spotlight-head-p1').classList.contains('is-out')).toBe(true)
+  })
+
+  it('BRD-30, BRD-57: with every seat out the board in the main area keeps its mark instead of folding', () => {
+    const game = withCarol({})
+    const allOut = { ...game, players: game.players!.map((p) => ({ ...p, hasLeft: true })) }
+    const { queryByTestId } = render(<SpotlightBoard game={allOut} homeId="p1" mainId="p1" onSelectSeat={() => {}} />)
+    expect(queryByTestId('spotlight-main-seat-p1')).not.toBeNull()
+    expect(queryByTestId('spotlight-copy-p1')).toBeNull()
   })
 
   it('BRD-30: the seat folds as soon as a new game view marks the player out', () => {
@@ -158,7 +167,11 @@ describe('SpotlightBoard', () => {
       expect(head.closest('[data-copy-player]')).toBeNull()
       expect(panel.contains(head)).toBe(true)
     }
-    expect(panel.querySelector('[data-testid="spotlight-head-p2"]')).toBeNull()
+    // BRD-6: the seat drawn large keeps its head and its place; what it does not keep is a second
+    // copy of the board already on screen.
+    expect(panel.querySelector('[data-testid="spotlight-head-p2"]')).not.toBeNull()
+    expect(panel.querySelector('[data-testid="spotlight-copy-p2"]'), 'no second copy of the main board').toBeNull()
+    expect(panel.querySelector('[data-testid="spotlight-main-seat-p2"] .is-main-slot')).not.toBeNull()
   })
 
   it('BRD-31: the head follows the life in each new game view and marks the player whose turn it is', () => {
@@ -273,6 +286,40 @@ describe('SpotlightBoard', () => {
     expect(container.textContent).not.toContain('Secret Hand Card')
   })
 
+  it('BRD-34: a seat in the side panel still shows the commander it has in the command zone', () => {
+    const game = spectatorGame()
+    const carol = game.players!.find((p) => p.playerId === 'p3') as unknown as Record<string, unknown>
+    carol['handCount'] = 2
+    carol['commandList'] = [{ id: 'cmd-carol', name: 'Meren of Clan Nel Toth', manaValue: 4, mageObjectType: 'COMMANDER' }]
+    const { container } = render(<SpotlightBoard game={game} homeId="p1" mainId="p1" onSelectSeat={() => {}} />)
+    const copy = container.querySelector('[data-testid="spotlight-copy-p3"]')!
+    expect(copy.querySelector('.hand-zone-commander, .command-zone .card-slot'), 'drawn somewhere on the copy').not.toBeNull()
+  })
+
+  it('BRD-34: a spectator sees the same, on the seat they are watching', () => {
+    const game = spectatorGame()
+    const bob = game.players!.find((p) => p.playerId === 'p2') as unknown as Record<string, unknown>
+    bob['handCount'] = 3
+    bob['commandList'] = [{ id: 'cmd-meren', name: 'Meren of Clan Nel Toth', manaValue: 4, mageObjectType: 'COMMANDER' }]
+    const { container } = render(<SpotlightBoard game={game} homeId="p2" mainId="p2" onSelectSeat={() => {}} />)
+    const main = container.querySelector('[data-testid="spotlight-main"]')!
+    expect(main.querySelector('.hand-zone')).not.toBeNull()
+    expect(main.querySelector('.hand-zone-commander')).not.toBeNull()
+  })
+
+  it('BRD-34: the seat in the main area carries its hand and its uncast commander at the end of it', () => {
+    const game = fourPlayerGame()
+    const bob = game.players!.find((p) => p.playerId === 'p2') as unknown as Record<string, unknown>
+    bob['handCount'] = 3
+    bob['commandList'] = [{ id: 'cmd-meren', name: 'Meren of Clan Nel Toth', manaValue: 4, mageObjectType: 'COMMANDER' }]
+    const { container } = render(<SpotlightBoard game={game} homeId="p1" mainId="p2" onSelectSeat={() => {}} />)
+    const main = container.querySelector('[data-testid="spotlight-main"]')!
+    expect(main.querySelector('.hand-zone'), 'the watched seat shows the hand it holds').not.toBeNull()
+    expect(main.querySelector('[data-testid="opp-hand-stack"]'), 'face down, as a stack').not.toBeNull()
+    expect(main.querySelector('.hand-zone-commander'), 'with the commander at the end of it').not.toBeNull()
+    expect(main.querySelector('.command-zone'), 'and no command zone of its own').toBeNull()
+  })
+
   it('BRD-6: a spectator sees no hand bar and every seat drawn as an opponent board', () => {
     const { container, getByTestId } = render(
       <SpotlightBoard game={spectatorGame()} homeId="p4" mainId="p4" onSelectSeat={() => {}} />,
@@ -306,23 +353,14 @@ describe('SpotlightBoard', () => {
   })
 
   it('BRD-11: the phase strip slot is the first row of the board, above the main area and the panel', () => {
-    setSetting('gameUi', 'v1')
     const { getByTestId } = render(<SpotlightBoard game={fourPlayerGame()} homeId="p1" mainId="p2" onSelectSeat={() => {}} />)
     const board = getByTestId('spotlight-board')
-    expect(board.firstElementChild?.classList.contains('board-shell-divider')).toBe(true)
+    expect(board.firstElementChild?.classList.contains('board-shell-top-strip')).toBe(true)
     const body = board.querySelector('.spotlight-body')
     expect(body).not.toBeNull()
     expect(body!.contains(getByTestId('spotlight-main'))).toBe(true)
     expect(body!.contains(getByTestId('spotlight-panel'))).toBe(true)
     expect(board.firstElementChild!.nextElementSibling).toBe(body)
-  })
-
-  it('BRD-11: the board divider takes no room when no strip is portaled into it', () => {
-    setSetting('gameUi', 'v2')
-    const { getByTestId, container } = render(<SpotlightBoard game={fourPlayerGame()} homeId="p1" mainId="p2" onSelectSeat={() => {}} />)
-    expect(container.querySelector('.board-shell-divider')).toBeNull()
-    expect(getByTestId('spotlight-board').firstElementChild?.classList.contains('spotlight-body')).toBe(true)
-    setSetting('gameUi', 'v1')
   })
 
   it('BRD-13: dragging the panel edge sets the panel width setting within 15 to 35 percent', () => {
@@ -335,16 +373,17 @@ describe('SpotlightBoard', () => {
     const body = container.querySelector<HTMLElement>('.spotlight-body')!
     vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 1000, width: 1000, top: 0, bottom: 800, height: 800, x: 0, y: 0, toJSON: () => ({}) } as DOMRect)
     const handle = getByTestId('spotlight-panel-handle')
-    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 780 })
-    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 800 })
+    // BRD-6: the panel is the left column, so the pointer's distance from the left edge is its width.
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 220 })
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 200 })
     expect(getState().settings.boardSpotlightPanel).toBe(20)
-    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 0 })
-    expect(getState().settings.boardSpotlightPanel).toBe(35)
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 999 })
-    expect(getState().settings.boardSpotlightPanel).toBe(15)
-    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 900 })
-    expect(getState().settings.boardSpotlightPanel).toBe(15)
+    expect(getState().settings.boardSpotlightPanel).toBe(35)
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 0 })
+    expect(getState().settings.boardSpotlightPanel).toBe(15)
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 100 })
+    expect(getState().settings.boardSpotlightPanel).toBe(15)
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 999 })
     expect(getState().settings.boardSpotlightPanel).toBe(15)
     vi.unstubAllGlobals()
   })
@@ -353,10 +392,10 @@ describe('SpotlightBoard', () => {
     const { getByTestId } = render(<SpotlightBoard game={fourPlayerGame()} homeId="p1" mainId="p2" onSelectSeat={() => {}} />)
     const handle = getByTestId('spotlight-panel-handle')
     expect(handle.getAttribute('aria-valuenow')).toBe('22')
-    fireEvent.keyDown(handle, { key: 'ArrowLeft' })
+    fireEvent.keyDown(handle, { key: 'ArrowRight' })
     expect(getState().settings.boardSpotlightPanel).toBe(23)
-    fireEvent.keyDown(handle, { key: 'ArrowRight' })
-    fireEvent.keyDown(handle, { key: 'ArrowRight' })
+    fireEvent.keyDown(handle, { key: 'ArrowLeft' })
+    fireEvent.keyDown(handle, { key: 'ArrowLeft' })
     expect(getState().settings.boardSpotlightPanel).toBe(21)
   })
 
@@ -410,10 +449,19 @@ describe('SpotlightBoard', () => {
 
   it('BRD-12: every board in the main board mode shows its piles as cards in its corner and no pile chips', () => {
     const { container } = render(<SpotlightBoard game={fourPlayerGame()} homeId="p1" mainId="p2" onSelectSeat={() => {}} />)
-    const corners = container.querySelectorAll('[data-testid="pile-corner"]')
+    const corners = container.querySelectorAll('[data-testid="arena-own-piles"]')
     expect(corners.length).toBe(4)
     corners.forEach((corner) => expect(corner.querySelectorAll('[data-testid^="pile-card-"]').length).toBe(3))
     expect(container.querySelectorAll('.library-chip, .graveyard-chip, .exile-chip, .library-stack, .graveyard-stack, .exile-stack').length).toBe(0)
+  })
+
+  it('BRD-39: with the v1 chrome every board, main and copies, gets the Arena frame with captioned piles', () => {
+    const { container } = render(<SpotlightBoard game={fourPlayerGame()} homeId="p1" mainId="p2" onSelectSeat={() => {}} />)
+    const rows = container.querySelectorAll('[data-testid="arena-own-row"]')
+    expect(rows.length).toBe(4)
+    rows.forEach((row) => expect(row.querySelectorAll('[data-testid="pile-caption"]').length).toBe(3))
+    expect(container.querySelectorAll('[data-testid="pile-corner"]').length).toBe(0)
+    expect(container.querySelectorAll('[data-testid="arena-own-chip"] .player-info-bar.is-bare').length).toBe(4)
   })
 })
 
@@ -440,5 +488,39 @@ describe('pile corner geometry (BRD-12)', () => {
     const row = box(0, 500, 1000, 720)
     expect(pileCornerReaches(corner, row)).toBe(true)
     expect(pileCornerReaches(box(900, 720, 1000, 800), row)).toBe(false)
+  })
+})
+
+describe('MNA-12: an opponent\'s floating mana in the side panel', () => {
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', NoopResizeObserver)
+    setSetting('boardSpotlight', true)
+  })
+
+  afterEach(() => {
+    cleanup()
+    setState({ game: null })
+  })
+
+  const withPool = (game: GameView, playerId: string, pool: Record<string, number>): GameView => ({
+    ...game,
+    players: game.players!.map((p) => (p.playerId === playerId ? { ...p, manaPool: pool as never } : p)),
+  })
+
+  it('MNA-12: the head of a seat shows its pool while it holds mana', () => {
+    const game = withPool(fourPlayerGame(), 'p3', { blue: 2, red: 1 })
+    setState({ game })
+    const { container } = render(<SpotlightBoard game={game} homeId="p1" mainId="p2" onSelectSeat={() => {}} />)
+    const pool = container.querySelector('[data-testid="spotlight-pool-p3"]')
+    expect(pool).not.toBeNull()
+    expect(pool?.querySelectorAll('.mana-inline-pip').length).toBeGreaterThan(0)
+  })
+
+  it('MNA-12: a seat with an empty pool shows nothing in its head', () => {
+    const game = withPool(fourPlayerGame(), 'p3', { blue: 0, red: 0 })
+    setState({ game })
+    const { container } = render(<SpotlightBoard game={game} homeId="p1" mainId="p2" onSelectSeat={() => {}} />)
+    expect(container.querySelector('[data-testid="spotlight-pool-p2"]')).toBeNull()
+    expect(container.querySelector('[data-testid="spotlight-pool-p3"]')).toBeNull()
   })
 })

@@ -6,7 +6,7 @@ import { fakeOnly } from './support/fake-mode'
 import { quickStartGame } from './support/start-game'
 import { withFakeServer } from './support/fake-backend'
 import { playableInSceneByName } from './support/scene'
-import { expectStackCount, openDrawerTab } from './support/game-screen'
+import { expectStackCount } from './support/game-screen'
 import { mutatePileOf } from './support/frames'
 import { replayRecordedScenario } from '../fixtures/scenarios/replay-recorded'
 
@@ -43,11 +43,23 @@ test.describe('Recorded real frames (anti-drift smoke)', { tag: '@recorded' }, (
           await expect(page.locator('.player-zone .card-slot')).toHaveCount(0)
         } else if (entry.assert === 'firstMulliganFreeSecondCostsCard') {
           // Justo tras el mulligan (turno 1): mano final de 6 (dos mulligans
-          // con el primero gratis: 7 − 1 carta al fondo) y el comandante en
-          // la zona de mando (el único card-slot del player-zone).
+          // con el primero gratis: 7 − 1 carta al fondo) y el comandante
+          // dibujado con la mano (BRD-34).
           await expect(page.locator('[data-testid="game-status"]')).toBeVisible()
-          await expect(page.getByTestId('hand-bar')).toHaveAttribute('data-hand-count', '6')
-          await expect(page.locator('.player-zone .card-slot[data-card-name="Krenko, Mob Boss"]')).toHaveCount(1)
+          // HND-14: this frame is the one the server sends between the mulligan and the first
+          // step, and replayed cold it carries no opening-hand question, so the bar holds the
+          // cards back. What the frame proves is the hand it ended with, which is read where it
+          // lives: six cards, the commander among them (BRD-34).
+          const { hand, commanders } = await page.evaluate(() => {
+            const st = (globalThis as unknown as { __mageStore?: { getState: () => Record<string, any> } }).__mageStore?.getState()
+            const me = (st?.game?.players ?? []).find((p: any) => p.controlled)
+            return {
+              hand: Object.values(st?.game?.myHand ?? {}).map((c: any) => String(c.name)),
+              commanders: (me?.commandList ?? []).map((c: any) => String(c.name)),
+            }
+          })
+          expect(hand).toHaveLength(6)
+          expect(commanders, 'the commander the bar draws beside the hand (BRD-34)').toContain('Krenko, Mob Boss')
         } else if (entry.assert === 'hasKarnRestart' || entry.assert === 'hasLandDropWindow') {
           // Reinicio de Karn / primera ventana con tierra: mesa vacía pero mano llena.
           await expect(page.locator('.hand-zone .card-slot').first()).toBeVisible()
@@ -79,7 +91,7 @@ test.describe('Recorded real frames (anti-drift smoke)', { tag: '@recorded' }, (
           const preview = page.locator('.stack-zone .floating-card-preview')
           await expect(async () => {
             await page.mouse.move(0, 0)
-            await page.locator('.stack-zone .stack-tl-entry').first().hover()
+            await page.locator('.stack-zone .stack-card').first().hover()
             await expect(preview).toBeVisible({ timeout: 2_000 })
           }).toPass({ timeout: 20_000 })
           const box = await preview.boundingBox()
@@ -91,13 +103,19 @@ test.describe('Recorded real frames (anti-drift smoke)', { tag: '@recorded' }, (
           expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height)
         }
         if (entry.assert === 'hasPlaneswalker') {
-          const marquee = page.locator('.pz-marquee')
+          const marquee = page.locator('.player-zone [data-testid="marquee-band"]')
           await expect(marquee).toBeVisible()
-          const stackPanel = page.locator('[data-testid="game-drawer"] .stack-zone')
+          const stackPanel = page.locator('.stack-zone')
           await expect(stackPanel).toBeVisible()
+          // STK-2: the stack lies over the board, so what it owes the planeswalker is to leave it
+          // readable when the grip is pressed. The grip itself stays on the edge, which is how it
+          // is brought back, so what has to clear the board is the cascade of cards.
+          await page.locator('[data-testid="stack-push"]').click()
+          await expect(stackPanel).toHaveClass(/is-pushed/)
+          const cascade = page.locator('.stack-cascade')
           await expect.poll(async () => {
             const pw = await marquee.boundingBox()
-            const stack = await stackPanel.boundingBox()
+            const stack = await cascade.boundingBox()
             if (!pw || !stack) return 'missing'
             const overlaps =
               pw.x < stack.x + stack.width &&
@@ -178,21 +196,24 @@ test.describe('Recorded real frames (anti-drift smoke)', { tag: '@recorded' }, (
           await page.locator('.pile-overlay-close').last().click()
           await page.locator('.pile-overlay-close').last().click()
           await expect(page.locator('.pile-overlay')).toHaveCount(0)
-          await page.locator('.ray-stack').click()
+          await page.getByTestId('pile-card-playable').click()
           const rayOverlay = page.locator('.cross-zone-overlay')
           await expect(rayOverlay).toBeVisible()
           await expect(rayOverlay.locator('.card-slot[data-card-name="Lurrus of the Dream-Den"]')).toBeVisible()
           await expect(rayOverlay.locator('.cross-zone-source')).toContainText(/compañero|companion/i)
         }
         if (entry.assert === 'hasLookedAt') {
-          // Mirar la mano del rival abre el visor temporal (G12-2).
-          await expect(page.locator('.pile-overlay')).toBeVisible()
+          // Mirar la mano del rival abre su aviso en la esquina (G12-2, BRD-66).
+          await expect(page.getByTestId('reveal-toast').first()).toBeVisible()
         }
         if (entry.assert === 'hasOpponentReveal') {
           // Issue #1: el revelado de una búsqueda del RIVAL (Trinket Mage)
-          // llega en `revealed` y el visor debe pintarlo con la carta revelada.
+          // llega en `revealed` y el aviso de la esquina la pinta (BRD-66); «Ver» abre el visor.
+          const revealNotice = page.getByTestId('reveal-toast').filter({ hasText: 'Trinket Mage' })
+          await expect(revealNotice).toBeVisible()
+          await expect(revealNotice.getByRole('button', { name: 'Aether Vial' })).toBeVisible()
+          await revealNotice.locator('.reveal-toast-expand').click()
           const revealWindow = page.locator('.pile-overlay', { hasText: 'Trinket Mage' })
-          await expect(revealWindow).toBeVisible()
           await expect(revealWindow.locator('.card-slot[data-card-name="Aether Vial"]')).toBeVisible()
         }
         if (entry.assert === 'hasMultikicker') {
@@ -248,20 +269,19 @@ test.describe('Recorded real frames (anti-drift smoke)', { tag: '@recorded' }, (
             (p) => String(p?.name ?? '').toLowerCase() === String(m?.[2] ?? '').trim().toLowerCase(),
           )
           expect(target, 'el rival dañado existe en el frame').toBeTruthy()
-          await openDrawerTab(page, 'commander')
-          await expect(page.locator('[data-testid="commander-damage-matrix"]')).toBeVisible()
-          await expect(
-            page.locator(`[data-testid="cdm-cell-${target?.playerId}-${cmd?.id}"][data-damage="${dmg}"]`),
-          ).toHaveCount(1)
+          await page.getByTestId(`cmd-dmg-toggle-${target?.playerId}`).click()
+          const dropdown = page.getByTestId(`cmd-dmg-dropdown-${target?.playerId}`)
+          await expect(dropdown).toBeVisible()
+          await expect(dropdown.locator(`.cmd-dmg-row[data-commander-id="${cmd?.id}"][data-damage="${dmg}"]`)).toHaveCount(1)
         }
         if (entry.assert === 'hasFfaSix') {
-          // 5+ jugadores (decisión §9.1): standard con switcher, NO pod (que
-          // recorta a MAX_BOARD_PLAYERS=4).
-          await expect(page.locator('[data-testid="game-board"]')).toBeVisible()
-          await expect(page.locator('[data-testid="pod-board"]')).toHaveCount(0)
-          const bar = page.locator('.opponent-switcher-bar')
-          await expect(bar).toBeVisible()
-          await expect(bar.locator('.opp-pill')).toHaveCount(6)
+          // BRD-6: five or more players always get the main board, with every seat of the table in
+          // the panel, the one drawn large included (its cell holds the eye, not a second copy).
+          await expect(page.getByTestId('spotlight-board')).toBeVisible()
+          await expect(page.locator('[data-testid^="spotlight-head-"]')).toHaveCount(6)
+          await expect(page.locator('[data-testid^="spotlight-main-seat-"]')).toHaveCount(1)
+          await expect(page.locator('[data-testid^="spotlight-copy-"]')).toHaveCount(5)
+          await expect(page.locator('[data-testid^="tor-seat-"]')).toHaveCount(6)
         }
         if (entry.assert === 'hasCascade') {
           await expect(page.locator('.player-zone .card-slot[data-card-name="Bloodbraid Elf"]')).toBeVisible()
@@ -296,7 +316,7 @@ test.describe('Recorded real frames (anti-drift smoke)', { tag: '@recorded' }, (
           ) as { gameView?: { players?: Array<{ controlled?: boolean; topCard?: { name?: string } }> } }
           const topName = raw.gameView?.players?.find((p) => p?.controlled)?.topCard?.name ?? ''
           expect(topName, 'the frame carries a revealed top card').not.toBe('')
-          const library = page.locator('.library-stack.has-top-revealed, .library-chip.has-top-revealed').first()
+          const library = page.locator('.player-zone [data-testid="pile-card-library"]').first()
           await expect(library).toBeVisible()
           // Both variants of the library control name the revealed card in their
           // tooltip; the compact one has no room for the card itself.

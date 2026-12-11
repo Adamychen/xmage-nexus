@@ -13,19 +13,22 @@ Picks from the hand for a prompt are PRM-4 and the keep/mulligan bar over the ra
 ### HND-1 · Your hand is a fan tucked under the bottom edge of the board
 The own hand is a fan of overlapping cards floating over the bottom edge of the board: it takes no
 layout space (your battlefield reaches the bottom of the board), the cards arc (the edges tilt
-outward, the middle rises) and at rest only their top half shows. Pointing at any card lifts the
+outward, the middle rises) and at rest about seven tenths of each card shows: its art, its name
+and its type line, with only the rules box tucked under the edge. Pointing at any card lifts the
 whole fan to about 90% visible. The empty strip around the cards does not catch clicks, so what
 lies under it stays usable. In a 1v1 pod the fan spans the whole bottom row.
 
 - Why: the Arena-style overlay (`10d84d4073`) keeps the player zone at full height instead of
-  pushing the battlefield up to make room for the hand.
+  pushing the battlefield up to make room for the hand. The resting fan used to sink 56% of each
+  card under the edge, which cut them across the middle of the art and read as a bad crop rather
+  than as a tucked hand (user report, 23-nov-2026).
 - Guard: `src/board/handSizing.test.ts` · `src/board/HandBar.test.tsx` · `e2e/hand-bar.spec.ts`
 
 ### HND-2 · A growing hand spreads first and shrinks last, between the side panels
 As cards are added the fan spreads across the width it has (at most 1100 px) while every card
 keeps its size; only when each card would show less than 35% of its width do the cards shrink,
 down to a 64 px minimum. A bigger hand never gets bigger cards. The fan lives in the centre band
-between the bottom-left player panel (with its mana pool) and the command wheel on the right, and
+between your piles (library, graveyard, exile) on the left and the action button on the right, and
 never covers either.
 
 - Why: the sizing solved for a pitch the CSS never rendered, so 15 cards collapsed into ~195 px of
@@ -67,18 +70,21 @@ a card.
 - Guard: `src/board/HandBar.test.tsx` · `src/board/handOrder.test.ts`
 
 ### HND-6 · Printed costs float over the hand cards, unless the player turns them off
-Each card in the fan shows its printed mana cost as bubbles poking out above its top-left corner,
+Each card in the fan shows as bubbles above its top-left corner what casting it costs now,
 in the strip the next card leaves uncovered: one bubble per symbol, both halves for a split card,
 none for a land or a face-down card, and one bubble size for the whole hand, scaled to the cards. A
 cost too long for the strip stacks its bubbles until it fits, and spreads them again on the grown
-card. It is the printed cost, never a reduced one, because the server does not send that. The
+card. For the commander in the command zone that includes its tax (BRD-34); no other modifier is in
+it, because the server does not send a card's modified cost, and the printed cost stays on the card
+image. The
 *Cost symbols in hand* setting (`Settings → Board`, Card overlays) removes them, and the rendered
 card style never draws them.
 
 - Why: a packed cost (`{2}{G}`) drew one broken bubble (`4090bf3d4f`); and issue #12 asked for the
   bubbles to be optional, since the card image already shows the cost (`39f397d6f1`). At the
   printed top-right corner each cost was drawn over the next card in the fan, so Cultivate's
-  `{2}{G}` read as the cost of the card beside it.
+  `{2}{G}` read as the cost of the card beside it. The bubbles say what the card costs to cast,
+  since the printed cost is already on the card's own image (user decision, 2026-11-13).
 - Guard: `src/board/HandBar.test.tsx` · `src/board/handSizing.test.ts` · `e2e/board-overlays.spec.ts`
 
 ### HND-7 · Fan, column or row: the player picks the layout, the opening hand is always a fan
@@ -86,35 +92,30 @@ Besides the fan, the hand can be a column at the left of the board or a scrollab
 cards; the two are exclusive, and both show every card whole (readable as text with the rendered
 card style) and mark the playable ones. The
 opening-hand decision always shows the raised fan (PRM-2). The column gives way to the fan while
-the side panel is open, and comes back when it closes.
+the chat and log panel (PNL-10) is open, since that panel lies over it, and comes back when it closes.
 
 - Why: the column makes the hand readable at once and moves the board instead of covering it, and
   the fan stays for the mulligan (`fee20914ce`); the row is the third option (`febb74f9a3`); the
-  column and the side panel do not fit together (ROADMAP §4.3c).
-- Guard: `src/board/HandRail.test.tsx` · `src/board/HandRow.test.tsx` · `e2e/game-ui-v2.spec.ts`
+  column and the chat and log panel cannot share the left edge (ROADMAP §4.3c).
+- Guard: `src/board/HandRail.test.tsx` · `src/board/HandRow.test.tsx` · `e2e/arena-chrome.spec.ts` · `src/game/GameScreen.test.tsx`
 
 ### HND-8 · An opponent's hand shows its size face down and what you know of it face up
 An opponent's hand row shows one back per card in hand. Cards this client knows (revealed from
 that hand by an effect, watched with permission, or in a hand you control; HND-13) show face up in
 it, the backs after them. In a pod the backs collapse into one ×N stack as soon as there are two,
-with the known cards kept face up beside it; a hand that is entirely face up never collapses. In the Table layout the row
-is replaced by the hand badge of HND-9 and the stack only appears while the hand is the target of
-an effect, because it carries the target highlight.
+with the known cards kept face up beside it; a hand that is entirely face up never collapses.
 
 - Why: the hand size is public information and revealed cards stay known; a pod has no room for a
-  row of backs per opponent (`6eaceab068`); the Table layout moved the hand to the portrait badge
-  (`47ec51c1f9`).
-- Guard: `src/board/HandZone.test.tsx` · `e2e/pod-bands.spec.ts` · `e2e/reveal.spec.ts`
+  row of backs per opponent (`6eaceab068`).
+- Guard: `src/board/HandZone.test.tsx` · `e2e/reveal.spec.ts`
 
 ### HND-9 · A known opponent hand opens in a viewer
-Clicking a pod's hand stack, or in the Table layout the hand badge on the portrait (eye icon,
-`known/total`), opens the hand viewer: the known cards numbered from #1, then one numbered back per
-unknown card. The stack opens it even when nothing is known. Only a known card that is a target or
+Clicking an opponent's hand opens the hand viewer: the known cards, then one back per unknown card,
+with no position numbers (BRD-24). The stack opens it even when nothing is known. Only a known card that is a target or
 playable reacts to a click; the viewer closes with its close button or Escape.
 
-- Why: the grimoire-style viewer for an opponent's hand (`6eaceab068`); in the Table layout a hand
-  with known cards opens from its badge (`47ec51c1f9`).
-- Guard: `src/board/HandViewer.test.tsx` · `src/board/HandZone.test.tsx` · `src/board/ArenaBoard.test.tsx` · `e2e/pod-bands.spec.ts` · `e2e/game-ui-v2.spec.ts`
+- Why: the grimoire-style viewer for an opponent's hand (`6eaceab068`).
+- Guard: `src/board/HandViewer.test.tsx` · `src/board/HandZone.test.tsx`
 
 ### HND-10 · While you control another player, one button switches the hand you see
 When you control another player (Mindslaver), the server sends their hand and a Switch Hands button
@@ -124,14 +125,16 @@ is no longer sent, the client switches back by itself. An opponent's zone never 
 
 - Why: acting on a controlled turn (`4fba86bc77`); the button is mounted above the fan because the
   fan intercepted its click and in 1v1 the hand never changed.
-- Guard: `src/board/handSwitch.test.ts` · `src/board/BoardZone.handSwitch.test.tsx` · `src/board/GameBoard.control.test.tsx` · `src/state/store.test.ts`
+- Guard: `src/board/handSwitch.test.ts` · `src/board/BoardZone.handSwitch.test.tsx` · `src/board/ArenaBoard.control.test.tsx` · `src/state/store.test.ts`
 
 ### HND-11 · Clicking a hand card never moves the board
-Focusing or clicking a hand card, even one that peeks below the board edge, never scrolls the board.
+Focusing or clicking a hand card or one of your pile cards, even one that peeks below the board
+edge, never scrolls the board.
 
 - Why: the board containers were scroll containers, so a clicked hand card was scrolled into view
   and shifted the whole board up by up to ~100 px with no way back (`0ab8316a85`,
-  `docs/lessons.md`).
+  `docs/lessons.md`). The Arena zone kept `overflow: hidden`, so focusing a pile card at the
+  bottom-left moved the own board up 182 px (24-nov-2026).
 - Guard: `e2e/board-scroll.spec.ts`
 
 ### HND-12 · The client shows how many cards a player holds, never a maximum hand size
@@ -158,4 +161,23 @@ player.
   (`GameView`/`GameState.getRevealed()`), so copying it into each opponent's hand painted the same
   cards face up in several hands at once in a pod; one function now answers "what do I know of this
   hand", for the hand row and for the reveal animation alike.
-- Guard: `src/board/revealedCards.test.ts` · `e2e/pod-bands.spec.ts`
+- Guard: `src/board/revealedCards.test.ts`
+
+### HND-14 · The opening hand is dealt before it is asked about, and waits for the question
+In the pre-game (the view carries no phase and no step: the starting-player choice and the
+mulligans) the hand bar holds the cards back until the opening-hand decision is on screen, the keep
+or mulligan question and the London cards to put back. The question is remembered for the hand it
+was asked about: after a keep the cards stay up while the other seats decide, and after a mulligan
+the new hand waits for its own question instead of being dealt in sight and asked about seconds
+later. A seat that only watches has no hand to hold back, and a game already
+running is untouched, because its view carries a phase.
+
+- Why: the cards reached the hand a good while before the mulligan screen did, and a player saw
+  seven cards with nothing asking anything about them (user report, 25-nov-2026). The server deals
+  at `GAME_INIT` and asks in a later `GAME_ASK`, so the gap belongs to the client to close. The
+  consequence to know: a client that arrives in the middle of the pre-game, a reconnection after
+  its own keep, has never been asked, so its bar stays empty until the game starts. Remembering the
+  question for the game rather than for the hand had the mulligan show its new seven, then close
+  and reopen the screen over them a moment later (user, 2026-11-26). The view says
+  nothing that tells that apart from a hand just dealt, and the cards are not playable either way.
+- Guard: `src/board/openingHand.test.ts`

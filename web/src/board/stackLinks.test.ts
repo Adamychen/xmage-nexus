@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { castCard, primeStackEntries, stackDepartures } from './stackLinks'
-import { clearCardPositionRegistry, getPreviousCardPosition, getPreviousCardZone } from './cardPositionRegistry'
+import { abilitySourceOrigin, castCard, clearStackArrivals, primeStackArrivals, primeStackEntries, stackArrivalPending, stackDepartures } from './stackLinks'
+import { clearCardPositionRegistry, getPreviousCardPosition, getPreviousCardZone, recordCardPosition } from './cardPositionRegistry'
 import { makeCard, makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameViews'
+import type { CardView } from '../net/types'
 
 // Ids from a local 1.4.62 server (record of 2026-10-20): the card keeps its id in the hand, on the
 // battlefield and in the graveyard, while the spell on the stack is keyed by its spell ability id.
@@ -91,5 +92,64 @@ describe('primeStackEntries', () => {
     primeStackEntries(prev, next)
     expect(getPreviousCardPosition(MYSTIC_CARD)?.left).toBe(900)
     expect(getPreviousCardZone(MYSTIC_CARD)).toBe('stack-zone')
+  })
+})
+
+describe('FX-14: a spell flying to the stack is handed over where it lands', () => {
+  afterEach(() => {
+    clearStackArrivals()
+  })
+
+  const me = () => makePlayer({ playerId: ME, name: 'A', controlled: true })
+  const view = (stack: Record<string, ReturnType<typeof bolt>>) => makeGameView({ players: [me()], stack })
+
+  it('FX-14: an object new to the stack is marked, because the engine is about to fly it there', () => {
+    primeStackArrivals(view({}), view({ [BOLT_SPELL]: bolt(BOLT_SPELL) }))
+    expect(stackArrivalPending(BOLT_SPELL)).toBe(true)
+  })
+
+  it('FX-14: an object that was already on the stack is not marked again', () => {
+    const stack = { [BOLT_SPELL]: bolt(BOLT_SPELL) }
+    primeStackArrivals(view(stack), view({ ...stack, [MYSTIC_SPELL]: mystic(MYSTIC_SPELL) }))
+    expect(stackArrivalPending(BOLT_SPELL)).toBe(false)
+    expect(stackArrivalPending(MYSTIC_SPELL)).toBe(true)
+  })
+
+  it('FX-14: a stack that was replaced wholesale flew nothing, so it marks nothing', () => {
+    primeStackArrivals(view({ [MYSTIC_SPELL]: mystic(MYSTIC_SPELL) }), view({ [BOLT_SPELL]: bolt(BOLT_SPELL) }))
+    expect(stackArrivalPending(BOLT_SPELL)).toBe(false)
+  })
+
+  it('FX-14: a mark goes stale, so a card drawn long after its update is not left waiting', () => {
+    vi.useFakeTimers()
+    try {
+      primeStackArrivals(view({}), view({ [BOLT_SPELL]: bolt(BOLT_SPELL) }))
+      vi.advanceTimersByTime(1000)
+      expect(stackArrivalPending(BOLT_SPELL)).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('where an ability on the stack comes from', () => {
+  const rect = (left: number, top: number): DOMRect => ({
+    left, top, width: 100, height: 140, right: left + 100, bottom: top + 140, x: left, y: top, toJSON: () => ({}),
+  } as DOMRect)
+
+  it('STK-8: it flies from the card that made it, which is still on the board', () => {
+    clearCardPositionRegistry()
+    recordCardPosition('perm-1', rect(400, 300), 'player-zone', { w: 100, h: 140 })
+    const ability = { id: 'ab-1', name: 'Ability', sourceCard: { id: 'perm-1' } } as unknown as CardView
+    const from = abilitySourceOrigin(ability)
+    expect(from?.rect.left).toBe(400)
+    expect(from?.size).toEqual({ w: 100, h: 140 })
+  })
+
+  it('STK-8: an object with no source, or a source nobody saw, has nowhere to fly from', () => {
+    clearCardPositionRegistry()
+    expect(abilitySourceOrigin({ id: 'ab-2', name: 'Ability' } as unknown as CardView)).toBeNull()
+    const orphan = { id: 'ab-3', name: 'Ability', sourceCard: { id: 'gone' } } as unknown as CardView
+    expect(abilitySourceOrigin(orphan)).toBeNull()
   })
 })

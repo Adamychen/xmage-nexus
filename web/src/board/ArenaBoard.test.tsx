@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import ArenaBoard from './ArenaBoard'
-import { setSeatFocus, setSetting } from '../state/store'
+import { setSeatFocus, setSeatPeek, setSetting } from '../state/store'
 import { makeCard, makeGameView, makePlayer } from '../__fixtures__/gameViews'
 import type { CardView, GameView } from '../net/types'
 
@@ -87,13 +87,13 @@ describe('ArenaBoard', () => {
     })
     const { container, getByTestId } = render(<ArenaBoard game={game} />)
     const bar = getByTestId('hand-bar')
-    expect(bar.querySelectorAll('.hand-card-slot').length).toBe(2)
+    // BRD-34: the commander rides with the hand, apart from the cards drawn into it.
+    expect(bar.querySelectorAll('.hand-card-slot:not(.hand-trailing)').length).toBe(2)
     expect(bar.parentElement?.classList.contains('arena-board')).toBe(true)
     expect(container.querySelector('.player-zone .hand-card-slot')).toBeNull()
   })
 
   it('keeps opponent mini-hands inside their columns', () => {
-    setSetting('gameUi', 'v1')
     const game = multiplayerGame({
       myPlayerId: 'p1',
       opponentHands: {
@@ -108,23 +108,6 @@ describe('ArenaBoard', () => {
     const { container } = render(<ArenaBoard game={game} />)
     expect(container.querySelectorAll('.arena-opp-cell .hand-card-slot').length).toBe(2)
     expect(container.querySelectorAll('.board-zone .hand-zone.compact').length).toBe(2)
-    setSetting('gameUi', 'v2')
-  })
-
-  it('HND-9: v2: a visible hand is opened from its badge instead of a face-down stack', () => {
-    setSetting('gameUi', 'v2')
-    const game = multiplayerGame({
-      myPlayerId: 'p1',
-      opponentHands: { Bob: { 'oh-1': { id: 'oh-1' } } },
-    })
-    const bob = game.players![1] as unknown as Record<string, unknown>
-    bob['handCount'] = 2
-    const { container, getAllByTestId } = render(<ArenaBoard game={game} />)
-    expect(container.querySelector('.arena-opp-cell [data-testid="opp-hand-stack"]')).toBeNull()
-    const badge = getAllByTestId('pp-hand-count').find((el) => el.classList.contains('is-viewable'))
-    expect(badge?.textContent).toContain('1/2')
-    fireEvent.click(badge as Element)
-    expect(container.ownerDocument.querySelector('[data-testid="hand-viewer"]')).not.toBeNull()
   })
 
   it('spectator: rivales arriba (hasta 3) y un jugador abajo, como los otros modos', () => {
@@ -142,13 +125,31 @@ describe('ArenaBoard', () => {
     const bottom = container.querySelector('.arena-board > .board-zone')
     expect(bottom).not.toBeNull()
     expect(container.querySelector('[data-testid="hand-bar"]')).toBeNull()
+    // BRD-32: the frame belongs to the place, not to owning the seat. Watching a game (a spectator,
+    // or a second window on a game of your own, which carries no controlled seat) used to drop the
+    // bottom board to the plain arrangement while the side panel framed that same seat.
+    expect(bottom!.classList.contains('arena-own')).toBe(true)
+    expect(container.querySelector('[data-testid="arena-own-row"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="arena-own-chip"]')).not.toBeNull()
   })
 
   describe('seat focus', () => {
     beforeEach(() => {
       setSeatFocus(null)
+      setSeatPeek(null)
       setSetting('effects', true)
     })
+
+    /** BRD-37: the click lives on the strip's pill now, so the board tests set the focus. */
+    function focusSeat(playerId: string | null) {
+      act(() => setSeatFocus(playerId ? { playerId, combatTurn: null } : null))
+    }
+
+    function expectFocus(container: HTMLElement, playerId: string, focused: boolean) {
+      const cell = container.querySelector(`.arena-opp-cell.seat-focus-on [data-player-id="${playerId}"]`)
+      if (focused) expect(cell).not.toBeNull()
+      else expect(cell).toBeNull()
+    }
 
     function withBattlefield(game: GameView, playerId: string, cards: Record<string, CardView>): GameView {
       return {
@@ -161,13 +162,43 @@ describe('ArenaBoard', () => {
       return makeCard({ id, name: 'Forest', parentId: id, cardTypes: ['Land'] } as Partial<CardView> & { name: string })
     }
 
-    it('BRD-3: each live opponent status row has a focus button, and a lone opponent has none', () => {
-      const { getByTestId, queryByTestId } = render(<ArenaBoard game={multiplayerGame()} />)
-      expect(getByTestId('seat-focus-p2')).not.toBeNull()
-      expect(getByTestId('seat-focus-p3')).not.toBeNull()
-      expect(getByTestId('seat-focus-p2').getAttribute('aria-pressed')).toBe('false')
+    it('BRD-37: no opponent board draws a focus button, the strip pill owns it', () => {
+      const { container, queryByTestId } = render(<ArenaBoard game={multiplayerGame()} />)
+      expect(queryByTestId('seat-focus-p2')).toBeNull()
+      expect(queryByTestId('seat-focus-p3')).toBeNull()
       expect(queryByTestId('seat-focus-all')).toBeNull()
-      cleanup()
+      expect(container.querySelector('.seat-focus-btn')).toBeNull()
+    })
+
+    it('BRD-37: a spectator reads the same boards, so the pill owns the click there too', () => {
+      const game = makeGameView({
+        activePlayerId: 'p2',
+        players: [
+          makePlayer({ playerId: 'p1', name: 'Alice', controlled: false, commandList: [] }),
+          makePlayer({ playerId: 'p2', name: 'Bob', controlled: false, commandList: [] }),
+          makePlayer({ playerId: 'p3', name: 'Carol', controlled: false, commandList: [] }),
+          makePlayer({ playerId: 'p4', name: 'Dave', controlled: false, commandList: [] }),
+        ],
+      })
+      const { container } = render(<ArenaBoard game={game} />)
+      expect(container.querySelectorAll('.arena-opp-cell').length).toBe(3)
+      expect(container.querySelector('.seat-focus-btn')).toBeNull()
+    })
+
+    it('BRD-37: a column lights up with its pill, from either side', () => {
+      const { getByTestId } = render(<ArenaBoard game={multiplayerGame()} />)
+      const cell = getByTestId('arena-opp-cell-p2')
+      expect(cell.classList.contains('seat-peek-on')).toBe(false)
+      fireEvent.mouseEnter(cell)
+      expect(getByTestId('arena-opp-cell-p2').classList.contains('seat-peek-on')).toBe(true)
+      fireEvent.mouseLeave(cell)
+      expect(getByTestId('arena-opp-cell-p2').classList.contains('seat-peek-on')).toBe(false)
+      act(() => setSeatPeek('p3'))
+      expect(getByTestId('arena-opp-cell-p3').classList.contains('seat-peek-on')).toBe(true)
+      expect(getByTestId('arena-opp-cell-p2').classList.contains('seat-peek-on')).toBe(false)
+    })
+
+    it('BRD-3: a lone opponent is never focused', () => {
       const oneLeft = multiplayerGame({
         players: [
           makePlayer({ playerId: 'p1', name: 'Alice', controlled: true }),
@@ -175,15 +206,16 @@ describe('ArenaBoard', () => {
           makePlayer({ playerId: 'p3', name: 'Carol' }),
         ],
       })
-      const { queryByTestId: queryOne } = render(<ArenaBoard game={oneLeft} />)
-      expect(queryOne('seat-focus-p3')).toBeNull()
+      focusSeat('p3')
+      const { container } = render(<ArenaBoard game={oneLeft} />)
+      expect(container.querySelector('.arena-opp-cell.seat-focus-on')).toBeNull()
+      expect(container.querySelector('[data-seat-mode="status"]')).toBeNull()
     })
 
     it('BRD-3: focusing a seat gives it the opponents row and shrinks the others to status strips', () => {
       const game = withBattlefield(multiplayerGame(), 'p2', { 'b-1': landOf('b-1') })
+      focusSeat('p2')
       const { container, getByTestId } = render(<ArenaBoard game={game} />)
-      fireEvent.click(getByTestId('seat-focus-p2'))
-      expect(getByTestId('seat-focus-p2').getAttribute('aria-pressed')).toBe('true')
       const focusedCell = container.querySelector('.arena-opp-cell.seat-focus-on')
       expect(focusedCell?.querySelector('[data-player-id="p2"]')).not.toBeNull()
       expect(focusedCell?.querySelector('[data-seat-mode="status"]')).toBeNull()
@@ -191,40 +223,42 @@ describe('ArenaBoard', () => {
       expect(strip).not.toBeNull()
       expect(container.querySelector('.arena-opp-cell.seat-focus-shrunk [data-player-id="p3"]')).toBe(strip)
       expect(strip?.querySelector('.bz-band, .bz-permanents-row, .bz-creatures-row')).toBeNull()
-      expect(strip?.querySelector('[data-testid="pp-stats"]')).not.toBeNull()
+      expect(strip?.querySelector('.player-info-bar .life-value')).not.toBeNull()
+      const counts = strip?.querySelector('[data-testid="seat-strip-counts"]')
+      expect(counts?.querySelectorAll('.library-chip, .graveyard-chip, .exile-chip')).toHaveLength(3)
+      expect(strip?.querySelectorAll('.library-chip')).toHaveLength(1)
+      expect(strip?.querySelector('[data-testid="strip-hand-count"]')?.textContent).toBe(String(game.players!.find((p) => p.playerId === 'p3')!.handCount ?? 0))
       expect(getByTestId('seat-focus-all')).not.toBeNull()
     })
 
     it('BRD-3: shrunk seats never show their hand or battlefield cards', () => {
       const game = withBattlefield(multiplayerGame(), 'p3', { 'b-9': landOf('b-9') })
       const withHidden = { ...game, opponentHands: { Carol: { 'oh-9': { id: 'oh-9', name: 'Secret', faceDown: true } } } } as GameView
-      const { container, getByTestId } = render(<ArenaBoard game={withHidden} />)
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      focusSeat('p2')
+      const { container } = render(<ArenaBoard game={withHidden} />)
       const strip = container.querySelector('[data-seat-mode="status"][data-player-id="p3"]')
       expect(strip?.querySelector('.hand-card-slot')).toBeNull()
       expect(strip?.querySelector('.card-slot')).toBeNull()
       expect(strip?.querySelector('.hand-zone')).toBeNull()
-      expect(strip?.querySelector('[data-testid="pp-hand-count"]')).not.toBeNull()
+      expect(strip?.querySelector('[data-testid="strip-hand-count"]')).not.toBeNull()
     })
 
-    it('BRD-3: the focused seat button and All boards restore equal columns', () => {
+    it('BRD-3: All boards restores the equal columns from the focused board', () => {
+      focusSeat('p2')
       const { container, getByTestId, queryByTestId } = render(<ArenaBoard game={multiplayerGame()} />)
-      fireEvent.click(getByTestId('seat-focus-p3'))
-      expect(container.querySelector('[data-seat-mode="status"][data-player-id="p2"]')).not.toBeNull()
-      fireEvent.click(getByTestId('seat-focus-p3'))
-      expect(container.querySelector('[data-seat-mode="status"]')).toBeNull()
-      expect(container.querySelectorAll('.arena-opp-cell.seat-focus-on, .arena-opp-cell.seat-focus-shrunk').length).toBe(0)
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      expect(container.querySelector('[data-seat-mode="status"][data-player-id="p3"]')).not.toBeNull()
       fireEvent.click(getByTestId('seat-focus-all'))
       expect(container.querySelector('[data-seat-mode="status"]')).toBeNull()
+      expect(container.querySelectorAll('.arena-opp-cell.seat-focus-on, .arena-opp-cell.seat-focus-shrunk').length).toBe(0)
       expect(queryByTestId('seat-focus-all')).toBeNull()
     })
 
     it('BRD-3: focusing a shrunk seat moves the focus there', () => {
-      const { container, getByTestId } = render(<ArenaBoard game={multiplayerGame()} />)
-      fireEvent.click(getByTestId('seat-focus-p2'))
-      fireEvent.click(getByTestId('seat-focus-p3'))
-      expect(getByTestId('seat-focus-p3').getAttribute('aria-pressed')).toBe('true')
+      focusSeat('p2')
+      const { container, rerender } = render(<ArenaBoard game={multiplayerGame()} />)
+      expect(container.querySelector('.arena-opp-cell.seat-focus-on [data-player-id="p2"]')).not.toBeNull()
+      focusSeat('p3')
+      rerender(<ArenaBoard game={multiplayerGame()} />)
       expect(container.querySelector('.arena-opp-cell.seat-focus-on [data-player-id="p3"]')).not.toBeNull()
       expect(container.querySelector('[data-seat-mode="status"][data-player-id="p2"]')).not.toBeNull()
     })
@@ -232,34 +266,34 @@ describe('ArenaBoard', () => {
     it('BRD-3: a click on the portrait of a shrunk seat still targets the player and keeps the focus', () => {
       const targets: string[] = []
       const game = multiplayerGame({ activePlayerId: 'p1' })
-      const { container, getByTestId } = render(
+      const { container } = render(
         <ArenaBoard game={game} targetIds={['p3']} onTargetClick={(id) => targets.push(id)} />,
       )
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      focusSeat('p2')
       const portrait = container.querySelector('[data-seat-mode="status"][data-player-id="p3"] .player-avatar') as HTMLElement
       fireEvent.click(portrait)
       expect(targets).toEqual(['p3'])
-      expect(getByTestId('seat-focus-p2').getAttribute('aria-pressed')).toBe('true')
+      expectFocus(container, 'p2', true)
     })
 
     it('BRD-4: a shrunk seat rings like a target zone when the prompt can target its battlefield', () => {
       const game = withBattlefield(multiplayerGame(), 'p3', { 'b-1': landOf('b-1') })
-      const { container, getByTestId } = render(<ArenaBoard game={game} targetIds={['b-1']} />)
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      const { container } = render(<ArenaBoard game={game} targetIds={['b-1']} />)
+      focusSeat('p2')
       expect(container.querySelector('[data-seat-mode="status"][data-player-id="p3"]')?.classList.contains('target-zone')).toBe(true)
       expect(container.querySelector('[data-seat-mode="status"][data-player-id="p2"]')).toBeNull()
     })
 
     it('BRD-4: a shrunk seat is not ringed when the prompt targets nothing on it', () => {
       const game = withBattlefield(multiplayerGame(), 'p3', { 'b-1': landOf('b-1') })
-      const { container, getByTestId } = render(<ArenaBoard game={game} targetIds={['b-other']} />)
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      const { container } = render(<ArenaBoard game={game} targetIds={['b-other']} />)
+      focusSeat('p2')
       expect(container.querySelector('[data-seat-mode="status"][data-player-id="p3"]')?.classList.contains('target-zone')).toBe(false)
     })
 
     it('BRD-4: a shrunk seat pulses once when a permanent enters its battlefield', () => {
-      const { container, getByTestId, rerender } = render(<ArenaBoard game={multiplayerGame()} />)
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      const { container, rerender } = render(<ArenaBoard game={multiplayerGame()} />)
+      focusSeat('p2')
       expect(container.querySelector('[data-seat-mode="status"][data-player-id="p3"] .seat-strip-pulse')).toBeNull()
       const entered = withBattlefield(multiplayerGame(), 'p3', { 'b-1': landOf('b-1') })
       rerender(<ArenaBoard game={entered} />)
@@ -268,45 +302,45 @@ describe('ArenaBoard', () => {
 
     it('BRD-4: a shrunk seat pulses when a permanent leaves its battlefield', () => {
       const before = withBattlefield(multiplayerGame(), 'p3', { 'b-1': landOf('b-1') })
-      const { container, getByTestId, rerender } = render(<ArenaBoard game={before} />)
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      const { container, rerender } = render(<ArenaBoard game={before} />)
+      focusSeat('p2')
       rerender(<ArenaBoard game={multiplayerGame()} />)
       expect(container.querySelector('[data-seat-mode="status"][data-player-id="p3"] .seat-strip-pulse')).not.toBeNull()
     })
 
     it('BRD-4: a change made while the seat was whole does not pulse it when it shrinks', () => {
       const before = withBattlefield(multiplayerGame(), 'p3', { 'b-1': landOf('b-1') })
-      const { container, getByTestId, rerender } = render(<ArenaBoard game={before} />)
+      const { container, rerender } = render(<ArenaBoard game={before} />)
       rerender(<ArenaBoard game={multiplayerGame()} />)
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      focusSeat('p2')
       expect(container.querySelector('.seat-strip-pulse')).toBeNull()
     })
 
     it('BRD-4: a click on the info bar of a targetable shrunk seat picks the target and keeps the focus', () => {
       const targets: string[] = []
-      const { container, getByTestId } = render(
+      const { container } = render(
         <ArenaBoard game={multiplayerGame()} targetIds={['p3']} onTargetClick={(id) => targets.push(id)} />,
       )
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      focusSeat('p2')
       const name = container.querySelector('[data-seat-mode="status"][data-player-id="p3"] .player-name') as HTMLElement
       fireEvent.click(name)
       expect(targets).toEqual(['p3'])
-      expect(getByTestId('seat-focus-p2').getAttribute('aria-pressed')).toBe('true')
-      expect(getByTestId('seat-focus-p3').getAttribute('aria-pressed')).toBe('false')
+      expectFocus(container, 'p2', true)
+      expectFocus(container, 'p3', false)
     })
 
     it('BRD-4: a click on the info bar of a shrunk seat that is not a target focuses it', () => {
-      const { container, getByTestId } = render(<ArenaBoard game={multiplayerGame()} targetIds={[]} />)
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      const { container } = render(<ArenaBoard game={multiplayerGame()} targetIds={[]} />)
+      focusSeat('p2')
       const name = container.querySelector('[data-seat-mode="status"][data-player-id="p3"] .player-name') as HTMLElement
       fireEvent.click(name)
-      expect(getByTestId('seat-focus-p3').getAttribute('aria-pressed')).toBe('true')
+      expectFocus(container, 'p3', true)
     })
 
     it('BRD-4: the pulse is off with effects turned off', () => {
       setSetting('effects', false)
-      const { container, getByTestId, rerender } = render(<ArenaBoard game={multiplayerGame()} />)
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      const { container, rerender } = render(<ArenaBoard game={multiplayerGame()} />)
+      focusSeat('p2')
       rerender(<ArenaBoard game={withBattlefield(multiplayerGame(), 'p3', { 'b-1': landOf('b-1') })} />)
       expect(container.querySelector('.seat-strip-pulse')).toBeNull()
       setSetting('effects', true)
@@ -325,8 +359,8 @@ describe('ArenaBoard', () => {
         dispatchEvent: () => false,
       })) as unknown as typeof window.matchMedia
       try {
-        const { container, getByTestId, rerender } = render(<ArenaBoard game={multiplayerGame()} />)
-        fireEvent.click(getByTestId('seat-focus-p2'))
+        const { container, rerender } = render(<ArenaBoard game={multiplayerGame()} />)
+        focusSeat('p2')
         rerender(<ArenaBoard game={withBattlefield(multiplayerGame(), 'p3', { 'b-1': landOf('b-1') })} />)
         expect(container.querySelector('.seat-strip-pulse')).toBeNull()
       } finally {
@@ -335,11 +369,11 @@ describe('ArenaBoard', () => {
     })
 
     it('BRD-4: clicking a shrunk strip outside its portrait focuses that seat', () => {
-      const { container, getByTestId } = render(<ArenaBoard game={multiplayerGame()} />)
-      fireEvent.click(getByTestId('seat-focus-p2'))
+      const { container } = render(<ArenaBoard game={multiplayerGame()} />)
+      focusSeat('p2')
       const strip = container.querySelector('[data-seat-mode="status"][data-player-id="p3"]') as HTMLElement
       fireEvent.click(strip)
-      expect(getByTestId('seat-focus-p3').getAttribute('aria-pressed')).toBe('true')
+      expectFocus(container, 'p3', true)
     })
   })
 })

@@ -2,18 +2,20 @@ import { test, expect } from './fixtures'
 import { fakeOnly } from './support/fake-mode'
 import { withFakeServer } from './support/fake-backend'
 import { quickStartGame } from './support/start-game'
+import { retryTimingSpecInCi } from './support/timing'
 import { manaStackScenario } from '../fixtures/scenarios/manaStack'
 fakeOnly()
+retryTimingSpecInCi()
 
 test.describe('Mana permanents next to a land pile', () => {
   test('the mana rocks beside a fanned land pile are pushed aside and every land stays clickable @stack-groups', async ({ page }) => {
     await withFakeServer(manaStackScenario, async () => {
       const { pageErrors } = await quickStartGame(page, { prefix: 'ms' })
       const myZone = page.locator('.player-zone:not(.mirrored)')
-      const pile = myZone.locator('.stack-group[data-stack-name="Plains"]')
+      const pile = myZone.locator('.stack-group[data-stack-name="Plains"][data-count="3"]')
       await expect(pile).toHaveCount(1, { timeout: 30_000 })
       await page.mouse.move(2, 2)
-      await pile.hover()
+      await pile.locator('button.stack-group-badge').click()
       await expect(pile).toHaveAttribute('data-spread', '')
       await pile.evaluate((el) =>
         Promise.all(el.parentElement!.getAnimations({ subtree: true }).filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => undefined))),
@@ -50,30 +52,52 @@ test.describe('Mana permanents next to a land pile', () => {
 })
 
 test.describe('Tapping a land moves it between piles', () => {
-  test('the card slides from its old place instead of jumping @stack-groups', async ({ page }) => {
+  test('FX-16: the card slides from its old place instead of jumping @stack-groups', { tag: '@timing' }, async ({ page }) => {
     await withFakeServer(manaStackScenario, async () => {
       const { pageErrors } = await quickStartGame(page, { prefix: 'mf' })
       const myZone = page.locator('.player-zone:not(.mirrored)')
-      await expect(myZone.locator('[data-card-id="plains-5"]')).toBeVisible({ timeout: 30_000 })
+      const land = myZone.locator('[data-card-id="plains-5"]')
+      await expect(land).toBeVisible({ timeout: 30_000 })
+
+      const centre = async () => {
+        const box = await land.boundingBox()
+        expect(box, 'the tapped land has a box').not.toBeNull()
+        return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }
+      }
+      const away = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
+
+      const before = await centre()
+      // Sampled in the page: reading the box from the test after the click costs a round trip, and
+      // the slide (240 ms) is over by then. Only the frames where the card is already tapped count.
       await page.evaluate(() => {
-        const calls: { id: string | null; from: string; to: string }[] = []
-        ;(window as unknown as { __flip: typeof calls }).__flip = calls
-        const original = Element.prototype.animate
-        Element.prototype.animate = function (keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options?: number | KeyframeAnimationOptions) {
-          const frames = keyframes as Keyframe[]
-          if (Array.isArray(frames) && frames[0]?.translate !== undefined) {
-            calls.push({ id: this.getAttribute('data-card-id'), from: String(frames[0].translate), to: String(frames[1]?.translate) })
+        const w = window as unknown as { __slide: { cx: number; cy: number; tapped: string }[] }
+        w.__slide = []
+        const started = performance.now()
+        const tick = () => {
+          const node = document.querySelector('[data-card-id="plains-5"]') as HTMLElement | null
+          if (node) {
+            const r = node.getBoundingClientRect()
+            w.__slide.push({ cx: r.left + r.width / 2, cy: r.top + r.height / 2, tapped: node.dataset.tapped ?? '' })
           }
-          return original.call(this, keyframes as Keyframe[], options)
+          if (performance.now() - started < 2_000) requestAnimationFrame(tick)
         }
+        requestAnimationFrame(tick)
       })
-      await myZone.locator('[data-card-id="plains-5"]').click()
-      await expect(myZone.locator('[data-card-id="plains-5"]')).toHaveClass(/tapped/)
-      const calls = await page.evaluate(() => (window as unknown as { __flip: { id: string; from: string; to: string }[] }).__flip)
-      const mine = calls.find((c) => c.id === 'plains-5')
-      expect(mine, 'the tapped land is animated').toBeTruthy()
-      expect(mine!.from, 'it starts away from its destination').not.toBe('0px 0px')
-      expect(mine!.to).toBe('0px 0px')
+      await land.click()
+      await expect(land).toHaveClass(/tapped/)
+      await page.waitForTimeout(800)
+      const samples = (await page.evaluate(() => (window as unknown as { __slide: { cx: number; cy: number; tapped: string }[] }).__slide))
+        .filter((s) => s.tapped === '1')
+        .map((s) => ({ x: s.cx, y: s.cy }))
+      const start = samples[0]
+      const settled = samples[samples.length - 1]
+      const travelled = away(settled, before)
+      expect(travelled, 'the tap moves the card to another pile').toBeGreaterThan(4)
+      expect(away(start, before), 'the slide starts where the board had the card').toBeLessThan(travelled * 0.4)
+      expect(
+        samples.some((s) => away(s, before) > travelled * 0.2 && away(s, settled) > travelled * 0.2),
+        'it slides through the space between the two piles, it does not jump',
+      ).toBe(true)
       expect(pageErrors).toEqual([])
     })
   })

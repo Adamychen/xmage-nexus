@@ -69,20 +69,23 @@ test('control del turno ajeno: pasar, mano cambiada y jugables del controlado @c
     await page.getByTestId('hand-switch-btn').click()
     await expect(bar.locator(`[data-card-id="${CONTROL_HUMAN_HAND_ID}"]`)).toBeVisible()
 
-    // Space regression: after clicking the log drawer toggle the button keeps
-    // focus; Space must still pass priority and must not re-toggle the drawer.
-    await page.getByTestId('drawer-tab-log').click()
-    await expect(page.getByTestId('game-drawer')).toHaveAttribute('data-tab', 'log')
+    // Space regression: after clicking the log toggle the button keeps
+    // focus; Space must still pass priority and must not re-toggle the panel.
+    await page.getByTestId('chatlog-toggle-log').click()
+    await expect(page.getByTestId('chatlog-panel')).toHaveAttribute('data-tab', 'log')
     await page.keyboard.press('Space')
     await expect
       .poll(() => parseSent(sentOf(page)).some((f) => f.action === 'sendPlayerBoolean'))
       .toBe(true)
-    await expect(page.getByTestId('game-drawer')).toHaveAttribute('data-tab', 'log')
+    await expect(page.getByTestId('chatlog-panel')).toHaveAttribute('data-tab', 'log')
 
     // Ventana de combate del controlado (GAME_SELECT con possibleAttackers):
     // el botón pasa a confirmar atacantes y sus criaturas son clicables.
-    await expect(actionBtn).toContainText(/Confirmar atacantes|Confirm Attackers/)
-    await expect(actionBtn).toBeEnabled()
+    // PRM-19 / CMB-13: the declaration is answered from the corner's key, with the count in its words.
+    const cornerKey = page.getByTestId('prompt-action').first()
+    // CMB-13: with nothing declared the key offers the special action, "Atacar con todos".
+    await expect(cornerKey).toContainText(/atacar|atacantes?|attack/i)
+    await expect(cornerKey).toBeEnabled()
     const creature = page.locator(`.opponent-zone [data-card-id="${CONTROL_CREATURE_ID}"]`)
     await expect(creature).toBeVisible()
     await creature.click()

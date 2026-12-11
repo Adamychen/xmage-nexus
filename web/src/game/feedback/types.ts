@@ -1,7 +1,7 @@
 import type { TargetProgress } from './progress'
 import type { CardView } from '../../net/types'
 
-export type FeedbackMode = 'boolean' | 'string' | 'uuid' | 'integer' | 'multiString' | 'mana' | 'combat' | 'order'
+export type FeedbackMode = 'boolean' | 'string' | 'uuid' | 'integer' | 'multiString' | 'mana' | 'combat'
 
 export interface FeedbackOption {
   id: string
@@ -38,6 +38,8 @@ export interface FeedbackCard {
   faceDown?: boolean
 }
 
+export type LibraryStep = 'surveil-pick' | 'scry-pick' | 'top-order' | 'bottom-order' | 'grave-order' | 'grave-order-ask'
+
 export interface FeedbackPrompt {
   method: string
   gameId: string
@@ -54,7 +56,7 @@ export interface FeedbackPrompt {
    *  being played (the desktop client's Cancel), so the prompt offers Cancel and Escape (PRM-13). */
   cancelable?: boolean
   sourceName?: string
-  /** The object the prompt comes from (`object_id` in the server's source name), ringed on the board (PRM-18). */
+  /** The object the prompt comes from (`object_id` in the server's source name), ringed on the board (PRM-23). */
   sourceId?: string
   chosenTargets?: string[]
   /** Zone declared by the server for the target (`options.targetZone` from
@@ -70,6 +72,8 @@ export interface FeedbackPrompt {
   isMulligan?: boolean
   isMulliganLondon?: boolean
   isStartingPlayer?: boolean
+  /** CMB-16: the engine is asking who the attacker just picked is attacking. */
+  isDefenderPick?: boolean
   isVoting?: boolean
   isPlaneswalkerAbility?: boolean
   loyaltyDeltas?: (number | null)[]
@@ -84,6 +88,7 @@ export interface FeedbackPrompt {
    *  genérico "Select a card" (visto en Brainstorm) no se puede distinguir con seguridad de cualquier
    *  otro GAME_TARGET de una carta, así que se queda sin marcar a propósito. */
   isLibraryOrderPick?: boolean
+  libraryStep?: LibraryStep
   /** Combat declaration windows carry their direction from parse (`GAME_SELECT`
    *  with `options.possibleAttackers` vs `options.possibleBlockers`), so the UI
    *  never re-derives it from the translated title (CMB-11). Absent = blockers. */

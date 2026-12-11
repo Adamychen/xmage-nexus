@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { spreadLayout } from './stackSpread'
+import { PILE_FAN_MAX } from './stackGroups'
 import { BOARD_RELAYOUT_EVENT } from './layout/relayout'
+import { useTranslation } from '../i18n'
 
 const SPREAD_GAP = 6
 const BAND_EDGE = 4
@@ -28,8 +30,11 @@ function spread(pile: HTMLElement): void {
     (right, el) => Math.max(right, el.getBoundingClientRect().right - (parseFloat(getComputedStyle(el).left) || 0) * scale),
     pileRect.right,
   )
-  const room = Math.max(0, bandRect.right - edge - restRight)
-  const layout = spreadLayout(collapsed, SPREAD_GAP * scale, pileRect.right + room)
+  const contained = band.hasAttribute('data-band-overflow')
+  const limit = contained ? bandRect.right : fanLimit(band, bandRect)
+  const floor = contained ? bandRect.left : fanFloor(pile, band, bandRect)
+  const room = Math.max(0, limit - edge - restRight)
+  const layout = spreadLayout(collapsed, SPREAD_GAP * scale, pileRect.right + room, floor + edge)
   items.forEach((el, i) => el.style.setProperty('--spread-x', `${layout.dx[i] / scale}px`))
   pile.style.setProperty('--spread-l', `${(layout.stripLeft - pileRect.left) / scale}px`)
   pile.style.setProperty('--spread-w', `${layout.stripWidth / scale}px`)
@@ -39,6 +44,24 @@ function spread(pile: HTMLElement): void {
     el.style.setProperty('--spread-push', `${push}px`)
   }
   pile.dataset.spread = ''
+}
+
+function fanLimit(band: HTMLElement, bandRect: DOMRect): number {
+  const next = band.nextElementSibling as HTMLElement | null
+  if (!next) return bandRect.right
+  const left = next.getBoundingClientRect().left
+  return left > bandRect.right ? left : bandRect.right
+}
+
+function fanFloor(pile: HTMLElement, band: HTMLElement, bandRect: DOMRect): number {
+  const before = pile.previousElementSibling as HTMLElement | null
+  if (before) return before.getBoundingClientRect().right
+  const prev = band.previousElementSibling as HTMLElement | null
+  if (!prev) return Math.min(bandRect.left, band.parentElement?.getBoundingClientRect().left ?? bandRect.left)
+  const items = Array.from(prev.children) as HTMLElement[]
+  const prevRect = prev.getBoundingClientRect()
+  const contentRight = items.reduce((right, el) => Math.max(right, el.getBoundingClientRect().right), prevRect.left)
+  return Math.min(bandRect.left, contentRight)
 }
 
 function announceRelayout(): void {
@@ -82,7 +105,12 @@ interface StackPileProps {
   cardIds: string[]
   landName?: string
   fanDelayMs?: number
+  /** BRD-20: the pile fans out only from its count badge (land piles), never on hover. */
+  fanOnBadge?: boolean
   onFanChange?: (fanned: boolean) => void
+  /** CMB-15: with a combat selection open the pile is a button that takes one copy out of it per
+   *  click. While it is set the pile does not fan: the pile itself is what the player is aiming at. */
+  onPick?: () => void
   children: ReactNode
 }
 
@@ -95,8 +123,10 @@ interface StackPileProps {
  * the fan reaches past the pile, so a mana rock beside a land pile is never
  * covered.
  */
-export default function StackPile({ className, name, count, cardIds, landName, fanDelayMs = 0, onFanChange, children }: StackPileProps) {
+export default function StackPile({ className, name, count, cardIds, landName, fanDelayMs = 0, fanOnBadge = false, onFanChange, onPick, children }: StackPileProps) {
+  const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
   const fanTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const cardKey = cardIds.join('|')
 
@@ -120,6 +150,7 @@ export default function StackPile({ className, name, count, cardIds, landName, f
     (pile: HTMLElement) => {
       cancelFan()
       stopWatching()
+      setOpen(false)
       if (leave(pile)) onFanChangeRef.current?.(false)
     },
     [cancelFan, stopWatching],
@@ -128,7 +159,11 @@ export default function StackPile({ className, name, count, cardIds, landName, f
   const fan = useCallback(
     (pile: HTMLElement) => {
       cancelFan()
+      // BRD-20: a pile of dozens cannot be fanned into readable cards, so it stays closed; the
+      // copies the game asks the player to pick leave the pile anyway (groupStackables).
+      if (count > PILE_FAN_MAX) return
       spread(pile)
+      setOpen(true)
       announceSettledRelayout()
       onFanChangeRef.current?.(true)
       stopWatching()
@@ -138,7 +173,7 @@ export default function StackPile({ className, name, count, cardIds, landName, f
       pointerWatch.current = watch
       document.addEventListener('pointermove', watch)
     },
-    [cancelFan, close, stopWatching],
+    [cancelFan, close, count, stopWatching],
   )
 
   useEffect(() => () => {
@@ -170,7 +205,13 @@ export default function StackPile({ className, name, count, cardIds, landName, f
       data-count={count}
       data-land-name={landName}
       title={`${name} (×${count})`}
+      data-picking={onPick ? '' : undefined}
+      onClick={onPick ? (e) => {
+        e.stopPropagation()
+        onPick()
+      } : undefined}
       onPointerEnter={(e) => {
+        if (fanOnBadge || onPick) return
         const pile = e.currentTarget
         cancelFan()
         if (fanDelayMs > 0 && e.pointerType === 'mouse') {
@@ -181,9 +222,35 @@ export default function StackPile({ className, name, count, cardIds, landName, f
       }}
       onPointerLeave={(e) => close(e.currentTarget)}
       onMouseLeave={(e) => close(e.currentTarget)}
+      role={onPick ? 'button' : undefined}
+      tabIndex={onPick ? 0 : undefined}
+      onKeyDown={onPick ? (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        onPick()
+      } : undefined}
     >
       {children}
-      <span className="stack-group-badge land-group-badge">×{count}</span>
+      {fanOnBadge && count <= PILE_FAN_MAX ? (
+        <button
+          type="button"
+          className="stack-group-badge land-group-badge is-toggle"
+          aria-label={t('board', 'pile_fan_toggle', { count, name })}
+          aria-expanded={open}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation()
+            const pile = ref.current
+            if (!pile) return
+            if (pile.dataset.spread !== undefined) close(pile)
+            else fan(pile)
+          }}
+        >
+          ×{count}
+        </button>
+      ) : (
+        <span className="stack-group-badge land-group-badge">×{count}</span>
+      )}
     </div>
   )
 }

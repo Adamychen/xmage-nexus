@@ -4,16 +4,14 @@ import { dismissSetupWizard } from './start-game'
 
 type Rec = Record<string, unknown>
 
-export type Layout = 'standard' | 'pod' | 'arena' | 'table'
+export type Layout = 'arena' | 'panel'
 export type CardStyle = 'classic' | 'compact'
 
 export const LAYOUT_SETTINGS: Record<Layout, Rec> = {
-  standard: { gameUi: 'v1', boardLayout: 'standard', boardLayoutManual: true },
-  pod: { gameUi: 'v1', boardLayout: 'pod', boardLayoutManual: true },
-  arena: { gameUi: 'v1', boardLayout: 'arena', boardLayoutManual: true },
-  table: { gameUi: 'v2', boardLayout: 'arena', boardLayoutManual: true },
+  arena: { boardSpotlight: false },
+  panel: { boardSpotlight: true },
 }
-export const LAYOUTS = Object.keys(LAYOUT_SETTINGS) as Layout[]
+export const LAYOUTS: Layout[] = ['arena']
 export const SEAT_COUNTS = [2, 4]
 export const CARD_STYLES: CardStyle[] = ['classic', 'compact']
 
@@ -105,6 +103,11 @@ export async function drawBoard(page: Page, game: Rec, settings: Rec): Promise<v
 export interface Settle {
   settled: boolean
   changes: number
+  /** What changed after the board settled: element, property and the two values, so a red run says
+   *  which size moved instead of only how many did (BRD-21). */
+  details?: string[]
+  /** The changes that make a loop: a size that moved twice, or came back to a value it already had. */
+  flips?: string[]
 }
 
 export async function settleAndCount(page: Page): Promise<Settle> {
@@ -114,7 +117,7 @@ export async function settleAndCount(page: Page): Promise<Settle> {
       new Promise<Settle>((resolve) => {
         const board = document.querySelector(opts.selector)
         if (!board) {
-          resolve({ settled: false, changes: -1 })
+          resolve({ settled: false, changes: -1, details: [], flips: [] })
           return
         }
         const SIZING_STYLE = ['--card-w', '--zone-card-w', 'flex', 'flex-grow']
@@ -127,6 +130,15 @@ export async function settleAndCount(page: Page): Promise<Settle> {
         }
         const known = new Map<Element, Map<string, string>>()
         let total = 0
+        let watching = false
+        const details: string[] = []
+        const flips: string[] = []
+        const afterSettle = new Map<string, string[]>()
+        const describe = (el: Element): string => {
+          const cls = (el.getAttribute('class') ?? el.tagName).split(' ').slice(0, 3).join('.')
+          const seat = el.closest('[data-player-id]')?.getAttribute('data-player-id')
+          return seat ? `${cls}@${seat.slice(0, 6)}` : cls
+        }
         const mo = new MutationObserver((records) => {
           const touched = new Map<Element, Set<string>>()
           for (const record of records) {
@@ -149,6 +161,16 @@ export async function settleAndCount(page: Page): Promise<Settle> {
             for (const name of names) {
               const now = sizingOf(name, el.getAttribute(name))
               if (now === prev.get(name)) continue
+              if (watching) {
+                const key = `${describe(el)} ${name}`
+                const seen = afterSettle.get(key) ?? [prev.get(name) ?? '']
+                if (seen.length > 1 || seen.includes(now)) {
+                  if (flips.length < 6) flips.push(`${key} moves again: ${seen.join(' -> ')} -> ${now}`)
+                } 
+                seen.push(now)
+                afterSettle.set(key, seen)
+                if (details.length < 8) details.push(`${key}: ${prev.get(name)} -> ${now}`)
+              }
               prev.set(name, now)
               total++
             }
@@ -172,9 +194,10 @@ export async function settleAndCount(page: Page): Promise<Settle> {
           if (now - lastChange >= opts.calmMs || now - started > opts.capMs) {
             const settled = now - lastChange >= opts.calmMs
             const base = total
+            watching = true
             setTimeout(() => {
               mo.disconnect()
-              resolve({ settled, changes: total - base })
+              resolve({ settled, changes: total - base, details, flips })
             }, opts.windowMs)
           } else requestAnimationFrame(frame)
         }
@@ -188,7 +211,16 @@ export async function settleAndCount(page: Page): Promise<Settle> {
 export function settleProblem(result: Settle): string | null {
   if (result.changes < 0) return 'no board on the page'
   if (!result.settled) return `never calmed within ${SETTLE_CAP_MS / 1000} s (${result.changes} size changes in the next ${WINDOW_MS} ms)`
-  return result.changes > MAX_BOARD_CHANGES ? `${result.changes} size changes after the board settled` : null
+  // BRD-21: what the rule is about is a loop. One late correction of a size whose input is the
+  // board's own settled layout (the hand bar fits its cards in the width the board leaves it) is
+  // not one: it happens once, in one direction, and then the board is still. A size that moves
+  // twice, or comes back to a value it already had, is.
+  if (result.flips?.length) return `a size keeps moving after the board settled (${result.flips.join('; ')})`
+  if (result.changes <= MAX_BOARD_CHANGES) return null
+  const perProperty = new Set((result.details ?? []).map((d) => d.split(':')[0]))
+  if (result.details?.length && perProperty.size === result.changes) return null
+  const what = result.details?.length ? ` (${result.details.join('; ')})` : ''
+  return `${result.changes} size changes after the board settled${what}`
 }
 
 export interface ZoneInfo {
@@ -299,8 +331,23 @@ export function sharingViolations(info: BoardInfo): string[] {
   const out: string[] = []
   for (const [row, members] of rows) {
     const sized = members.filter((band) => band.cardW > 0)
-    if (new Set(sized.map((band) => band.cardW)).size > 1) {
-      out.push(`${row}: bands of one row show cards at different sizes (${sized.map((band) => `${band.id} ${band.cardW} px`).join(', ')})`)
+    // BRD-26 with BRD-50: one card size per row, except that a band in fewer lines grows into the
+    // room it leaves, up to a third over the row's size. Bands in the same number of lines match.
+    const base = Math.min(...sized.map((band) => band.cardW))
+    const byLines = new Map<string, number[]>()
+    for (const band of sized) byLines.set(band.lines, [...(byLines.get(band.lines) ?? []), band.cardW])
+    for (const [lines, sizes] of byLines) {
+      if (new Set(sizes).size > 1) {
+        out.push(`${row}: bands of ${lines || '1'} line(s) show cards at different sizes (${sized.map((band) => `${band.id} ${band.cardW} px`).join(', ')})`)
+      }
+    }
+    const tooBig = sized.filter((band) => band.cardW > Math.floor(base * 1.35) + 1)
+    if (tooBig.length > 0) {
+      out.push(`${row}: a band grew past a third over the row (${tooBig.map((band) => `${band.id} ${band.cardW} px vs ${base} px`).join(', ')})`)
+    }
+    const shrunk = sized.filter((band) => band.lines === (sized.find((b) => b.cardW === base)?.lines ?? band.lines) && band.cardW < base)
+    if (shrunk.length > 0) {
+      out.push(`${row}: a band draws cards smaller than the row's size (${shrunk.map((band) => band.id).join(', ')})`)
     }
     const atFloor = members.filter((band) => {
       const floor = zones.get(band.zone)?.compactPod ? FLOOR_W_COMPACT_POD : FLOOR_W

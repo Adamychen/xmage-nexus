@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { CardView, PermanentView, PlayerView } from '../net/types'
 import CardSlot from './CardSlot'
 import { commanderPlaysCount, commanderTax } from './commanders'
-import { ManaPip } from '../decks/ArenaManaSymbols'
+import CommanderMark from './CommanderMark'
 import Icon from '../ui/Icon'
 import { useTranslation } from '../i18n'
 import './CommandZone.css'
@@ -19,6 +19,8 @@ interface CommandZoneProps {
   compact?: boolean
   /** Card style "compact": commanders and emblems render as art-crop tiles like the battlefield. */
   compactCards?: boolean
+  /** BRD-32: only the commanders (drawn in the hand) or only the rest (emblems, planes). */
+  only?: 'commanders' | 'others'
 }
 
 /** A command-zone entry as it arrives: a card view, plus flags only some objects carry. */
@@ -189,6 +191,7 @@ export default function CommandZone({
   helperEmblems,
   compact = false,
   compactCards = false,
+  only,
 }: CommandZoneProps) {
   const { t } = useTranslation()
   const hoverHandler = onHover ?? onCardHover
@@ -204,9 +207,9 @@ export default function CommandZone({
     return null
   }
 
-  const commanders = items.filter((item) => item.isCommander || item.isCompanion)
-  const emblems = items.filter((item) => item.isEmblem)
-  const planes = items.filter((item) => item.isPlane)
+  const commanders = only === 'others' ? [] : items.filter((item) => item.isCommander || item.isCompanion)
+  const emblems = only === 'commanders' ? [] : items.filter((item) => item.isEmblem)
+  const planes = only === 'commanders' ? [] : items.filter((item) => item.isPlane)
   const isMulti = commanders.length > 1
 
   return (
@@ -233,19 +236,15 @@ export default function CommandZone({
                 <Icon name="star" size={13} />
               </div>
             ) : (
-              <div className="commander-badge" title={t('board', 'zone_command')}>
-                <Icon name="crown" size={13} />
-              </div>
-            )}
-            {tax > 0 && (
               <div
-                className="commander-tax-badge"
-                data-testid="commander-tax"
-                data-tax={tax}
-                aria-label={t('board', 'commander_tax', { tax, count: item.castCount })}
+                className="commander-badge"
+                title={tax > 0 ? t('board', 'commander_tax', { tax, count: item.castCount }) : t('board', 'zone_command')}
+                data-testid={tax > 0 ? 'commander-tax' : undefined}
+                data-tax={tax > 0 ? tax : undefined}
+                aria-label={tax > 0 ? t('board', 'commander_tax', { tax, count: item.castCount }) : undefined}
               >
-                <span className="commander-tax-plus">+</span>
-                <ManaPip symbol={String(tax)} size={14} className="commander-tax-pip" />
+                <CommanderMark />
+                {tax > 0 && <span className="commander-tax">{`+${tax}`}</span>}
               </div>
             )}
           </div>

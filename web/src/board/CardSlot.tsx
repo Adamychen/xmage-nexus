@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CardView, PermanentView } from '../net/types'
-import { cardName, hiddenFaceDownName } from '../cards/cardImages'
+import { cardKey, cardName, hiddenFaceDownName, stableCardName, visibleCardName } from '../cards/cardImages'
+import { artDebugOn, printedAs } from '../cards/artDebug'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
 import RenderedCard from '../cards/rendered/RenderedCard'
 import { getPreviousCardPosition, getPreviousCardSize, getPreviousCardZone, recordCardPosition } from './cardPositionRegistry'
+import { abilitySourceOrigin } from './stackLinks'
 import { startCardFlight, onFlightLanded, getActiveFlights, subscribeFlights, noteFlightEvent, flightLandingDelay, ENTER_FLIGHT_MS } from './flightManager'
 import { combatHoldRemaining, isOffBattlefield } from './combatStrikes'
 import { CONTROL_FLIGHT_MS, controlChangeTint } from './controlFx'
@@ -13,14 +15,15 @@ import { DamageNumbers } from './DamageNumber'
 import { useCombatHeld } from './useCombatHeld'
 import { fxMotionAllowed, fxMotionDuration } from './fx'
 import { counterPulseClass as pulseClass, useCounterPulse } from './useCounterPulse'
+import { counterTip } from './counterName'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
-import { cardDesignations, gainedDesignations, pairedPartnerName, classLevelOf, evidenceCounts, protectorName, type Designation } from './designations'
+import { cardDesignations, gainedDesignations, pairedPartnerName, classLevelOf, evidenceCounts, protectorName, chosenModeOf, type Designation } from './designations'
 import { roomDoorKey, roomSidesLabel } from '../game/rooms'
 import { useChangeFlag } from '../game/useChangeFlag'
 import CardIcons from './CardIcons'
 import BadgeTip from '../ui/BadgeTip'
-import { MAX_BADGES, mergeBadgeKeywords } from './cardBadges'
+import { mergeBadgeKeywords } from './cardBadges'
 import { useBadgeFit } from './useBadgeFit'
 import { useBadgeLayout } from './useBadgeLayout'
 import { basePtValue, ptTrend } from './ptTrend'
@@ -33,9 +36,16 @@ import { useSleeveFor } from '../appearance/useSleeve'
 import { perfMark } from '../system/perfProbe'
 import { ManaPip } from '../decks/ArenaManaSymbols'
 import { artCropUrl, landTapColor, manaSourceSymbols, primaryCardType } from './compactCard'
-import type { KeywordAuraMode, KeywordIconSet, PtBadgeMode, SicknessStyle } from './cardOverlays'
+import type { KeywordAuraMode, PtBadgeMode, SicknessStyle } from './cardOverlays'
 import KeywordGlyph from './KeywordGlyph'
 import { dominantAuraKeyword, gainedKeywordIds } from './keywordAura'
+import CounterMark from './CounterMark'
+import AbilityCard from './AbilityCard'
+import CounterGlyph from './CounterGlyph'
+import { counterArtId } from './glyphs/counterArt'
+import { isSaga, sagaChapter, sagaChapters } from './saga'
+import SagaTrack from './SagaTrack'
+import { DefensePlate, LoyaltyPlate } from './StatPlate'
 import { manaPoolElement, spawnManaParticle, type ManaSide } from './manaParticle'
 import './CardSlot.css'
 import './KeywordAura.css'
@@ -75,7 +85,7 @@ interface CardSlotProps {
   /** Battlefield permanents only: draw the looping aura of the card's main keyword. */
   keywordAura?: boolean
   /** Settings previews only: local art (never a network lookup) and per-option overrides of the global overlay settings. */
-  demo?: { artUrl: string | null; ptBadgeMode?: PtBadgeMode; sicknessStyle?: SicknessStyle; keywordIcons?: KeywordIconSet; keywordAura?: KeywordAuraMode }
+  demo?: { artUrl: string | null; ptBadgeMode?: PtBadgeMode; sicknessStyle?: SicknessStyle; keywordAura?: KeywordAuraMode }
 }
 
 export default function CardSlot({
@@ -101,11 +111,10 @@ export default function CardSlot({
   keywordAura = false,
   demo,
 }: CardSlotProps) {
-  const { t } = useTranslation()
+  const { t, lang } = useTranslation()
   const settings = useSettings()
   const ptBadgeMode = demo?.ptBadgeMode ?? settings.ptBadgeMode
   const sicknessStyle = demo?.sicknessStyle ?? settings.sicknessStyle
-  const keywordIcons = demo?.keywordIcons ?? settings.keywordIcons
   const auraMode = demo?.keywordAura ?? settings.keywordAura
   const sleeve = useSleeveFor(card.controllerId)
   const resolvedImgUrl = useCardImageUrl(card, !faceDown && !demo)
@@ -227,13 +236,17 @@ export default function CardSlot({
 
     if (isFirstMountRef.current) {
       isFirstMountRef.current = false
-      if (el.closest('.feedback-dialog, .library-order-dialog, .card-grid, .mechanics-tray')) {
+      if (el.closest('.feedback-dialog, .card-grid, .mechanics-tray')) {
         return
       }
       const lastRect = el.getBoundingClientRect()
       if (lastRect.width > 0 && lastRect.height > 0) {
         const commandFrom = el.closest('.command-zone') ? commandReturnSource(String(effectiveId)) : null
-        const prev = commandFrom?.rect ?? getPreviousCardPosition(effectiveId)
+        const ownPrev = getPreviousCardPosition(effectiveId)
+        // STK-8: an object that just appeared on the stack with no past of its own is an ability;
+        // it comes from the card that made it, which is still on the board.
+        const abilityFrom = !commandFrom && !ownPrev && el.closest('.stack-zone') ? abilitySourceOrigin(card) : null
+        const prev = commandFrom?.rect ?? ownPrev ?? abilityFrom?.rect ?? null
         const prevZone = getPreviousCardZone(effectiveId)
         if (prev && prev.width > 0) {
           const curZone = el.closest('.opponent-zone, .player-zone, .stack-zone, .hand-zone')
@@ -241,7 +254,7 @@ export default function CardSlot({
           const controlTint = controlChangeTint(String(effectiveId))
           const shift = el.closest('.creatures-band, .permanents-band, .bz-marquee, .bz-marquee-band') ? creatureShiftOf(String(effectiveId)) : null
           if (commandFrom || !prevZone || !curZoneClass || prevZone !== curZoneClass || controlTint || shift) {
-            const sourceSize = commandFrom ? commandFrom.size : getPreviousCardSize(effectiveId)
+            const sourceSize = commandFrom ? commandFrom.size : abilityFrom ? abilityFrom.size : getPreviousCardSize(effectiveId)
             const flyIn = (toRect: DOMRect) => {
               const enteringLand = (card.cardTypes ?? []).some((t) => String(t).toUpperCase() === 'LAND')
               const onBattlefield = !!el.closest('.creatures-band, .permanents-band')
@@ -281,7 +294,8 @@ export default function CardSlot({
           effectiveId,
           el.getBoundingClientRect(),
           zoneClass,
-          { w: el.offsetWidth, h: el.offsetHeight, compact: el.classList.contains('is-compact') }
+          { w: el.offsetWidth, h: el.offsetHeight, compact: el.classList.contains('is-compact') },
+          el.querySelector('img')?.currentSrc || undefined,
         )
       }
     }
@@ -309,6 +323,8 @@ export default function CardSlot({
   const isBattle = types.includes('battle') || String(card.mageObjectType ?? '').toUpperCase().includes('BATTLE')
   const isFlipped = perm.flipped === true
 
+  const saga = isSaga(card)
+  const sagaNow = saga ? sagaChapter(perm) : 0
   const loyaltyVal = perm.loyalty ? parseInt(String(perm.loyalty), 10) : 0
   const loyaltySamples = useMemo(
     () => (Number.isFinite(loyaltyVal) && loyaltyVal > 0 ? [{ name: 'loyalty', count: loyaltyVal }] : []),
@@ -318,7 +334,14 @@ export default function CardSlot({
   const defenseVal = perm.defense ? parseInt(String(perm.defense), 10) : 0
 
   const hasSummoningSickness = isRealCreature && !tapped && perm.summoningSickness === true
+  // BRD-64: a token, not a copy of a real card, which is a card like any other.
+  const isTokenPermanent =
+    (perm.isToken === true || String(card.mageObjectType ?? '').toUpperCase() === 'TOKEN') && perm.copy !== true
   const pt = ptTrend(perm)
+  // BRD-63: damage is read on the creature's own toughness, in red, and not as a badge of its own.
+  const toughnessNumber = Number(perm.toughness)
+  const damaged = showDamage && isRealCreature && shownDamage > 0 && Number.isFinite(toughnessNumber)
+  const liveToughness = damaged ? Math.max(0, toughnessNumber - shownDamage) : perm.toughness
   const basePower = basePtValue(perm.originalPower)
   const baseToughness = basePtValue(perm.originalToughness)
   const ptTitle = (pt.power !== 'same' || pt.toughness !== 'same') && basePower != null && baseToughness != null
@@ -331,7 +354,9 @@ export default function CardSlot({
     const merged = mergeBadgeKeywords(card.cardIcons, extractOwnedKeywords(card), Infinity)
     return perm.mutated === true ? [{ id: 'mutate', name: 'Mutate', icon: '', category: 'mechanic' as const }, ...merged] : merged
   }, [hideFaceDownKeywords, perm.mutated, card.rules, card.cardIcons, (card as unknown as { abilities?: unknown }).abilities, card.name])
-  const keywordBadges = useMemo(() => allKeywords.slice(0, MAX_BADGES), [allKeywords])
+  // BRD-52: no fixed cap on the badges a card shows; the columns the card has room for decide,
+  // and what is left over becomes the "+N" chip.
+  const keywordBadges = allKeywords
 
   const allKeywordIdsKey = allKeywords.map((kw) => kw.id).join('|')
   const [seenKeywordIds, setSeenKeywordIds] = useState(() => seenKeywordsByCard.get(String(effectiveId)) ?? allKeywordIdsKey)
@@ -363,6 +388,7 @@ export default function CardSlot({
   useBadgeLayout(slotRef)
 
   const designations = useMemo(() => cardDesignations(card.rules), [card.rules])
+  const chosenMode = useMemo(() => chosenModeOf(card.rules), [card.rules])
   const [seenRules, setSeenRules] = useState(card.rules)
   const [gainedDes, setGainedDes] = useState<Designation[]>([])
   const [swell, setSwell] = useState(false)
@@ -394,19 +420,21 @@ export default function CardSlot({
 const ptBaseKnown = basePower != null || baseToughness != null
 const showPtBadge =
     showPt
-    && ptBadgeMode !== 'hidden'
+    && (ptBadgeMode !== 'hidden' || damaged)
     && isRealCreature && perm.power != null && perm.toughness != null
-    && (ptBadgeMode === 'always' || !ptBaseKnown || pt.power !== 'same' || pt.toughness !== 'same')
+    && (damaged || ptBadgeMode === 'always' || !ptBaseKnown || pt.power !== 'same' || pt.toughness !== 'same')
   const hasCornerStat = showPtBadge || (isPlaneswalker && loyaltyVal > 0) || (isBattle && defenseVal > 0)
   const tileArt = cropUrl && cropFailed !== cropUrl ? cropUrl : null
-  const visibleCounters = compact
-    ? counters.filter((c) => {
-      const n = c.name.toLowerCase()
-      if (n === 'loyalty') return !(isPlaneswalker && loyaltyVal > 0)
-      if (n === 'defense') return !(isBattle && defenseVal > 0)
-      return true
-    })
-    : counters
+  // BRD-42: the loyalty, the defense and the chapter already have their own
+  // badge, so the counter the server sends for them is dropped instead of
+  // drawn twice.
+  const visibleCounters = counters.filter((c) => {
+    const n = c.name.toLowerCase()
+    if (n === 'loyalty') return !(isPlaneswalker && loyaltyVal > 0)
+    if (n === 'defense') return !(isBattle && defenseVal > 0)
+    if (n.includes('lore')) return !saga
+    return true
+  })
 
   const handleClick = onClick ? () => {
     if (isPlayable && fxMotionAllowed()) setCastPhase('press')
@@ -456,6 +484,12 @@ const showPtBadge =
         title: t('board', 'designation_evidence_title', { need: String(evidence.need), collect: String(evidence.canCollect) }),
       }
     }
+    if (d === 'chosenmode' && chosenMode) {
+      return {
+        label: chosenMode,
+        title: t('board', 'designation_chosenmode_title', { mode: chosenMode }),
+      }
+    }
     if (d === 'protector' && protector) {
       return {
         label: t('board', 'designation_protector'),
@@ -477,6 +511,8 @@ const showPtBadge =
       data-prompt-source={isPromptSource ? '1' : undefined}
       data-entered={enteredThisTurn ? 'turn' : undefined}
       data-counters={showCounters && counters.length > 0 ? counters.map((c) => `${c.name}:${c.count}`).join('|') : undefined}
+      /* BRD-70: one state at a time, decided here and not by the order of the stylesheet. */
+      data-state={isChosen ? 'chosen' : isTarget ? 'target' : isPlayable ? 'playable' : undefined}
       className={[
         'card-slot',
         tapped ? 'tapped' : '',
@@ -509,7 +545,7 @@ const showPtBadge =
         handleCastAnimationEnd(e)
       }}
       {...clickableProps(handleClick)}
-      aria-label={onClick ? cardName(card) : undefined}
+      aria-label={onClick ? visibleCardName(card) : undefined}
       aria-pressed={onClick && ariaPressed !== undefined ? ariaPressed : undefined}
       onMouseEnter={onHover ? (e) => onHover(card, e.currentTarget.getBoundingClientRect()) : undefined}
       onMouseLeave={onHover ? () => onHover(null) : undefined}
@@ -527,13 +563,13 @@ const showPtBadge =
       ) : renderedFace ? (
         <>
           <RenderedCard card={card} />
-          <span className="visually-hidden">{card.name || card.alternateName || '?'}</span>
+          <span className="visually-hidden">{stableCardName(card)}</span>
         </>
       ) : imgUrl ? (
         <>
           <img
             src={compact && tileArt ? tileArt : imgUrl}
-            alt={cardName(card)}
+            alt={visibleCardName(card)}
             className={compact ? (tileArt ? 'card-image card-art-crop' : 'card-image card-art-fallback') : 'card-image'}
             draggable={false}
             onError={tileArt ? () => setCropFailed(tileArt) : undefined}
@@ -541,13 +577,15 @@ const showPtBadge =
           {/* Nombre siempre presente como texto (a11y + selectores estables):
               con arte no hay .card-placeholder-name y el nombre visible puede
               estar localizado; este span oculto conserva el inglés estable. */}
-          <span className="visually-hidden">{card.name || card.alternateName || '?'}</span>
+          <span className="visually-hidden">{stableCardName(card)}</span>
         </>
       ) : (
         <div className="card-placeholder">
-          {!compact && <span className="card-placeholder-name">{cardName(card)}</span>}
+          {!compact && <span className="card-placeholder-name">{visibleCardName(card)}</span>}
         </div>
       )}
+
+      {artDebugOn() && <span className="art-debug" data-art-where="board">{cardKey(card) ?? 'none'} · {printedAs(card)}</span>}
 
       {showManaPill && (
         <div className="compact-mana-source" data-badge-zone="mana" data-testid="compact-mana-source" data-mana={manaSymbols.join('')}>
@@ -567,7 +605,7 @@ const showPtBadge =
             </BadgeTip>
           )}
           <div className={`compact-plate${hasCornerStat ? ' has-stat' : ''}`} aria-hidden="true">
-            <span className="compact-name">{cardName(card)}</span>
+            <span className="compact-name">{visibleCardName(card)}</span>
             {tileType && !hasCornerStat && (
               <span className="compact-type">{t('game', `type_${tileType}`)}</span>
             )}
@@ -580,16 +618,29 @@ const showPtBadge =
           className="pt-badge"
           data-badge-zone="stats"
           data-trend={pt.power !== 'same' || pt.toughness !== 'same' ? 'changed' : undefined}
-          tip={{ title: `${perm.power}/${perm.toughness}`, body: ptTitle }}
+          data-damaged={damaged ? String(shownDamage) : undefined}
+          tip={{
+            title: `${perm.power}/${perm.toughness}`,
+            body: [damaged ? `${t('game', 'damage')}: ${shownDamage}` : null, ptTitle].filter(Boolean).join(' · ') || undefined,
+          }}
         >
-          <span className="pt-value" data-trend={pt.power}>{perm.power}</span>/<span className="pt-value" data-trend={pt.toughness}>{perm.toughness}</span>
+          <span className="pt-value" data-trend={pt.power}>{perm.power}</span>/<span className="pt-value" data-trend={damaged ? undefined : pt.toughness} data-damaged={damaged ? '' : undefined}>{liveToughness}</span>
         </BadgeTip>
       )}
 
+      {/* BRD-64: a token says so on the table, where its type line is unreadable, as it does in the
+          hover preview. It takes the place the damage badge left (BRD-63), between the counters and
+          the power and toughness. */}
+      {isTokenPermanent && !showBack && (
+        <span className="token-tag" data-badge-zone="stats">{t('board', 'token')}</span>
+      )}
+
       {isPlaneswalker && loyaltyVal > 0 && !renderedFace && (
-        <BadgeTip className={`loyalty-badge${pulseClass(loyaltyPulse)}`} data-badge-zone="stats" tip={{ title: `${t('game', 'ability_loyalty')}: ${perm.loyalty}` }}>
-          <span className="loyalty-icon"><Icon name="shield" size={11} /></span>
-          <span className={`loyalty-val${loyaltyPulse?.tick ? ` counter-tick is-${loyaltyPulse.direction}` : ''}`}>{perm.loyalty}</span>
+        <BadgeTip className={`loyalty-badge${pulseClass(loyaltyPulse)}`} data-badge-zone="stats" data-digits={String(perm.loyalty ?? '').length} tip={{ title: `${t('game', 'ability_loyalty')}: ${perm.loyalty}` }}>
+          <LoyaltyPlate
+            value={String(perm.loyalty)}
+            valueClass={loyaltyPulse?.tick ? `counter-tick is-${loyaltyPulse.direction}` : ''}
+          />
           {loyaltyPulse?.scale && <span key={`ring-${loyaltyPulse.seq}`} className="counter-change-ring" aria-hidden="true" />}
           {loyaltyPulse?.label && (
             <span
@@ -603,10 +654,19 @@ const showPtBadge =
         </BadgeTip>
       )}
 
+      {saga && !renderedFace && (
+        <BadgeTip
+          className="saga-badge"
+          data-badge-zone="stats"
+          tip={{ title: `${t('game', 'ability_chapter')}: ${sagaNow}/${sagaChapters(card)}` }}
+        >
+          <SagaTrack chapters={sagaChapters(card)} current={sagaNow} />
+        </BadgeTip>
+      )}
+
       {isBattle && defenseVal > 0 && !renderedFace && (
-        <BadgeTip className="defense-badge" data-badge-zone="stats" tip={{ title: `${t('game', 'damage')}: ${perm.defense}` }}>
-          <span className="defense-icon"><Icon name="swords" size={11} /></span>
-          <span className="defense-val">{perm.defense}</span>
+        <BadgeTip className="defense-badge" data-badge-zone="stats" data-digits={String(perm.defense ?? '').length} tip={{ title: `${t('game', 'defense')}: ${perm.defense}` }}>
+          <DefensePlate value={String(perm.defense)} />
         </BadgeTip>
       )}
 
@@ -618,20 +678,20 @@ const showPtBadge =
             let customClass = ''
             let label = ''
 
+            // BRD-46: the symbol carries the sign, the chip only the count.
             if (n.includes('+1/+1') || n === 'p1p1') {
-              label = `+${c.count}`
+              iconElement = <CounterMark kind="plus" />
+              label = `${c.count}`
               customClass = 'p1p1'
             } else if (n.includes('-1/-1') || n === 'm1m1') {
-              label = `-${c.count}`
+              iconElement = <CounterMark kind="minus" />
+              label = `${c.count}`
               customClass = 'm1m1'
-            } else if (n.includes('shield')) {
-              iconElement = <Icon name="shield" size={10} />
-              label = c.count > 1 ? `${c.count}` : ''
-              customClass = 'shield'
-            } else if (n.includes('stun')) {
-              iconElement = <Icon name="bolt" size={10} />
-              label = c.count > 1 ? `${c.count}` : ''
-              customClass = 'stun'
+            } else if (counterArtId(c.name)) {
+              // BRD-53: the counter's own symbol, for every one the game has published.
+              iconElement = <CounterGlyph name={c.name} />
+              label = `${c.count}`
+              customClass = counterArtId(c.name) ?? ''
             } else if (n.includes('oil')) {
               iconElement = <Icon name="drop" size={10} />
               label = `${c.count}`
@@ -644,7 +704,11 @@ const showPtBadge =
               label = `${c.count}`
               customClass = 'lore'
             } else {
-              label = `+${c.count}`
+              // BRD-53: a counter with no symbol of its own keeps a mark that says there is one,
+              // and the badge names it under the pointer.
+              iconElement = <Icon name="sparkles" size={10} />
+              label = `${c.count}`
+              customClass = 'plain'
             }
 
             const pulse = counterPulses[c.name]
@@ -652,10 +716,10 @@ const showPtBadge =
               <BadgeTip
                 key={c.name}
                 className={`counter-badge ${customClass}${pulseClass(pulse)}`}
-                tip={{ title: `${c.name}: ${c.count}` }}
+                tip={{ title: counterTip(c.name, c.count) }}
               >
-                {iconElement && <span className="counter-icon-symbol">{iconElement}</span>}
                 {label && <span className={`counter-text-val${pulse?.tick ? ` counter-tick is-${pulse.direction}` : ''}`}>{label}</span>}
+                {iconElement && <span className="counter-icon-symbol">{iconElement}</span>}
                 {pulse?.scale && <span key={`ring-${pulse.seq}`} className="counter-change-ring" aria-hidden="true" />}
                 {pulse?.label && (
                   <span
@@ -670,10 +734,6 @@ const showPtBadge =
             )
           })}
         </div>
-      )}
-
-      {showDamage && isRealCreature && shownDamage > 0 && (
-        <BadgeTip className="damage-badge" data-badge-zone="stats" tip={{ title: `${t('game', 'damage')}: ${shownDamage}` }}>{shownDamage}</BadgeTip>
       )}
 
       {enteredThisTurn && <span className="entered-glow" aria-hidden="true" />}
@@ -767,18 +827,32 @@ const showPtBadge =
 
       {keywordBadges.length > 0 && (
         <div className="keyword-badges" data-badge-zone="keyword" ref={badgeRowRef} aria-label={t('wiki', 'tab_keywords')}>
-          {keywordBadges.slice(0, shownBadges).map((kw) => (
-            <BadgeTip
-              key={kw.id}
-              className={`keyword-badge kw-coin is-glyph cat-${kw.category} icons-${keywordIcons} kw-${kw.id}${kw.id === 'mutate' ? ' mutated-badge' : ''}${gainedKeywords.includes(kw.id) ? ' kw-gained' : ''}`}
-              tip={{
-                title: keywordDisplayName(kw.id, kw.name, (k) => t('keywords', k), kw.parameter),
-                body: keywordSummary(kw.id, (k) => t('keywords', k), kw.parameter),
-              }}
-            >
-              <KeywordGlyph id={kw.id} category={kw.category} set={keywordIcons} />
-            </BadgeTip>
-          ))}
+          {keywordBadges.slice(0, shownBadges).map((kw) => {
+            // BRD-51: the bubble of a badge is the same ficha the preview panel draws.
+            const name = keywordDisplayName(kw.id, kw.name, (k) => t('keywords', k), kw.parameter)
+            const summary = keywordSummary(kw.id, (k) => t('keywords', k), kw.parameter)
+            return (
+              <BadgeTip
+                key={kw.id}
+                className={`keyword-badge kw-coin kw-tone is-glyph cat-${kw.category} kw-${kw.id}${kw.id === 'mutate' ? ' mutated-badge' : ''}${gainedKeywords.includes(kw.id) ? ' kw-gained' : ''}`}
+                tip={{
+                  title: name,
+                  body: summary,
+                  card: (
+                    <AbilityCard
+                      id={kw.id}
+                      category={kw.category}
+                      name={name}
+                      secondary={lang !== 'en' && kw.name !== name ? kw.name : null}
+                      summary={summary}
+                    />
+                  ),
+                }}
+              >
+                <KeywordGlyph id={kw.id} category={kw.category} />
+              </BadgeTip>
+            )
+          })}
           {hiddenBadges.length > 0 && (
             <BadgeTip
               className="keyword-badge keyword-badge-more"

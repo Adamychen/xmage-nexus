@@ -18,7 +18,7 @@ import { playableInSceneByName, waitScene } from './support/scene'
 import { quickStartGame } from './support/start-game'
 import { targetingScenario } from '../fixtures/scenarios/targeting'
 import { withFakeServer } from './support/fake-backend'
-import { feedbackDialog, payMana } from './support/game-screen'
+import { expectFeedbackDialog, feedbackDialog, payMana } from './support/game-screen'
 
 const SHOTS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'shots')
 
@@ -75,7 +75,8 @@ test('TGT-1: casting Lightning Bolt marks its legal targets on the board, player
     (f) => f.method === 'GAME_TARGET' && !/bottom of your library/i.test(String(f.data?.message ?? '')),
     'GAME_TARGET del Lightning Bolt',
   )
-  await expect(feedbackDialog(page), `pageerrors: ${pageErrors.map(String).join(' | ')}`).toContainText(/Lightning Bolt/, { timeout: 15_000 })
+  await expectFeedbackDialog(page, /Lightning Bolt/)
+  expect(pageErrors.map(String).join(' | '), 'sin errores de página con el objetivo abierto').toBe('')
 
   // (f) evidencias visuales del targeting en el CANVAS por estado de escena
   //     (determinista): el targeting está activo, con fuente y objetivos reales.
@@ -129,7 +130,7 @@ test('TGT-1: casting Lightning Bolt marks its legal targets on the board, player
   // evidencia visual (no es aserción): captura del tablero post-resolución
   fs.mkdirSync(SHOTS_DIR, { recursive: true })
   const resolved = path.join(SHOTS_DIR, 'targeting-resolved.png')
-  await page.locator('.game-board').screenshot({ path: resolved })
+  await page.locator('.arena-board').first().screenshot({ path: resolved })
 
   // (k) cero pageerrors
   expect(pageErrors, `pageerrors: ${pageErrors.map(String).join(' | ')}`).toEqual([])

@@ -11,7 +11,7 @@ import { parsedLen, waitFrame } from './support/frames'
 
 const SHOTS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'shots')
 
-test('interacciones completas de MTG: GAME_ASK, GAME_CHOOSE_COLOR, GAME_CHOOSE_PILE, CardGrid (tutor), Scry y Commander', { tag: '@interactions' }, async ({ page }) => {
+test('interacciones completas de MTG: GAME_ASK, GAME_CHOOSE_COLOR, GAME_CHOOSE_PILE, CardGrid (tutor) y Commander', { tag: '@interactions' }, async ({ page }) => {
   fs.mkdirSync(SHOTS_DIR, { recursive: true })
 
   await withFakeServer(() => allInteractionsScenario(), async () => {
@@ -26,13 +26,14 @@ test('interacciones completas de MTG: GAME_ASK, GAME_CHOOSE_COLOR, GAME_CHOOSE_P
     // 1. GAME_ASK (Pregunta binaria Sí/No, ej. Shockland)
     // ─────────────────────────────────────────────────────────────
     await waitFrame(page, (f) => f.method === 'GAME_ASK', 'GAME_ASK de Shockland', 15_000, cursor)
-    const askDialog = page.locator('.feedback-dialog')
-    await expect(askDialog, 'diálogo GAME_ASK visible').toBeVisible({ timeout: 15_000 })
+    const askDialog = page.getByTestId('board-order')
+    await expect(askDialog, 'pregunta GAME_ASK visible').toBeVisible({ timeout: 15_000 })
     await page.waitForTimeout(300)
     fs.writeFileSync(path.join(SHOTS_DIR, 'interaction-01-game-ask.png'), await page.screenshot({ fullPage: true }))
 
     cursor = parsedLen(page)
-    const yesButton = askDialog.getByRole('button', { name: /sí|yes|confirmar/i }).first()
+    const yesButton = page.getByTestId('prompt-action')
+    await expect(yesButton).toHaveText(/sí|yes|confirmar/i)
     await yesButton.click()
 
     // ─────────────────────────────────────────────────────────────
@@ -73,36 +74,23 @@ test('interacciones completas de MTG: GAME_ASK, GAME_CHOOSE_COLOR, GAME_CHOOSE_P
     cursor = parsedLen(page)
     const lotusCard = cardGrid.locator('[data-card-id="c-lotus"]')
     await expect(lotusCard, 'Black Lotus en CardGrid').toBeVisible({ timeout: 10_000 })
-    await lotusCard.click()
-
-    // ─────────────────────────────────────────────────────────────
-    // 5. GAME_CHOOSE_CARDS_ORDER (Scry / Surveil / Reordenar biblioteca)
-    // ─────────────────────────────────────────────────────────────
-    await waitFrame(page, (f) => f.method === 'GAME_CHOOSE_CARDS_ORDER', 'GAME_CHOOSE_CARDS_ORDER de Scry', 15_000, cursor)
-    const scryOverlay = page.locator('.library-order-dialog')
-    await expect(scryOverlay, 'diálogo de Scry visible').toBeVisible({ timeout: 15_000 })
-    await page.waitForTimeout(300)
-    fs.writeFileSync(path.join(SHOTS_DIR, 'interaction-05-scry-library-order.png'), await page.screenshot({ fullPage: true }))
-
-    cursor = parsedLen(page)
-    const confirmOrderBtn = page.getByRole('button', { name: /confirmar orden/i })
-    await expect(confirmOrderBtn, 'botón confirmar orden').toBeVisible({ timeout: 10_000 })
-    await confirmOrderBtn.click()
+    // Cards overlap in the Arena fan: click the exposed left slice of the card button.
+    await cardGrid.locator('[data-arena-card="c-lotus"] .card-grid-cell').click({ position: { x: 30, y: 120 } })
 
     // ─────────────────────────────────────────────────────────────
     // 6. Zona de Comando: Comandante con Impuesto de Comandante (+2)
     // ─────────────────────────────────────────────────────────────
     await waitFrame(page, (f) => f.method === 'GAME_SELECT', 'GAME_SELECT de fase principal', 15_000, cursor)
-    const commanderZone = page.locator('.command-zone.my')
-    await expect(commanderZone, 'zona de comando visible').toBeVisible({ timeout: 15_000 })
+    const commanderZone = page.locator('[data-testid="hand-bar"] [data-testid="hand-trailing"]').first()
+    await expect(commanderZone, 'comandante con la mano (BRD-34)').toBeVisible({ timeout: 15_000 })
     await page.waitForTimeout(300)
     fs.writeFileSync(path.join(SHOTS_DIR, 'interaction-06-commander-cast-tax.png'), await page.screenshot({ fullPage: true }))
 
     // ─────────────────────────────────────────────────────────────
     // 7. Hover en Carta con Desglose de Palabras Clave (MTG Keywords)
     // ─────────────────────────────────────────────────────────────
-    const commanderCard = commanderZone.locator('.card-slot, .commander-slot').first()
-    await commanderCard.hover()
+    const keywordCard = page.locator('.board-zone .card-slot:has(.keyword-badges):visible').first()
+    await keywordCard.hover()
     const floatingKeywords = page.locator('.floating-card-keywords')
     await expect(floatingKeywords, 'panel de keywords flotante en hover').toBeVisible({ timeout: 10_000 })
     await page.waitForTimeout(400)

@@ -71,7 +71,7 @@ describe('ActiveTablesBar', () => {
     expect(container.firstChild).toBeNull()
   })
 
-  it('LBY-34: a table the server is starting reads as starting, not waiting', () => {
+  it('LBY-35: a table the server is starting reads as starting, not waiting', () => {
     const { container } = render(
       <ActiveTablesBar
         tables={[{ ...MOCK_READY_TABLE, tableState: 'STARTING', tableStateText: 'Starting' }]}

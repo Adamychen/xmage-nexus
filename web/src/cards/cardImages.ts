@@ -4,6 +4,7 @@ import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { scryfallJson } from './scryfallClient'
 import { cardArtPreference } from './artPreferences'
 import { isForeignCard } from './foreignCards'
+import { seenPrintOf } from './seenPrints'
 import tokenImageData from '../data/tokenImages.generated.json'
 
 const memory = new Map<string, string | null>()
@@ -116,11 +117,18 @@ export function tokenTableKey(card: CardView, isBack: boolean): string | null {
   return back !== undefined || isBack ? `${hit}#back` : hit
 }
 
-const HIDDEN_FACE_DOWN = /^(?:Morph|Manifest|Disguise|Cloak|Face Down|Foretell)\b[^:]*:\s*(.+)$/i
+/**
+ * BRD-69: the engine labels a face-down card with how it got there and, for its owner or
+ * controller, puts the real name after it ("Morph: Den Protector"). These are the labels that come
+ * with a permission to look at the card: a face-down permanent you control, and a card you
+ * foretold. The engine's generic label, `Face Down`, carries no such permission and is left out on
+ * purpose (`TokenRepository.XMAGE_IMAGE_NAME_FACE_DOWN_*`).
+ */
+const HIDDEN_FACE_DOWN = /^(?:Morph|Manifest|Disguise|Cloak|Foretell)\b[^:]*:\s*(.+)$/i
 
 /**
- * Nombre real de un permanente boca abajo que el motor deja ver a su
- * controlador ("Morph: Den Protector"); null para el rival o si no hay.
+ * The real name of a face-down card the player is allowed to look at ("Morph: Den Protector");
+ * null for anybody else's, and for one the game keeps hidden from its owner too.
  */
 export function hiddenFaceDownName(card: CardView): string | null {
   if (card.faceDown !== true) return null
@@ -165,14 +173,20 @@ export function cardKey(card: CardView): string | null {
 
   const isAbility = isAbilityCard(card)
   if (isAbility) {
-    const src = card.sourceCard || card.ability
+    const src = (card.sourceCard || card.ability) as CardView | undefined
     if (src) {
       const srcKey = cardKey(src)
+      // CRD-10: `named:` means the view carried no printing. The source is on the table, where it
+      // was seen with one, and that is the card the player is looking at.
+      if (srcKey && !srcKey.startsWith('named:')) return srcKey
+      const seen = seenPrintOf(src)
+      if (seen) return `${seen}${backSuffix}`
       if (srcKey) return srcKey
     }
     const sourceName = getSourceCardName(card)
     if (sourceName && !/^habilidad$/i.test(sourceName) && !/^ability$/i.test(sourceName)) {
-      return `named:${sourceName}${backSuffix}`
+      const seen = seenPrintOf({ name: sourceName } as CardView)
+      return seen ? `${seen}${backSuffix}` : `named:${sourceName}${backSuffix}`
     }
     return null
   }
@@ -211,7 +225,9 @@ export function cardKey(card: CardView): string | null {
   // Card with only a name (e.g. from game log feed or action history or reminder tokens)
   const name = card.displayName || card.name
   if (name && name.trim()) {
-    return `named:${name.trim()}${backSuffix}`
+    // CRD-10: if this card has been seen on the table, it is drawn as it is there.
+    const seen = seenPrintOf(card)
+    return seen ? `${seen}${backSuffix}` : `named:${name.trim()}${backSuffix}`
   }
 
   return null
@@ -463,6 +479,26 @@ export function resetCardImageCache() {
   tokenPins.clear()
   loadQueue.length = 0
   activeLoads = 0
+}
+
+/**
+ * BRD-69: the name to put on screen, or anywhere a reader can reach, for a card the game keeps
+ * hidden. The engine hands the owner the real name of their own face-down card wherever it is
+ * (`CardUtil.canShowAsControlled` is owner-or-controller), so what the player may know is decided
+ * here and not by what arrived: a card they are allowed to look at keeps its name, any other
+ * face-down card is called by how it got there ("Face Down"), never by what it is.
+ */
+/** The same decision for the stable English name the slot keeps for readers and selectors. */
+export function stableCardName(card: CardView): string {
+  if (card.faceDown === true && !hiddenFaceDownName(card)) return card.imageFileName?.trim() || '?'
+  return card.name || card.alternateName || '?'
+}
+
+export function visibleCardName(card: CardView): string {
+  if (card.faceDown === true && !hiddenFaceDownName(card)) {
+    return card.imageFileName?.trim() || '?'
+  }
+  return cardName(card)
 }
 
 export function cardName(card: CardView): string {

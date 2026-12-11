@@ -18,6 +18,15 @@ import {
 export { GAME_ID, TABLE_ID, SIM_NAME, HUMAN_NAME, HUMAN_PLAYER_ID, SIM_PLAYER_ID } from '../humanGameConstants'
 export type { ActivatedAbilityConfig, CastStep, LandConfig, ResolveEffect, CrossZoneConfig, HumanGameOptions } from '../humanGameConstants'
 
+/**
+ * A permanent the board can sort. The real server types a land as a land, and the bands split on
+ * exactly that: a fixture that calls every permanent a creature puts the whole table in one row,
+ * which is not what the client does against a real game.
+ */
+function makeBoardPermanent(name: string, rest: Omit<Parameters<typeof makePermanent>[0], 'name'>) {
+  return makePermanent(BASIC_LANDS.has(name) ? { name, cardTypes: ['Land'], ...rest } : { name, ...rest })
+}
+
 export class HumanGame {
   readonly tableName: string
   gameId = GAME_ID
@@ -58,7 +67,7 @@ export class HumanGame {
     this.tableName = options.tableName ?? 'Mesa E2E'
     for (const land of options.lands ?? []) {
       for (let i = 0; i < land.count; i++) {
-        this.myBattle.push(makePermanent({ name: land.name, parentId: `land-${i}`, controlled: true }))
+        this.myBattle.push(makeBoardPermanent(land.name, { parentId: `land-${i}`, controlled: true }))
       }
     }
     this.hand = options.hand.map((name, i) => ({ id: `human-${i}`, name }))
@@ -331,7 +340,7 @@ export class HumanGame {
 
   private playLand(card: { id: string; name: string }): void {
     this.hand = this.hand.filter((c) => c.id !== card.id)
-    this.myBattle.push(makePermanent({ name: card.name, parentId: card.id, controlled: true }))
+    this.myBattle.push(makeBoardPermanent(card.name, { parentId: card.id, controlled: true }))
     this.emitUpdateAndSelect()
   }
 
@@ -582,7 +591,7 @@ export class HumanGame {
     this.gameIds.push(this.gameId)
     this.hand = this.options.hand.map((name, i) => ({ id: `human-${i}`, name }))
     this.myBattle = (this.options.lands ?? []).flatMap((land, i) =>
-      Array.from({ length: land.count }, (_, k) => makePermanent({ name: land.name, parentId: `land-${i}-${k}`, controlled: true })),
+      Array.from({ length: land.count }, (_, k) => makeBoardPermanent(land.name, { parentId: `land-${i}-${k}`, controlled: true })),
     )
     this.humanLife = 20
     this.simLife = 20
@@ -647,7 +656,7 @@ export class HumanGame {
     } else {
       this.combat = groups.length > 0
         ? groups.map((g, i) => (i === 0 ? { ...g, attackers: { ...g.attackers, [id]: {} } } : g))
-        : [{ attackers: { [id]: {} } }]
+        : [{ attackers: { [id]: {} }, blockers: {}, isBlocked: false }]
       const perm = this.myBattle.find((p) => (p.parentId ?? p.name) === id)
       if (perm) perm.tapped = true
     }
@@ -656,7 +665,7 @@ export class HumanGame {
   }
 
   private onAttackSpecial(): void {
-    this.combat = [{ attackers: Object.fromEntries(this.myBattle.map((p) => [p.parentId ?? p.name, {}])) }]
+    this.combat = [{ attackers: Object.fromEntries(this.myBattle.map((p) => [p.parentId ?? p.name, {}])), blockers: {}, isBlocked: false }]
     for (const p of this.myBattle) p.tapped = true
     this.emitUpdate()
     this.finishHumanAttack()
@@ -703,7 +712,9 @@ export class HumanGame {
       this.combat = this.combat.map((g) => {
         const blockers = { ...((g as Record<string, Record<string, unknown>>).blockers ?? {}) }
         delete blockers[id]
-        return { ...(g as Record<string, unknown>), blockers }
+        // CMB-4: the engine's own flag, which is what the client reads: taking the last blocker back
+        // leaves the group unblocked, so the attacker's beam comes back.
+        return { ...(g as Record<string, unknown>), blockers, isBlocked: Object.keys(blockers).length > 0 }
       })
       this.emitUpdate()
       this.emitBlockSelect()
@@ -726,8 +737,11 @@ export class HumanGame {
 
   private assignBlocker(_attackerId: string): void {
     if (!this.blockingId) return
-    const group = this.combat[0] as Record<string, Record<string, unknown>>
-    if (group) group.blockers = { ...(group.blockers ?? {}), [this.blockingId]: {} }
+    const group = this.combat[0] as Record<string, unknown> & { blockers?: Record<string, unknown> }
+    if (group) {
+      group.blockers = { ...(group.blockers ?? {}), [this.blockingId]: {} }
+      group.isBlocked = true
+    }
     this.blockingId = null
     this.emitUpdate()
     this.emitBlockSelect()
@@ -777,7 +791,7 @@ export class HumanGame {
             if (simAtt) simAtt.tapped = true
             this.phase = 'COMBAT'
             this.step = 'DECLARE_ATTACKERS'
-            this.combat = [{ attackers: { [simAttackerId]: {} }, blockers: {}, defenderId: HUMAN_PLAYER_ID }]
+            this.combat = [{ attackers: { [simAttackerId]: {} }, blockers: {}, isBlocked: false, defenderId: HUMAN_PLAYER_ID }]
             this.emitUpdate()
             if (this.options.humanBlock && this.myBattle.length > 0) { this.startHumanBlock(); return }
           }

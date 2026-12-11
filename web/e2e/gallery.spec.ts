@@ -36,6 +36,7 @@ const VISUAL_ENTRIES_ALL = [
   'screen:lobby-overflow',
   'screen:decks',
   'screen:draft',
+  'screen:draft-piles',
   'screen:draft-waiting',
   'screen:construct',
   'screen:construct-overflow',
@@ -62,9 +63,9 @@ const VISUAL_ENTRIES_ALL = [
   'screen:settings',
   'screen:about',
   'screen:help',
-  'board:pod-4',
+  'board:table-4',
   'board:arena-4',
-  'board:pod-commander',
+  'board:table-commander',
   'game:hand-15',
   'game:long-names',
   'global:lang-lobby-ru',
@@ -171,10 +172,15 @@ test.describe('galería de estados (P3)', () => {
     const dialog = page.locator('.ask-prompt-bar')
     await expect(dialog).toBeVisible()
     await expect(dialog).not.toContainText('{this}')
-    await expect(dialog.locator('.action-prompt-msg')).toContainText('Slicer, Hired Muscle')
+    // PRM-18: the question is read across the board, and a message that is the ability's whole text
+    // becomes a question about its source (the text itself is on the stack).
+    const order = page.getByTestId('board-order')
+    await expect(order).toContainText('Slicer, Hired Muscle')
+    await expect(order).not.toContainText('{this}')
+    await expect(dialog).not.toContainText('upkeep')
   })
 
-  test('PRM-18: the board marks the permanent the ask comes from', async ({ page }) => {
+  test('PRM-23: the board marks the permanent the ask comes from', async ({ page }) => {
     await openGallery(page)
     await showEntry(page, 'prompt:ask-slicer')
 
@@ -189,6 +195,17 @@ test.describe('galería de estados (P3)', () => {
   test('los visores revelados se pintan por encima de la galería', async ({ page }) => {
     await openGallery(page)
     await showEntry(page, 'frame:opponent-reveal')
+
+    // BRD-66: the reveal is a corner notice first; it too must sit above the gallery.
+    const notice = page.getByTestId('reveal-toast')
+    await expect(notice).toBeVisible()
+    const noticeOnTop = await notice.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      return hit === el || el.contains(hit)
+    })
+    expect(noticeOnTop).toBe(true)
+    await notice.locator('.reveal-toast-expand').click()
 
     const overlay = page.locator('.pile-overlay')
     await expect(overlay).toBeVisible()

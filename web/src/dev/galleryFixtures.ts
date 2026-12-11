@@ -1,6 +1,7 @@
 import { getState, setState } from '../state/state'
 import { parseFeedback, type FeedbackCard, type FeedbackPrompt } from '../game/feedback'
 import { TOP_CARD_PEEK_NAME } from '../game/topCardPeek'
+import { LADDER, ladderIndex } from '../game/ladderSteps'
 import { landTapColor } from '../board/compactCard'
 import type { AuraKeyword } from '../board/keywordAura'
 import { forgetCoinFlip } from '../board/coinFlipFx'
@@ -30,7 +31,6 @@ import type { RollbackVote } from '../state/rollbackVote'
 import { STORAGE_KEY as CREATE_TABLE_STORAGE_KEY } from '../lobby/CreateTable/constants'
 import manifest from '../../fixtures/recorded/manifest.json'
 import { replayProjectileDemo } from './projectileDemo'
-import type { GameUi } from '../game/gameUi'
 import { handleChatMessage } from '../state/events/chat'
 import { STEPS } from '../game/phaseSteps'
 import { observeTurnRecap, resetTurnRecap, type TurnRecap } from '../game/turnRecap'
@@ -89,6 +89,7 @@ export type GalleryScreenName =
   | 'cards'
   | 'projectile'
   | 'glyphs'
+  | 'arena-fx'
 
 /** Acción de dev de una entrada: un botón en el sidebar que modifica el estado de la galería. */
 export interface GalleryAction {
@@ -130,12 +131,9 @@ export interface GalleryEntry {
   /** Deck in play (`myDeck` in the store); omitted = keep the current one. */
   myDeck?: Deck | null
   chatMessages?: ChatMessageEvent[]
-  boardLayout?: 'standard' | 'pod' | 'arena'
   /** Main board with side panel (`boardSpotlight`, BRD-6); omitted = the viewer's setting. */
   boardSpotlight?: boolean
   seatFocus?: string
-  /** Table interface for this state; omitted = the viewer's setting. */
-  gameUi?: GameUi
   /** Rollback vote dialog state (`rollbackVote` in the store). */
   rollbackVote?: RollbackVote | null
   uiScale?: number
@@ -213,6 +211,13 @@ const LIBRARY_CARDS: FeedbackCard[] = [
   { id: 'g4', name: 'Counterspell', expansionSetCode: 'MH2', cardNumber: '267', cardTypes: ['Instant'] },
   { id: 'g5', name: 'Elvish Mystic', expansionSetCode: 'M14', cardNumber: '169', cardTypes: ['Creature'] },
   { id: 'g6', name: 'Forest', expansionSetCode: 'M21', cardNumber: '277', cardTypes: ['Land'] },
+]
+
+const ARENA_LIBRARY_CARDS: FeedbackCard[] = [
+  { id: 'asv-1', name: 'Lightning Bolt', expansionSetCode: 'M10', cardNumber: '146', cardTypes: ['Instant'] },
+  { id: 'asv-2', name: 'Counterspell', expansionSetCode: 'MH2', cardNumber: '267', cardTypes: ['Instant'] },
+  { id: 'asv-3', name: 'Opt', expansionSetCode: 'M21', cardNumber: '59', cardTypes: ['Instant'] },
+  { id: 'asv-4', name: 'Elvish Mystic', expansionSetCode: 'M14', cardNumber: '169', cardTypes: ['Creature'] },
 ]
 
 // ─── Pantallas nuevas (P3 núcleo, 2026-09-17): lobby, editor, draft, construct, torneo ──
@@ -351,6 +356,27 @@ const DRAFT_INPROGRESS: DraftState = {
     },
   },
   timeLeft: 42,
+}
+
+const DRAFT_PILES_PICKS = [3, 9, 15, 21, 28, 34, 40, 47, 52, 58, 61, 66, 70, 77, 85, 92, 101, 113, 124, 138, 151, 160, 246]
+const DRAFT_PILES: DraftState = {
+  draftId: 'gallery-draft-piles',
+  message: {
+    draftView: {
+      setNames: ['Core Set 2021'],
+      setCodes: ['M21', 'M21', 'M21'],
+      boosterNum: 2,
+      cardNum: 9,
+      players: ['gallery-dev', 'alice', 'bora', 'chen', 'dara', 'enzo', 'fran', 'grace'],
+    },
+    draftPickView: {
+      booster: cardsById(Array.from({ length: 7 }, (_, i) => ({ id: `piles-b-${i}`, expansionSetCode: 'M21', cardNumber: String(10 + i * 29) }))),
+      picks: cardsById(DRAFT_PILES_PICKS.map((n, i) => ({ id: `piles-p-${i}`, expansionSetCode: 'M21', cardNumber: String(n) }))),
+      picking: true,
+      timeout: 60,
+    },
+  },
+  timeLeft: 38,
 }
 
 const DRAFT_WAITING: DraftState = {
@@ -778,18 +804,6 @@ function drawOneCard(game: GameView): GameView {
   }
 }
 
-function passPriority(game: GameView): GameView {
-  const all = players(game)
-  const holder = all.find((p) => p.hasPriority)
-  const next = all.find((p) => p !== holder)
-  if (!next) return game
-  return {
-    ...game,
-    priorityPlayerName: next.name,
-    players: all.map((p) => (p === holder ? { ...p, hasPriority: false } : p === next ? { ...p, hasPriority: true } : p)),
-  }
-}
-
 function rotatePriority(game: GameView): GameView {
   const all = players(game)
   const from = all.findIndex((p) => p.hasPriority)
@@ -849,20 +863,123 @@ function withIdenticalSpellPile(game: GameView): GameView {
   }
 }
 
-function pushStackEntry(game: GameView): GameView {
-  const me = controlledPlayer(game)
-  const id = 'gallery-push-' + Date.now()
-  const spell = { id, name: 'Lightning Bolt', expansionSetCode: 'M10', cardNumber: '146', cardTypes: ['INSTANT'], controllerId: me?.playerId, controllerName: me?.name }
-  return { ...game, stack: { [id]: spell, ...(game.stack ?? {}) } as unknown as GameView['stack'] }
+/**
+ * Resolves everything on the stack the way one server update would: all of it leaves at once and
+ * each object's card lands in its controller's graveyard. The screen still plays them one after
+ * another (FX-7), which is what the entry using this is for.
+ */
+function resolveWholeStack(game: GameView): GameView {
+  const fallback = controlledPlayer(game)?.playerId
+  const piles = new Map<string, Record<string, CardView>>()
+  for (const [id, spell] of Object.entries((game.stack ?? {}) as Record<string, CardView>)) {
+    const owner = spell.controllerId ?? spell.sourceCard?.controllerId ?? fallback
+    if (!owner) continue
+    const cardId = `${id}-card`
+    piles.set(owner, { ...(piles.get(owner) ?? {}), [cardId]: { ...spell, id: cardId } })
+  }
+  return {
+    ...game,
+    stack: {} as unknown as GameView['stack'],
+    players: players(game).map((p) => {
+      const pile = p.playerId ? piles.get(p.playerId) : undefined
+      return pile ? { ...p, graveyard: { ...(p.graveyard ?? {}), ...pile } as PlayerView['graveyard'] } : p
+    }),
+  }
 }
 
+/**
+ * Casts a card that is really in the hand, so the entry animation has somewhere to fly from. A
+ * spell conjured straight onto the stack leaves the transition engine with no origin, and the
+ * flight then starts where it ends: the card appears to twitch instead of travelling.
+ */
+function pushStackEntry(game: GameView): GameView {
+  const me = controlledPlayer(game)
+  const hand = { ...(game.myHand ?? {}) } as Record<string, CardView>
+  const handId = Object.keys(hand)[0]
+  const id = 'gallery-push-' + Date.now()
+  const fromHand = handId ? hand[handId] : undefined
+  if (handId) delete hand[handId]
+  const spell = {
+    id,
+    name: fromHand?.name ?? 'Lightning Bolt',
+    expansionSetCode: fromHand?.expansionSetCode ?? 'M10',
+    cardNumber: fromHand?.cardNumber ?? '146',
+    cardTypes: fromHand?.cardTypes ?? ['INSTANT'],
+    sourceCard: fromHand ? { ...fromHand } : undefined,
+    controllerId: me?.playerId,
+    controllerName: me?.name,
+  }
+  return {
+    ...game,
+    myHand: hand as unknown as GameView['myHand'],
+    stack: { [id]: spell, ...(game.stack ?? {}) } as unknown as GameView['stack'],
+  }
+}
+
+/**
+ * A real chain, so the target arrows have something to point at: a trigger with no target, a Path
+ * to Exile aimed at a creature on the battlefield, and a Counterspell aimed at the Path. Last in
+ * is first out, so the Counterspell is the one about to resolve.
+ */
 function withMixedStackKinds(game: GameView): GameView {
   const me = controlledPlayer(game)
-  const controller = { controllerId: me?.playerId, controllerName: me?.name }
+  const opponent = opponentPlayer(game)
+  const mine = { controllerId: me?.playerId, controllerName: me?.name }
+  const theirs = { controllerId: opponent?.playerId, controllerName: opponent?.name }
+  const prey = creatureIds(opponent)[0] ?? creatureIds(me)[0]
   const stack = {
-    'gallery-kind-trigger': { id: 'gallery-kind-trigger', name: 'Soul Warden', mageObjectType: 'TRIGGERED_ABILITY', abilityType: 'Triggered', rules: ['You gain 1 life.'], sourceCard: { name: 'Soul Warden', ...controller }, ...controller },
-    'gallery-kind-spell': { id: 'gallery-kind-spell', name: 'Lightning Bolt', expansionSetCode: 'M10', cardNumber: '146', cardTypes: ['INSTANT'], ...controller },
-    'gallery-kind-creature': { id: 'gallery-kind-creature', name: 'Mystic Snake', expansionSetCode: 'MH2', cardNumber: '50', cardTypes: ['CREATURE'], power: 2, toughness: 2, ...controller },
+    'gallery-kind-counter': {
+      id: 'gallery-kind-counter', name: 'Counterspell', expansionSetCode: 'MH2', cardNumber: '267', cardTypes: ['INSTANT'],
+      rules: ['Counter target spell.'], targets: ['gallery-kind-path'], ...theirs,
+    },
+    'gallery-kind-path': {
+      id: 'gallery-kind-path', name: 'Path to Exile', expansionSetCode: 'CON', cardNumber: '15', cardTypes: ['INSTANT'],
+      rules: ['Exile target creature. Its controller may search their library for a basic land card…'],
+      targets: prey ? [prey] : [], ...mine,
+    },
+    'gallery-kind-trigger': {
+      id: 'gallery-kind-trigger', name: 'Soul Warden', mageObjectType: 'TRIGGERED_ABILITY', abilityType: 'Triggered',
+      rules: ['You gain 1 life.'], sourceCard: { name: 'Soul Warden', ...mine }, ...mine,
+    },
+  }
+  return { ...game, stack: stack as unknown as GameView['stack'] }
+}
+
+/**
+ * STK-10: what the bubble has to carry when the card does not say it: a modal spell whose chosen
+ * modes the server appended, under a trigger long enough to scroll, and an X spell with its
+ * announced value.
+ */
+function withBubbleTexts(game: GameView): GameView {
+  const me = controlledPlayer(game)
+  const opponent = opponentPlayer(game)
+  const mine = { controllerId: me?.playerId, controllerName: me?.name }
+  const theirs = { controllerId: opponent?.playerId, controllerName: opponent?.name }
+  const stack = {
+    'gallery-bubble-modal': {
+      id: 'gallery-bubble-modal', name: 'Kolaghan\'s Command', expansionSetCode: 'DTK', cardNumber: '224', cardTypes: ['INSTANT'],
+      manaCost: ['{1}', '{B}', '{R}'],
+      rules: [
+        'Choose two &mdash;<br>&bull Return target creature card from your graveyard to your hand.<br>&bull Target player discards a card.<br>&bull Destroy target artifact.<br>&bull Kolaghan\'s Command deals 2 damage to any target.',
+        "<span color='green'><i>Chosen mode: Target player discards a card.</i></span>",
+        "<span color='green'><i>Chosen mode: Kolaghan's Command deals 2 damage to any target.</i></span>",
+      ],
+      ...theirs,
+    },
+    'gallery-bubble-trigger': {
+      id: 'gallery-bubble-trigger', name: 'Smothering Tithe', mageObjectType: 'TRIGGERED_ABILITY', abilityType: 'Triggered',
+      rules: [
+        'Whenever an opponent draws a card, that player may pay {2}. If the player doesn\'t, you create a Treasure token. <i>(It\'s an artifact with "{T}, Sacrifice this artifact: Add one mana of any color.")</i>',
+        'Then, if you control seven or more Treasures, each opponent loses 1 life for each Treasure you control beyond six, and you gain that much life. This is a long line so the bubble has to scroll in a short window.',
+      ],
+      sourceCard: { name: 'Smothering Tithe', expansionSetCode: 'RNA', cardNumber: '22', ...mine }, ...mine,
+    },
+    'gallery-bubble-x': {
+      id: 'gallery-bubble-x', name: 'Fireball', expansionSetCode: 'M10', cardNumber: '136', cardTypes: ['SORCERY'],
+      rules: ['This spell costs {1} more to cast for each target beyond the first.', 'Fireball deals X damage divided evenly, rounded down, among any number of targets.'],
+      cardIcons: [{ cardIconType: 'OTHER_COST_X', text: 'x=4', hint: 'Announced X = 4' }],
+      ...mine,
+    },
   }
   return { ...game, stack: stack as unknown as GameView['stack'] }
 }
@@ -1091,6 +1208,47 @@ function withAuraAttached(game: GameView, hostId: string, auraId: string, rules:
     if (!host) return p
     return { ...p, battlefield: { ...p.battlefield, [hostId]: { ...host, rules, attachments: [auraId] } } }
   })
+}
+
+const VIEWER_CARDS: Array<[string, string, string[]]> = [
+  ['3', 'Angelic Ascension', ['INSTANT']],
+  ['9', 'Basri\'s Lieutenant', ['CREATURE']],
+  ['15', 'Defiant Strike', ['INSTANT']],
+  ['21', 'Glorious Anthem', ['ENCHANTMENT']],
+  ['28', 'Nine Lives', ['ENCHANTMENT']],
+  ['34', 'Seasoned Hallowblade', ['CREATURE']],
+  ['40', 'Swift Response', ['INSTANT']],
+  ['47', 'Capture Sphere', ['ENCHANTMENT']],
+  ['52', 'Ghostly Pilferer', ['CREATURE']],
+  ['58', 'Mistral Singer', ['CREATURE']],
+  ['61', 'Rain of Revelation', ['INSTANT']],
+  ['66', 'Rookie Mistake', ['INSTANT']],
+  ['70', 'Shacklegeist', ['CREATURE']],
+  ['77', 'Teferi\'s Protege', ['CREATURE']],
+]
+
+function viewerCard(id: string, [cardNumber, name, cardTypes]: [string, string, string[]], extra: Partial<CardView> = {}): CardView {
+  return { id, name, expansionSetCode: 'M21', cardNumber, cardTypes, manaValue: 2, rules: [], ...extra } as unknown as CardView
+}
+
+function withViewerPiles(game: GameView): GameView {
+  const me = controlledPlayer(game)
+  const controller = { controllerId: me?.playerId, controllerName: me?.name }
+  const graveyard = Object.fromEntries(VIEWER_CARDS.map((c, i) => [`gallery-grave-${i}`, viewerCard(`gallery-grave-${i}`, c)]))
+  const stack = Object.fromEntries(
+    VIEWER_CARDS.slice(0, 8).map((c, i) => [`gallery-vstack-${i}`, viewerCard(`gallery-vstack-${i}`, c, controller)]),
+  )
+  const withPiles = mapControlled(game, (p) => ({
+    ...p,
+    graveyard: graveyard as unknown as PlayerView['graveyard'],
+    libraryCount: 24,
+    topCard: viewerCard('gallery-lib-top', VIEWER_CARDS[10]),
+  }))
+  return { ...withPiles, stack: stack as unknown as GameView['stack'] }
+}
+
+function clickInBoard(selector: string): void {
+  document.querySelector<HTMLElement>(selector)?.click()
 }
 
 function sendToGraveyard(game: GameView, id: string): GameView {
@@ -1836,6 +1994,96 @@ function withTwoAttackers(game: GameView): GameView {
   const withBears = mapControlled(game, (p) => ({ ...p, battlefield: { ...p.battlefield, [GALLERY_ATTACKER_ID]: bears } }))
   const unblocked = { attackers: { [GALLERY_ATTACKER_ID]: {} }, blockers: {}, isBlocked: false, defenderId: opponent?.playerId, defenderName: opponent?.name }
   return { ...withBears, combat: [...(game.combat ?? []), unblocked] as unknown as GameView['combat'] }
+}
+
+/** CMB-14: the same table with one opponent only, for the duel cases of the combat states. */
+function twoSeatsOf(game: GameView): GameView {
+  const me = controlledPlayer(game)
+  const opponent = opponentPlayer(game)
+  if (!me || !opponent) return game
+  return { ...game, players: [me, opponent] as PlayerView[] }
+}
+
+/** CMB-14: a creature made for a combat scene of the gallery. */
+function sceneCreature(id: string, name: string, power: string, toughness: string, tapped: boolean): PermanentView {
+  return {
+    id,
+    name,
+    displayName: name,
+    expansionSetCode: 'IMA',
+    cardNumber: '165',
+    manaValue: 2,
+    cardTypes: ['Creature'],
+    subtypes: ['Bear'],
+    power,
+    toughness,
+    tapped,
+    counters: [],
+  } as unknown as PermanentView
+}
+
+export interface CombatScenePlan {
+  /** Which opponent is attacked: 0 is the first seat that is not mine. */
+  seat: number
+  /** How many of my creatures attack that seat. */
+  attackers: number
+  /** Blockers that seat puts in front of each attacker, attacker by attacker. */
+  blockers?: number[]
+  /** CMB-4: the group stays blocked with no blockers left, as it does once they die in combat. */
+  blockersDied?: boolean
+}
+
+/**
+ * CMB-14: a declared combat built from scratch, so a gallery entry reads the same whatever the base
+ * frame holds: my attackers are tapped on my battlefield, the blockers stand on the seat they
+ * defend, and every group names its defender the way the proxy does.
+ */
+function withCombatScene(game: GameView, plan: CombatScenePlan[]): GameView {
+  const me = controlledPlayer(game)
+  const seats = players(game).filter((p) => !p.controlled)
+  if (!me || seats.length === 0) return game
+
+  const mine: Record<string, PermanentView> = {}
+  const theirs = new Map<string, Record<string, PermanentView>>()
+  const groups: Array<Record<string, unknown>> = []
+
+  plan.forEach((entry, planIndex) => {
+    const seat = seats[Math.min(entry.seat, seats.length - 1)]
+    if (!seat?.playerId) return
+    for (let a = 0; a < entry.attackers; a++) {
+      const attackerId = `cmb-${planIndex}-a${a}`
+      mine[attackerId] = sceneCreature(attackerId, a % 2 === 0 ? 'Grizzly Bears' : 'Raging Goblin', a % 2 === 0 ? '2' : '1', a % 2 === 0 ? '2' : '1', true)
+      const blockerCount = entry.blockers?.[a] ?? 0
+      const blockers: Record<string, unknown> = {}
+      for (let b = 0; b < blockerCount; b++) {
+        const blockerId = `cmb-${planIndex}-a${a}-b${b}`
+        if (!entry.blockersDied) {
+          const onSeat = theirs.get(seat.playerId) ?? {}
+          onSeat[blockerId] = sceneCreature(blockerId, 'Llanowar Elves', '1', '1', false)
+          theirs.set(seat.playerId, onSeat)
+        }
+        blockers[blockerId] = {}
+      }
+      groups.push({
+        attackers: { [attackerId]: {} },
+        blockers: entry.blockersDied ? {} : blockers,
+        isBlocked: blockerCount > 0,
+        defenderId: seat.playerId,
+        defenderName: seat.name,
+      })
+    }
+  })
+
+  const step = plan.some((entry) => (entry.blockers ?? []).some((n) => n > 0)) ? 'DECLARE_BLOCKERS' : 'DECLARE_ATTACKERS'
+  const withCards = {
+    ...game,
+    players: players(game).map((player) => {
+      if (player.controlled) return { ...player, battlefield: { ...player.battlefield, ...mine } }
+      const added = player.playerId ? theirs.get(player.playerId) : undefined
+      return added ? { ...player, battlefield: { ...player.battlefield, ...added } } : player
+    }) as PlayerView[],
+  }
+  return { ...withStep(withCards, 'COMBAT', step), combat: groups as unknown as GameView['combat'] }
 }
 
 /**
@@ -2801,6 +3049,23 @@ const WIZARD_DRAFT_FORM = JSON.stringify({
   seatConfigs: Array.from({ length: 7 }, () => ({ type: 'SIM', deckName: '', skill: 2 })),
 })
 
+export function nextLadderStep(game: GameView): GameView {
+  const at = ladderIndex(game.step)
+  if (at >= 0 && at < LADDER.length - 1) return { ...game, step: LADDER[at + 1].key }
+  if (at < 0) return { ...game, step: LADDER[0].key }
+  const players = game.players ?? []
+  const current = players.findIndex((p) => p.playerId === game.activePlayerId)
+  const next = players[(current + 1) % Math.max(players.length, 1)]
+  return {
+    ...game,
+    step: LADDER[0].key,
+    phase: 'BEGINNING',
+    activePlayerId: next?.playerId ?? game.activePlayerId,
+    activePlayerName: next?.name ?? game.activePlayerName,
+    turn: (game.turn ?? 0) + 1,
+  }
+}
+
 export function buildGalleryEntries(): GalleryEntry[] {
   const entries: GalleryEntry[] = recordedFrames.map((frame) => ({
     id: `frame:${frame.mechanic}`,
@@ -2838,6 +3103,117 @@ export function buildGalleryEntries(): GalleryEntry[] {
         rules: [`Whenever ${sourceName} or another creature enters the battlefield, you gain 1 life.`],
       }
     })
+    const manyTriggers: FeedbackCard[] = [
+      {
+        id: 'trg-many-1',
+        name: 'Smothering Tithe',
+        expansionSetCode: 'RNA',
+        cardNumber: '22',
+        rules: ['Whenever an opponent draws a card, that player may pay {2}. If the player doesn’t, you create a Treasure token. (It’s an artifact with “{T}, Sacrifice this artifact: Add one mana of any color.”)'],
+      },
+      {
+        id: 'trg-many-2',
+        name: 'Rhystic Study',
+        expansionSetCode: 'PCY',
+        cardNumber: '45',
+        rules: ['Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.'],
+      },
+      {
+        id: 'trg-many-3',
+        name: 'Sheoldred, the Apocalypse',
+        expansionSetCode: 'DMU',
+        cardNumber: '107',
+        rules: ['Whenever you draw a card, you gain 2 life. Whenever an opponent draws a card, they lose 2 life.'],
+      },
+      {
+        id: 'trg-many-4',
+        name: 'Atraxa, Grand Unifier',
+        expansionSetCode: 'ONE',
+        cardNumber: '196',
+        rules: ['When Atraxa, Grand Unifier enters, reveal the top ten cards of your library. For each card type, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order.'],
+      },
+      {
+        id: 'trg-many-5',
+        name: 'The Great Henge',
+        expansionSetCode: 'ELD',
+        cardNumber: '161',
+        rules: ['Whenever a nontoken creature you control enters, put a +1/+1 counter on it and draw a card.'],
+      },
+      {
+        id: 'trg-many-6',
+        name: 'Sun Titan',
+        expansionSetCode: 'M11',
+        cardNumber: '35',
+        rules: ['Whenever Sun Titan enters or attacks, you may return target permanent card with mana value 3 or less from your graveyard to the battlefield.'],
+      },
+    ]
+    const tergridSource: FeedbackCard['sourceCard'] = {
+      id: 'gal-perm-tergrid',
+      name: 'Tergrid, God of Fright',
+      expansionSetCode: 'KHM',
+      cardNumber: '112',
+    } as FeedbackCard['sourceCard']
+    const tergridTriggers: FeedbackCard[] = [
+      {
+        id: 'trg-tergrid-1',
+        name: 'Tergrid, God of Fright',
+        sourceCard: tergridSource,
+        expansionSetCode: 'KHM',
+        cardNumber: '112',
+        rules: [
+          'Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control.',
+          '<i>Related objects: [Llanowar Elves]</i>',
+        ],
+        targets: ['gal-gy-elves'],
+      },
+      {
+        id: 'trg-tergrid-2',
+        name: 'Tergrid, God of Fright',
+        sourceCard: tergridSource,
+        expansionSetCode: 'KHM',
+        cardNumber: '112',
+        rules: [
+          'Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control.',
+          '<i>Related objects: [Sol Ring]</i>',
+        ],
+        targets: ['gal-gy-sol-ring'],
+      },
+      {
+        id: 'trg-tergrid-3',
+        name: 'Tergrid, God of Fright',
+        sourceCard: tergridSource,
+        expansionSetCode: 'KHM',
+        cardNumber: '112',
+        rules: [
+          'Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control.',
+          '<i>Related objects: [Arcane Signet]</i>',
+        ],
+        targets: ['gal-gy-signet'],
+      },
+      {
+        id: 'trg-tergrid-4',
+        name: 'Waste Not',
+        expansionSetCode: 'M15',
+        cardNumber: '122',
+        rules: ['Whenever an opponent discards a creature card, create a 2/2 black Zombie creature token. Whenever an opponent discards a land card, add {B}{B}. Whenever an opponent discards a noncreature, nonland card, draw a card.'],
+      },
+    ]
+    const tergridGame: GameView = {
+      ...game,
+      players: (game.players ?? []).map((p, idx) =>
+        idx === 1
+          ? {
+            ...p,
+            graveyard: {
+              ...p.graveyard,
+              'gal-gy-elves': { id: 'gal-gy-elves', name: 'Llanowar Elves', expansionSetCode: 'DOM', cardNumber: '168', manaValue: 1 } as CardView,
+              'gal-gy-sol-ring': { id: 'gal-gy-sol-ring', name: 'Sol Ring', expansionSetCode: 'CMD', cardNumber: '261', manaValue: 1 } as CardView,
+              'gal-gy-signet': { id: 'gal-gy-signet', name: 'Arcane Signet', expansionSetCode: 'ELD', cardNumber: '331', manaValue: 2 } as CardView,
+            },
+          }
+          : p,
+      ),
+    }
     const myHandCards = Object.entries(game.myHand ?? {}).map(([id, card]) => ({
       id: card.id ?? id,
       name: card.name ?? id,
@@ -3106,16 +3482,43 @@ export function buildGalleryEntries(): GalleryEntry[] {
         label: 'Búsqueda en biblioteca (grid)',
         description: 'Grid HD de cartas con buscador para tutores.',
         prompt: {
-          method: 'GAME_CHOOSE_CARDS',
+          method: 'GAME_TARGET',
           gameId,
           title: 'Search your library',
           message: 'Search your library for a card',
           mode: 'uuid',
-          options: [],
+          options: LIBRARY_CARDS.map((c) => ({ id: c.id, label: c.name, value: c.id })),
           min: 0,
           max: 1,
           cards: LIBRARY_CARDS,
           sourceName: 'Demonic Tutor',
+        },
+      },
+      {
+        id: 'prompt:card-grid-multi',
+        label: 'Card selection (click to toggle orange glow, 15 cards)',
+        description: 'PRM-6: a pick of up to 3 of 15 cards: clicks mark cards locally and Confirm sends them, one per re-ask.',
+        prompt: {
+          method: 'GAME_TARGET',
+          gameId,
+          title: 'Gifts Ungiven',
+          message: 'Search your library for up to three cards with different names (selected 0 of 3)',
+          progress: { selected: 0, max: 3 },
+          mode: 'uuid',
+          options: [
+            ...LIBRARY_CARDS,
+            ...manyTriggers.map((c, i) => ({ ...c, id: `lib-extra-${i + 1}` })),
+            ...ARENA_LIBRARY_CARDS.map((c, i) => ({ ...c, id: `lib-arena-${i + 1}` })),
+          ].map((c) => ({ id: c.id, label: c.name, value: c.id })),
+          min: 1,
+          max: 3,
+          required: false,
+          cards: [
+            ...LIBRARY_CARDS,
+            ...manyTriggers.map((c, i) => ({ ...c, id: `lib-extra-${i + 1}` })),
+            ...ARENA_LIBRARY_CARDS.map((c, i) => ({ ...c, id: `lib-arena-${i + 1}` })),
+          ],
+          sourceName: 'Gifts Ungiven',
         },
       },
       {
@@ -3137,20 +3540,81 @@ export function buildGalleryEntries(): GalleryEntry[] {
         },
       },
       {
-        id: 'prompt:scry-order',
-        label: 'Escrutar 3 (ordenar)',
-        description: 'Scry: order the top cards and send some to the bottom; every card zooms without moving (PRM-15).',
+        id: 'arena:surveil',
+        label: 'Surveil 3 (Arena)',
+        description: 'Arena-style full-screen surveil: drag cards between the top of the library and the graveyard, then Done answers the whole chain.',
         prompt: {
-          method: 'GAME_CHOOSE_CARDS_ORDER',
+          method: 'GAME_TARGET',
           gameId,
-          title: 'Scry 3',
-          message: 'Put the cards on top of your library in any order',
-          mode: 'order',
-          options: LIBRARY_CARDS.slice(0, 3).map((c) => ({ id: c.id, label: c.name, value: c.id })),
+          title: 'Surveil',
+          message: 'Select card(s) to PUT into your GRAVEYARD (Surveil)',
+          mode: 'uuid',
+          options: ARENA_LIBRARY_CARDS.slice(0, 3).map((c) => ({ id: c.id, label: c.name, value: c.id })),
           min: 0,
           max: 3,
-          cards: LIBRARY_CARDS.slice(0, 3),
-          sourceName: 'Opt',
+          required: false,
+          cards: ARENA_LIBRARY_CARDS.slice(0, 3),
+          sourceName: 'Discovery // Dispersal',
+          libraryStep: 'surveil-pick',
+        },
+      },
+      {
+        id: 'arena:scry',
+        label: 'Scry 4 (Arena)',
+        description: 'Arena-style full-screen scry: drag cards between the top and the bottom of the library, then Done answers the whole chain.',
+        prompt: {
+          method: 'GAME_TARGET',
+          gameId,
+          title: 'Scry',
+          message: 'Select up to 4 cards to PUT on the BOTTOM of your library (Scry)',
+          mode: 'uuid',
+          options: ARENA_LIBRARY_CARDS.map((c) => ({ id: c.id, label: c.name, value: c.id })),
+          min: 0,
+          max: 4,
+          required: false,
+          cards: ARENA_LIBRARY_CARDS,
+          sourceName: 'Preordain',
+          libraryStep: 'scry-pick',
+        },
+      },
+      {
+        id: 'arena:ponder-order',
+        label: 'Order Top of Library (Ponder)',
+        description: 'Arena-style standalone library ordering (Ponder): drag cards from bottom (left) to top (right), then Done chains the picks.',
+        prompt: {
+          method: 'GAME_TARGET',
+          gameId,
+          title: 'Order Top of Library',
+          message: 'Select a card ORDER to put on the TOP of your library (last one chosen will be topmost)',
+          mode: 'uuid',
+          options: ARENA_LIBRARY_CARDS.slice(0, 3).map((c) => ({ id: c.id, label: c.name, value: c.id })),
+          min: 1,
+          max: 1,
+          required: true,
+          cards: ARENA_LIBRARY_CARDS.slice(0, 3),
+          sourceName: 'Ponder',
+          isLibraryOrderPick: true,
+          libraryStep: 'top-order',
+        },
+      },
+      {
+        id: 'arena:bottom-order',
+        label: 'Order Bottom of Library (Impulse)',
+        description: 'Arena-style standalone bottom ordering: drag cards from bottom (left) to top (right), then Done chains the picks.',
+        prompt: {
+          method: 'GAME_TARGET',
+          gameId,
+          title: 'Order Bottom of Library',
+          message: 'Select a card ORDER to put on the BOTTOM of your library (last one chosen will be bottommost)',
+          mode: 'uuid',
+          options: ARENA_LIBRARY_CARDS.map((c) => ({ id: c.id, label: c.name, value: c.id })),
+          min: 1,
+          max: 1,
+          required: true,
+          cards: ARENA_LIBRARY_CARDS,
+          sourceName: 'Impulse',
+          isLibraryOrderPick: true,
+          libraryStep: 'bottom-order',
         },
       },
       {
@@ -3188,6 +3652,65 @@ export function buildGalleryEntries(): GalleryEntry[] {
         },
       },
       {
+        id: 'prompt:trigger-order-many',
+        label: 'Order triggers (6 cards, long text)',
+        description: 'Six simultaneous triggers with multi-sentence rules text and mana symbols.',
+        prompt: {
+          method: 'GAME_TARGET',
+          gameId,
+          title: 'Order triggered abilities',
+          message: 'Choose the order of triggered abilities',
+          mode: 'uuid',
+          options: manyTriggers.map((c) => ({ id: c.id, label: c.name, value: c.id })),
+          min: 1,
+          max: 1,
+          cards: manyTriggers,
+          isTriggerOrder: true,
+        },
+      },
+      {
+        id: 'prompt:trigger-order-tergrid',
+        label: 'Order triggers (Tergrid + targets)',
+        description: 'Three duplicate Tergrid triggers pointing at different graveyard cards plus Waste Not (PRM-14).',
+        prompt: {
+          method: 'GAME_TARGET',
+          gameId,
+          title: 'Order triggered abilities',
+          message: 'Choose the order of triggered abilities',
+          mode: 'uuid',
+          options: tergridTriggers.map((c) => ({ id: c.id, label: c.name, value: c.id })),
+          min: 1,
+          max: 1,
+          cards: tergridTriggers,
+          isTriggerOrder: true,
+        },
+        game: tergridGame,
+      },
+      {
+        id: 'prompt:trigger-order-overflow',
+        label: 'Order triggers (16 cards, scrollable)',
+        description: 'Sixteen simultaneous triggers: ArenaFan shows the horizontal slider, wheel scroll and edge auto-scroll while dragging.',
+        prompt: {
+          method: 'GAME_TARGET',
+          gameId,
+          title: 'Order triggered abilities',
+          message: 'Choose the order of triggered abilities',
+          mode: 'uuid',
+          options: Array.from({ length: 16 }, (_, i) => {
+            const base = manyTriggers[i % manyTriggers.length]
+            const id = `trg-ovf-${i + 1}`
+            return { id, label: `${base.name} #${i + 1}`, value: id }
+          }),
+          min: 1,
+          max: 1,
+          cards: Array.from({ length: 16 }, (_, i) => {
+            const base = manyTriggers[i % manyTriggers.length]
+            return { ...base, id: `trg-ovf-${i + 1}` }
+          }),
+          isTriggerOrder: true,
+        },
+      },
+      {
         id: 'prompt:voting',
         label: 'Votación (Council)',
         description: 'Voto de dos opciones con origen visible.',
@@ -3204,6 +3727,135 @@ export function buildGalleryEntries(): GalleryEntry[] {
           min: 0,
           max: 0,
           isVoting: true,
+        },
+      },
+      {
+        id: 'prompt:modes',
+        label: 'Modos (Boros Charm)',
+        description: 'Arena-style modal spell cards with the source card on the right.',
+        prompt: {
+          method: 'GAME_CHOOSE_ABILITY',
+          gameId,
+          title: 'Choose mode',
+          message: 'Choose one —',
+          mode: 'uuid',
+          sourceName: 'Boros Charm',
+          options: [
+            { id: 'm1', label: 'Boros Charm deals 4 damage to target player or planeswalker.', value: 'm1' },
+            { id: 'm2', label: 'Permanents you control gain indestructible until end of turn.', value: 'm2' },
+            { id: 'm3', label: 'Target creature gains double strike until end of turn.', value: 'm3' },
+          ],
+          min: 1,
+          max: 1,
+          required: true,
+        },
+      },
+      {
+        id: 'prompt:dual-land',
+        label: 'Tierra doble (Breeding Pool)',
+        description: 'Pure tap-for-mana abilities render as clean mana medallions with the land on the right.',
+        prompt: {
+          method: 'GAME_CHOOSE_ABILITY',
+          gameId,
+          title: 'Choose ability',
+          message: 'Choose mana ability to activate',
+          mode: 'uuid',
+          sourceName: 'Breeding Pool',
+          cancelable: true,
+          options: [
+            { id: 'bp-g', label: '{T}: Add {G}.', value: 'bp-g' },
+            { id: 'bp-u', label: '{T}: Add {U}.', value: 'bp-u' },
+          ],
+          min: 1,
+          max: 1,
+          required: true,
+        },
+      },
+      {
+        id: 'prompt:utility-land',
+        label: 'Tierra con habilidades (Yavimaya Coast)',
+        description: 'A land whose abilities carry extra costs or damage keeps full-text mode cards.',
+        prompt: {
+          method: 'GAME_CHOOSE_ABILITY',
+          gameId,
+          title: 'Choose ability',
+          message: 'Choose spell or ability to play',
+          mode: 'uuid',
+          sourceName: 'Yavimaya Coast',
+          cancelable: true,
+          options: [
+            { id: 'yc-c', label: '{T}: Add {C}.', value: 'yc-c' },
+            { id: 'yc-g', label: '{T}: Add {G}. Yavimaya Coast deals 1 damage to you.', value: 'yc-g' },
+            { id: 'yc-u', label: '{T}: Add {U}. Yavimaya Coast deals 1 damage to you.', value: 'yc-u' },
+          ],
+          min: 1,
+          max: 1,
+          required: true,
+        },
+      },
+      {
+        id: 'prompt:choose-color',
+        label: 'Elegir color (Medallones)',
+        description: 'Arena-style five mana medallions over the dimmed battlefield.',
+        prompt: {
+          method: 'GAME_CHOOSE_CHOICE',
+          gameId,
+          title: 'Choose a color',
+          message: 'Choose a color',
+          mode: 'string',
+          choiceSearch: false,
+          options: [
+            { id: 'w', label: 'White', value: 'White' },
+            { id: 'u', label: 'Blue', value: 'Blue' },
+            { id: 'b', label: 'Black', value: 'Black' },
+            { id: 'r', label: 'Red', value: 'Red' },
+            { id: 'g', label: 'Green', value: 'Green' },
+          ],
+          min: 1,
+          max: 1,
+          required: true,
+        },
+      },
+      {
+        id: 'prompt:choose-x',
+        label: 'Elegir valor X (Blaze)',
+        description: 'Arena-style numeric stepper with source card on the right.',
+        prompt: {
+          method: 'GAME_GET_AMOUNT',
+          gameId,
+          title: 'Choose X',
+          message: 'Announce value of X',
+          mode: 'integer',
+          sourceName: 'Blaze',
+          options: [],
+          min: 0,
+          max: 12,
+          required: true,
+        },
+      },
+      {
+        id: 'prompt:planeswalker',
+        label: 'Planeswalker (Jace)',
+        description: 'Arena-style planeswalker loyalty abilities with the card on the right.',
+        prompt: {
+          method: 'GAME_CHOOSE_ABILITY',
+          gameId,
+          title: 'Jace, the Mind Sculptor',
+          message: 'Choose a loyalty ability to activate',
+          mode: 'uuid',
+          sourceName: 'Jace, the Mind Sculptor',
+          isPlaneswalkerAbility: true,
+          cancelable: true,
+          loyaltyDeltas: [2, 0, -1, -12],
+          options: [
+            { id: 'pw1', label: '+2: Look at the top card of target player\'s library. You may put that card on the bottom of that player\'s library.', value: 'pw1' },
+            { id: 'pw2', label: '0: Draw three cards, then put two cards from your hand on top of your library in any order.', value: 'pw2' },
+            { id: 'pw3', label: '-1: Return target creature to its owner\'s hand.', value: 'pw3' },
+            { id: 'pw4', label: '-12: Exile all cards from target player\'s library, then that player shuffles their hand into their library.', value: 'pw4' },
+          ],
+          min: 1,
+          max: 1,
+          required: true,
         },
       },
     ]
@@ -3233,16 +3885,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       action: { label: 'Robar carta', apply: drawOneCard },
     })
     entries.push({
-      id: 'anim:priority-orb',
-      group: 'Animaciones',
-      label: 'Prioridad: orbe',
-      description: 'Pulsa "Pasar prioridad": el orbe dorado debe viajar del avatar que tenía prioridad al nuevo.',
-      phase: 'game',
-      game,
-      gameId,
-      action: { label: 'Pasar prioridad', apply: passPriority },
-    })
-    entries.push({
       id: 'anim:target-damage',
       group: 'Animaciones',
       label: 'Objetivo: daño (beacon + shake)',
@@ -3264,11 +3906,44 @@ export function buildGalleryEntries(): GalleryEntry[] {
       action: { label: 'Tap land', apply: tapOneLand },
     })
     entries.push({
+      id: 'viewer:graveyard',
+      group: 'Visores',
+      label: 'Viewer: graveyard (top at the right)',
+      description: 'Press "Abrir cementerio": the viewer opens slid to its right end, on the card put there last, with Bottom / Top under the ends of the fan and no numbers (BRD-24).',
+      phase: 'game',
+      game: withViewerPiles(game),
+      gameId,
+      action: { label: 'Abrir cementerio', run: () => clickInBoard('.player-zone [data-testid="pile-card-graveyard"]') },
+    })
+    entries.push({
+      id: 'viewer:library',
+      group: 'Visores',
+      label: 'Viewer: library (top card at the right)',
+      description: 'Press "Abrir biblioteca": the revealed top card sits at the right end with the backs to its left, Bottom / Top under the ends (BRD-24).',
+      phase: 'game',
+      game: withViewerPiles(game),
+      gameId,
+      action: { label: 'Abrir biblioteca', run: () => clickInBoard('.player-zone [data-testid="pile-card-library"]') },
+    })
+    entries.push({
+      id: 'viewer:stack',
+      group: 'Visores',
+      label: 'Viewer: whole stack (Last / First)',
+      description: 'Eight objects: the cascade draws five and the button beside it reads +3. Press "Abrir pila": the stack viewer opens on the object about to resolve at the right, with Last / First under the ends and no numbers (STK-11).',
+      phase: 'game',
+      boardSpotlight: true,
+      game: withViewerPiles(game),
+      gameId,
+      action: { label: 'Abrir pila', run: () => clickInBoard('[data-testid="stack-open-viewer"]') },
+    })
+    entries.push({
       id: 'stack:identical-pile',
       group: 'Pila',
       label: 'Stack: identical spells pile',
-      description: 'Three identical instants from the same controller, no targets: they fold into one row with ×3 and the cards beneath peek out below the top one.',
+      description: 'Three identical instants from the same controller: three cards on the stack, not one with a count, because each one resolves on its own (STK-4).',
       phase: 'game',
+      // The cascade lives in the Arena layout: pin it so the entry shows the stack it is about.
+      boardSpotlight: true,
       game: withIdenticalSpellPile(game),
       gameId,
     })
@@ -3276,20 +3951,53 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'stack:entry-animation',
       group: 'Pila',
       label: 'Stack: entry animation (press the button)',
-      description: 'Each press puts a new spell on top of the pile: the new top card and its tab ease in. Press it to replay the entry animation.',
+      description: 'Each press puts a new spell in front of the cascade, easing in from the right. Press it to replay the entry animation.',
       phase: 'game',
+      // The cascade lives in the Arena layout: pin it so the entry shows the stack it is about.
+      boardSpotlight: true,
       game: withIdenticalSpellPile(game),
       gameId,
       action: { label: 'Lanzar hechizo a la pila', apply: pushStackEntry },
     })
     entries.push({
+      id: 'stack:resolve',
+      group: 'Pila',
+      label: 'Stack: the pile resolves, one at a time',
+      description: 'Press it: three Bolts go on the stack and then leave in a single update. They resolve one after another (FX-7), each flying to its graveyard while the cascade closes up behind it.',
+      phase: 'game',
+      // The cascade lives in the Arena layout: pin it so the entry shows the stack it is about.
+      boardSpotlight: true,
+      game: withIdenticalSpellPile(game),
+      gameId,
+      action: { label: 'Resolve the pile', run: replayQuietThen(game, gameId, withIdenticalSpellPile, resolveWholeStack, 60 + CAST_FLIGHT_MS + 400) },
+    })
+    entries.push({
       id: 'stack:mixed-kinds',
       group: 'Pila',
-      label: 'Stack: triggered ability, spell, creature cast',
-      description: 'One triggered ability, one instant and one creature spell: each row names its kind (habilidad disparada, hechizo, criatura).',
+      label: 'Stack: trigger, Path to Exile, Counterspell',
+      description: 'A real chain: Soul Warden triggers, a Path to Exile aims at a creature on the board, and the opponent answers with a Counterspell aimed at the Path. Only the front card and the hovered one draw their target arrow (STK-3).',
       phase: 'game',
+      // The cascade lives in the Arena layout: pin it so the entry shows the stack it is about.
+      boardSpotlight: true,
       game: withMixedStackKinds(game),
       gameId,
+    })
+    entries.push({
+      id: 'stack:bubble-texts',
+      group: 'Pila',
+      label: 'Stack: bubble with modes, a long trigger and X',
+      description: 'STK-10: the bubble under the cascade, folded until the pointer reaches the stack. The front Command shows only its chosen modes, the trigger behind it scrolls, and the Fireball ends with X = 4.',
+      phase: 'game',
+      boardSpotlight: true,
+      game: withBubbleTexts(game),
+      gameId,
+    })
+    entries.push({
+      id: 'anim:arena-sandbox',
+      group: 'Animaciones',
+      label: 'Arena FX Sandbox (GSAP + Canvas 2D)',
+      description: 'Interactive lab for the MTG Arena animation engine: test combat strikes, curved mana projectiles, mythic ETB slams, destroy shatter, exile vortex and GSAP Flip land regrouping.',
+      screen: 'arena-fx',
     })
     entries.push({
       id: 'anim:projectile',
@@ -3628,7 +4336,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: animBase,
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: announceShuffle(meOfBase) },
     })
     entries.push({
@@ -3639,7 +4346,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: animBase,
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: announceShuffle(opponentOfBase) },
     })
     entries.push({
@@ -3650,7 +4356,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: animBase,
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: announce(`${logName(meOfBase?.name ?? 'You')} scries 2 (source: <font color='#6495ED'>Opt</font>)`) },
     })
     entries.push({
@@ -3661,7 +4366,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: animBase,
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: announce(`${logName(opponentOfBase?.name ?? 'Opponent')} surveils 3 (source: <font color='#6495ED'>Thoughtbound Phantasm</font>)`) },
     })
     entries.push({
@@ -3672,7 +4376,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: animBase,
       gameId,
-      gameUi: 'v1',
       action: { label: 'Replay', run: announceShuffle(meOfBase) },
     })
     const meName = meOfBase?.name ?? 'You'
@@ -3771,7 +4474,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: podBase,
         gameId,
-        boardLayout: 'pod',
         action: { label: 'Replay', run: replayQuiet(podBase, gameId, (g) => withPlayerOut(g, podVictim.playerId)) },
       })
       entries.push({
@@ -3782,7 +4484,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: podBase,
         gameId,
-        boardLayout: 'pod',
         action: { label: 'Replay', run: replayQuietWithLog(podBase, gameId, () => `${logName(podVictim.name)} has conceded.`, (g) => withPlayerOut(g, podVictim.playerId)) },
       })
     }
@@ -3796,7 +4497,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: fourPlayers,
         gameId,
-        boardLayout: 'arena',
         seatFocus: opponentOfFour,
         action: { label: 'Replay', run: replayQuiet(fourPlayers, gameId, (g) => withPermanentOn(g, seatShrunk.playerId, 'gallery-seat-land')) },
       })
@@ -3811,7 +4511,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: fourPlayers,
         gameId,
-        boardLayout: 'arena',
         boardSpotlight: true,
         action: { label: 'Replay', run: replayQuiet(fourPlayers, gameId, (g) => withPermanentOn(g, copySeat.playerId, 'gallery-copy-land')) },
       })
@@ -3823,7 +4522,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: animBase,
         gameId,
-        boardLayout: 'arena',
         boardSpotlight: true,
       })
       entries.push({
@@ -3834,7 +4532,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: fourPlayers,
         gameId,
-        boardLayout: 'arena',
         boardSpotlight: true,
         action: { label: 'Replay', run: replayQuiet(fourPlayers, gameId, (g) => withPlayerOut(g, copySeat.playerId)) },
       })
@@ -3846,7 +4543,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: fourPlayers,
         gameId,
-        boardLayout: 'arena',
         boardSpotlight: true,
         action: { label: 'Replay', run: replayQuietWithLog(fourPlayers, gameId, () => `${logName(copySeat.name)} has conceded.`, (g) => withPlayerLeft(g, copySeat.playerId)) },
       })
@@ -3913,6 +4609,20 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: mulliganBase,
       gameId,
+      feedback: {
+        method: 'GAME_ASK',
+        gameId,
+        title: 'Mulligan',
+        message: 'Mulligan down to 6 cards?',
+        mode: 'boolean',
+        options: [
+          { id: 'keep', label: 'Keep (7)', value: 'false' },
+          { id: 'mull', label: 'Mulligan', value: 'true' },
+        ],
+        min: 0,
+        max: 0,
+        isMulligan: true,
+      },
       action: { label: 'Replay', run: replayQuiet(mulliganBase, gameId, (g) => mulliganHand(g, 1)) },
     })
     if (opponentOfBase) {
@@ -3937,7 +4647,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: dayBase,
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: replayQuiet(dayBase, gameId, (g) => withDayNight(g, true)) },
     })
     const nightBase = withDayNight(animBase, true)
@@ -3949,7 +4658,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: nightBase,
       gameId,
-      gameUi: 'v1',
       action: { label: 'Replay', run: replayQuiet(nightBase, gameId, (g) => withDayNight(g, false)) },
     })
     entries.push({
@@ -4107,7 +4815,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: fourPlayers,
       gameId,
-      boardLayout: 'arena',
       feedback: targetPlayerPrompt(fourPlayers, gameId, opponentOfFour, true),
     })
     entries.push({
@@ -4118,7 +4825,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: fourPlayers,
       gameId,
-      boardLayout: 'arena',
       feedback: targetPlayerPrompt(fourPlayers, gameId, opponentOfFour, false),
     })
     const lungeBase = withStep(untapPermanent(animBase, mystic), 'COMBAT', 'BEGIN_COMBAT')
@@ -4158,7 +4864,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: oppFloats(animBase),
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: replayQuiet(animBase, gameId, oppFloats) },
     })
     const goadBase = withCardIcons(animBase, mystic, [])
@@ -4259,7 +4964,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: lowLibraryBase,
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: replayQuiet(lowLibraryBase, gameId, (g) => withLibraryCount(g, meOfBase?.playerId, 3)) },
     })
     const lastCardBase = withLibraryCount(animBase, meOfBase?.playerId, 1)
@@ -4271,7 +4975,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: lastCardBase,
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: replayQuiet(lastCardBase, gameId, (g) => withLibraryCount(g, meOfBase?.playerId, 0)) },
     })
     entries.push({
@@ -4282,7 +4985,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: lastCardBase,
       gameId,
-      gameUi: 'v1',
       action: { label: 'Replay', run: replayQuiet(lastCardBase, gameId, (g) => withLibraryCount(g, meOfBase?.playerId, 0)) },
     })
     const attackedBase = withOpponentAttacker(animBase, mystic)
@@ -4501,7 +5203,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: animBase,
       gameId,
-      gameUi: 'v1',
       action: { label: 'Replay', run: replayQuiet(animBase, gameId, (g) => sendToExile(g, mystic)) },
     })
     entries.push({
@@ -4544,7 +5245,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: animBase,
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: replayQuiet(animBase, gameId, (g) => sendToExile(g, mystic)) },
     })
     const ptGame = untapPermanent(animBase, mystic)
@@ -4669,14 +5369,13 @@ export function buildGalleryEntries(): GalleryEntry[] {
     })
     const wipePodBase = withMyPriority(withWrathOnStack(podBase))
     entries.push({
-      id: 'anim:board-wipe-pod',
+      id: 'anim:board-wipe-table',
       group: 'Animaciones',
       label: 'Board wipe: Wrath of God in a four-player pod',
       description: 'Four-player pod. "Replay" resolves Wrath of God: the wave crosses every seat at once while the board shakes, and the creatures of all four players die in its wake, left to right.',
       phase: 'game',
       game: wipePodBase,
       gameId,
-      boardLayout: 'pod',
       action: { label: 'Replay', run: replayQuiet(wipePodBase, gameId, resolveWrath) },
     })
     const faceUpLabels: Record<GalleryFaceDown, { label: string; description: string }> = {
@@ -4729,14 +5428,13 @@ export function buildGalleryEntries(): GalleryEntry[] {
     const podPoisoned = podVictim?.playerId
     const podPoisonBase = withPlayerCounter(podBase, podPoisoned, 'poison', 4)
     entries.push({
-      id: 'anim:poison-pod',
+      id: 'anim:poison-table',
       group: 'Animaciones',
       label: 'Poison: a pod opponent gets a poison counter',
       description: 'Four-player pod. "Replay" gives one opponent a fifth poison counter: their seat\'s poison chip pops toxic green, drips and floats a green "+1".',
       phase: 'game',
       game: podPoisonBase,
       gameId,
-      boardLayout: 'pod',
       action: { label: 'Replay', run: replayQuiet(podPoisonBase, gameId, (g) => withPlayerCounter(g, podPoisoned, 'poison', 5)) },
     })
     const energyBase = withPlayerCounter(animBase, myIdOfBase, 'energy', 1)
@@ -4800,14 +5498,13 @@ export function buildGalleryEntries(): GalleryEntry[] {
     const podStolenId = opponentNonLandId(podOwner)
     if (podThief && podStolenId) {
       entries.push({
-        id: 'anim:gain-control-pod',
+        id: 'anim:gain-control-table',
         group: 'Animaciones',
         label: 'Gain control: one pod opponent steals from another',
         description: `Four-player pod. "Replay" gives ${podThief.name} control of a creature of ${podOwner.name}: a tether in ${podThief.name}'s seat colour reels it from one opponent's seat into the other's.`,
         phase: 'game',
         game: podBase,
         gameId,
-        boardLayout: 'pod',
         action: { label: 'Replay', run: replayQuiet(podBase, gameId, (g) => withControl(g, podStolenId, podThief.playerId)) },
       })
     }
@@ -4819,7 +5516,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: animBase,
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: replayQuiet(animBase, gameId, (g) => tuckPermanent(g, mystic)) },
     })
     entries.push({
@@ -4830,7 +5526,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: animBase,
       gameId,
-      gameUi: 'v1',
       action: { label: 'Replay', run: replayQuiet(animBase, gameId, (g) => tuckPermanent(g, mystic)) },
     })
     entries.push({
@@ -4853,7 +5548,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: oppPutBackBase,
         gameId,
-        gameUi: 'v1',
         action: { label: 'Replay', run: replayQuiet(oppPutBackBase, gameId, (g) => opponentPutBack(g, opponentOfBase, 2)) },
       })
     }
@@ -4876,7 +5570,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: rancorBase,
       gameId,
-      gameUi: 'v1',
       action: { label: 'Replay', run: replayQuiet(rancorBase, gameId, resolveRancor) },
     })
     const mutateBase = withMyPriority(withMutateOnStack(animBase))
@@ -4911,7 +5604,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: villageBase,
       gameId,
-      gameUi: 'v1',
       action: { label: 'Replay', run: replayQuiet(villageBase, gameId, (g) => withAnimatedLand(g, manland, true)) },
     })
     entries.push({
@@ -4922,7 +5614,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: villageBase,
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: replayQuiet(villageBase, gameId, (g) => withAnimatedLand(g, manland, true)) },
     })
     entries.push({
@@ -4996,7 +5687,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: animBase,
       gameId,
-      gameUi: 'v1',
       action: { label: 'Replay', run: replayQuiet(animBase, gameId, (g) => withWatchedHand(g, opponentOfBase)) },
     })
     entries.push({
@@ -5007,7 +5697,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: animBase,
       gameId,
-      gameUi: 'v2',
       action: { label: 'Replay', run: replayQuiet(animBase, gameId, (g) => withWatchedHand(g, opponentOfBase)) },
     })
     const bushiBase = withFlipCard(untapPermanent(animBase, mystic), mystic, false)
@@ -5045,12 +5734,22 @@ export function buildGalleryEntries(): GalleryEntry[] {
     entries.push({
       id: 'anim:turn-banner',
       group: 'Animaciones',
-      label: 'Turn banner: a new turn starts',
-      description: `Turn ${animBase.turn}, your combat. "Replay" sends the first view of turn ${animBase.turn + 1}: the centred banner announces the turn number and ${opponentOfBase?.name ?? 'the opponent'}, the new active player.`,
+      label: 'Turn banner: an opponent takes the turn',
+      description: `Turn ${animBase.turn}, your combat. "Replay" sends the first view of turn ${animBase.turn + 1}: two rules open from the centre, the band lights blue, a specular pass runs along it and "Turno de ${opponentOfBase?.name ?? 'the opponent'}" settles out of a blur (FX-10).`,
       phase: 'game',
       game: animBase,
       gameId,
       action: { label: 'Replay', run: replayQuiet(animBase, gameId, (g) => startNextTurn(g, opponentOfBase)) },
+    })
+    entries.push({
+      id: 'anim:turn-banner-mine',
+      group: 'Animaciones',
+      label: 'Turn banner: the turn comes back to me',
+      description: 'The same announcement for your own turn (FX-10): it reads "Tu turno", with no name over it, and the band and the glow take the gold of the board instead of the blue an opponent gets.',
+      phase: 'game',
+      game: startNextTurn(animBase, opponentOfBase),
+      gameId,
+      action: { label: 'Replay', run: replayQuiet(startNextTurn(animBase, opponentOfBase), gameId, (g) => startNextTurn(g, controlledPlayer(g))) },
     })
     const wipeBase = withStep(animBase, 'PRECOMBAT_MAIN', 'PRECOMBAT_MAIN')
     entries.push({
@@ -5061,7 +5760,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
       phase: 'game',
       game: wipeBase,
       gameId,
-      gameUi: 'v1',
       action: { label: 'Next step', apply: advanceStep },
     })
     if (opponentOfBase) {
@@ -5165,7 +5863,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: cmdBase,
         gameId: COMMANDER_FRAME.gameId,
-        gameUi: 'v1',
         action: {
           label: 'Replay',
           run: () => {
@@ -5194,7 +5891,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: onField,
         gameId: cmdGameId,
-        gameUi: 'v1',
         action: { label: 'Replay', run: replayQuiet(onField, cmdGameId, back) },
       })
       entries.push({
@@ -5205,7 +5901,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: onField,
         gameId: cmdGameId,
-        gameUi: 'v2',
         action: { label: 'Replay', run: replayQuiet(onField, cmdGameId, back) },
       })
       entries.push({
@@ -5236,17 +5931,40 @@ export function buildGalleryEntries(): GalleryEntry[] {
     if (podRival && commanderOf(podRival)) {
       const rivalOnField = withCommanderIn(podCmd, podRival.playerId, 'battlefield')
       entries.push({
-        id: 'anim:commander-to-command-pod',
+        id: 'anim:commander-to-command-table',
         group: 'Animaciones',
         label: 'Commander: an opponent\'s commander goes back to the command zone (pod)',
         description: `Three-player Commander pod. ${podRival.name}'s commander is on their battlefield; "Replay" sends it back to their command zone: the gold column and crown rise from their seat and the card flies into the command zone of that seat.`,
         phase: 'game',
         game: rivalOnField,
         gameId: COMMANDER_FRAME.gameId,
-        boardLayout: 'pod',
         action: { label: 'Replay', run: replayQuiet(rivalOnField, COMMANDER_FRAME.gameId, () => ({ ...podCmd })) },
       })
     }
+  }
+
+  // PRM-18/PRM-19: a "you may" question is a trigger resolving, and the recorded frame proves the
+  // server has it on the stack while it asks (may-trigger.json: one TRIGGERED_NONMANA "Ability" with
+  // Solemn's whole rules text). The hand-made state showed the question with an empty stack, which
+  // read as if it came from nowhere; this entry asks over the board that really goes with it.
+  const mayTriggerFrame = recordedFrames.find((frame) => frame.file === 'may-trigger.json')
+  const mayTriggerAsk = mayTriggerFrame
+    ? parseFeedback('GAME_ASK', mayTriggerFrame.gameId, {
+        message: 'Search your library for a basic land card?',
+        options: { secondMessage: 'Solemn Simulacrum' },
+      })
+    : null
+  if (mayTriggerFrame && mayTriggerAsk) {
+    entries.push({
+      id: 'prompt:ask-trigger',
+      group: 'Prompts',
+      label: 'GAME_ASK (disparo en la pila)',
+      description: 'La pregunta de un disparo opcional con su habilidad en la pila, como llega del servidor: la orden en la barra y las dos respuestas en la esquina.',
+      phase: 'game',
+      game: mayTriggerFrame.gameView,
+      gameId: mayTriggerFrame.gameId,
+      feedback: mayTriggerAsk,
+    })
   }
 
   const slicerFrame = recordedFrames.find((frame) => frame.file === 'slicer.json')
@@ -5287,7 +6005,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       entries.push({
         id: 'prompt:ask-duplicate-source',
         group: 'Prompts',
-        label: 'GAME_ASK from one of three Aether Vials (PRM-18)',
+        label: 'GAME_ASK from one of three Aether Vials (PRM-23)',
         description: 'Three Aether Vials in play; the upkeep ask comes from the middle one, which the board rings and tags.',
         phase: 'game',
         game,
@@ -5365,9 +6083,17 @@ export function buildGalleryEntries(): GalleryEntry[] {
     id: 'screen:draft',
     group: 'Pantallas',
     label: 'Draft (pick en curso)',
-    description: 'Booster de 14 cartas, pick 3 de la ronda 1, con 2 ya elegidas.',
+    description: 'TRN-21: booster de 14 cartas, pick 3 de la ronda 1, con 2 ya elegidas. Se puede jugar: clic en una carta del booster o arrástrala al Mazo o al Banquillo; la galería simula el pick y el siguiente sobre llega solo.',
     screen: 'draft',
     draft: DRAFT_INPROGRESS,
+  })
+  entries.push({
+    id: 'screen:draft-piles',
+    group: 'Pantallas',
+    label: 'Draft (23 picks)',
+    description: 'TRN-21: 23 picks reales de M21 en el abanico del Mazo; clic o arrastrar mueven un pick al Banquillo y F9 los devuelve. El booster también se puede elegir y arrastrar.',
+    screen: 'draft',
+    draft: DRAFT_PILES,
   })
   entries.push({
     id: 'screen:draft-waiting',
@@ -5605,17 +6331,31 @@ export function buildGalleryEntries(): GalleryEntry[] {
     screen: 'help',
   })
 
+  const ladderBase = GANG_BLOCK_FRAME?.gameView
+  const ladderMe = ladderBase?.players?.find((p) => p.controlled)
+  if (ladderBase && ladderMe) {
+    entries.push({
+      id: 'board:phase-ladder',
+      group: 'Tablero',
+      label: 'Phase ladder: walk a turn',
+      description: 'BRD-62: the ten phase icons inline beside the turn counter in the top strip. "Next step" walks the turn step by step and, past the end step, hands it to the opponent; the row takes the active seat colour. Click an icon to toggle the stop of the turn shown (notch below), right click for the other turn (dot at the corner).',
+      phase: 'game',
+      game: { ...ladderBase, step: 'UPKEEP', phase: 'BEGINNING', activePlayerId: ladderMe.playerId, activePlayerName: ladderMe.name },
+      gameId: GANG_BLOCK_FRAME?.gameId ?? null,
+      action: { label: 'Next step', apply: nextLadderStep },
+    })
+  }
+
   // Variantes de tablero: settings.boardLayout real decide el layout efectivo
   // (`effectiveBoardLayout`: pod/arena solo con rivales; >4 jugadores ⇒ standard).
   entries.push({
-    id: 'board:pod-4',
+    id: 'board:table-4',
     group: 'Tablero',
     label: 'Pod 2×2 (4 jugadores)',
     description: 'FFA de 4 con layout pod: rejilla 2×2 y anillo de turno.',
     phase: 'game',
     game: FOUR_PLAYER_GAME,
     gameId: GANG_BLOCK_FRAME?.gameId ?? null,
-    boardLayout: 'pod',
   })
   if (FOUR_PLAYER_GAME) {
     const fourGameId = GANG_BLOCK_FRAME?.gameId ?? 'gallery-4p'
@@ -5680,7 +6420,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
         phase: 'game',
         game: FOUR_PLAYER_GAME,
         gameId: fourGameId,
-        boardLayout: 'pod',
         rollbackVote: e.vote,
       })
     }
@@ -5693,7 +6432,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
     phase: 'game',
     game: FOUR_PLAYER_GAME,
     gameId: GANG_BLOCK_FRAME?.gameId ?? null,
-    boardLayout: 'arena',
   })
   const focusOpp = FOUR_PLAYER_GAME ? opponentPlayer(FOUR_PLAYER_GAME) : undefined
   entries.push({
@@ -5704,7 +6442,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
     phase: 'game',
     game: FOUR_PLAYER_GAME,
     gameId: GANG_BLOCK_FRAME?.gameId ?? null,
-    boardLayout: 'arena',
     seatFocus: focusOpp?.playerId,
   })
   entries.push({
@@ -5715,18 +6452,107 @@ export function buildGalleryEntries(): GalleryEntry[] {
     phase: 'game',
     game: FOUR_PLAYER_GAME ? withPriorityOnRival(FOUR_PLAYER_GAME) : null,
     gameId: GANG_BLOCK_FRAME?.gameId ?? null,
-    boardLayout: 'arena',
     action: { label: 'Pasar prioridad', apply: rotatePriority },
   })
+  // CMB-14: the combat states of the rework, each pinned to a layout so the panel's case is explicit.
+  const duelBase = GANG_BLOCK_FRAME?.gameView ? twoSeatsOf(GANG_BLOCK_FRAME.gameView) : null
+  const duelAttack = duelBase ? withCombatScene(calmGame(duelBase), [{ seat: 0, attackers: 3 }]) : null
+  const duelBlocked = duelBase ? withCombatScene(calmGame(duelBase), [{ seat: 0, attackers: 3, blockers: [2, 1, 0] }]) : null
+  const podAttack = FOUR_PLAYER_GAME
+    ? withCombatScene(calmGame(FOUR_PLAYER_GAME), [{ seat: 0, attackers: 2 }, { seat: 1, attackers: 1 }, { seat: 2, attackers: 1 }])
+    : null
+  const podBlocked = FOUR_PLAYER_GAME
+    ? withCombatScene(calmGame(FOUR_PLAYER_GAME), [{ seat: 0, attackers: 2, blockers: [2, 0] }, { seat: 1, attackers: 1, blockers: [1] }, { seat: 2, attackers: 1 }])
+    : null
+  const duelStopped = duelBase
+    ? withCombatScene(calmGame(duelBase), [{ seat: 0, attackers: 2, blockers: [1, 0], blockersDied: true }])
+    : null
+  const combatStates: Array<{ id: string; label: string; description: string; game: GameView | null; panel: boolean }> = [
+    {
+      id: 'combat:duel-attack',
+      label: 'Combat: duel, three attackers, nothing blocks',
+      description: 'One opponent, three of my creatures attacking and no blockers: the engaged creatures gather in their columns and what is not in combat stays back, dimmed. Side panel off.',
+      game: duelAttack,
+      panel: false,
+    },
+    {
+      id: 'combat:duel-attack-panel',
+      label: 'Combat: duel, three attackers, side panel',
+      description: 'The same combat with the side panel open: the main board arranges the columns and the copy in the panel arranges them at its own scale.',
+      game: duelAttack,
+      panel: true,
+    },
+    {
+      id: 'combat:duel-block',
+      label: 'Combat: duel, two of three blocked',
+      description: 'One opponent blocking: two creatures on the first attacker, one on the second, the third unblocked. Each group is a column on both boards, in the same order. Side panel off.',
+      game: duelBlocked,
+      panel: false,
+    },
+    {
+      id: 'combat:duel-block-panel',
+      label: 'Combat: duel, two of three blocked, side panel',
+      description: 'The same block with the side panel open.',
+      game: duelBlocked,
+      panel: true,
+    },
+    {
+      id: 'combat:duel-stopped',
+      label: 'Combat: the blocker died, the attacker stays stopped',
+      description: 'The 8/8 case: a blocked attacker whose blocker died in the damage step. The view still calls the group blocked, so that attacker draws neither beam nor tie for the rest of the combat, while the one nothing blocked keeps its beam. Side panel off.',
+      game: duelStopped,
+      panel: false,
+    },
+    {
+      id: 'combat:pod-attack',
+      label: 'Commander: attacking three seats at once',
+      description: 'Four-player table: two attackers at one seat and one at each of the others, nothing blocked. The columns of a seat sit together and follow the seat order. Side panel off.',
+      game: podAttack,
+      panel: false,
+    },
+    {
+      id: 'combat:pod-attack-panel',
+      label: 'Commander: attacking three seats, side panel',
+      description: 'The same attack with the side panel open, which is where the arrows used to cross the panel to reach a two-centimetre card.',
+      game: podAttack,
+      panel: true,
+    },
+    {
+      id: 'combat:pod-block',
+      label: 'Commander: three seats, two of them blocking',
+      description: 'Four-player table with blockers on two of the three seats attacked: every group is a column, and a seat with nothing engaged keeps its row untouched. Side panel off.',
+      game: podBlocked,
+      panel: false,
+    },
+    {
+      id: 'combat:pod-block-panel',
+      label: 'Commander: three seats, two blocking, side panel',
+      description: 'The same combat with the side panel open.',
+      game: podBlocked,
+      panel: true,
+    },
+  ]
+  for (const state of combatStates) {
+    entries.push({
+      id: state.id,
+      group: 'Tablero',
+      label: state.label,
+      description: state.description,
+      phase: 'game',
+      game: state.game,
+      gameId: GANG_BLOCK_FRAME?.gameId ?? null,
+      boardSpotlight: state.panel,
+    })
+  }
+
   entries.push({
-    id: 'board:pod-4-crowded',
+    id: 'board:table-4-crowded',
     group: 'Tablero',
     label: 'Pod 2×2 con el campo lleno',
     description: '4 jugadores con 16 criaturas y 14 tierras cada uno: las bandas encogen las cartas (y se reparten en líneas) en vez de hacer scroll.',
     phase: 'game',
     game: CROWDED_POD_GAME,
     gameId: GANG_BLOCK_FRAME?.gameId ?? null,
-    boardLayout: 'pod',
   })
   entries.push({
     id: 'board:arena-4-crowded',
@@ -5736,7 +6562,6 @@ export function buildGalleryEntries(): GalleryEntry[] {
     phase: 'game',
     game: CROWDED_POD_GAME,
     gameId: GANG_BLOCK_FRAME?.gameId ?? null,
-    boardLayout: 'arena',
   })
   entries.push({
     id: 'board:arena-kind-columns',
@@ -5746,28 +6571,26 @@ export function buildGalleryEntries(): GalleryEntry[] {
     phase: 'game',
     game: KIND_COLUMNS_GAME,
     gameId: GANG_BLOCK_FRAME?.gameId ?? null,
-    boardLayout: 'arena',
   })
   const showcase = commanderShowcaseGameView()
   entries.push({
     id: 'board:commander-showcase',
     group: 'Tablero',
     label: 'Commander showcase: four real precons on turn 11',
-    description: "Four-player Commander built only from the dev Commander precons: Atraxa (you, main phase with priority and six cards in hand), Saheeli with artifacts and a crowd of Thopter, Servo and Myr tokens, Edgar Markov with vampires, and Meren after a board wipe with the commander back in the command zone and sixteen cards in the graveyard. It keeps the viewer's board layout and side panel setting, so the same table can be compared across Arena, Table and Standard.",
+    description: "Four-player Commander built from the dev Commander precons: Atraxa (you, main phase with priority and six cards in hand), Saheeli with artifacts and a crowd of Thopter, Servo and Myr tokens, Edgar Markov with vampires, and Meren after a board wipe with the commander back in the command zone and sixteen cards in the graveyard. Your board also holds Invasion of Zendikar, the one card from outside the precons: no precon of those years has a battle, and the layout needs one to show the permanent type. It keeps the viewer's board layout and side panel setting, so the same table can be compared across Arena, Table and Standard.",
     phase: 'game',
     game: showcase,
     gameId: SHOWCASE_GAME_ID,
     playableIds: commanderShowcasePlayableIds(showcase),
   })
   entries.push({
-    id: 'board:pod-commander',
+    id: 'board:table-commander',
     group: 'Tablero',
     label: 'Pod Commander (3 jugadores)',
     description: 'Commander Free For All de 3: zona de mando por rival y anillo.',
     phase: 'game',
     game: THREE_PLAYER_COMMANDER,
     gameId: COMMANDER_FRAME?.gameId ?? null,
-    boardLayout: 'pod',
   })
   entries.push({
     id: 'game:hand-3',

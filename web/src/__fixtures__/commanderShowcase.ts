@@ -25,6 +25,8 @@ const META: Meta[] = [
   ['Island', 'C16', '340', ['LAND'], '', '', '', ['BASIC'], ['ISLAND']],
   ['Swamp', 'C16', '343', ['LAND'], '', '', '', ['BASIC'], ['SWAMP']],
   ['Forest', 'C16', '349', ['LAND'], '', '', '', ['BASIC'], ['FOREST']],
+  ['Invasion of Zendikar', 'MOM', '194', ['BATTLE'], '{3}{G}', '', '', [], ['SIEGE']],
+  ['History of Benalia', 'DOM', '21', ['ENCHANTMENT'], '{1}{W}{W}', '', '', ['LEGENDARY'], ['SAGA']],
   ['Sol Ring', 'C16', '272', ['ARTIFACT'], '{1}', '', '', [], []],
   ['Fellwar Stone', 'C16', '254', ['ARTIFACT'], '{2}', '', '', [], []],
   ['Simic Signet', 'C16', '270', ['ARTIFACT'], '{2}', '', '', [], []],
@@ -136,6 +138,28 @@ const META: Meta[] = [
   ['Kessig Cagebreakers', 'C15', '187', ['CREATURE'], '{4}{G}', '3/4', '', [], ['HUMAN','ROGUE']],
 ]
 
+/**
+ * TST-8: the printed text of the cards whose keywords the board draws as chips
+ * (flying, deathtouch, trample…). Only the ones on the table need it; a card
+ * without an entry keeps the commander line or none.
+ */
+const RULES = new Map<string, string[]>([
+  ["Atraxa, Praetors' Voice", ["Flying, vigilance, deathtouch, lifelink","At the beginning of your end step, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"]],
+  ["Kalonian Hydra", ["Trample","This creature enters with four +1/+1 counters on it.","Whenever this creature attacks, double the number of +1/+1 counters on each creature you control."]],
+  ["Juniper Order Ranger", ["Whenever another creature you control enters, put a +1/+1 counter on that creature and a +1/+1 counter on this creature."]],
+  ["Vampire Nighthawk", ["Flying","Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)","Lifelink (Damage dealt by this creature also causes you to gain that much life.)"]],
+  ["Stromkirk Captain", ["First strike","Other Vampire creatures you control get +1/+1 and have first strike."]],
+  ["Drana, Kalastria Bloodchief", ["Flying","{X}{B}{B}: Target creature gets -0/-X until end of turn and Drana gets +X/+0 until end of turn."]],
+  ["Myr Battlesphere", ["When this creature enters, create four 1/1 colorless Myr artifact creature tokens.","Whenever this creature attacks, you may tap X untapped Myr you control. If you do, this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking."]],
+  ["Whirler Rogue", ["When this creature enters, create two 1/1 colorless Thopter artifact creature tokens with flying.","Tap two untapped artifacts you control: Target creature can't be blocked this turn."]],
+  ["Sakura-Tribe Elder", ["Sacrifice this creature: Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle."]],
+  ["Eternal Witness", ["When this creature enters, you may return target card from your graveyard to your hand."]],
+  ["Champion of Lambholt", ["Creatures with power less than this creature's power can't block creatures you control.","Whenever another creature you control enters, put a +1/+1 counter on this creature."]],
+  ["Master Biomancer", ["Each other creature you control enters with a number of additional +1/+1 counters on it equal to this creature's power and as a Mutant in addition to its other types."]],
+  ["Corpsejack Menace", ["If one or more +1/+1 counters would be put on a creature you control, twice that many +1/+1 counters are put on it instead."]],
+  ["Deepglow Skate", ["When this creature enters, double the number of each kind of counter on any number of target permanents."]],
+])
+
 const BY_KEY = new Map(META.map((m) => [`${m[1]}|${m[0]}`, m]))
 
 function meta(set: string, name: string): Meta {
@@ -191,11 +215,17 @@ interface PermOpts {
   pt?: string
   loyalty?: number
   commander?: number
+  /** Defense, for a battle (TST-8: a type the precons have none of). */
+  defense?: number
+  /** Rules text, for the cards whose shape the board reads (a saga's chapters). */
+  rules?: string[]
+  /** The set to take the printing from, when it is not the seat's own precon. */
+  set?: string
 }
 
 function perm(seat: Seat, name: string, opts: PermOpts = {}): PermanentView {
   const id = `${seat.id}-p${++seat.next}`
-  const fields = cardFields(meta(seat.set, name))
+  const fields = cardFields(meta(opts.set ?? seat.set, name))
   const [power, toughness] = opts.pt ? opts.pt.split('/') : [fields.power, fields.toughness]
   return makePermanent({
     ...fields,
@@ -203,9 +233,20 @@ function perm(seat: Seat, name: string, opts: PermOpts = {}): PermanentView {
     parentId: id,
     power,
     toughness,
+    // What the card prints, the way the server sends it, so the board can tell a
+    // creature that grew from one that did not (BRD-49).
+    ...(fields.power != null ? { originalPower: fields.power } : null),
+    ...(fields.toughness != null ? { originalToughness: fields.toughness } : null),
     loyalty: opts.loyalty != null ? String(opts.loyalty) : fields.loyalty,
+    defense: opts.defense != null ? String(opts.defense) : undefined,
     counters: opts.counters ?? (opts.loyalty != null ? [{ name: 'loyalty', count: opts.loyalty }] : []),
-    rules: opts.commander != null ? [commanderInfoRule(opts.commander)] : [],
+    rules: opts.rules ?? [
+      ...(RULES.get(name) ?? []),
+      ...(opts.commander != null ? [commanderInfoRule(opts.commander)] : []),
+    ],
+    // BRD-59: the server marks a commander permanent with a card icon that carries no text, only
+    // the hint. The board draws its bubble from this, so the fixture has to carry it too.
+    ...(opts.commander != null ? { cardIcons: [{ cardIconType: 'COMMANDER', hint: 'Card is commander' }] } : null),
     tapped: !!opts.tapped,
     summoningSickness: !!opts.sick,
     controlled: seat.me,
@@ -279,6 +320,16 @@ export function commanderShowcaseGameView(myName = 'You'): GameView {
     perm(me, 'Sol Ring', { tapped: true }), perm(me, 'Fellwar Stone'), perm(me, 'Simic Signet'),
     perm(me, "Commander's Sphere"), perm(me, 'Darksteel Ingot'),
     perm(me, 'Hardened Scales'), perm(me, "Cathars' Crusade"), perm(me, 'Bred for the Hunt'),
+    perm(me, 'Invasion of Zendikar', { set: 'MOM', defense: 3 }),
+    perm(me, 'History of Benalia', {
+      set: 'DOM',
+      counters: [{ name: 'lore', count: 2 }],
+      rules: [
+        '<i>(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)</i>',
+        'I, II — Create a 2/2 white Knight creature token with vigilance.',
+        'III — Knights you control get +2/+1 until end of turn.',
+      ],
+    }),
     perm(me, "Atraxa, Praetors' Voice", { counters: P1P1(2), pt: '6/6', commander: 1 }),
     perm(me, 'Master Biomancer', { counters: P1P1(1), pt: '3/5' }),
     perm(me, 'Corpsejack Menace', { counters: P1P1(2), pt: '6/6' }),

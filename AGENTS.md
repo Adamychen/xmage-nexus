@@ -306,9 +306,10 @@ complement of each other; a local run with no `E2E_LANE` is the whole suite as a
 a second false breaks the test window).
 
 A viewer that latches open covers the board and silently breaks specs that are not about it:
-`infoWindowState` opens a `.pile-overlay` for a looked-at/revealed/companion group and keeps it
-until closed, so a spec that hovers or clicks the board beneath must call
-`dismissInfoWindows(page)` (`e2e/support/info-windows.ts`) first. The failure looks unrelated
+`infoWindowState` opens a `.pile-overlay` for a companion group, and for a looked-at/revealed group
+whose cards can be played or targeted, and keeps it until closed (any other look or reveal is a
+corner notice that leaves by itself, BRD-66), so a spec that hovers or clicks the board beneath must
+call `dismissInfoWindows(page)` (`e2e/support/info-windows.ts`) first. The failure looks unrelated
 (`locator.click` timing out "waiting for element to be visible, enabled and stable", or a 120 s
 timeout in a spec about badges) — read the failure screenshot before blaming flake. Shared
 fixtures are the other half: `mechanics`/`podGame` publish a `revealed` group that is load-bearing
@@ -373,10 +374,10 @@ for `mechanics.spec.ts`, so a fixture change must be checked against every spec 
   `localhost` in fake mode.
 - **A pixel budget is a platform assertion wearing layout's clothes.** A fixed `max-width`, a
   hard-coded gap, or an e2e expectation built on one machine's font metrics only tests that
-  machine (`turn-lane.spec.ts` was green on macOS and red on Linux CI: the walkway's
+  machine (the old Standard duel's turn walkway was green on macOS and red on Linux CI: its
   `max-width: 96px` fitted this Mac's font by 1.1 px and truncated the same 14-char name under
   Linux's system-ui fallback). Drive the layout from a runtime measurement of content vs available
-  width (`web/src/board/laneFit.ts` + `useLaneFit.ts`, precedent `boardFit.ts` / `useBandFit.ts`)
+  width (the board's layout engine, `web/src/board/layout/layoutEngine.ts`, measures that way)
   and assert the *contract* in the spec ("no visible name is clipped", "the row never overflows
   its band"), never a number. Then **verify the guard can fail**: put the old constant back and
   watch the spec go red. `--font-ui` (`web/src/ui/tokens.css`) exists so a test can inject a wider

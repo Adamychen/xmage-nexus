@@ -3,32 +3,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 import OpponentZone from './OpponentZone'
 import type { CardView, PlayerView } from '../net/types'
 import { commanderInfoRule } from '../__fixtures__/gameViews'
-import { setSetting } from '../state/store'
 
 describe('OpponentZone', () => {
   afterEach(() => {
     cleanup()
   })
 
-  it('shows the hand count on the portrait instead of face-down cards in the new interface', () => {
-    setSetting('gameUi', 'v2')
-    const oppPlayer: Partial<PlayerView> = {
-      playerId: 'p-opp',
-      name: 'Computer',
-      life: 20,
-      handCount: 3,
-      controlled: false,
-      libraryCount: 40,
-      battlefield: {},
-    }
-    const { container } = render(<OpponentZone player={oppPlayer as PlayerView} />)
-    expect(container.querySelectorAll('.card-slot.face-down').length).toBe(0)
-    expect(container.querySelector('[data-testid="pp-hand-count"]')?.textContent).toContain('3')
-    setSetting('gameUi', 'v1')
-  })
-
   it('renders face-down cards when no revealed cards are known', () => {
-    setSetting('gameUi', 'v1')
     const oppPlayer: Partial<PlayerView> = {
       playerId: 'p-opp',
       name: 'Computer',
@@ -133,7 +114,7 @@ describe('OpponentZone', () => {
     expect(permBand?.querySelectorAll('.card-slot').length).toBe(0)
   })
 
-  it('varios anexos van detrás del anfitrión: el primero encima, cada uno con su desplazamiento', () => {
+  it('BRD-41: varios anexos van detrás del anfitrión, cada uno con su desplazamiento y su propia carta', () => {
     const oppPlayer: Partial<PlayerView> = {
       playerId: 'p-opp',
       name: 'Computer',
@@ -164,6 +145,11 @@ describe('OpponentZone', () => {
     expect(subs[0].getAttribute('style')).toContain('1 * var(--attach-step)')
     expect(subs[1].getAttribute('style')).toContain('2 * var(--attach-step)')
     expect(subs.map((el) => el.getAttribute('data-card-name'))).toEqual(['Rancor', 'Bonesplitter'])
+    // BRD-41: what peeks is the card itself, so each anexo renders its own slot
+    // (art when the image is there, the name as the fallback), never a label
+    // drawn by the host.
+    for (const el of subs) expect(el.classList.contains('card-slot')).toBe(true)
+    expect(group.querySelectorAll('.card-slot').length).toBe(subs.length + 1)
 
     const host = group.querySelector('.card-slot[data-card-id="creature-1"]') as HTMLElement
     expect(host.classList.contains('attachment-subcard')).toBe(false)
@@ -446,7 +432,7 @@ describe('OpponentZone', () => {
     expect(container.querySelector('.hand-zone')?.classList.contains('target-zone')).toBe(false)
   })
 
-  it('highlights only the battlefield row that contains the targeted permanent', () => {
+  it('BRD-70: a targeted permanent marks itself and leaves its row alone', () => {
     const oppPlayer: Partial<PlayerView> = {
       playerId: 'p-opp',
       name: 'Computer',
@@ -457,18 +443,17 @@ describe('OpponentZone', () => {
         'rock-1': { id: 'rock-1', name: 'Sol Ring', cardTypes: ['Artifact'] } as any,
       },
     }
-    const { container, rerender } = render(
+    const { container } = render(
       <OpponentZone player={oppPlayer as PlayerView} targetIds={new Set(['bear-1'])} />
     )
-    expect(container.querySelector('.bz-creatures-row')?.classList.contains('target-zone')).toBe(true)
-    expect(container.querySelector('.bz-permanents-row')?.classList.contains('target-zone')).toBe(false)
-
-    rerender(<OpponentZone player={oppPlayer as PlayerView} targetIds={new Set(['rock-1'])} />)
-    expect(container.querySelector('.bz-creatures-row')?.classList.contains('target-zone')).toBe(false)
-    expect(container.querySelector('.bz-permanents-row')?.classList.contains('target-zone')).toBe(true)
+    expect(container.querySelector('[data-card-id="bear-1"]')?.getAttribute('data-state')).toBe('target')
+    expect(container.querySelector('[data-card-id="rock-1"]')?.getAttribute('data-state')).toBeNull()
+    for (const row of ['.bz-creatures-row', '.bz-permanents-row']) {
+      expect(container.querySelector(row)?.classList.contains('target-zone'), `${row} stays as it was`).toBe(false)
+    }
   })
 
-  it('highlights both battlefield rows only on the declared-zone fallback', () => {
+  it('BRD-70: a battlefield the server only declares by zone is not washed either', () => {
     const oppPlayer: Partial<PlayerView> = {
       playerId: 'p-opp',
       name: 'Computer',
@@ -486,7 +471,7 @@ describe('OpponentZone', () => {
         targetZones={new Set()}
       />,
     )
-    expect(container.querySelector('.bz-creatures-row')?.classList.contains('target-zone')).toBe(true)
-    expect(container.querySelector('.bz-permanents-row')?.classList.contains('target-zone')).toBe(true)
+    expect(container.querySelector('.bz-creatures-row')?.classList.contains('target-zone')).toBe(false)
+    expect(container.querySelector('.bz-permanents-row')?.classList.contains('target-zone')).toBe(false)
   })
 })

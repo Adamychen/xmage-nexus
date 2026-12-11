@@ -3,7 +3,9 @@ import { getState, setState } from '../state/state'
 import { getGateway, setGateway } from '../net/commands'
 import type { Gateway } from '../net/Gateway'
 import { buildGalleryEntries, type GalleryAction, type GalleryEntry } from './galleryFixtures'
+import { galleryDraftPick } from './galleryDraft'
 import { getLanguage, setLanguage, t } from '../i18n'
+import { forgetPreviousView } from '../board/gameTransitionEngine'
 import GameScreen from '../game/GameScreen'
 import GameEndDialog from '../game/GameEndDialog'
 import HelpWikiModal from '../game/HelpWikiModal'
@@ -21,6 +23,7 @@ import SetupWizard from '../setup/SetupWizard'
 import RenderedCardsGallery from './RenderedCardsGallery'
 import ProjectileGalleryStage from './ProjectileGalleryStage'
 import KeywordGlyphGallery from './KeywordGlyphGallery'
+import ArenaFxSandbox from './ArenaFxSandbox'
 import IconButton from '../ui/IconButton'
 import Button from '../ui/Button'
 import './GalleryScreen.css'
@@ -57,6 +60,7 @@ function stageOf(entry: GalleryEntry | undefined) {
   if (entry.screen === 'cards') return <RenderedCardsGallery />
   if (entry.screen === 'projectile') return <ProjectileGalleryStage />
   if (entry.screen === 'glyphs') return <KeywordGlyphGallery />
+  if (entry.screen === 'arena-fx') return <ArenaFxSandbox />
   if (entry.screen === 'help') return <HelpWikiModal onClose={() => {}} />
   if (entry.screen === 'gameend') {
     return (
@@ -128,6 +132,9 @@ export default function GalleryScreen() {
   const seededStorage = useRef<Record<string, string | null> | null>(null)
 
   const selectEntry = (id: string) => {
+    // The stage is keyed by the entry, so the board remounts on this render, before the store
+    // holds the new fixture: the forgetting has to start here, not when the state is applied.
+    forgetPreviousView()
     restoreStorage(seededStorage.current)
     seededStorage.current = seedStorage(entries.find((e) => e.id === id)?.storageSeed)
     setActiveId(id)
@@ -137,6 +144,11 @@ export default function GalleryScreen() {
     if (!active) return
     const base = savedState.current
     const phase = active.phase ?? (active.screen === 'lobby' ? 'lobby' : 'game')
+    // FX-15: each entry is a board of its own, and two of them share the ids of the cards they
+    // are built from, so the one on screen must be forgotten before the next is handed over.
+    // They share a game id (an entry's buttons replay animations against it), which is the only
+    // thing the engine has to tell two games apart.
+    forgetPreviousView()
     setState({
       phase,
       game: active.game ?? null,
@@ -159,15 +171,14 @@ export default function GalleryScreen() {
       seatFocus: active.seatFocus ? { gameId: active.gameId ?? null, playerId: active.seatFocus, combatTurn: null } : null,
       settings: {
         ...base.settings,
-        boardLayout: active.boardLayout ?? base.settings.boardLayout,
         boardSpotlight: active.boardSpotlight ?? base.settings.boardSpotlight,
-        gameUi: active.gameUi ?? base.settings.gameUi,
         uiScale: active.uiScale ?? base.settings.uiScale,
         cjkBoost: active.cjkBoost ?? base.settings.cjkBoost,
       },
       lobby: active.lobby ?? null,
       conn: active.conn ?? base.conn,
       draft: active.draft ?? null,
+      lastDraftMethod: active.draft ? 'DRAFT_PICK' : base.lastDraftMethod,
       construct: active.construct ?? null,
       ...(active.myDeck !== undefined ? { myDeck: active.myDeck } : null),
     })
@@ -198,7 +209,10 @@ export default function GalleryScreen() {
       prevGateway = null
     }
     const stubGateway = {
-      send: async () => ({ type: 'result', action: '', ok: false, error: 'gallery: sin gateway real' }),
+      send: async (action: string, args: Record<string, unknown> = {}) =>
+        action === 'sendCardPick'
+          ? galleryDraftPick(args)
+          : { type: 'result', action: '', ok: false, error: 'gallery: sin gateway real' },
     } as unknown as Gateway
     setGateway(stubGateway)
     return () => setGateway(prevGateway)

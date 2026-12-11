@@ -1,3 +1,4 @@
+import { CLASSIC_CARD_ASPECT } from '../compactCard'
 import type { ItemModel } from './itemModel'
 
 export interface BandInput {
@@ -8,6 +9,14 @@ export interface BandInput {
   padX?: number
   frameW?: number
   maxLines?: number
+  /** BRD-33: at least these many lines, more while the cards keep the row's size; the band's own card width fits its height. */
+  fixedLines?: number
+  /** BRD-32: height the fixed lines may use below the row (the band reaches into the next row). */
+  extraHeight?: number
+  /** BRD-32: one line while that keeps the cards at least PREFER_ONE_LINE_RATIO of the multi-line size. */
+  preferOneLine?: boolean
+  /** BRD-35: lines hold the same count (the last one may hold fewer), so the card size is chosen for even lines. */
+  evenLines?: boolean
 }
 
 export interface RowInput {
@@ -39,7 +48,26 @@ export interface RowOut {
 }
 
 const DEFAULT_MAX_LINES = 3
+export const PREFER_ONE_LINE_RATIO = 0.75
+/**
+ * BRD-50: how much bigger than the row's own card size a band may draw its cards when it grows
+ * into the room its lines leave. The height alone would let a band of one line be twice the size
+ * of a band of two beside it, which stops reading as one board, so the growth stays a third.
+ */
+export const BAND_GROWTH_LIMIT = 1.35
 const EPS = 1e-6
+
+/**
+ * BRD-26: how deep a band may become, counted in the height three lines of classic cards would
+ * take, not in a count of lines. A compact tile is 0.75 of its width tall against the classic
+ * card's 1.4, so three lines of tiles fill about half the height three lines of cards do: with the
+ * count fixed at three the band kept its whole share of the row's height, drew in half of it and,
+ * unable to open another line, could not make its tiles any wider either.
+ */
+export function defaultMaxLines(aspect: number): number {
+  if (!(aspect > 0)) return DEFAULT_MAX_LINES
+  return Math.max(DEFAULT_MAX_LINES, Math.floor((DEFAULT_MAX_LINES * CLASSIC_CARD_ASPECT) / aspect + EPS))
+}
 
 interface Prepared {
   id: string
@@ -49,12 +77,16 @@ interface Prepared {
   maxLines: number
   minWidthCards: number
   maxWidthNeed: boolean
+  fixedLines: number
+  extraHeight: number
+  evenLines: boolean
 }
 
 interface Measure {
   need: number
   lines: number
   fitting: boolean
+  cardW?: number
 }
 
 function prepare(band: BandInput, row: RowInput, rowMaxLines: number): Prepared {
@@ -66,6 +98,9 @@ function prepare(band: BandInput, row: RowInput, rowMaxLines: number): Prepared 
     maxLines: Math.max(1, band.maxLines ?? rowMaxLines),
     minWidthCards: band.minWidthCards ?? 0,
     maxWidthNeed: band.maxWidthNeed ?? false,
+    fixedLines: band.fixedLines ?? 0,
+    extraHeight: band.extraHeight ?? 0,
+    evenLines: band.evenLines ?? false,
   }
 }
 
@@ -91,7 +126,46 @@ function minMaxByLines(weights: number[], maxL: number): number[] {
   return out
 }
 
-function measureBand(p: Prepared, c: number, row: RowInput): Measure {
+/** BRD-33: the zone takes at least `fixedLines` lines and, among the line counts its height holds
+ *  with cards of at least PREFER_ONE_LINE_RATIO of the row's size, the one that needs the least width. */
+function measureFixedLines(p: Prepared, c: number, row: RowInput): Measure {
+  const room = row.height + p.extraHeight - 2 * row.padY
+  const atLines = (lines: number): Measure => {
+    const byHeight = Math.floor((room - (lines - 1) * row.rowGap) / (lines * row.aspect) + EPS)
+    const cardW = Math.max(1, Math.min(c, byHeight))
+    const weights = p.items.map((item) => item.a * cardW + item.b + row.gap)
+    const sums = evenLineSums(weights, lines)
+    const natural = sums[lines] - row.gap + 2 * p.padX + p.frameW
+    const need = Math.ceil(Math.max(natural, p.minWidthCards * cardW + 2 * p.padX + p.frameW) - EPS)
+    return { need, lines, fitting: true, cardW }
+  }
+  const first = Math.max(1, Math.min(p.items.length, p.fixedLines))
+  let best = atLines(first)
+  const n = p.items.length
+  for (let lines = first + 1; lines <= n; lines++) {
+    if (Math.ceil(n / Math.ceil(n / lines)) !== lines) continue
+    const m = atLines(lines)
+    if (m.cardW! < c * PREFER_ONE_LINE_RATIO) break
+    if (m.need < best.need || (m.need === best.need && m.cardW! > best.cardW!)) best = m
+  }
+  return best
+}
+
+/** BRD-35: for each line count, the widest line when the items are cut into lines of equal count. */
+function evenLineSums(weights: number[], maxL: number): number[] {
+  const out = [0]
+  for (let L = 1; L <= maxL; L++) {
+    const cols = Math.ceil(weights.length / L)
+    let widest = 0
+    for (let i = 0; i < weights.length; i += cols) widest = Math.max(widest, weights.slice(i, i + cols).reduce((s, w) => s + w, 0))
+    out.push(widest)
+  }
+  return out
+}
+
+/** The width the band needs at each line count, indexed by it: the row's height decides how
+ *  many lines it may take, and the entries above that are missing. */
+function lineNeeds(p: Prepared, c: number, row: RowInput): { needs: number[]; fitting: boolean } {
   const maxL = Math.min(p.maxLines, p.items.length)
   let feasible = 0
   for (let L = 1; L <= maxL; L++) {
@@ -100,15 +174,101 @@ function measureBand(p: Prepared, c: number, row: RowInput): Measure {
   }
   const upTo = Math.max(feasible, 1)
   const weights = p.items.map((item) => item.a * c + item.b + row.gap)
-  const sums = minMaxByLines(weights, upTo)
+  const sums = p.evenLines ? evenLineSums(weights, upTo) : minMaxByLines(weights, upTo)
   const floorW = p.minWidthCards * c + 2 * p.padX + p.frameW
-  let best = { need: Infinity, lines: 1 }
+  const needs = [Infinity]
   for (let L = 1; L <= upTo; L++) {
     const natural = sums[L] - row.gap + 2 * p.padX + p.frameW
-    const need = Math.ceil(Math.max(natural, floorW) - EPS)
-    if (need < best.need) best = { need, lines: L }
+    needs.push(Math.ceil(Math.max(natural, floorW) - EPS))
   }
-  return { need: best.need, lines: best.lines, fitting: feasible > 0 }
+  return { needs, fitting: feasible > 0 }
+}
+
+function measureBand(p: Prepared, c: number, row: RowInput): Measure {
+  if (p.fixedLines > 0) return measureFixedLines(p, c, row)
+  const { needs, fitting } = lineNeeds(p, c, row)
+  let best = { need: Infinity, lines: 1 }
+  for (let L = 1; L < needs.length; L++) {
+    if (needs[L] < best.need) best = { need: needs[L], lines: L }
+  }
+  return { need: best.need, lines: best.lines, fitting }
+}
+
+/**
+ * BRD-48: a row with width to spare spends it on fewer lines rather than on empty space at its
+ * far side. The cards keep the width already solved, so a band only unwraps when the slack it
+ * finds pays for it; the cheapest unwrap goes first, so the slack frees as many bands as it can.
+ */
+function fewerLines(bands: Prepared[], best: Measure[], cardW: number, total: number, row: RowInput): Measure[] {
+  const tables = bands.map((p) => (p.fixedLines > 0 ? null : lineNeeds(p, cardW, row).needs))
+  const out = best.slice()
+  const fewest = (table: number[], lines: number): number => {
+    for (let L = 1; L < Math.min(lines, table.length); L++) {
+      if (Number.isFinite(table[L])) return L
+    }
+    return lines
+  }
+  const order = bands
+    .map((_, i) => i)
+    .filter((i) => tables[i] !== null && out[i].lines > 1)
+    .map((i) => ({ i, cost: tables[i]![fewest(tables[i]!, out[i].lines)] - out[i].need }))
+    .filter((x) => x.cost > 0)
+    .sort((a, b) => a.cost - b.cost || a.i - b.i)
+  for (const { i } of order) {
+    const table = tables[i]!
+    const others = out.reduce((sum, m, j) => (j === i ? sum : sum + m.need), 0)
+    for (let L = 1; L < Math.min(out[i].lines, table.length); L++) {
+      if (Number.isFinite(table[L]) && others + table[L] <= total) {
+        out[i] = { ...out[i], need: table[L], lines: L }
+        break
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * BRD-50: a band that ends up with fewer lines than the row is tall for grows its own cards into
+ * the room it is leaving: the row's height decides how big a card may be at that many lines, the
+ * width still free decides how big it can afford to be, and the zone's card size caps both. The
+ * band with the fewest lines is served first, because it is the one sitting in the most air.
+ */
+function biggerCards(bands: Prepared[], spread: Measure[], cardW: number, total: number, row: RowInput): Measure[] {
+  const out = spread.slice()
+  let used = out.reduce((sum, m) => sum + m.need, 0)
+  // A couple of pixels per band stay unspent: a band drawn to the last pixel of its need starts
+  // scrolling on the first rounding of a card's margin (BRD-27).
+  const budget = total - 2 * bands.length
+  const order = bands
+    .map((_, i) => i)
+    .filter((i) => bands[i].fixedLines === 0 && !bands[i].maxWidthNeed)
+    .sort((a, b) => out[a].lines - out[b].lines || a - b)
+  for (const i of order) {
+    const p = bands[i]
+    const lines = out[i].lines
+    const own = out[i].cardW ?? cardW
+    const tall = row.height - (lines - 1) * row.rowGap - 2 * row.padY
+    const ceiling = Math.min(
+      Math.floor(row.maxW),
+      Math.floor(tall / (lines * row.aspect) + EPS),
+      Math.floor(cardW * BAND_GROWTH_LIMIT),
+    )
+    if (ceiling <= own) continue
+    const needAt = (c: number): number => lineNeeds(p, c, row).needs[lines] ?? Infinity
+    let good = own
+    let bad = ceiling + 1
+    while (bad - good > 1) {
+      const mid = Math.floor((good + bad) / 2)
+      const need = needAt(mid)
+      if (Number.isFinite(need) && used - out[i].need + need <= budget) good = mid
+      else bad = mid
+    }
+    if (good <= own) continue
+    const need = needAt(good)
+    used += need - out[i].need
+    out[i] = { ...out[i], need, cardW: good }
+  }
+  return out
 }
 
 function distribute(total: number, weights: number[]): number[] {
@@ -156,9 +316,19 @@ function waterFill(total: number, needs: number[]): number[] {
   return widths
 }
 
-/** The largest whole card width at which every band fits its lines in the row (BRD-25, BRD-26); the floor case overflows. */
+/** The largest whole card width at which every band fits its lines in the row (BRD-25, BRD-26); the floor case overflows.
+ *  A band that prefers one line keeps it while the cards stay close to the multi-line size (BRD-32). */
 export function solveRow(row: RowInput): RowOut {
-  const rowMaxLines = row.maxLines ?? DEFAULT_MAX_LINES
+  const full = solveRowCore(row)
+  const prefer = new Set(row.bands.filter((b) => b.preferOneLine).map((b) => b.id))
+  if (prefer.size === 0 || !full.bands.some((b) => prefer.has(b.id) && b.lines > 1)) return full
+  const single = solveRowCore({ ...row, bands: row.bands.map((b) => (prefer.has(b.id) ? { ...b, maxLines: 1 } : b)) })
+  if (single.bands.some((b) => b.overflow)) return full
+  return single.cardW >= full.cardW * PREFER_ONE_LINE_RATIO ? single : full
+}
+
+function solveRowCore(row: RowInput): RowOut {
+  const rowMaxLines = row.maxLines ?? defaultMaxLines(row.aspect)
   const bands = row.bands.filter((b) => b.items.length > 0).map((b) => prepare(b, row, rowMaxLines))
   const gaps = Math.max(0, bands.length - 1) * row.bandGap
   const total = Math.max(0, Math.floor(row.width - gaps))
@@ -192,7 +362,7 @@ export function solveRow(row: RowInput): RowOut {
       bands: bands.map((p, i) => ({
         id: p.id,
         width: widths[i],
-        cardW: lo,
+        cardW: atLo[i].cardW ?? lo,
         lines: atLo[i].lines,
         overflow: needs[i] > widths[i],
       })),
@@ -221,7 +391,8 @@ export function solveRow(row: RowInput): RowOut {
     cardW = good
   }
 
-  const needs = best.map((m) => m.need)
+  const spread = biggerCards(bands, fewerLines(bands, best, cardW, total, row), cardW, total, row)
+  const needs = spread.map((m) => m.need)
   const leftover = total - needs.reduce((s, x) => s + x, 0)
   const eligible = bands.map((p, i) => (p.maxWidthNeed ? 0 : needs[i]))
   const extra = eligible.some((w) => w > 0) ? distribute(leftover, eligible) : bands.map(() => 0)
@@ -230,8 +401,8 @@ export function solveRow(row: RowInput): RowOut {
     bands: bands.map((p, i) => ({
       id: p.id,
       width: needs[i] + extra[i],
-      cardW,
-      lines: best[i].lines,
+      cardW: spread[i].cardW ?? cardW,
+      lines: spread[i].lines,
       overflow: false,
     })),
   }

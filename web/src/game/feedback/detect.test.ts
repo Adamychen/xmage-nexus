@@ -5,6 +5,7 @@ import {
   isDiscardMessage,
   isLondonBottoming,
   isMulliganAsk,
+  isDefenderPick,
   isStartingPlayerMessage,
   isTriggerOrderPick,
   isVotingAsk,
@@ -82,6 +83,22 @@ describe('parseFeedback with injected display strings (no i18n)', () => {
     expect(prompt).toMatchObject({ mode: 'uuid', title: '[game.choose_mode]', message: 'Choose a mode' })
   })
 
+  it('PRM-22: a mode question names the card that asks it', () => {
+    // HumanPlayer.chooseMode builds `message + "<br>" + obj.getLogName()`, and the log name comes
+    // coloured: "Choose mode (selected 0 of 1, min 1)<br><font color="#C0C0C0">Jin Sakai…</font>".
+    const prompt = parseFeedback(
+      'GAME_CHOOSE_MODE',
+      'game-7',
+      {
+        message: 'Choose mode (selected 0 of 1, min 1)<br><font color="#C0C0C0">Jin Sakai, Ghost of Tsushima</font>',
+        choices: { 'm-1': '1. It gains double strike until end of turn.', 'm-2': "2. It can't be blocked this turn." },
+      },
+      stub,
+    )
+    expect(prompt?.sourceName).toBe('Jin Sakai, Ghost of Tsushima')
+    expect(prompt?.message).toBe('Choose mode (selected 0 of 1, min 1)')
+  })
+
   it('routes voting/mulligan flags without the translator', () => {
     const voting = parseFeedback('GAME_ASK', 'g', { message: 'Vote now', options: { a: 'A' } }, stub)
     expect(voting?.isVoting).toBe(true)
@@ -111,5 +128,27 @@ describe('parseFeedback with injected display strings (no i18n)', () => {
     expect(pick?.title).toBe('[game.trigger_title]')
     const normal = parseFeedback('GAME_TARGET', 'g', { message: 'Choose a target', targets: ['abc'] }, stub)
     expect(normal?.isTriggerOrder).toBeUndefined()
+  })
+})
+
+describe('CMB-16: the question the engine opens after an attacker is picked', () => {
+  it('CMB-16: the defender target is told from any other target by its own message', () => {
+    expect(isDefenderPick('Select the player, planeswalker, or battle to attack')).toBe(true)
+    expect(isDefenderPick('player, planeswalker or battle to attack')).toBe(true)
+    expect(isDefenderPick('Select a creature to block')).toBe(false)
+    expect(isDefenderPick('Choose a target')).toBe(false)
+  })
+
+  it('CMB-16: it is titled as the question it is, and says the game is waiting for it', () => {
+    const t: FeedbackTextFn = (_ns, key) => key
+    const prompt = parseFeedback(
+      'GAME_TARGET',
+      'g-1',
+      { message: 'Select the player, planeswalker, or battle to attack', targets: ['p-opp'], options: {} },
+      t,
+    )
+    expect(prompt?.isDefenderPick).toBe(true)
+    expect(prompt?.title).toBe('choose_defender')
+    expect(prompt?.message).toBe('choose_defender_hint')
   })
 })

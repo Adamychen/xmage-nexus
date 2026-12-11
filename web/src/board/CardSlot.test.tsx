@@ -3,7 +3,6 @@ import { act, StrictMode } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import CardSlot from './CardSlot'
 import type { PermanentView } from '../net/types'
-import { normalizeKeywordIconSet, type KeywordIconSet } from './cardOverlays'
 import type { FeedbackPrompt } from '../game/feedback'
 import { getState, setState, setSetting } from '../state/store'
 import { perfClear, perfEntries } from '../system/perfProbe'
@@ -60,7 +59,7 @@ describe('CardSlot face-down permanents', () => {
 })
 
 describe('CardSlot', () => {
-  it('renders loyalty badge for planeswalker with loyalty', () => {
+  it('BRD-43: renders the loyalty on its own plate for a planeswalker', () => {
     const card = {
       id: 'pw1',
       name: 'Jace, the Mind Sculptor',
@@ -70,6 +69,9 @@ describe('CardSlot', () => {
     const { container } = render(<CardSlot card={card} />)
     expect(container.querySelector('.loyalty-badge')).not.toBeNull()
     expect(container.querySelector('.loyalty-badge')?.textContent).toContain('3')
+    // BRD-43: the number sits on the card's loyalty plate, not on a pill with an icon.
+    expect(container.querySelector('.loyalty-badge .loyalty-plate path')).not.toBeNull()
+    expect(container.querySelector('.loyalty-badge .lucide, .loyalty-badge .icon')).toBeNull()
   })
 
   it('renders keyword badges for Flying/Deathtouch/Trample/Haste', () => {
@@ -108,6 +110,19 @@ describe('CardSlot', () => {
     const { container } = render(<CardSlot card={card} />)
     expect(container.querySelector('.designation-badge.is-monstrous')).not.toBeNull()
     expect(container.querySelector('.designation-badge.is-renowned')).toBeNull()
+  })
+
+  it('BRD-61: a modal permanent wears the mode it was given', () => {
+    const card = {
+      id: 'c3b',
+      name: 'Windcrag Siege',
+      cardTypes: ['Enchantment'],
+      rules: ['As this enters, choose Mardu or Jeskai.', "<font color = 'blue'>Chosen mode: Mardu</font>"],
+    } as unknown as PermanentView
+    const { container } = render(<CardSlot card={card} />)
+    const badge = container.querySelector('.designation-badge.is-chosenmode')
+    expect(badge).not.toBeNull()
+    expect(badge?.textContent).toBe('Mardu')
   })
 
   it('renders no designation badge for the negative hint branch', () => {
@@ -282,6 +297,84 @@ describe('CardSlot', () => {
     expect(container.querySelector('.designation-badge.is-room')).toBeNull()
   })
 
+  it('BRD-64: a token on the table carries its tag; a copy of a real card does not', () => {
+    const token = {
+      id: 'tok1',
+      name: 'Goblin Token',
+      cardTypes: ['Creature'],
+      power: '1',
+      toughness: '1',
+      isToken: true,
+    } as unknown as PermanentView
+    const shown = render(<CardSlot card={token} showPt />)
+    expect(shown.container.querySelector('.token-tag')?.textContent).toBe('TOKEN')
+    shown.unmount()
+
+    const copy = { ...token, id: 'cp1', copy: true } as unknown as PermanentView
+    const copied = render(<CardSlot card={copy} showPt />)
+    expect(copied.container.querySelector('.token-tag')).toBeNull()
+    copied.unmount()
+
+    const real = {
+      id: 'real1',
+      name: 'Grizzly Bears',
+      cardTypes: ['Creature'],
+      power: '2',
+      toughness: '2',
+    } as unknown as PermanentView
+    const printed = render(<CardSlot card={real} showPt />)
+    expect(printed.container.querySelector('.token-tag')).toBeNull()
+  })
+
+  it('BRD-63: damage drops the toughness shown and paints it red, with no badge of its own', () => {
+    const card = {
+      id: 'dmg1',
+      name: 'Rattleback Apothecary',
+      cardTypes: ['Creature'],
+      power: '5',
+      toughness: '2',
+      damage: 4,
+    } as unknown as PermanentView
+    const { container } = render(<CardSlot card={card} showPt showDamage />)
+    expect(container.querySelector('.damage-badge')).toBeNull()
+    const values = container.querySelectorAll('.pt-badge .pt-value')
+    expect(values[0].textContent).toBe('5')
+    // Lethal damage held by an indestructible creature reads 0, never a negative toughness.
+    expect(values[1].textContent).toBe('0')
+    expect(values[1].hasAttribute('data-damaged')).toBe(true)
+    expect(container.querySelector('.pt-badge')?.getAttribute('data-damaged')).toBe('4')
+  })
+
+  it('BRD-63: an undamaged creature shows its toughness plainly', () => {
+    const card = {
+      id: 'dmg2',
+      name: 'Grizzly Bears',
+      cardTypes: ['Creature'],
+      power: '2',
+      toughness: '2',
+    } as unknown as PermanentView
+    const { container } = render(<CardSlot card={card} showPt showDamage />)
+    const values = container.querySelectorAll('.pt-badge .pt-value')
+    expect(values[1].textContent).toBe('2')
+    expect(values[1].hasAttribute('data-damaged')).toBe(false)
+  })
+
+  it('BRD-63: the toughness still carries the damage when the player hides power and toughness', () => {
+    setSetting('ptBadgeMode', 'hidden')
+    const card = {
+      id: 'dmg3',
+      name: 'Grizzly Bears',
+      cardTypes: ['Creature'],
+      power: '2',
+      toughness: '3',
+      damage: 1,
+    } as unknown as PermanentView
+    const { container } = render(<CardSlot card={card} showPt showDamage />)
+    const values = container.querySelectorAll('.pt-badge .pt-value')
+    expect(values[1].textContent).toBe('2')
+    setSetting('ptBadgeMode', 'always')
+  })
+
   it('expone data-attrs de fidelidad (P2): P/T, girado, contadores y daño', () => {
     const card = {
       id: 'fid1',
@@ -317,7 +410,7 @@ describe('CardSlot', () => {
     expect(slot.getAttribute('data-tapped')).toBe('0')
   })
 
-  it('el badge de enfermedad de invocación usa su propio texto accesible (no "Girar para maná")', () => {
+  it('el badge de mareo de invocación usa su propio texto accesible (no "Girar para maná")', () => {
     const card = {
       id: 'sick1',
       name: 'Elvish Mystic',
@@ -329,11 +422,11 @@ describe('CardSlot', () => {
     const { container } = render(<CardSlot card={card} />)
     const badge = container.querySelector('.sickness-badge') as HTMLElement
     expect(badge).not.toBeNull()
-    expect(badge.getAttribute('aria-label')).toContain('Enfermedad de invocación')
+    expect(badge.getAttribute('aria-label')).toContain('Mareo de invocación')
     expect(badge.getAttribute('title')).toBeNull()
   })
 
-  it('no pinta el badge de enfermedad de invocación si la criatura está girada', () => {
+  it('no pinta el badge de mareo de invocación si la criatura está girada', () => {
     const card = {
       id: 'sick2',
       name: 'Elvish Mystic',
@@ -421,6 +514,17 @@ describe('CardSlot target feedback (C1)', () => {
     expect(slot.classList.contains('targetable')).toBe(true)
     expect(slot.classList.contains('target-beacon')).toBe(true)
     expect(slot.classList.contains('target-optional')).toBe(false)
+  })
+
+  it('BRD-70: a card in several states paints one, in a declared order', () => {
+    setState({ feedback: choice(true) })
+    const stateOf = (props: Record<string, boolean>) =>
+      render(<CardSlot card={target} {...props} />).container.querySelector('.card-slot')!.getAttribute('data-state')
+    expect(stateOf({ isPlayable: true }), 'playable on its own').toBe('playable')
+    expect(stateOf({ isTarget: true }), 'a target on its own').toBe('target')
+    expect(stateOf({ isTarget: true, isPlayable: true }), 'the question wins over what you could cast').toBe('target')
+    expect(stateOf({ isChosen: true, isTarget: true, isPlayable: true }), 'your own answer wins over both').toBe('chosen')
+    expect(stateOf({}), 'a card at rest carries no state at all').toBeNull()
   })
 
   it('TGT-2: an optional target keeps the static border: no beacon', () => {
@@ -781,7 +885,7 @@ describe('CardSlot sicknessStyle (issue #12)', () => {
     // Geometry is not measured here: jsdom returns zero rects. The "covers the
     // whole card" contract lives in `cardOverlayCss.test.ts` (`inset: 0`) and was
     // checked in a real browser (elementFromPoint returns the card).
-    expect(veil.querySelector('.sickness-veil-icon')?.getAttribute('aria-label')).toContain('Enfermedad de invocación')
+    expect(veil.querySelector('.sickness-veil-icon')?.getAttribute('aria-label')).toContain('Mareo de invocación')
     expect(veil.querySelector('svg')).not.toBeNull()
   })
 
@@ -837,61 +941,37 @@ describe('CardSlot ptBadgeMode con base desconocida', () => {
   })
 })
 
-describe('CardSlot keywordIcons', () => {
+describe('CardSlot keyword badges', () => {
   const beast = (rules: string[]) =>
     ({ id: 'kw1', name: 'Keyword Beast', cardTypes: ['Creature'], power: '4', toughness: '4', rules }) as unknown as PermanentView
 
-  const withSet = (set: KeywordIconSet, card: PermanentView) => {
-    setSetting('keywordIcons', set)
-    try {
-      return render(<CardSlot card={card} showPt />)
-    } finally {
-      setSetting('keywordIcons', 'coins')
-    }
-  }
+  it('BRD-52: shows every keyword the card has, with no cap of its own, and no "+N" while they fit', () => {
+    const nine = ['Flying, deathtouch, lifelink, haste, trample, vigilance, menace, reach, first strike']
+    const { container } = render(<CardSlot card={beast(nine)} showPt />)
+    expect(container.querySelectorAll('.keyword-badge.kw-coin')).toHaveLength(9)
+    expect(container.querySelector('.keyword-badge-more')).toBeNull()
+  })
 
-  it('coins (default): draws the seven keywords as solid glyphs instead of emoji', () => {
-    const { container } = withSet('coins', beast(['Flying, deathtouch, lifelink, haste']))
+  it('BRD-47: draws every keyword on its own square, with no set to choose', () => {
+    const { container } = render(<CardSlot card={beast(['Flying, deathtouch, lifelink, haste'])} showPt />)
     const badges = [...container.querySelectorAll('.keyword-badge')]
     expect(badges).toHaveLength(4)
     for (const b of badges) {
-      expect(b.classList.contains('icons-coins')).toBe(true)
-      expect(b.querySelector('svg')).not.toBeNull()
+      expect(b.querySelector('.kw-art, svg[fill="currentColor"], svg[stroke="currentColor"]')).not.toBeNull()
+      expect(b.className).not.toMatch(/icons-/)
     }
-    expect(container.querySelector('.keyword-badge.kw-flying')).not.toBeNull()
+    expect(container.querySelector('.keyword-badge.kw-flying .kw-art')).not.toBeNull()
   })
 
-  it('outline: switches the same badges to the line set', () => {
-    const { container } = withSet('outline', beast(['Trample, hexproof, indestructible']))
-    const badges = [...container.querySelectorAll('.keyword-badge')]
-    expect(badges).toHaveLength(3)
-    for (const b of badges) expect(b.classList.contains('icons-outline')).toBe(true)
-  })
-
-  it('draws a glyph for every badge keyword and never an emoji', () => {
-    const { container } = withSet('outline', beast(['Menace, shadow, ward {2}']))
+  it('BRD-47: draws a glyph for the keywords of the registry too, never an emoji', () => {
+    const { container } = render(<CardSlot card={beast(['Menace, shadow, ward {2}'])} showPt />)
     const badges = [...container.querySelectorAll('.keyword-badge')]
     expect(badges.length).toBeGreaterThanOrEqual(2)
     for (const b of badges) {
       expect(b.classList.contains('is-glyph')).toBe(true)
-      expect(b.querySelector('svg')).not.toBeNull()
+      expect(b.querySelector('.kw-art, svg')).not.toBeNull()
     }
-  })
-
-  it('BRD-32: a retired icon set stored by a player draws the coins, never an emoji', () => {
-    setSetting('keywordIcons', normalizeKeywordIconSet('emoji'))
-    try {
-      const { container } = render(<CardSlot card={beast(['Flying, menace'])} showPt />)
-      const badges = [...container.querySelectorAll('.keyword-badge')]
-      expect(badges).toHaveLength(2)
-      for (const b of badges) {
-        expect(b.classList.contains('icons-coins')).toBe(true)
-        expect(b.querySelector('svg')).not.toBeNull()
-      }
-      expect(container.querySelector('.kw-coin-emoji')).toBeNull()
-    } finally {
-      setSetting('keywordIcons', 'coins')
-    }
+    expect(container.querySelector('.kw-coin-emoji')).toBeNull()
   })
 
   it('shows one badge when the server icon and the rules both say Flying', () => {
@@ -901,26 +981,30 @@ describe('CardSlot keywordIcons', () => {
     expect(container.querySelector('.card-icon.ability')).toBeNull()
   })
 
-  it('draws mutate as a glyph badge with its own tooltip instead of a separate mutated badge', () => {
+  it('BRD-51: draws mutate as a glyph badge with its own ficha instead of a separate mutated badge', () => {
     const card = { ...beast(['Flying']), mutated: true } as unknown as PermanentView
     const { container } = render(<CardSlot card={card} showPt />)
     const badge = container.querySelector('.keyword-badge.mutated-badge') as HTMLElement
     expect(badge).not.toBeNull()
-    expect(badge.querySelector('svg')).not.toBeNull()
+    expect(badge.querySelector('.kw-art, svg')).not.toBeNull()
     expect(container.querySelectorAll('.mutated-badge')).toHaveLength(1)
     fireEvent.pointerEnter(badge)
-    const title = document.querySelector('.badge-tip-title')?.textContent
+    const title = document.querySelector('.ability-card-name')?.textContent
     fireEvent.pointerLeave(badge)
     expect(title).toMatch(/Mut/)
   })
 
-  it('shows a tooltip with the keyword name and rules summary on hover', () => {
+  it('BRD-51: the badge opens the keyword ficha, the same one the preview panel draws', () => {
     const { container } = render(<CardSlot card={beast(['Flying'])} showPt />)
     const badge = container.querySelector('.keyword-badge.kw-flying') as HTMLElement
     fireEvent.pointerEnter(badge)
     const tip = document.querySelector('.badge-tip')
     expect(tip).not.toBeNull()
-    expect(tip?.querySelector('.badge-tip-title')?.textContent).toBeTruthy()
+    const card = tip?.querySelector('.ability-card.kw-flying')
+    expect(card).not.toBeNull()
+    expect(card?.querySelector('.ability-card-name')?.textContent).toBeTruthy()
+    expect(card?.querySelector('.ability-card-text')?.textContent).toBeTruthy()
+    expect(badge.getAttribute('aria-label')).toContain(card?.querySelector('.ability-card-name')?.textContent ?? '')
     fireEvent.pointerLeave(badge)
     expect(document.querySelector('.badge-tip')).toBeNull()
   })
@@ -1009,7 +1093,7 @@ describe('CardSlot keyword aura', () => {
     expect(container.querySelector('[data-kw-aura]')?.getAttribute('data-kw-aura')).toBe('indestructible')
   })
 
-  it('draws the indestructible aura even when it is beyond the visible badge cap', () => {
+  it('BRD-52: draws the indestructible aura even when its badge is the last of many', () => {
     const icon = (cardIconType: string) => ({ cardIconType, text: '', hint: cardIconType })
     const card = creature({
       rules: ['Indestructible'],
@@ -1022,8 +1106,8 @@ describe('CardSlot keyword aura', () => {
       ],
     })
     const { container } = render(<CardSlot card={card} keywordAura />)
-    expect(container.querySelectorAll('.keyword-badge:not(.keyword-badge-more)')).toHaveLength(5)
-    expect(container.querySelector('.keyword-badge-more')?.textContent).toBe('+1')
+    expect(container.querySelectorAll('.keyword-badge:not(.keyword-badge-more)')).toHaveLength(6)
+    expect(container.querySelector('.keyword-badge-more')).toBeNull()
     expect(container.querySelector('[data-kw-aura]')?.getAttribute('data-kw-aura')).toBe('indestructible')
   })
 
@@ -1048,7 +1132,7 @@ describe('CardSlot keyword aura', () => {
 })
 
 describe('CardSlot keyword overflow', () => {
-  it('counts every keyword past the five badges shown in the +N badge', () => {
+  it('BRD-52: a card with room for its columns shows every keyword, and the "+N" chip stays away', () => {
     const icons = ['ABILITY_FLYING', 'ABILITY_DEATHTOUCH', 'ABILITY_LIFELINK', 'ABILITY_DOUBLE_STRIKE', 'ABILITY_FIRST_STRIKE', 'ABILITY_TRAMPLE', 'ABILITY_HEXPROOF']
     const card = {
       id: 'k7',
@@ -1059,7 +1143,51 @@ describe('CardSlot keyword overflow', () => {
       cardIcons: icons.map((cardIconType) => ({ cardIconType, hint: cardIconType })),
     } as unknown as PermanentView
     const { container } = render(<CardSlot card={card} />)
-    expect(container.querySelectorAll('.keyword-badge:not(.keyword-badge-more)')).toHaveLength(5)
-    expect(container.querySelector('.keyword-badge-more')?.textContent).toBe('+2')
+    expect(container.querySelectorAll('.keyword-badge:not(.keyword-badge-more)')).toHaveLength(7)
+    expect(container.querySelector('.keyword-badge-more')).toBeNull()
+  })
+})
+
+describe('BRD-53: the symbol of a counter on a card', () => {
+  const landWith = (counters: { name: string; count: number }[]) =>
+    ({ id: 'cc1', name: 'Command Tower', cardTypes: ['Land'], counters }) as unknown as PermanentView
+
+  it('BRD-53: a counter the game has a symbol for carries it, with its count beside it', () => {
+    const { container } = render(<CardSlot card={landWith([{ name: 'charge', count: 3 }])} showCounters />)
+    const badge = container.querySelector('.counter-badge.charge')
+    expect(badge).not.toBeNull()
+    expect(badge?.querySelector('.counter-art')?.getAttribute('style')).toContain('symbols/counters/charge.svg')
+    expect(badge?.textContent).toBe('3')
+    expect(badge?.getAttribute('aria-label')).toBe('Charge: 3')
+  })
+
+  it('BRD-53: a counter with no symbol shows a plain mark and says its name under the pointer', () => {
+    const { container } = render(<CardSlot card={landWith([{ name: 'blood', count: 2 }])} showCounters />)
+    const badge = container.querySelector('.counter-badge.plain')
+    expect(badge).not.toBeNull()
+    expect(badge?.querySelector('.counter-art')).toBeNull()
+    expect(badge?.querySelector('svg')).not.toBeNull()
+    expect(badge?.getAttribute('aria-label')).toBe('Blood: 2')
+  })
+})
+
+describe("the badge of a battle's defense", () => {
+  const battle = () =>
+    ({
+      id: 'b1',
+      name: 'Invasion of Zendikar',
+      cardTypes: ['Battle'],
+      subTypes: ['Siege'],
+      defense: '4',
+      counters: [],
+    }) as unknown as PermanentView
+
+  it('says defense under the pointer, not damage', () => {
+    const { container } = render(<CardSlot card={battle()} />)
+    const badge = container.querySelector('.defense-badge')
+    expect(badge).not.toBeNull()
+    const tip = badge?.getAttribute('title') ?? badge?.getAttribute('aria-label') ?? badge?.textContent ?? ''
+    expect(tip, 'the badge names the defense, in whichever language the suite runs').toMatch(/^(Defensa|Defense): 4$/)
+    expect(tip).not.toMatch(/Da[ñn]o|Damage/)
   })
 })

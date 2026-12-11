@@ -9,14 +9,13 @@ import CustomSleeveTile from '../appearance/CustomSleeveTile'
 import CustomCardArtManager from '../appearance/CustomCardArtManager'
 import BoardDemo from './BoardDemo'
 import BoardLivePreview from './BoardLivePreview'
-import LayoutDemo from './LayoutDemo'
 import OptionPreview, { type OptionPreviewKind } from './OptionPreview'
 import PlaymatPicker from '../appearance/PlaymatPicker'
 import { ZOOM_PRESETS, isZoomPreset, stepZoom, zoomPercent } from '../appearance/zoom'
 import SoundFxControls from './SoundFxControls'
 import PresetPicker from './PresetPicker'
-import { boardLayoutChoiceOf, chooseBoardLayout, type BoardLayoutChoice } from './boardLayoutChoice'
-import { HAND_RAIL_MAX_W, HAND_RAIL_MIN_W, KEYWORD_AURA_MODES, KEYWORD_ICON_SETS, PT_BADGE_MODES, SICKNESS_STYLES } from '../board/cardOverlays'
+import { HAND_LAYOUTS, HAND_LAYOUT_PREVIEW, handLayoutFlags, handLayoutOf, type HandLayout } from './handLayout'
+import { HAND_RAIL_MAX_W, HAND_RAIL_MIN_W, KEYWORD_AURA_MODES, PT_BADGE_MODES, SICKNESS_STYLES } from '../board/cardOverlays'
 import Button from '../ui/Button'
 import Select from '../ui/Select'
 import { CARD_STYLES, TAP_STYLES } from '../board/compactCard'
@@ -34,13 +33,6 @@ import '../game/GameMenu.css'
 import '../game/PhaseStopSelector.css'
 import './SettingsModal.css'
 import '../appearance/SleevePickerModal.css'
-
-export const LAYOUTS: Array<{ id: BoardLayoutChoice; labelKey: string; descKey: string }> = [
-  { id: 'standard', labelKey: 'board_standard', descKey: 'board_standard_desc' },
-  { id: 'pod', labelKey: 'board_pod', descKey: 'board_pod_desc' },
-  { id: 'arena', labelKey: 'board_arena', descKey: 'board_arena_desc' },
-  { id: 'table', labelKey: 'board_table', descKey: 'board_table_desc' },
-]
 
 export function LanguageSection() {
   const { t, lang, setLanguage, languages, cardLang, setCardLanguage, cardLanguages } = useTranslation()
@@ -264,32 +256,48 @@ function OptionSwitch({ id, kind, label, hint, value, onChange }: {
 function LayoutTab() {
   const { t } = useTranslation()
   const settings = useSettings()
+  // SET-16: one choice, written as the pair the board reads, so the two flags cannot disagree.
+  const pickHandLayout = (layout: HandLayout) => {
+    const flags = handLayoutFlags(layout)
+    setSetting('handRail', flags.handRail)
+    setSetting('handRow', flags.handRow)
+  }
   return (
     <>
-      <Picker
-        settingId="board-layout"
-        title={t('lobby', 'appearance_board_title')}
-        hint={t('lobby', 'appearance_board_hint')}
-        value={boardLayoutChoiceOf(settings)}
-        onPick={chooseBoardLayout}
-        options={LAYOUTS.map((l) => ({
-          id: l.id,
-          label: t('lobby', l.labelKey as 'board_standard'),
-          desc: t('lobby', l.descKey as 'board_standard_desc'),
-          demo: <LayoutDemo layout={l.id} />,
-          testId: `settings-layout-${l.id}`,
-        }))}
-      />
       <SettingsGroup title={t('lobby', 'settings_group_field_hand')}>
         <OptionSwitch id="board-fill" kind="boardFill" label={t('lobby', 'board_fill_show')} hint={t('lobby', 'board_fill_show_hint')}
           value={settings.boardFill} onChange={(v) => setSetting('boardFill', v)} />
         <OptionSwitch id="board-spotlight" kind="boardSpotlight" label={t('lobby', 'board_spotlight_show')} hint={t('lobby', 'board_spotlight_show_hint')}
           value={settings.boardSpotlight} onChange={(v) => setSetting('boardSpotlight', v)} />
-        <OptionSwitch id="hand-rail" kind="handRail" label={t('lobby', 'hand_rail_show')} hint={t('lobby', 'hand_rail_show_hint')}
-          value={settings.handRail} onChange={(v) => setSetting('handRail', v)} />
-        <OptionSwitch id="hand-row" kind="handRow" label={t('lobby', 'hand_row_show')} hint={t('lobby', 'hand_row_show_hint')}
-          value={settings.handRow} onChange={(v) => setSetting('handRow', v)} />
-        {(settings.handRail || settings.handRow) && (
+        {/* BRD-71: only worth asking about while the side panel is the mode in use. */}
+        {settings.boardSpotlight && (
+          <SwitchRow
+            id="spotlight-follow-turn"
+            label={t('lobby', 'spotlight_follow_turn')}
+            hint={t('lobby', 'spotlight_follow_turn_hint')}
+            checked={settings.spotlightFollowTurn}
+            onChange={(v) => setSetting('spotlightFollowTurn', v)}
+          />
+        )}
+      </SettingsGroup>
+      {/* SET-5: a picker is a section of its own, like every other one. Nested in the group above,
+          its title and its hint fell inside that card, glued to the row before them. */}
+      <Picker
+          settingId="hand-layout"
+          title={t('lobby', 'hand_layout_title')}
+          hint={t('lobby', 'hand_layout_hint')}
+          value={handLayoutOf(settings)}
+          onPick={pickHandLayout}
+          options={HAND_LAYOUTS.map((id) => ({
+            id,
+            label: t('lobby', `hand_layout_${id}`),
+            desc: t('lobby', `hand_layout_${id}_desc`),
+            demo: <OptionPreview kind={HAND_LAYOUT_PREVIEW[id]} on />,
+            testId: `settings-hand-layout-${id}`,
+          }))}
+        />
+      {(settings.handRail || settings.handRow) && (
+        <SettingsGroup>
           <SettingsRow id="hand-rail-width" label={t('lobby', 'hand_rail_width')}>
             {({ controlId }) => (
               <>
@@ -308,8 +316,8 @@ function LayoutTab() {
               </>
             )}
           </SettingsRow>
-        )}
-      </SettingsGroup>
+        </SettingsGroup>
+      )}
     </>
   )
 }
@@ -398,20 +406,6 @@ function OverlaysTab() {
         }))}
       />
       <Picker
-        settingId="keyword-icons"
-        title={t('lobby', 'keyword_icons_title')}
-        hint={t('lobby', 'keyword_icons_hint')}
-        value={settings.keywordIcons}
-        onPick={(set) => setSetting('keywordIcons', set)}
-        options={KEYWORD_ICON_SETS.map((set) => ({
-          id: set,
-          label: t('lobby', `keyword_icons_${set}`),
-          desc: t('lobby', `keyword_icons_${set}_desc`),
-          demo: <BoardDemo spec={{ kind: 'keywordIcons', value: set }} />,
-          testId: `settings-keyword-icons-${set}`,
-        }))}
-      />
-      <Picker
         settingId="keyword-aura"
         title={t('lobby', 'keyword_aura_title')}
         hint={t('lobby', 'keyword_aura_hint')}
@@ -483,7 +477,6 @@ const TAB_LABEL: Record<BoardTab, 'settings_board_tab_layout' | 'settings_board_
 /** SET-7: four tabs next to a live preview. Controlled by the settings dialog (search jumps to a tab), uncontrolled in the setup wizard. */
 export function BoardSection({ tab, onTabChange }: { tab?: BoardTab; onTabChange?: (tab: BoardTab) => void } = {}) {
   const { t } = useTranslation()
-  const settings = useSettings()
   const [ownTab, setOwnTab] = useState<BoardTab>('layout')
   const current = tab ?? ownTab
   const pick = onTabChange ?? setOwnTab
@@ -505,15 +498,7 @@ export function BoardSection({ tab, onTabChange }: { tab?: BoardTab; onTabChange
           {current === 'table' && <TableTab />}
         </div>
         <aside className="settings-board-preview">
-          {current === 'layout' ? (
-            <figure className="board-live-preview" data-testid="board-layout-preview">
-              <figcaption className="settings-group-title">{t('lobby', 'settings_live_preview')}</figcaption>
-              <LayoutDemo layout={boardLayoutChoiceOf(settings)} />
-              <p className="settings-group-hint">{t('lobby', LAYOUTS.find((l) => l.id === boardLayoutChoiceOf(settings))!.descKey as 'board_standard_desc')}</p>
-            </figure>
-          ) : (
-            <BoardLivePreview />
-          )}
+          <BoardLivePreview />
         </aside>
       </div>
     </div>

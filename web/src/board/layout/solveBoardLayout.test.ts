@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { solveBoardLayout, type BoardInput, type SeatInput } from './solveBoardLayout'
-import { solveRow, type BandInput, type RowInput, type RowOut } from './solveRow'
+import { defaultMaxLines, solveRow, type BandInput, type RowInput, type RowOut } from './solveRow'
 import type { ItemModel } from './itemModel'
 
 function mulberry32(seed: number): () => number {
@@ -84,7 +84,7 @@ function randomSeat(r: () => number, id: string, own: boolean): SeatInput {
 function randomBoard(r: () => number): BoardInput {
   const seats = Array.from({ length: 1 + Math.floor(r() * 4) }, (_, i) => randomSeat(r, `s${i}`, i === 0))
   return {
-    layout: pick(r, ['standard', 'pod', 'arena', 'table'] as const),
+    layout: pick(r, ['standard', 'arena', 'table'] as const),
     seats,
     aspect: pick(r, [1.4, 0.75]),
     opponentsCappedByOwn: r() < 0.5,
@@ -136,7 +136,7 @@ describe('BRD-25: the same board in the same window always looks the same', () =
     }
   })
 
-  it('BRD-25: over 500 random rows, integer widths, a card width in range, lines in 1..3, the height respected and every band that does not overflow fits its need', () => {
+  it('BRD-25: over 500 random rows, integer widths, a card width in range, the lines the aspect allows, the height respected and every band that does not overflow fits its need', () => {
     const r = mulberry32(42)
     for (let i = 0; i < 500; i++) {
       const row = randomRow(r)
@@ -156,7 +156,7 @@ describe('BRD-25: the same board in the same window always looks the same', () =
         const input = used[k]
         expect(Number.isInteger(band.width)).toBe(true)
         expect(band.lines).toBeGreaterThanOrEqual(1)
-        expect(band.lines).toBeLessThanOrEqual(3)
+        expect(band.lines).toBeLessThanOrEqual(row.maxLines ?? defaultMaxLines(row.aspect))
         expect(band.lines).toBeLessThanOrEqual(input.items.length)
         expect(band.lines * out.cardW * row.aspect + (band.lines - 1) * row.rowGap + 2 * row.padY).toBeLessThanOrEqual(row.height + 1e-6)
         if (!band.overflow) {
@@ -295,7 +295,7 @@ describe('BRD-26: bands that share a row share it by what they hold', () => {
     expect(creatures.overflow).toBe(false)
   })
 
-  it('BRD-26: lands with two piles and the others with one pile share one card width, the leftover in proportion to need', () => {
+  it('BRD-26: lands with two piles and the others with one pile share the row, the leftover in proportion to need', () => {
     const pile = (a: number, b: number): ItemModel => ({ a, b })
     const row: RowInput = {
       width: 500,
@@ -309,11 +309,14 @@ describe('BRD-26: bands that share a row share it by what they hold', () => {
     const out = solveRow(row)
     const [lands, others] = out.bands
     expect(out.cardW).toBe(105)
-    expect(lands.cardW).toBe(others.cardW)
+    expect(lands.cardW).toBe(105)
     expect(lands.lines).toBe(2)
     expect(others.lines).toBe(1)
+    // The others band takes one line, so it grows into the room that leaves, up to a third
+    // over the row's size (BRD-50), and the rest of the width is shared as before.
+    expect(others.cardW).toBe(141)
     const needLands = 180
-    const needOthers = 145
+    const needOthers = 181
     expect(lands.width + others.width).toBe(500 - 10)
     expect(Math.abs(lands.width - (490 * needLands) / (needLands + needOthers))).toBeLessThan(1)
     expect(Math.abs(others.width - (490 * needOthers) / (needLands + needOthers))).toBeLessThan(1)
@@ -400,5 +403,32 @@ describe('BRD-3: opponents never outgrow your own cards', () => {
       const free = solveBoardLayout({ ...board, opponentsCappedByOwn: false }).seats[1]
       expect(free.zoneCardW).toBeGreaterThan(ownLargest)
     }
+  })
+})
+
+describe('BRD-56: a board is not a card viewer', () => {
+  const seatOf = (own: boolean, height: number): SeatInput => ({
+    id: own ? 'me' : 'rival',
+    own,
+    rowBoxes: { creatures: { width: 1400, height }, permanents: { width: 1400, height } },
+    rows: {
+      creatures: { bands: [{ id: 'creatures', items: [{ a: 1, b: 0 }] }], gap: 10, padX: 8, padY: 2, rowGap: 2, bandGap: 8 },
+      permanents: { bands: [], gap: 10, padX: 8, padY: 2, rowGap: 2, bandGap: 8 },
+    },
+    capW: Infinity,
+    compactPod: false,
+  })
+
+  it('BRD-56: one card on a tall board stops at the seat cap instead of filling the row', () => {
+    const out = solveBoardLayout({ layout: 'arena', seats: [seatOf(true, 900)], aspect: 1.4, opponentsCappedByOwn: false }).seats[0]
+    expect(out.zoneCardW).toBe(180)
+    expect(out.rows.creatures.cardW).toBeLessThanOrEqual(180)
+  })
+
+  it('BRD-56: a rival stops lower than the player, and a short seat is still ruled by its height', () => {
+    const rival = solveBoardLayout({ layout: 'arena', seats: [seatOf(false, 900)], aspect: 1.4, opponentsCappedByOwn: false }).seats[0]
+    expect(rival.zoneCardW).toBe(160)
+    const short = solveBoardLayout({ layout: 'arena', seats: [seatOf(true, 220)], aspect: 1.4, opponentsCappedByOwn: false }).seats[0]
+    expect(short.zoneCardW).toBeLessThan(180)
   })
 })

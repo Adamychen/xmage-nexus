@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import GameBoard from '../board/GameBoard'
-import PodBoard from '../board/PodBoard'
 import ArenaBoard from '../board/ArenaBoard'
 import SpotlightBoard from '../board/SpotlightBoard'
 import { spotlightActive, useSpotlight } from '../board/spotlight'
-import OpponentSwitcherBar from '../board/OpponentSwitcherBar'
 import { DividerSlotContext } from '../board/BoardShell'
 import TurnOrderRing from '../board/TurnOrderRing'
 import { liveOpponentIds, useSeatFocus } from '../board/seatFocus'
@@ -14,7 +11,7 @@ import RewindBar from './RewindBar'
 import MobileSpectator from './MobileSpectator'
 import { useNarrowScreen } from './useNarrowScreen'
 import { useRewind, viewedSnapshot } from './rewind'
-import { isRollbackVoteBlocking, maybeAutoPass, setStoreError, useGame, useSettings, useStore } from '../state/store'
+import { getState, isRollbackVoteBlocking, maybeAutoPass, setState, setStoreError, useGame, useSettings, useStore } from '../state/store'
 import FeedbackDialog from './FeedbackDialog'
 import UserRequestDialog from './UserRequestDialog'
 import RollbackDialog from './RollbackDialog'
@@ -25,21 +22,18 @@ import CardInspector from '../board/CardInspector'
 import InfoWindows from './InfoWindows'
 import SideboardScreen from './SideboardScreen'
 import GameMenu from './GameMenu'
-import PhaseBar, { PhaseName } from './PhaseBar'
+import SettingsModal from '../settings/SettingsModal'
+import HelpWikiModal from './HelpWikiModal'
+import ReportDialog from './ReportDialog'
+import PhaseLadder from './PhaseLadder'
 import ActionButton from './ActionButton'
-import GameDock, { PromptSlotProvider, useDockOffset } from './GameDock'
+import GameDock, { OrderSlot, PromptSlotProvider, useDockOffset } from './GameDock'
 import GameStrip from './GameStrip'
 import { useChangeFlag } from './useChangeFlag'
 import GameDrawer, { DrawerToggles, type DrawerTab } from './GameDrawer'
-import SidePanel, { type SidePanelTab } from './SidePanel'
-import GameTopBar from './GameTopBar'
-import PhaseDial from './PhaseDial'
+import ChatLogPanel, { ChatLogToggles, type ChatLogTab } from './ChatLogPanel'
 import { ChromeActionsContext } from './chromeActions'
-import LogTicker from './LogTicker'
-import CombatLedger from './CombatLedger'
 import StackZone from '../board/StackZone'
-import StackDeck from '../board/StackDeck'
-import { targetsStackObject } from './stackTargeting'
 import CombatArrowsOverlay from '../board/CombatArrowsOverlay'
 import FeedbackOverlay from '../board/FeedbackOverlay'
 import ImpactOverlay from '../board/ImpactOverlay'
@@ -63,16 +57,14 @@ import type { ManaColor } from '../board/impactFx'
 import '../appearance/playmats.css'
 import { musicEngine } from '../audio/musicEngine'
 import { musicIntensity } from '../audio/musicIntensity'
-import { hasCommanders as hasCommandersInGame } from '../board/commanders'
 import TournamentPanel from './TournamentPanel'
 import { resolveTargetSourceId } from './resolveTargetSourceId'
 import { SPACE_PASS_REGION_SELECTOR, SPACE_SHORTCUT_OFF_SELECTOR } from '../ui/clickable'
 import { crossZonePlayables } from '../board/crossZone'
 import { resolveTargetHits, targetZoneKindOf } from '../board/targetZones'
 import { combatActorsFrom } from '../state/gameUtils'
-import { effectiveBoardLayout } from '../board/boardLayout'
-import { MAX_BOARD_PLAYERS, spectatorHomeSeat } from '../board/boardShared'
-import { useOverlayGutters } from './useOverlayGutters'
+import { isPlainBooleanAsk } from './handPick'
+import { spectatorHomeSeat } from '../board/boardShared'
 import { useTranslation } from '../i18n'
 import { soundManager } from '../audio/soundManager'
 import { inverseZoom } from '../appearance/zoom'
@@ -83,8 +75,6 @@ import { useTargetPick } from './useTargetPick'
 import './GameScreen.css'
 import './TournamentPanel.css'
 import { activeMechanicsCount } from './mechanicsState'
-import { usePriorityOrbs } from './usePriorityOrbs'
-import PriorityOrbLayer from './PriorityOrbLayer'
 
 /** El atajo global Space no debe disparar cuando el foco está en un control
  *  nativo (doble acción: el control + el pass). Cubre el caso en que el
@@ -144,29 +134,17 @@ export default function GameScreen() {
   const gameRootRef = useRef<HTMLDivElement>(null)
   const gameBodyRef = useRef<HTMLDivElement>(null)
   const boardWrapRef = useRef<HTMLDivElement>(null)
-  const v2 = settings.gameUi === 'v2'
   const [drawerTab, setDrawerTab] = useState<DrawerTab | null>(null)
-  const [sidePanelTab, setSidePanelTab] = useState<SidePanelTab | null>(null)
-  const [deckOpen, setDeckOpen] = useState(false)
+  const [chatLogTab, setChatLogTab] = useState<ChatLogTab | null>(null)
   const [stackFocus, setStackFocus] = useState<ReadonlySet<string> | null>(null)
   const [promptSlot, setPromptSlot] = useState<HTMLElement | null>(null)
   const [dividerSlot, setDividerSlot] = useState<HTMLElement | null>(null)
   const [handPromptSlot, setHandPromptSlot] = useState<HTMLElement | null>(null)
+  const [orderSlot, setOrderSlot] = useState<HTMLElement | null>(null)
+  const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null)
   const [busy, setBusy] = useState(false)
   const displayStack = useDisplayedStack(game, gameId)
   const stackCount = Object.keys(displayStack).length
-  const prevStackCountRef = useRef(0)
-
-  useEffect(() => {
-    const prev = prevStackCountRef.current
-    prevStackCountRef.current = stackCount
-    if (v2) {
-      if (stackCount === 0 && prev > 0) setDeckOpen(false)
-      return
-    }
-    if (stackCount > 0 && prev === 0) setDrawerTab((cur) => cur ?? 'stack')
-    if (stackCount === 0 && prev > 0) setDrawerTab((cur) => (cur === 'stack' ? null : cur))
-  }, [stackCount, v2])
 
   useEffect(() => {
     if (liveGame) maybeAutoPass(liveGame)
@@ -197,8 +175,6 @@ export default function GameScreen() {
 
   const me = game?.players?.find((p) => p.controlled)
   const priorityPlayer = game?.players?.find((p) => p.hasPriority) ?? game?.players?.find((p) => p.isActive)
-  const priorityHolderId = game?.players?.find((p) => p.hasPriority)?.playerId ?? null
-  const { orbs: priorityOrbs, done: doneOrb } = usePriorityOrbs(gameId, priorityHolderId)
   const timerSecs = priorityPlayer?.priorityTimeLeftSecs ?? 0
   const isTimerTicking = !!priorityPlayer?.hasPriority
 
@@ -222,13 +198,6 @@ export default function GameScreen() {
   const combatActors = useMemo(() => combatActorsFrom(game), [game])
   useAttentionAlerts(liveGame, gameId, feedback, combat, settings.browserNotifications)
 
-  const stackTargeted = targetsStackObject(displayStack, targetIds)
-  useEffect(() => {
-    if (!stackTargeted) return
-    if (v2) setDeckOpen(true)
-    else setDrawerTab('stack')
-  }, [stackTargeted, v2])
-
   const onTargetClick = useTargetPick(gameId, (error) => setStoreError(error ?? t('errors', 'send_failed_target')))
 
   const onPlayableClick = async (id: string, e?: React.MouseEvent) => {
@@ -246,6 +215,13 @@ export default function GameScreen() {
   const onCombatClick = async (id: string) => {
     if (!gameId) return
     perfMark('click', 'combat', undefined, { id })
+    // CMB-16: picking an attacker can open the engine's question about who it attacks, and nothing
+    // else is taken until that is answered. The creature stays marked while it waits, so the
+    // player can see what the question is about.
+    const current = getState().combat
+    if (current?.mode === 'attack' && current.selectable.includes(id) && !current.chosen.includes(id)) {
+      setState({ combat: { ...current, pending: id } })
+    }
     const result = await cmds.sendPlayerUUID(id, gameId)
     if (!result.ok) setStoreError(result.error ?? t('errors', 'send_failed_combat'))
   }
@@ -261,7 +237,7 @@ export default function GameScreen() {
     onPlayableClick,
     combatSelectable: combat?.selectable ?? [],
     combatMode: combat?.mode ?? null,
-    combatChosen: combat?.chosen ?? [],
+    combatChosen: combat?.pending ? [...(combat.chosen ?? []), combat.pending] : combat?.chosen ?? [],
     onCombatClick,
     attackingIds: combatActors.attackingIds,
     blockingIds: combatActors.blockingIds,
@@ -355,112 +331,73 @@ export default function GameScreen() {
 
   const opps = game?.players?.filter((p) => !p.controlled) ?? []
   const isSpectator = !me
-  const topOpps = isSpectator ? (opps.length >= 2 ? opps.slice(0, opps.length - 1) : []) : opps
-
-  const [selectedOppId, setSelectedOppId] = useState<string | null>(null)
-
-  const currentOpp = useMemo(() => {
-    if (topOpps.length <= 1) return topOpps[0]
-    if (selectedOppId) {
-      const found = topOpps.find((p) => p.playerId === selectedOppId)
-      if (found) return found
-    }
-    const activeOpp = topOpps.find((p) => p.playerId === game?.activePlayerId)
-    if (activeOpp) return activeOpp
-    return topOpps[0]
-  }, [topOpps, selectedOppId, game?.activePlayerId])
 
   const mechanicsCount = useMemo(() => activeMechanicsCount(game), [game])
   const hasActiveMechanics = mechanicsCount > 0
 
-  const hasCommanders = useMemo(() => hasCommandersInGame(game), [game])
 
   const totalPlayers = game?.players?.length ?? opps.length + (isSpectator ? 0 : 1)
-  // With the main board setting on, the Arena preference keeps the Arena layout in a duel too, so the
-  // side panel stays (BRD-6); without it a duel falls back to Standard as before.
-  const arenaDuel = !v2 && settings.boardSpotlight && settings.boardLayout === 'arena'
-  const effectiveLayout =
-    (v2 || arenaDuel) && totalPlayers <= MAX_BOARD_PLAYERS
-      ? 'arena'
-      : effectiveBoardLayout(settings.boardLayout, settings.boardLayoutManual ?? false, opps.length, totalPlayers)
-  const isArenaLayout = effectiveLayout === 'arena'
-  const isPodLayout = effectiveLayout === 'pod'
   const seatLiveIds = liveOpponentIds(game?.players)
   const seatFocus = useSeatFocus(seatLiveIds, game)
-  const seatPillsClickable = v2 && isArenaLayout && !isSpectator && seatLiveIds.length >= 2
+  // BRD-37: the pill takes the click for whoever is reading the board, a spectator included.
+  const seatPillsClickable = seatLiveIds.length >= 2
   const homeId = me?.playerId ?? spectatorHomeSeat(opps)?.playerId
   const spotlight = useSpotlight(game, homeId, seatLiveIds, isSpectator ? null : combat?.mode ?? null)
   const spotlightOn = spotlightActive({
     enabled: settings.boardSpotlight,
-    arenaLayout: isArenaLayout,
     isSpectator,
     liveOppCount: seatLiveIds.length,
+    totalPlayers,
   }) && !!spotlight.mainId
 
-  useDockOffset(boardWrapRef, [effectiveLayout, isSpectator, !!game, game?.turn, v2])
+  useDockOffset(boardWrapRef, [isSpectator, !!game, game?.turn])
   const [turnGlow, clearTurnGlow] = useChangeFlag(game?.turn)
 
-  const toggleDrawer = useCallback((tab: DrawerTab) => {
-    if (tab === 'stack') return
-    setSidePanelTab((cur) => (cur === tab ? null : tab))
-  }, [])
   const toggleLegacyDrawer = useCallback((tab: DrawerTab) => setDrawerTab((cur) => (cur === tab ? null : tab)), [])
-  const activeDrawerTab = drawerTab === 'commander' && !hasCommanders ? null : drawerTab
-  const activeSidePanelTab = sidePanelTab === 'commander' && !hasCommanders ? null : sidePanelTab
-  const chromeLeft = v2 && activeSidePanelTab ? 372 : 0
-  const chromeRight = v2 && stackCount > 0 ? (deckOpen ? 372 : 284) : 0
-  useOverlayGutters(boardWrapRef, v2 && isArenaLayout, `${isSpectator}|${!!game}|${chromeLeft}|${chromeRight}`)
+  const toggleChatLog = useCallback((tab: ChatLogTab) => setChatLogTab((cur) => (cur === tab ? null : tab)), [])
+  const closeChatLog = useCallback(() => setChatLogTab(null), [])
+  const chatLogOpen = chatLogTab !== null
+  const chromeActions = useMemo(() => ({ sidePanelOpen: chatLogOpen }), [chatLogOpen])
+  const gameModal = useStore((s) => s.gameModal)
+  const closeGameModal = useCallback(() => setState({ gameModal: null }), [])
+  const activeDrawerTab = drawerTab
 
   const stripCenter = (
-        isPodLayout || (v2 && isArenaLayout) || spotlightOn ? (
-          <TurnOrderRing
-            players={game?.players ?? []}
-            activePlayerId={game?.activePlayerId ?? ''}
-            onSeatClick={spotlightOn ? spotlight.select : seatPillsClickable ? seatFocus.select : undefined}
-            selfClickable={spotlightOn}
-            focusedId={spotlightOn ? spotlight.mainId : seatPillsClickable ? seatFocus.focusId : null}
-          />
-        ) : topOpps.length > 1 ? (
-          <OpponentSwitcherBar
-            players={game?.players ?? []}
-            controlledId={me?.playerId}
-            selectedOppId={currentOpp?.playerId || ''}
-            onSelectOpponent={(id) => setSelectedOppId(id)}
-            activePlayerId={game?.activePlayerId ?? undefined}
-            targetIds={new Set(targetIds)}
-            onTargetClick={onTargetClick}
-            combat={game?.combat ?? []}
-          />
-        ) : (
-          <TurnOrderRing lane players={game?.players ?? []} activePlayerId={game?.activePlayerId ?? ''} />
-        )
+    <TurnOrderRing
+      players={game?.players ?? []}
+      activePlayerId={game?.activePlayerId ?? ''}
+      onSeatClick={spotlightOn ? spotlight.select : seatPillsClickable ? seatFocus.select : undefined}
+      selfClickable={spotlightOn}
+      focusedId={spotlightOn ? spotlight.mainId : seatPillsClickable ? seatFocus.focusId : null}
+    />
   )
 
   const strip = (
     <GameStrip
       left={
         game && (
-          <div className="game-state" data-testid="game-status">
-            <span
-              className={`game-turn${turnGlow ? ' turn-glow' : ''}`}
-              onAnimationEnd={turnGlow ? clearTurnGlow : undefined}
-            >
-              {t('game', 'turn')} {game.turn}
-            </span>
-            <PhaseName step={game.step ?? ''} />
-            <PhaseBar step={game.step ?? ''} />
-          </div>
+          <>
+            <div className="game-state" data-testid="game-status">
+              <span
+                className={`game-turn${turnGlow ? ' turn-glow' : ''}`}
+                onAnimationEnd={turnGlow ? clearTurnGlow : undefined}
+              >
+                {t('game', 'turn')} {game.turn}
+              </span>
+            </div>
+            <PhaseLadder game={game} />
+          </>
         )
       }
       center={stripCenter}
       right={
         <>
+          <ChatLogToggles active={chatLogTab} onToggle={toggleChatLog} />
           <DrawerToggles
             active={activeDrawerTab}
-            stackCount={stackCount}
             onToggle={toggleLegacyDrawer}
-            hasCommanders={hasCommanders}
             hasActiveMechanics={hasActiveMechanics}
+            mechanicsCount={mechanicsCount}
           />
           <GameMenu />
         </>
@@ -469,19 +406,7 @@ export default function GameScreen() {
         activeDrawerTab && (
           <GameDrawer
             tab={activeDrawerTab}
-            stackCount={stackCount}
             onClose={() => setDrawerTab(null)}
-            stack={
-              <StackZone
-                stack={displayStack}
-                onCardClick={onTargetClick}
-                targetIds={new Set(targetIds)}
-                onResolveClick={onResolveClick}
-                canResolve={canPass}
-                players={game?.players}
-                myPlayerId={me?.playerId}
-              />
-            }
           />
         )
       }
@@ -497,36 +422,16 @@ export default function GameScreen() {
       onPass={onResolveClick}
       onSkip={sendSkip}
       busy={busy}
-      variant={v2 ? 'dial' : 'bar'}
     />
   )
-  const dockAction = v2 ? (
-    <PhaseDial step={game?.step ?? ''} mine={!!me?.hasPriority && stackCount === 0} action={actionButton} />
-  ) : (
-    actionButton
-  )
-  const topBar = (
-    <GameTopBar
-      game={game}
-      menu={<GameMenu />}
-      center={stripCenter}
-      toggles={
-        <DrawerToggles
-          active={activeSidePanelTab}
-          stackCount={stackCount}
-          onToggle={toggleDrawer}
-          hasCommanders={hasCommanders}
-          hasActiveMechanics={hasActiveMechanics}
-          mechanicsCount={mechanicsCount}
-          exclude={['stack']}
-        />
-      }
-    />
-  )
-
-  const sidePanelOpen = activeSidePanelTab !== null
-  const chromeActions = useMemo(() => ({ openPanel: (tab: SidePanelTab) => setSidePanelTab(tab), sidePanelOpen }), [sidePanelOpen])
-
+  // PRM-19: a mana payment or a target pick leaves the big button with nothing to do ("Loading…"),
+  // so the prompt's own action takes that place instead of opening a second box beside it.
+  const promptOwnsAction = feedback != null
+    && (feedback.mode === 'mana' || feedback.mode === 'combat' || feedback.method === 'GAME_TARGET'
+      || isPlainBooleanAsk(feedback))
+  const dockButton = promptOwnsAction
+    ? <div className="game-dock-action-slot" data-testid="game-dock-action-slot" ref={setActionSlot} />
+    : actionButton
   if (narrowScreen && isSpectator && !fullBoardOnNarrow) {
     return (
       <div className="game board-surface game--mobile-spectator" ref={gameRootRef} style={{ zoom: inverseZoom(settings.uiScale) }}>
@@ -536,47 +441,38 @@ export default function GameScreen() {
   }
 
   return (
-    <PromptSlotProvider value={promptSlot} hand={handPromptSlot} onHandSlot={setHandPromptSlot}>
-      <ChromeActionsContext.Provider value={v2 ? chromeActions : null}>
+    <PromptSlotProvider value={promptSlot} hand={handPromptSlot} onHandSlot={setHandPromptSlot} order={orderSlot} actionSlot={actionSlot}>
+      <ChromeActionsContext.Provider value={chromeActions}>
       <DividerSlotContext.Provider value={setDividerSlot}>
         <div
-          className={`game board-surface${v2 ? ' game--v2' : ''}${rewindView ? ' game--rewind' : ''}`}
+          className={`game board-surface${rewindView ? ' game--rewind' : ''}`}
           ref={gameRootRef}
           data-rewind={rewindView ? 'true' : undefined}
           style={{ zoom: inverseZoom(settings.uiScale) }}
         >
-          {v2 ? (
-            <>
-              <header className="game-top game-top--v2">{topBar}</header>
-            </>
-          ) : (
-            <>
-              {!dividerSlot && <header className="game-top">{strip}</header>}
-              {dividerSlot && createPortal(strip, dividerSlot)}
-            </>
-          )}
+          {!dividerSlot && <header className="game-top">{strip}</header>}
+          {dividerSlot && createPortal(strip, dividerSlot)}
           <div className="game-body" ref={gameBodyRef} data-space-passes-priority="true">
             <div
               className="board-wrap"
               ref={boardWrapRef}
               data-playmat={playmatId}
-              data-ui={v2 ? 'v2' : undefined}
-              style={v2 ? ({ '--chrome-l': `${chromeLeft}px`, '--chrome-r': `${chromeRight}px` } as React.CSSProperties) : undefined}
+              style={{
+                // PRM-18: the order is centred on the board being played on, so the side panel of
+                // the main board mode (BRD-6) does not push it off to one side.
+                '--order-inset-left': spotlightOn ? `${settings.boardSpotlightPanel}%` : '0px',
+              } as React.CSSProperties}
             >
               {playmatId !== 'classic' && (
                 <div className="playmat-layer" data-playmat={playmatId} data-testid="playmat-layer" style={matStyle} aria-hidden="true" />
               )}
-              {isArenaLayout ? (
-                spotlightOn ? (
-                  <SpotlightBoard {...boardProps} homeId={homeId ?? ''} mainId={spotlight.mainId!} onSelectSeat={spotlight.select} />
-                ) : (
-                  <ArenaBoard {...boardProps} />
-                )
-              ) : isPodLayout ? (
-                <PodBoard {...boardProps} />
+              {spotlightOn ? (
+                <SpotlightBoard {...boardProps} homeId={homeId ?? ''} mainId={spotlight.mainId!} onSelectSeat={spotlight.select} />
               ) : (
-                <GameBoard {...boardProps} focusedOpponentId={currentOpp?.playerId} />
+                <ArenaBoard {...boardProps} />
               )}
+              {/* PRM-18: the order being given is read here, across the middle of the board. */}
+              <OrderSlot onSlot={setOrderSlot} />
               <LowLifeVignette game={displayGame} />
               {settings.turnRecap && <TurnRecapStrip />}
               <FeedbackOverlay />
@@ -588,51 +484,36 @@ export default function GameScreen() {
               <DesignationOverlay />
               <ProjectileOverlay />
               <HandRevealOverlay />
-              {v2 && stackCount > 0 && (
-                <StackDeck
+              {/* STK-2: the stack is a layer over the board, never a panel in a menu, and it is the
+                  same stack in every layout. */}
+              {stackCount > 0 && (
+                <StackZone
                   stack={displayStack}
-                  open={deckOpen}
-                  onOpenChange={setDeckOpen}
                   onCardClick={onTargetClick}
                   targetIds={targetIdSet}
-                  onResolveClick={onResolveClick}
-                  canResolve={canPass}
                   players={game?.players}
                   myPlayerId={me?.playerId}
                   onFocusIds={setStackFocus}
                 />
               )}
-              {v2 && activeSidePanelTab !== 'log' && <LogTicker />}
-              {v2 && <CombatLedger />}
-              {v2 && activeSidePanelTab && (
-                <SidePanel
-                  tab={activeSidePanelTab}
-                  onTabChange={setSidePanelTab}
-                  onClose={() => setSidePanelTab(null)}
-                  hasCommanders={hasCommanders}
-                  hasActiveMechanics={hasActiveMechanics}
-                  mechanicsCount={mechanicsCount}
-                />
-              )}
+              {chatLogTab && <ChatLogPanel tab={chatLogTab} onTabChange={setChatLogTab} onClose={closeChatLog} />}
               <GameDock
                 onPromptSlot={setPromptSlot}
                 rewind={(settings.boardRewind || rewind.replay) ? <RewindBar rewind={rewind} /> : null}
-                action={dockAction}
+                action={dockButton}
               />
             </div>
             <CombatArrowsOverlay
               game={game}
-              stackFocusIds={v2 ? stackFocus : null}
-              variant={v2 ? 'v2' : 'v1'}
+              stackFocusIds={stackFocus}
               boardRef={gameBodyRef}
               targetSourceId={targetSourceId}
               chosenTargetIds={chosenTargetIds}
-              combatChosen={combat?.chosen ?? []}
+              combatChosen={combat?.pending ? [...(combat.chosen ?? []), combat.pending] : combat?.chosen ?? []}
               combatMode={combat?.mode ?? null}
             />
             <TournamentPanel />
           </div>
-          <PriorityOrbLayer orbs={priorityOrbs} onDone={doneOrb} />
           <FeedbackDialog />
           <UserRequestDialog />
           <RollbackDialog />
@@ -647,6 +528,12 @@ export default function GameScreen() {
             onTargetClick={onTargetClick}
           />
           <SideboardScreen />
+          {/* DLG-11: the windows the game menu opens hang from the screen, not from the menu: the
+              menu lives in the board's strip, and turning the side panel on or off swaps the whole
+              board, which used to take the open window with it. */}
+          {gameModal === 'settings' && <SettingsModal initialSection="gameplay" onClose={closeGameModal} />}
+          {gameModal === 'help' && <HelpWikiModal onClose={closeGameModal} />}
+          {gameModal === 'report' && <ReportDialog kind="bug" onClose={closeGameModal} />}
         </div>
       </DividerSlotContext.Provider>
       </ChromeActionsContext.Provider>

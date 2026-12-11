@@ -4,6 +4,7 @@ import type { DeckJson } from '../net/types'
 import type { ConstructState, DraftState } from './slices/limited'
 import { mergePhaseStops } from '../game/phaseStops'
 import { normalizeDeckStacksScale } from '../decks/stacksScale'
+import { DEFAULT_GAMEPLAY_PRESET } from '../settings/gameplayPresets'
 
 export interface ConnectionInfo {
   /** Host del proxy WebSocket (ws://wsHost:proxyPort). */
@@ -665,11 +666,23 @@ export function saveDeckStacksSeparateCreatures(separate: boolean) {
 
 const GAMEPLAY_PRESET_KEY = 'mage-web-gameplay-preset'
 
+/** The automation a player configured by hand, whatever they set it to. A player who has touched
+ *  none of it has never answered the question, so the default preset stands for them (SET-15). */
+function hasStoredAutomation(): boolean {
+  try {
+    const storage = getStorage()
+    return [MANA_PAYMENT_KEY, SMART_STOPS_KEY, PHASE_STOPS_KEY].some((key) => storage.getItem(key) !== null)
+  } catch {}
+  return true
+}
+
 export function loadGameplayPreset(): string | null {
   try {
-    return getStorage().getItem(GAMEPLAY_PRESET_KEY)
+    const stored = getStorage().getItem(GAMEPLAY_PRESET_KEY)
+    if (stored) return stored
+    return hasStoredAutomation() ? null : DEFAULT_GAMEPLAY_PRESET
   } catch {}
-  return null
+  return DEFAULT_GAMEPLAY_PRESET
 }
 
 export function saveGameplayPreset(id: string | null) {
@@ -681,7 +694,6 @@ export function saveGameplayPreset(id: string | null) {
 
 const BROWSER_NOTIFICATIONS_KEY = 'mage-web-browser-notifications'
 const BOARD_REWIND_KEY = 'mage-web-board-rewind'
-const LOG_TICKER_EXPANDED_KEY = 'mage-web-log-ticker-expanded'
 const TURN_RECAP_KEY = 'mage-web-turn-recap'
 const DRAFT_HELPER_KEY = 'mage-web-draft-helper'
 const NOTIFICATION_ASKED_KEY = 'mage-web-notification-asked'
@@ -700,14 +712,6 @@ export function loadBoardRewind(): boolean {
 
 export function saveBoardRewind(enabled: boolean) {
   writeJson(BOARD_REWIND_KEY, enabled)
-}
-
-export function loadLogTickerExpanded(): boolean {
-  return readJson<unknown>(LOG_TICKER_EXPANDED_KEY) === true
-}
-
-export function saveLogTickerExpanded(expanded: boolean) {
-  writeJson(LOG_TICKER_EXPANDED_KEY, expanded)
 }
 
 export function loadTurnRecap(): boolean {
@@ -778,10 +782,33 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   masterVolume: 0.8,
   sfxVolume: 0.8,
   uiVolume: 0.7,
-  prioritySound: 'every-prompt',
+  // SET-14: the cue follows the client's own stops unless the player says otherwise.
+  prioritySound: 'on-stop',
+}
+
+/**
+ * `?mute=1` (or `?sound=off`) opens the client with the sound off, whatever is saved. It is what
+ * a link handed to someone else should do when the point is to look at the client, not to hear it,
+ * and it is not written back to the stored settings: the switch in the settings panel still owns
+ * them, and a reload without the parameter sounds as it did before.
+ */
+function mutedByUrl(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    const params = new URLSearchParams(window.location.search)
+    const mute = params.get('mute')
+    const sound = params.get('sound')
+    return mute === '1' || mute === 'true' || sound === 'off' || sound === '0'
+  } catch {
+    return false
+  }
 }
 
 export function loadAudioSettings(): AudioSettings {
+  if (mutedByUrl()) {
+    const stored = readJson<Partial<AudioSettings>>(AUDIO_SETTINGS_KEY)
+    return { ...DEFAULT_AUDIO_SETTINGS, ...stored, soundEnabled: false, prioritySound: normalizePrioritySound(stored?.prioritySound) }
+  }
   const parsed = readJson<Partial<AudioSettings>>(AUDIO_SETTINGS_KEY)
   if (parsed) {
     return {
@@ -821,6 +848,8 @@ function migrateSoundMusicSplit(): void {
 
 export function loadMusicSettings(): MusicSettings {
   migrateSoundMusicSplit()
+  // Muted means muted: the music goes with the sound.
+  if (mutedByUrl()) return { ...DEFAULT_MUSIC_SETTINGS, ...readJson<Partial<MusicSettings>>(MUSIC_SETTINGS_KEY), musicEnabled: false }
   const parsed = readJson<Partial<MusicSettings>>(MUSIC_SETTINGS_KEY)
   if (parsed) {
     return {
@@ -838,20 +867,16 @@ export function saveMusicSettings(settings: MusicSettings) {
 import { ZOOM_DEFAULT, normalizeZoom } from '../appearance/zoom'
 import { normalizeAppearanceChoice, type AppearanceChoice } from '../appearance/appearanceChoice'
 import { normalizeCardStyle, normalizeTapStyle, type CardStyle, type TapStyle } from '../board/compactCard'
-import { normalizeGameUi, DEFAULT_GAME_UI, type GameUi } from '../game/gameUi'
 import { CARD_PREVIEW_SCALE_DEFAULT, normalizeCardPreviewScale } from '../board/cardPreviewScale'
-import { normalizeBoardSpotlight, normalizeBoardSpotlightPanel, normalizeBoardFill, normalizeStackCaption, normalizeCardRender, normalizeHandRail, normalizeHandRailWidth, normalizeHandRow, normalizePtBadgeMode, normalizeShowHandCost, normalizeShowManaSource, normalizeSicknessStyle, normalizeKeywordIconSet, normalizeKeywordAuraMode, type CardRender, type KeywordIconSet, type KeywordAuraMode, type PtBadgeMode, type SicknessStyle } from '../board/cardOverlays'
+import { normalizeBoardSpotlight, normalizeBoardSpotlightPanel, normalizeSpotlightFollowTurn, normalizeBoardFill, normalizeStackCaption, normalizeCardRender, normalizeHandRail, normalizeHandRailWidth, normalizeHandRow, normalizePtBadgeMode, normalizeShowHandCost, normalizeShowManaSource, normalizeSicknessStyle, normalizeKeywordAuraMode, type CardRender, type KeywordAuraMode, type PtBadgeMode, type SicknessStyle } from '../board/cardOverlays'
 
-export type BoardLayoutPref = 'standard' | 'pod' | 'arena'
 export type ZoomLevel = number
 
 export interface AppearanceSettings {
   sleeveId: string
   appearance?: AppearanceChoice
-  boardLayout: BoardLayoutPref
   uiScale: ZoomLevel
   cjkBoost: boolean
-  boardLayoutManual?: boolean
   playmatId?: string
   cardStyle?: CardStyle
   tapStyle?: TapStyle
@@ -860,7 +885,6 @@ export interface AppearanceSettings {
   showManaSource?: boolean
   ptBadgeMode?: PtBadgeMode
   sicknessStyle?: SicknessStyle
-  keywordIcons?: KeywordIconSet
   keywordAura?: KeywordAuraMode
   cardRender?: CardRender
   handRail?: boolean
@@ -869,28 +893,23 @@ export interface AppearanceSettings {
   boardFill?: boolean
   boardSpotlight?: boolean
   boardSpotlightPanel?: number
+  spotlightFollowTurn?: boolean
   stackCaption?: boolean
-  gameUi?: GameUi
   cardPreviewScale?: number
 }
 
 export const APPEARANCE_KEY = 'mage-web-appearance'
-export const DEFAULT_APPEARANCE: AppearanceSettings = { sleeveId: 'classic', appearance: 'dark', boardLayout: 'standard', uiScale: ZOOM_DEFAULT, cjkBoost: true, boardLayoutManual: false, transparentDialogs: false, showHandCost: true, showManaSource: false, ptBadgeMode: 'always', sicknessStyle: 'badge', keywordAura: 'subtle', cardRender: 'image', handRail: false, handRailWidth: 260, handRow: false, boardFill: true, boardSpotlight: false, boardSpotlightPanel: 22, stackCaption: true, gameUi: DEFAULT_GAME_UI, cardPreviewScale: CARD_PREVIEW_SCALE_DEFAULT }
-
-const VALID_LAYOUTS: BoardLayoutPref[] = ['standard', 'pod', 'arena']
+export const DEFAULT_APPEARANCE: AppearanceSettings = { sleeveId: 'classic', appearance: 'dark', uiScale: ZOOM_DEFAULT, cjkBoost: true, transparentDialogs: false, showHandCost: true, showManaSource: false, ptBadgeMode: 'always', sicknessStyle: 'badge', keywordAura: 'subtle', cardRender: 'image', handRail: false, handRailWidth: 260, handRow: false, boardFill: true, boardSpotlight: false, boardSpotlightPanel: 22, spotlightFollowTurn: false, stackCaption: true, cardPreviewScale: CARD_PREVIEW_SCALE_DEFAULT }
 
 export function loadAppearanceSettings(): AppearanceSettings {
   const parsed = readJson<Partial<AppearanceSettings>>(APPEARANCE_KEY)
   if (parsed) {
     const sid = typeof parsed.sleeveId === 'string' ? parsed.sleeveId : DEFAULT_APPEARANCE.sleeveId
-    const layout = VALID_LAYOUTS.includes(parsed.boardLayout as BoardLayoutPref)
-      ? (parsed.boardLayout as BoardLayoutPref)
-      : DEFAULT_APPEARANCE.boardLayout
     const scale = normalizeZoom(parsed.uiScale)
     const cjkBoost = typeof parsed.cjkBoost === 'boolean' ? parsed.cjkBoost : DEFAULT_APPEARANCE.cjkBoost
     const playmatId = typeof parsed.playmatId === 'string' ? parsed.playmatId : undefined
     const transparentDialogs = parsed.transparentDialogs === true
-    return { sleeveId: sid, appearance: normalizeAppearanceChoice(parsed.appearance), boardLayout: layout, uiScale: scale, cjkBoost, boardLayoutManual: parsed.boardLayoutManual === true, cardStyle: normalizeCardStyle(parsed.cardStyle), tapStyle: normalizeTapStyle(parsed.tapStyle), transparentDialogs, showHandCost: normalizeShowHandCost(parsed.showHandCost), showManaSource: normalizeShowManaSource(parsed.showManaSource), ptBadgeMode: normalizePtBadgeMode(parsed.ptBadgeMode), sicknessStyle: normalizeSicknessStyle(parsed.sicknessStyle), keywordIcons: normalizeKeywordIconSet(parsed.keywordIcons), keywordAura: normalizeKeywordAuraMode(parsed.keywordAura), cardRender: normalizeCardRender(parsed.cardRender), handRail: normalizeHandRail(parsed.handRail), handRailWidth: normalizeHandRailWidth(parsed.handRailWidth), handRow: normalizeHandRow(parsed.handRow), boardFill: normalizeBoardFill(parsed.boardFill), boardSpotlight: normalizeBoardSpotlight(parsed.boardSpotlight), boardSpotlightPanel: normalizeBoardSpotlightPanel(parsed.boardSpotlightPanel), stackCaption: normalizeStackCaption(parsed.stackCaption), gameUi: normalizeGameUi(parsed.gameUi), cardPreviewScale: normalizeCardPreviewScale(parsed.cardPreviewScale), ...(playmatId ? { playmatId } : null) }
+    return { sleeveId: sid, appearance: normalizeAppearanceChoice(parsed.appearance), uiScale: scale, cjkBoost, cardStyle: normalizeCardStyle(parsed.cardStyle), tapStyle: normalizeTapStyle(parsed.tapStyle), transparentDialogs, showHandCost: normalizeShowHandCost(parsed.showHandCost), showManaSource: normalizeShowManaSource(parsed.showManaSource), ptBadgeMode: normalizePtBadgeMode(parsed.ptBadgeMode), sicknessStyle: normalizeSicknessStyle(parsed.sicknessStyle), keywordAura: normalizeKeywordAuraMode(parsed.keywordAura), cardRender: normalizeCardRender(parsed.cardRender), handRail: normalizeHandRail(parsed.handRail), handRailWidth: normalizeHandRailWidth(parsed.handRailWidth), handRow: normalizeHandRow(parsed.handRow), boardFill: normalizeBoardFill(parsed.boardFill), boardSpotlight: normalizeBoardSpotlight(parsed.boardSpotlight), boardSpotlightPanel: normalizeBoardSpotlightPanel(parsed.boardSpotlightPanel), spotlightFollowTurn: normalizeSpotlightFollowTurn(parsed.spotlightFollowTurn), stackCaption: normalizeStackCaption(parsed.stackCaption), cardPreviewScale: normalizeCardPreviewScale(parsed.cardPreviewScale), ...(playmatId ? { playmatId } : null) }
   }
   return { ...DEFAULT_APPEARANCE }
 }

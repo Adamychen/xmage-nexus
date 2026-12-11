@@ -58,7 +58,7 @@ describe('FeedbackDialog (componente)', () => {
     })
   })
 
-  it('el diálogo de maná muestra el hint y los botones de reserva/pago', () => {
+  it('MNA-1: el pago de maná deja en el dock solo los botones, sin pista', () => {
     handleMessage({
       type: 'event',
       method: 'GAME_PLAY_MANA',
@@ -87,30 +87,11 @@ describe('FeedbackDialog (componente)', () => {
         },
       },
     } as never)
-    render(<FeedbackDialog />)
-    expect(screen.getByText(/Haz clic en tus fuentes de maná/)).toBeTruthy()
+    const { container } = render(<FeedbackDialog />)
+    expect(screen.queryByText(/Haz clic en tus fuentes de maná/), 'la pista se fue con PRM-18').toBeNull()
+    expect(container.querySelector('[data-testid="board-order"]')?.textContent, 'el coste es la orden').toContain('Pagar maná')
     expect(screen.getByTestId('mana-pay-R')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Acción especial' })).toBeTruthy()
-  })
-
-  it('renderiza LibraryOrderDialog al recibir GAME_CHOOSE_CARDS_ORDER', () => {
-    handleMessage({
-      type: 'event',
-      method: 'GAME_CHOOSE_CARDS_ORDER',
-      messageId: 3,
-      objectId: 'game-1',
-      data: {
-        message: 'Order cards on top of library',
-        options: {
-          'c-1': 'Ponder',
-          'c-2': 'Brainstorm',
-        },
-      },
-    } as never)
-    render(<FeedbackDialog />)
-    expect(screen.getAllByText('Ordena las cartas').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Ponder').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('Brainstorm').length).toBeGreaterThanOrEqual(1)
   })
 
   it('renderiza CardGrid HD para GAME_CHOOSE_CARDS (tutor) y envía sendPlayerUUID al elegir', async () => {
@@ -207,8 +188,9 @@ describe('FeedbackDialog (componente)', () => {
     render(<FeedbackDialog />)
     expect(document.querySelector('.ask-prompt-bar')).toBeTruthy()
     expect(document.querySelector('.feedback-backdrop')).toBeNull()
-    expect(screen.getAllByText('CONFIRMACIÓN').length).toBeGreaterThan(0)
-    expect(screen.getByTestId('ask-source').textContent).toContain('Steam Vents')
+    // PRM-18: the question is across the board and names its source; no titled box is left behind.
+    expect(screen.queryByText('CONFIRMACIÓN')).toBeNull()
+    expect(screen.getByTestId('board-order').textContent).toContain('Steam Vents')
     expect(screen.getByRole('button', { name: /Sí/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /No/ })).toBeTruthy()
     expect(screen.queryByText('ASK')).toBeNull()

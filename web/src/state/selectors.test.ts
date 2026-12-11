@@ -10,10 +10,10 @@ describe('isBlockingModal', () => {
     expect(isBlockingModal(base())).toBe(false)
   })
 
-  it('PRM-2: is false for the keep/mulligan decision (bar over the hand)', () => {
+  it('PRM-2: is true for the keep/mulligan decision (the opening hand takes the screen)', () => {
     const s = base()
     s.feedback = { method: 'GAME_ASK', isMulligan: true, gameId: 'g', title: '', message: '', min: 0, max: 0 } as never
-    expect(isBlockingModal(s)).toBe(false)
+    expect(isBlockingModal(s)).toBe(true)
   })
 
   it('PRM-2: is true for the London bottom pick', () => {
@@ -25,12 +25,6 @@ describe('isBlockingModal', () => {
   it('PRM-1: is true for starting-player feedback', () => {
     const s = base()
     s.feedback = { method: 'GAME_ASK', isStartingPlayer: true, gameId: 'g', title: '', message: '', options: [], min: 0, max: 0 } as never
-    expect(isBlockingModal(s)).toBe(true)
-  })
-
-  it('PRM-1: is true for library-order (mode order) feedback', () => {
-    const s = base()
-    s.feedback = { method: 'GAME_CHOOSE_CARDS_ORDER', mode: 'order', gameId: 'g', title: '', message: '', items: [], min: 0, max: 0 } as never
     expect(isBlockingModal(s)).toBe(true)
   })
 

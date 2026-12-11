@@ -1,6 +1,7 @@
 import type { OutReason } from '../../board/outReason'
 import type { CardView, DeckCardEntry, DeckJson, GameEndInfo, GameView, PermanentView } from '../../net/types'
 import type { FeedbackPrompt, FeedbackCard } from '../../game/feedback'
+import type { LibraryPlan } from '../../game/feedback/libraryPlan'
 import { loadActiveDeck } from '../persistence'
 import type { TurnRecap } from '../../game/turnRecap'
 import type { RollbackVote } from '../rollbackVote'
@@ -10,6 +11,9 @@ export interface CombatState {
   selectable: string[]
   special: boolean
   chosen: string[]
+  /** CMB-16: the creature just sent as an attacker, while the engine asks who it attacks. It is
+   *  not declared yet, and the engine takes no other answer until that question is answered. */
+  pending?: string | null
 }
 
 /** A card in the sideboard screen (instance ID + resolved Scryfall data). */
@@ -75,6 +79,9 @@ export interface GameSlice {
    *  Hands / Mindslaver); null = mano propia. */
   switchedHandKey: string | null
   seatFocus: { gameId: string | null; playerId: string; combatTurn: number | null } | null
+  /** BRD-37: seat the pointer (or the keyboard) is over in the turn strip or in
+   *  the opponents' row, so each one lights the other up. Never persisted. */
+  seatPeek: string | null
   spotlight: { gameId: string; playerId: string; pickedIn: string | null } | null
   playableIds: string[]
   playableWindow: { turn: number; phase: string | null } | null
@@ -82,6 +89,8 @@ export interface GameSlice {
   gameEnd: GameEndInfo | null
   myDeck: DeckJson | null
   feedback: FeedbackPrompt | null
+  libraryPlan: LibraryPlan | null
+  libraryPrompt: FeedbackPrompt | null
   sideboard: DeckCardEntry[]
   sideboardScreen: SideboardScreenState | null
   /** Sideboard de la próxima partida (Bo3) recibido mientras aún se muestra el
@@ -100,6 +109,9 @@ export interface GameSlice {
   viewer: CardViewerState | null
   playerMenu: PlayerMenuState | null
   inspectedCard: CardView | PermanentView | null
+  /** DLG-11: the window the game menu has open. It lives here and not in the menu because turning
+   *  the side panel on or off swaps the whole board, and with it the menu that held the flag. */
+  gameModal: 'settings' | 'help' | 'report' | null
   /** Dungeon room progress by `dungeonProgressKey(gameId, dungeon)` (visit order). */
   dungeonProgress: Record<string, string[]>
   /** Speed level 1-4 by `speedLevelKey(gameId, player)` (chat sniff, engine field not in DTO). */
@@ -121,6 +133,7 @@ export const initialGame: GameSlice = {
   gameChatId: null,
   switchedHandKey: null,
   seatFocus: null,
+  seatPeek: null,
   spotlight: null,
   playableIds: [],
   playableWindow: null,
@@ -128,6 +141,8 @@ export const initialGame: GameSlice = {
   gameEnd: null,
   myDeck: loadActiveDeck(),
   feedback: null,
+  libraryPlan: null,
+  libraryPrompt: null,
   sideboard: [],
   sideboardScreen: null,
   pendingSideboardScreen: null,
@@ -139,6 +154,7 @@ export const initialGame: GameSlice = {
   viewer: null,
   playerMenu: null,
   inspectedCard: null,
+  gameModal: null,
   dungeonProgress: {},
   speedLevels: {},
   roomDoors: {},

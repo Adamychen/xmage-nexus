@@ -91,11 +91,36 @@ Every dialog and popup is capped at `--dlg-max-h: 70vh`; longer content scrolls 
 The game menu (⋯) opens Settings, Help and Report on the body, not inside the top bar. The top
 bar and the dock are stacking contexts (z-index 36 and 29), so an inline dialog is ranked as a
 whole at their level and the board's zone overlays (z-index 30, for example "X has left the
-game") paint over it. A dialog opened from there stays above the board.
+game") paint over it. A dialog opened from there stays above the board. Which one is open is the
+game screen's, not the menu's: the menu lives in the board's strip, and a setting that swaps the
+board, the side panel's switch, takes the menu with it. Opening one closes the menu behind it.
 
 - Why: the "has left the game" overlay of an eliminated seat covered the lower half of Settings
-  opened mid-game from ⋯ (Gameplay section).
-- Guard: `src/game/GameMenu.test.tsx` · `e2e/game-menu-settings-overlay.spec.ts`
+  opened mid-game from ⋯ (Gameplay section). Turning the side panel on or off from that very
+  window then closed it, because the board it hung from was replaced underneath (28-nov-2026).
+- Guard: `src/game/GameMenu.test.tsx` · `src/game/GameScreen.test.tsx` · `e2e/game-menu-settings-overlay.spec.ts`
+
+### DLG-15 · A menu of the board opens over the stack and closes on a click anywhere
+The dropdown of the game menu (⋯), the drawer that opens beside it and the menu of the dock's
+action button are read over everything the board draws, the stack included, and the sheet that
+closes the game menu on a click outside covers the window. While one of them is open the strip or
+the dock holding it rises above the stack and above the arrows; closed, both go back under the
+stack, which rises over the board's chrome on purpose when it is tall. The only other layer above
+an arrow is the line the order is read on (PRM-18), and `CombatArrowsOverlay.test.tsx` names the
+three, so a fourth is caught.
+
+- Why: the pill that holds the strip's buttons blurs its backdrop, which makes it a stacking
+  context and the containing block of anything fixed inside it. So the panel's own `z-index` never
+  left the strip (ranked at 30, under the stack's 38) and the stack painted over the open menu
+  (user report, 2026-11-28); the sheet meant to cover the window came out 129×32, the size of the
+  pill, so a click on the board did not close the menu either. The sheet is drawn on the body now,
+  and the strip rises over it while something is open in it. The dock had the same shape of bug
+  from its own stacking context (z 29) and was reported with the first one: "el menú desplegable
+  de rendirse y eso se renderiza por debajo del stack, que también pasa lo mismo con el menú que
+  se despliega al lado del botón de prioridad" (2026-12-05). The same report explains the
+  intermittent "no me deja seleccionar las cosas del menú": where a card of the stack covered an
+  item, the click landed on the card.
+- Guard: `e2e/game-menu-settings-overlay.spec.ts`
 
 ### DLG-12 · A destructive confirmation starts on Cancel; any other confirmation starts on its action
 When a confirmation asks for something destructive (delete, leave, concede, clear), the focus starts on
@@ -106,3 +131,32 @@ confirms. A confirmation with no Cancel starts on its one button.
   ones that only confirm a choice the player just made. Apple's button guidance gives the primary role to
   the action people are most likely to choose; for a destructive choice that is the safe option.
 - Guard: `src/ui/ConfirmModal.test.tsx`
+
+### DLG-13 · The rewind vote asks without taking the screen
+The dialog that puts a rollback to the table is the one dialog that does not block what is behind
+it: nothing is dimmed or covered, the board and the side panel keep their clicks, no focus is taken
+and Tab is not trapped, and it carries no `aria-modal`. It sits at the top of the screen so the
+game under it stays readable. Every other dialog keeps its backdrop: this one asks a question whose
+answer is read off the board, and often discussed in the chat first.
+
+- Why: with a rewind pending a player could do nothing at all, "not even see the chat", while the
+  vote he was being asked about was a change to the game he had just played (user, 2026-11-26).
+  The modal's Alt-peek shows the board but takes no clicks, so it did not answer this.
+- Guard: `src/game/RollbackVoteDialog.test.tsx` · `src/ui/Modal.test.tsx`
+
+### DLG-14 · A question can be set aside to read the board, and stays aside
+The button a full-screen question offers for reading the board (`View battlefield`) is a switch,
+not something to hold down: one press puts the question aside, the button becomes the way back and
+nothing else ends the peek, so the player can take as long as they need. While the question is
+aside the board takes the pointer, so a card answers a hover and the stack can be read with its
+arrows, and every click that falls on the board is swallowed: a look is a look, never a play.
+Escape comes back to the question instead of reaching the prompt's own cancel.
+
+- Why: the button was held down (`onPointerDown`/`onPointerUp`), so the board came back the moment
+  the pointer moved off it and the question returned over whatever the player was reading. Asked
+  for after a trigger's mode question covered the stack: "al pulsar lo de ver el campo de batalla
+  tampoco me dejaba ver la pila y mirar la flecha porque al mover el ratón volvía a salir la
+  pantalla de la pregunta" (27-nov-2026). The mulligan screen already worked this way (PRM-2),
+  which is where the shape comes from; the Alt peek of DLG-5 is the other thing and is unchanged,
+  held down and holding its backdrop in front.
+- Guard: `src/game/arena/ArenaPromptShell.test.tsx`

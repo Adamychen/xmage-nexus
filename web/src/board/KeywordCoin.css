@@ -1,5 +1,10 @@
-.kw-coin {
+/* BRD-51: the colour of a keyword lives on `.kw-tone`, so the chip on the card and the ficha
+   under the pointer take it from the same place. */
+.kw-tone {
   --kw-rgb: var(--brand-rgb);
+}
+
+.kw-coin {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -7,38 +12,47 @@
   box-sizing: border-box;
   width: var(--kw-size, 16px);
   height: var(--kw-size, 16px);
-  border: 1px solid var(--veil-5);
+  border: 0;
   border-radius: var(--r-xs);
   line-height: 1;
 }
 
-.kw-coin.cat-combat { --kw-rgb: var(--err-rgb); }
-.kw-coin.cat-evasion { --kw-rgb: var(--brand-rgb); }
-.kw-coin.cat-protection { --kw-rgb: var(--ok-rgb); }
-.kw-coin.cat-counters { --kw-rgb: var(--mana-g-rgb); }
-.kw-coin.cat-mana { --kw-rgb: var(--gold-rgb); }
-.kw-coin.cat-graveyard { --kw-rgb: var(--purple-rgb); }
-.kw-coin.cat-cards { --kw-rgb: var(--mana-u-rgb); }
-.kw-coin.cat-mechanic { --kw-rgb: var(--brand-rgb); }
+.kw-tone.cat-combat { --kw-rgb: var(--err-rgb); }
+.kw-tone.cat-evasion { --kw-rgb: var(--brand-rgb); }
+.kw-tone.cat-protection { --kw-rgb: var(--ok-rgb); }
+.kw-tone.cat-counters { --kw-rgb: var(--mana-g-rgb); }
+.kw-tone.cat-mana { --kw-rgb: var(--gold-rgb); }
+.kw-tone.cat-graveyard { --kw-rgb: var(--purple-rgb); }
+.kw-tone.cat-cards { --kw-rgb: var(--mana-u-rgb); }
+.kw-tone.cat-mechanic { --kw-rgb: var(--brand-rgb); }
 
-.kw-coin.kw-haste { --kw-rgb: var(--ember-rgb); }
-.kw-coin.kw-deathtouch { --kw-rgb: var(--purple-rgb); }
-.kw-coin.kw-flying { --kw-rgb: var(--mana-u-rgb); }
-.kw-coin.kw-lifelink { --kw-rgb: var(--gold-rgb); }
-.kw-coin.kw-trample { --kw-rgb: var(--mana-g-rgb); }
-.kw-coin.kw-indestructible { --kw-rgb: var(--mana-c-rgb); }
-.kw-coin.kw-hexproof { --kw-rgb: var(--ok-rgb); }
-.kw-coin.kw-mutate { --kw-rgb: var(--ok-rgb); }
-.kw-coin.kw-plainswalk { --kw-rgb: var(--mana-w-rgb); }
-.kw-coin.kw-islandwalk { --kw-rgb: var(--mana-u-rgb); }
-.kw-coin.kw-swampwalk { --kw-rgb: var(--mana-b-rgb); }
-.kw-coin.kw-mountainwalk { --kw-rgb: var(--mana-r-rgb); }
-.kw-coin.kw-forestwalk { --kw-rgb: var(--mana-g-rgb); }
+.kw-tone.kw-haste { --kw-rgb: var(--ember-rgb); }
+.kw-tone.kw-deathtouch { --kw-rgb: var(--purple-rgb); }
+.kw-tone.kw-flying { --kw-rgb: var(--mana-u-rgb); }
+.kw-tone.kw-lifelink { --kw-rgb: var(--gold-rgb); }
+.kw-tone.kw-trample { --kw-rgb: var(--mana-g-rgb); }
+.kw-tone.kw-indestructible { --kw-rgb: var(--mana-c-rgb); }
+.kw-tone.kw-hexproof { --kw-rgb: var(--ok-rgb); }
+.kw-tone.kw-mutate { --kw-rgb: var(--ok-rgb); }
+.kw-tone.kw-plainswalk { --kw-rgb: var(--mana-w-rgb); }
+.kw-tone.kw-islandwalk { --kw-rgb: var(--mana-u-rgb); }
+.kw-tone.kw-swampwalk { --kw-rgb: var(--mana-b-rgb); }
+.kw-tone.kw-mountainwalk { --kw-rgb: var(--mana-r-rgb); }
+.kw-tone.kw-forestwalk { --kw-rgb: var(--mana-g-rgb); }
 
-.kw-coin svg {
+.kw-coin svg,
+.kw-coin .kw-art {
   display: block;
-  width: 72%;
-  height: 72%;
+  width: 80%;
+  height: 80%;
+}
+
+/* BRD-47: the official symbol is a file, painted with the chip's own colour
+   through a mask, so one art serves every colour the board gives a keyword. */
+.kw-coin .kw-art {
+  background: currentColor;
+  -webkit-mask: var(--kw-art) center / contain no-repeat;
+  mask: var(--kw-art) center / contain no-repeat;
 }
 
 .kw-coin-abbr {
@@ -48,30 +62,21 @@
   letter-spacing: -0.02em;
 }
 
-.kw-coin.icons-coins {
-  border-radius: 50%;
+/* BRD-47: one way of drawing them: the symbol solid on its own colour, in a
+   square with the corner radius of the other badges of the card. */
+.kw-coin {
   background: rgb(var(--kw-rgb));
-  border-color: rgb(var(--ink-rgb) / 0.8);
   color: rgb(var(--ink-rgb));
 }
 
-.kw-coin.icons-outline {
-  background: rgb(var(--ink-2-rgb) / 0.92);
-  border-color: rgb(var(--kw-rgb) / 0.65);
-  color: rgb(var(--kw-rgb));
-}
 
-.kw-coin.icons-outline svg {
-  width: 80%;
-  height: 80%;
-}
 
-.kw-coin.kw-gained {
+.kw-tone.kw-gained {
   position: relative;
   animation: kwCoinGained calc(0.9s / var(--fx-speed, 1)) cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.kw-coin.kw-gained::after {
+.kw-tone.kw-gained::after {
   content: '';
   position: absolute;
   inset: -3px;

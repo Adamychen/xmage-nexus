@@ -44,6 +44,29 @@ describe('Commander showcase table', () => {
     expect(gameViewFromAndValidate({ gameView: game }).errors ?? []).toEqual([])
   })
 
+  // The one card from outside the precons: none of those years has a battle,
+  // and the table has to show every permanent type the board can draw.
+  const OUTSIDE_THE_PRECONS = new Set(['Invasion of Zendikar', 'History of Benalia'])
+
+  const onTheTable = (): CardView[] =>
+    (game.players ?? []).flatMap((p) => Object.values(p.battlefield ?? {}) as CardView[])
+
+  /** The wire sends a card's types as `unknown`, so read them as the board does. */
+  const typeList = (value: unknown): string[] => (Array.isArray(value) ? value.map((t) => String(t).toUpperCase()) : [])
+
+  it('TST-8: the table shows a saga, on a chapter, so its chapters can be read', () => {
+    const sagas = onTheTable().filter((c) => typeList(c.subTypes).includes('SAGA'))
+    expect(sagas.map((c) => c.name)).toEqual(['History of Benalia'])
+    expect(sagas[0].counters).toEqual([{ name: 'lore', count: 2 }])
+    expect(sagas[0].rules?.some((r) => /III/.test(r))).toBe(true)
+  })
+
+  it('TST-8: the table shows a battle, the one permanent type the precons have none of', () => {
+    const battles = onTheTable().filter((c) => typeList(c.cardTypes).includes('BATTLE'))
+    expect(battles.map((c) => c.name)).toEqual(['Invasion of Zendikar'])
+    expect(battles[0].defense).toBe('3')
+  })
+
   it('TST-8: every non-token card on the table comes from its owner\'s precon, with the same printing', () => {
     for (const player of game.players ?? []) {
       const deck = decks[player.playerId]
@@ -56,7 +79,10 @@ describe('Commander showcase table', () => {
         ...(player.controlled ? Object.values(game.myHand ?? {}) : []),
       ]
       expect(cards.length).toBeGreaterThan(10)
-      const strangers = cards.filter((c) => !printings.has(`${c.name}|${c.expansionSetCode}|${c.cardNumber}`)).map((c) => c.name)
+      const strangers = cards
+        .filter((c) => !OUTSIDE_THE_PRECONS.has(c.name))
+        .filter((c) => !printings.has(`${c.name}|${c.expansionSetCode}|${c.cardNumber}`))
+        .map((c) => c.name)
       expect(strangers, player.name).toEqual([])
     }
   })

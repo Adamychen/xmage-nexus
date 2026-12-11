@@ -89,7 +89,8 @@ The Board section is split into four tabs: Layout, Cards, Overlays, and Table & 
 tab's settings a preview shows your own battlefield and hand drawn by the real board card
 (`CardSlot`) with your current choices: card style, tapped style, P/T badge, summoning sickness,
 keyword icons and effects, mana sources, hand costs and playmat; it changes as soon as a choice
-does. On the Layout tab the preview is the miniature of the current layout. A picker grid has as
+does. The Layout tab has no layout picker: there is one layout, Arena, and the tab holds its
+main board switch (BRD-6), the board fill and the hand options. A picker grid has as
 many columns as it has options, so no row is left with an orphan or an empty column, and every
 picker marks its selection the same way (brand border and check), the playmats included. An on/off
 option is a switch row with a small miniature of its current state, not two cards.
@@ -130,7 +131,7 @@ next card with the same id. Switching between Board tabs plays only the button c
 - Guard: `src/board/CardSlot.flight.test.tsx`
 
 ### SET-11 · Phase stops are one setting, shared by Settings and the board
-The phase stops in Settings are the stops of every game: the phase bar, the phase dial and the ⋯
+The phase stops in Settings are the stops of every game: the phase ladder (BRD-62) and the ⋯
 menu show and edit that same setting (`phaseStops`, stored under `mage-web-phase-stops`), with no
 per-game copy. A game shows the Settings stops however it was entered, a fresh start or a rejoin
 after a reload or a reconnect that brings back only the last game update and no `GAME_INIT`.
@@ -179,10 +180,50 @@ client keeps a window, a rollback vote in progress, a priority held for a contro
 combat selection still to make or a phase the player marked as a stop, with one exception: a stop
 that comes with a dialog stays silent, because the dialog already sounded its own cue and the two
 would land a frame apart. Each window is cued once, never again on the updates around it. With
-smart stops off there is no decision to hang the cue on and the mode behaves as "On priority". The
-other three modes are untouched and "Every prompt" is still the default.
+smart stops off there is no decision to hang the cue on and the mode behaves as "On priority".
+
+It is the default, and so is what a client that saved nothing, or saved a mode it cannot read,
+sounds. The other three modes are untouched, and a player whose client already saved "Every
+prompt" keeps it until they pick another: the cue is a setting, and a saved one is not rewritten.
 
 - Why: the cue was decided in the event handler by diffing the previous view against the new one, a
   frame before `maybeAutoPass` ran, so it knew nothing about the stops and beeped on every window
-  the client went on to pass by itself (report of 2026-11-23).
-- Guard: `src/state/eventHandler.prioritySound.test.ts` · `src/settings/SoundFxControls.test.tsx` · `e2e/settings.spec.ts`
+  the client went on to pass by itself (report of 2026-11-23). It shipped as a mode to pick, with
+  the old behaviour still the default, so the player who reported it heard no change and said so
+  (2026-11-25): a cue that fires on windows the client passes without asking is noise, whoever
+  has not been to the settings panel.
+- Guard: `src/state/eventHandler.prioritySound.test.ts` · `src/audio/prioritySound.test.ts` · `src/settings/SoundFxControls.test.tsx` · `e2e/settings.spec.ts`
+
+### SET-15 · A player who has set nothing starts on the Simple preset
+A player who has never configured the automation plays on the **Simple** gameplay preset, and both
+the settings dialog and the setup wizard open with that card already picked: mana is paid for
+them, the smart stops decide where the game pauses and no step is stopped by hand. The preset
+stands only while nothing it owns was ever stored: the moment the mana payment, the smart stops or
+the phase-stop table is set by hand, those values are the player's and no preset is shown as
+picked. The mana cost of a card in hand is read on the card from the start as well.
+
+- Why: the picker opened with nothing selected, so the player who never answered it ran on the
+  loaders' own defaults, which are the strictest of the three (every step stopped, no smart stops):
+  the slowest game we have, given to the player least able to ask for something else. The user
+  asked for the Simple preset and the cost symbols to be on for someone new (2026-11-22). It is
+  read as a default, not as a migration, so a player who did configure their automation keeps every
+  value of it.
+- Guard: `src/state/persistence.test.ts` · `src/state/store.test.ts` · `src/settings/PresetPicker.test.tsx`
+
+### SET-16 · How the hand is drawn is one choice of three, shown as it looks
+Settings → Board → Layout offers the hand as one choice of three, each with a thumbnail of what it
+draws: the fan, a column at the left edge, or a row of whole cards with a horizontal slider. The
+fan is the default and the one a player who has set nothing gets.
+
+Behind it the board still reads two flags, `handRail` and `handRow`, and the choice is turned into
+that pair (`src/settings/handLayout.ts`), so exactly one of the two is ever on. A setting saved
+earlier with both on reads as the column, which is what the board draws in that case. The card
+width slider stays, and is shown for the column and the row, which are the two that use it.
+
+The side panel's own thumbnail draws the panel at the left edge, where the panel is (BRD-6).
+
+- Why: the hand already had three shapes, but the settings offered two switches whose off-and-off
+  state was the third, so the fan was never named and the pair could be set to say two things at
+  once. The panel's thumbnail still showed it on the right after the panel moved to the left edge
+  (request of 2026-11-25).
+- Guard: `src/settings/handLayout.test.ts` · `src/settings/OptionPreview.test.tsx`

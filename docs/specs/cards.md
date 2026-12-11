@@ -48,14 +48,18 @@ footer action pinned to the bottom, 44 px tall. No label in it is clipped.
 - Guard: `e2e/card-inspector.spec.ts`
 
 ### CRD-4 · The rules text reads as abilities
-Each ability is its own paragraph. A planeswalker's loyalty abilities are rows with the cost as a
-badge (light for +, grey for 0, dark for −); an ability the current loyalty cannot pay for is dimmed.
-The keyword abilities the card has are explained under the rules, with the same glossary the hover
-preview uses.
+Each ability is its own paragraph. A planeswalker's loyalty abilities are rows whose cost wears the
+printed shield, the same one the activation dialog draws: pointing up for a plus in green, down for
+a minus in red, flat for a zero. A cost with no number (an X) keeps a plain slot. An ability the
+current loyalty cannot pay for is dimmed. The keyword abilities the card has are explained under the
+rules, with the same glossary the hover preview uses.
 
 - Why: the text was one block with the loyalty costs as plain "+2:" prefixes and no space between
   abilities, and a new player had no way to learn what a keyword means without leaving the game.
-- Guard: `src/board/cardInspectorModel.test.ts` · `e2e/card-inspector.spec.ts`
+  The costs were then drawn as a flat badge of their own invention while the dialog that activates
+  the very same ability drew the printed shield, so the player asked for the icons he knew
+  (28-nov-2026).
+- Guard: `src/board/cardInspectorModel.test.ts` · `src/board/cardState.css.test.ts` · `e2e/card-inspector.spec.ts`
 
 ### CRD-5 · The header names the card the way a player reads it
 Under the name and mana cost come the type line, the rarity (with its color) and the printing (set
@@ -76,3 +80,55 @@ an English card language with a Spanish interface shows English cards.
   language, so a Spanish interface showed Spanish card names while the picker said English (report of
   2026-10-31, after importing a deck).
 - Guard: `src/cards/cardLanguage.test.ts`
+
+### CRD-7 · Engine text is decoded before it is read, semicolon or not
+Whatever the engine writes in a card's text reaches the player as text, never as markup: HTML tags
+are stripped, object hashes dropped and named entities decoded. The entities XMage writes without
+their closing semicolon are decoded too (`Modes.java` writes `&bull ` in front of each mode of a
+modal permanent), and a word that merely starts like one is left alone.
+
+- Why: a modal enchantment's text read "&bull Mardu — …" in the inspector, because the decoder only
+  knew the well-formed `&bull;` (user report, 23-nov-2026).
+- Guard: `src/game/FormattedText.test.tsx`
+
+### CRD-8 · A keyword chip reads in one language, qualities included
+A keyword drawn from a card's text carries the parameter the engine wrote: protection names its
+qualities, ward its cost, toxic its number. The chip and its summary read in the interface's
+language whole, so every quality of the parameter is translated, not only the first: a colour, a
+card type, "everything" and the conjunction between them. A list may be written with commas or by
+repeating the preposition ("black and from green"), and either way it is read as a list. A quality
+with no translation of its own, a creature type or a number, is left exactly as the engine wrote it.
+
+- Why: Sword of Feast and Famine granted "protección contra Black and from green" in Spanish,
+  because the whole tail of the line was taken as one name and dropped into the template untouched
+  (user report, 25-nov-2026).
+- Guard: `src/data/keywordI18n.test.ts`
+
+
+### CRD-9 · The art key can be read on screen when a printing looks wrong
+With `?artdebug=1` in the URL, every card drawn carries a caption with the key its art was resolved
+with and the printing the server sent for it, on the board and on the stack alike. It is off unless
+the URL asks for it.
+
+- Why: a player saw his own Reconnaissance, the Secret Lair printing on the battlefield, drawn on
+  the stack as an older one (28-nov-2026). Both places resolve art through the same function, from
+  the same `SET/number`, and both apply the player's art preference and uploaded images, so the
+  difference has to be in what each one is given; a screenshot of the art cannot tell which. No
+  recorded frame holds a permanent spell on the stack, which is the shape this happened in, so
+  there was nothing to read it from either. The caption answers it from a screenshot of a real
+  game, and the same caption answers the next question of this kind.
+- Guard: `src/cards/artDebug.test.ts`
+
+### CRD-10 · A card is drawn as the printing it has on the table
+The client remembers, from every view it receives, the printing each card on the table came with,
+by its id and by its name. A view that arrives without one, which is how a triggered ability
+reaches the stack, is drawn with the printing its source has on the table instead of by name
+alone. Face-down cards and tokens teach nothing, and a view that carries its own printing keeps
+it.
+
+- Why: a player had the Secret Lair printing of his card on the battlefield and the trigger of
+  that same card showed an older frame on the stack; with `?artdebug=1` (CRD-9) the stack read
+  `named:The Warring Triad · -/0` while the battlefield read `FIC/193`, so the engine had sent the
+  ability's source with no printing and the name alone fetched whatever Scryfall answers with
+  (28-nov-2026). The table is the authority: the card is right there, with its printing.
+- Guard: `src/cards/seenPrints.test.ts`

@@ -18,13 +18,30 @@ hand picks. While it is true, the board's hover preview and stack hover stand do
   player is reading the board to answer, and must not float above a dialog (`89746e1dff`).
 - Guard: `src/state/selectors.test.ts`
 
-### PRM-2 · Keep or mulligan is a bar over the hand; the London bottom pick is a dialog
-The opening-hand decision is a bar over the raised hand so the player sees the hand they are
-judging. Choosing which cards go to the bottom (London mulligan) is a card dialog.
+### PRM-2 · The opening hand takes the whole screen
+Both halves of the mulligan, keep-or-mulligan and the London bottom pick, are one full-screen
+decision: the board dims behind it, the hand is dealt as a fan of cards at the size of a card, and
+the title says who plays first (or, for the bottom pick, how many cards are still to go down). The
+decision sits under the fan as a row of buttons, and one of them, `View battlefield`, turns the
+screen transparent for as long as the player wants to read the board. That peek never lets a click
+through: the screen stays in front, so the board behind it can be read but not played.
 
-- Why: the player judges the hand they are looking at, so the decision sits over the raised hand
-  instead of covering it.
-- Guard: `src/state/selectors.test.ts`
+The bottom pick is a choice the player makes before anything is sent: clicking a card marks it for
+the bottom and clicking it again takes the mark off, the count under the title says how many of
+how many are chosen, and `Keep hand` cannot be pressed until exactly that many are. Confirming is
+what sends them, one card per server ask, from the plan the confirmation made
+(`mulliganBottomPlan.ts`).
+
+- Why: this is the one decision in a game of Magic that is only about the cards in hand, and the
+  hand is what the player must be able to read. A bar over the raised hand gave the cards the
+  width of the hand strip (`web/src/board/HandBar.css`), so seven cards came out as thumbnails
+  next to a wall of text. A full screen is also what every player already knows from Arena. The
+  board does not disappear, because the hand is judged against the table it will be played on:
+  it is one button away and the game cannot move while the ask is open. The bottom pick waits for
+  a confirmation because the server asks for the cards one at a time and each answer is final: a
+  player who clicked the wrong card had already lost it, with one card of information about what
+  they were choosing between.
+- Guard: `src/state/selectors.test.ts` · `src/game/MulliganDialog.test.tsx` · `src/game/promptCardZoom.test.tsx` · `e2e/mulligan.spec.ts`
 
 ### PRM-3 · A plain yes/no is a bar that names its source
 A `GAME_ASK` yes/no with no dedicated dialog (pay life, optional costs, ward, cascade) is a
@@ -53,28 +70,41 @@ already chosen stays visible even when it is no longer selectable.
   non-artifact in an "artifact card" tutor), and picking one did nothing (`6fccc8e84a`).
 - Guard: `src/game/CardGrid.test.tsx`
 
-### PRM-6 · Target picks go one card per click
-For `GAME_TARGET`, each click sends one card and the server re-asks; picks already made come back
-as chosen. The grid never collects several targets behind a Confirm button.
+### PRM-6 · A pick of several cards is chosen on the grid and sent once, with Confirm
+A `GAME_TARGET` card grid whose message states a maximum above one ("Select basic land cards
+(selected 0 of 2)") collects the player's picks on the grid: a click marks or unmarks a card, no
+more than the maximum, the progress line counts the marked cards, and nothing goes to the server
+until Confirm. Confirm turns the picks into a plan that answers the engine's re-asks one card per
+prompt, the same runner as PRM-20: the next marked card the prompt does not list as chosen, and Done
+once every marked card is in when fewer than the maximum were marked. A library search asks for
+Done twice (`TargetCardInLibrary.choose` wraps the pick in a second loop), so the plan answers Done
+at most twice; a prompt over other cards, or one that does not offer the next card, is shown
+normally and ends the plan. A grid with no stated maximum above one still sends a card per click.
 
-- Why: the engine keeps only the latest answer that arrives while it is busy and re-asks after
-  every picked card, so a batched confirm lost every pick but the last (`df969dee61`).
-- Guard: `src/game/CardGrid.test.tsx`
+- Why: each click went to the server at once and the engine closes the pick when the last card
+  fits, so the second land of a Kodama's Reach was gone before the player could look at the pair,
+  and a player who wanted one land had to press Done twice (play report, 2026-11-25). A single
+  batched confirm is still wrong: the engine keeps only the latest answer that arrives while it is
+  busy (`df969dee61`), which is why the plan sends one card per re-ask. Checked live against the
+  local server: one land and two lands both resolve with no extra question.
+- Guard: `src/game/CardGrid.test.tsx` · `src/game/feedback/libraryPlan.test.ts` · `fixtures/recordedPrompts.test.ts` · `e2e/kodamas-reach.spec.ts`
 
 ### PRM-7 · A required prompt has no cancel
 A required prompt shows no cancel button, in a card grid or on the targeting bar; an optional one
-shows a finish button instead of cancel, unless declining it backs out of the spell or ability being
-played, where the same button says Cancel (PRM-13).
+shows a finish button instead of cancel, in the big button's place (PRM-19), unless declining it
+backs out of the spell or ability being played, where the same button says Cancel (PRM-13).
 
 - Why: answering a required prompt with "cancel" makes the server ask again, so the button looked
   broken.
 - Guard: `src/game/CardGrid.test.tsx` · `src/game/feedbackModes/promptBars.test.tsx`
 
 ### PRM-8 · The board shows where the choice lives
-During a target choice the board rings the zone the candidates live in (graveyard, exile, library,
-either hand, either battlefield), resolved per owner from the game view, with the prompt's
+During a target choice the board rings the zone the candidates live in when that zone is one the
+player cannot see into: a graveyard, an exile, a library, either hand, and a seat drawn too small
+to read (BRD-4, BRD-8). It is resolved per owner from the game view, with the prompt's
 `targetZone` as fallback. A graveyard, exile or library pile holding the real target opens by
-itself and closes when the targeting ends.
+itself and closes when the targeting ends. The battlefield is never ringed: its cards are in plain
+sight and each one carries its own mark (BRD-70).
 
 - Why: many prompts never say where the card comes from, and players read them as bugs.
 - Guard: `src/board/targetZones.test.ts` · `e2e/graveyard-target.spec.ts`
@@ -139,30 +169,39 @@ when another handler (rewind, a menu) already used the key.
 - Guard: `src/game/promptCancel.test.tsx` · `e2e/activated-ability-cancel.spec.ts`
 
 ### PRM-14 · Every trigger to order shows its source and the card it points at
-In the trigger order dialog each row shows the card the trigger comes from and, when the trigger
-points at objects (`CardView.targets`: its chosen targets or the card its effect follows, like
-Tergrid's "that card"), each of those cards next to it, named with the zone it is in now ("in
-Rival's graveyard"). The cards are looked up in the current game, so a card that already went to a
-graveyard, exile or the stack is still shown; the source is the live permanent when it is still in
-play. Every one of those cards has the same preview as the board: pointing at it or focusing it shows
-the floating preview, a touch shows it without placing the trigger and keeps it until the next touch,
-and a right click, a long press or Enter opens the card inspector. Rows of the same source repeat
-the same rule, so their object comes first and their rule takes one line. The server's "Related
+Ordering simultaneous triggers uses a full-screen Arena overlay laid out like the stack:
+one draggable horizontal fan of source cards with `Last` on the left (bottom of the stack, sent
+first) and `First` on the right (top of the stack, resolves first), a stack-style speech bubble
+on the right showing the active trigger's text and targets without shifting the fan height, and
+`Done` underneath to confirm and chain the engine's one-pick-at-a-time prompts. No card and no
+bubble carries a `#N` rank: `Last` and `First` at the ends of the fan say the order, and a trigger
+already placed carries only a check. Each trigger shows the live source card
+(right click opens the live permanent in the inspector) and, when it points at objects
+(`CardView.targets`: chosen targets or the card its effect follows, like Tergrid's "that card"),
+each of those cards in the bubble named with the zone it is in now ("in Rival's graveyard").
+Triggers of the same source also carry a target badge on the fan card so duplicate sources are told
+apart at a glance. Every object card has the same preview as the board: pointing at it or focusing
+it shows the floating preview, a touch shows it without placing the trigger and keeps it until the
+next touch, and a right click, a long press or Enter opens the card inspector. The server's "Related
 objects" line is shown only when one of the objects is not in the view. Remembering an order (always
-first or last, by card or by text) is unchanged.
+first or last, by card or by text) and resetting saved rules stay available without leaving the
+overlay.
 
 - Why: with Tergrid, God of Fright and several opponents discarding at once, the dialog listed three
   identical Tergrid rows whose only difference was a card name in small print, and that card, already
   in a graveyard, could not be looked at (reported 2026-11-11). The Swing client shows the trigger as
-  a card and repeats the related object only as text.
+  a card and repeats the related object only as text. The `#N` ranks on the fan and in the bubble
+  went at the user's request (26-nov-2026), as they did on the stack (STK-11).
 - Guard: `src/game/TriggerOrderDialog.test.tsx` · `src/game/triggerOrder.test.ts` · `e2e/trigger-order.spec.ts`
 
 ### PRM-15 · Every card a prompt shows can be looked at without choosing it
 Every card shown inside a prompt can be seen enlarged, as on the board, and looking at it never answers
-the prompt: the card grid (scry, surveil, searching a library, looking at the top cards, picking from a
-list, choosing targets), the library order dialog, the piles to choose from, the London mulligan's bottom
-pick, the revealed and looked-at cards inside a prompt, and the revealed, looked-at and zone viewers. A
-card that only shows (library order, piles, a revealed card nobody can play) is itself the preview
+the prompt: the Arena library overlay, the London mulligan's bottom
+pick, and the revealed and looked-at cards inside a prompt. The zone viewers (graveyard, exile, library,
+the revealed and looked-at windows, the known hand, the cards playable from other zones) and the Arena
+fans (`CardGrid`, `PileDialog`, `ArenaLibraryPrompt`) lift their own card large on hover and open no floating preview; right
+clicking any card (even a non-selectable one) opens the card inspector without
+choosing it. A card that only shows (a revealed card nobody can play) is itself the preview
 control: pointing at it or focusing it shows the floating preview, a touch shows it and keeps it until the
 next touch (ACC-9), and a right click, a long press or Enter opens the card inspector. A card that is
 chosen or played by a click keeps that click, on a tap too; pointing at it with a mouse or reaching it
@@ -174,6 +213,8 @@ accept (the full list of a grid) can still be looked at. A face-down card nobody
   grid and the library order dialog, so a player searching a library or scrying could not read the cards
   (reported 2026-11-12). A tap on a grid card already answers the prompt, so on a touch screen the preview
   needs its own control; the mouse and the keyboard reach the preview without one, as on the board.
+  The zone viewers lost their preview at the user's request (24-nov-2026): the lifted copy already
+  shows the card large and the side panel was a second, redundant copy.
 - Guard: `src/game/promptCardZoom.test.tsx`
 
 ### PRM-16 · The only decision the client answers for you at the start of a game is who plays first
@@ -199,7 +240,117 @@ or rejects the pick.
   highlighted hand stayed until a reload (reported 2026-11-16).
 - Guard: `src/game/useTargetPick.test.ts`
 
-### PRM-18 · The board marks the exact card a prompt comes from
+### PRM-18 · The order is read across the board, the controls stay in the dock
+What the player is being told to do is one line, drawn over the middle of the board in the display
+face, with nothing around it: no box, no border, and no click of its own. It is the most specific
+thing the server said — the cost for a mana payment, what to choose for a target, "declare
+attackers" for combat — and the dock keeps the buttons that answer it
+and nothing else: not the order again, and no hint explaining it, since whatever is asking is on
+the stack and what can be clicked is lit on the board. The line steps aside while the turn
+banner is up (FX-10), and it is drawn over the stack and over the arrows (TGT-10), because an arrow
+crossing the letters makes the order unreadable; it takes no clicks, so nothing it covers becomes
+unreachable. Where there is no board to lay it over, a prompt that stands as a dialog of its own, the
+line falls back into the dock, so nothing of it is lost. A yes/no is an order like any other: its
+question is read across the board, with its two answers in the corner (PRM-19) and no copy of it in
+the bar. What the server sends as that question is sometimes the whole rules text of the ability it
+is asking about, which the stack already shows while it resolves; a paragraph of that in the display
+face would cover the board, so a message too long to read there (over 120 characters) stays in the
+bar and the board names the source instead.
+
+- Why: the dock carried the order, the hint, the source and the controls in one corner panel, so
+  the sentence that matters most was the smallest text on the screen and sat furthest from where
+  the player was looking. Every other client of this game puts that sentence across the middle of
+  the table (user request, with screenshots, 23-nov-2026). It is text and not a panel because the
+  board underneath is what the order is about. Asks went to the board too at first and came back:
+  Slicer's trigger read as seven lines of display caps over the whole table (measured in the
+  gallery, 24-nov-2026).
+- Guard: `src/game/feedbackModes/boardOrder.test.tsx` · `src/game/feedbackModes/AskBar.test.tsx`
+
+### PRM-19 · One primary in the corner: the prompt's action takes the big button
+While a prompt is open the big action button has nothing of its own to do — it reads "Loading…" or
+waits — so the one action that answers the prompt stands there instead of opening a second box
+beside it: leaving a mana payment, finishing or cancelling an optional target. What the button
+already carries, it keeps: a combat declaration is confirmed on the button itself (CMB-11), and the
+bar does not repeat it. A plain yes/no answers from there too: its two answers are the same pair
+the corner holds everywhere, the first one on the big key and the second on the small one above it
+(CMB-13), each with the digit that presses it on its cap (KEY-7, KEY-8), while the question itself
+stays in its bar (PRM-18). A question with more than two answers keeps them listed in the bar, where
+a choice belongs. Whatever the button cannot do stays there as well, as real buttons and not as
+links: the special action of a payment, "attack with everything" and the grid expander. The corner
+never shows two primaries.
+
+- Why: with the order moved to the board (PRM-18) the corner was a box of leftovers beside a button
+  that said "Loading…", and a combat declaration showed "Confirm attackers" twice, once in each
+  (user report, with a screenshot, 24-nov-2026). A yes/no was left out of that first pass and the
+  button went on saying "Loading…" beside the two answers it could have carried (second report,
+  also with a screenshot, 24-nov-2026): two answers are not a choice to scan, they are the forward
+  and the way back this corner is built for.
+  An option's label is the server's own sentence ("Leave in current zone (Graveyard)"), so a button
+  in this corner wraps it instead of letting it run out of its shape (user, with a screenshot of a
+  label hanging off both ends of its pill, 26-nov-2026).
+- Guard: `src/game/feedbackModes/boardOrder.test.tsx` · `src/game/feedbackModes/AskBar.test.tsx` · `src/game/feedbackModes/promptBars.css.test.ts`
+
+### PRM-20 · Surveil, scry and library orderings are one screen; the client answers the engine's chain from it
+A surveil, scry, or standalone library/graveyard ordering (`top-order`, `bottom-order`, `grave-order`,
+such as Ponder, Impulse or graveyard ordering) is decided on one screen. A surveil shows two boxes (graveyard on the left, library
+on the right); the leftmost card of the library box ends on top of the library and the rightmost card of
+the graveyard box ends on top of the graveyard. A scry shows one box with the library card back in the
+middle and `Bottom` / `Top` under its corners: cards placed to the left of the card back tuck under the
+library (the leftmost card ends at the very bottom) and cards placed to the right sit on top of it (the
+rightmost card ends on top of the library). A standalone ordering shows one borderless draggable fan with
+`Bottom` on the left and `Top` on the right: for top-of-library and graveyard orderings the rightmost card
+ends topmost (sent last), and for bottom-of-library orderings the leftmost card ends bottommost (sent last).
+Done turns the arrangement into a plan, and the client
+answers each prompt of the engine's chain from it as the prompt arrives, one answer per prompt (PRM-17):
+the cards to move, the yes to ordering the graveyard, and one pick per card for each order. A pick over
+cards other than the ones on screen, or for a card the prompt does not offer, is not the plan. A surveil
+that leaves at most one card on top is over at its last pick answer, whatever goes to the graveyard; a
+graveyard-order question arriving after that is shown normally. A prompt the plan does not recognise is
+shown normally and ends the plan.
+
+- Why: XMage asks one Arena decision as a chain: a pick of the cards to move, then one order pick per
+  card but the last for each pile, each "last one chosen will be topmost/bottommost"
+  (`docs/plans/2026-11-24-arena-surveil-design.md`, 2026-11-24). Scry uses one stack around the deck
+  back instead of two piles so putting cards underneath the library matches MTG Arena directly
+  (user request, 2026-11-24). The graveyard-order question
+  comes only with the user data's `askMoveToGraveOrder` on (fork `PlayerImpl.java`), which
+  `Mage.Proxy` never sets, so waiting for it left a dead "Sending…" overlay up for seconds; and a
+  plan still running when a later surveil arrived answered it with a card it did not offer, which
+  the engine ignores and asks again, forever (2026-11-24).
+- Guard: `src/game/feedback/libraryPlan.test.ts` · `src/state/events/prompts.libraryPlan.test.ts` · `src/game/ArenaLibraryPrompt.test.tsx` · `e2e/arena-surveil.spec.ts`
+
+### PRM-21 · A card that rises to the pointer keeps the pointer
+A card of the opening hand rises when it is pointed at (PRM-2), and the rise moves it out from
+under the pointer that asked for it: on the bottom strip of a card the hover is dropped as soon as
+it is taken, the card falls back under the pointer, and it is taken again. So a card's hit area
+holds a skirt below it as deep as the rise, cut from the same number: a pointer anywhere on a card
+is still pointing at that card once it has risen, and nothing flickers.
+
+- Why: the player reported it as a bug, in the mulligan and at the bottom of the cards
+  ("si pongo el ratón en la parte de abajo de las cartas, se bugea con el hover", 26-nov-2026).
+  Measured: the card rises 20 px and its growth lifts the bottom edge another 2.5 px at the widest
+  card, so the lowest ~23 px of every card was a strip that could not be pointed at. The same
+  shape is what the hand's own fan avoids by growing around a pivot that keeps its bottom edge
+  (`HandBar.css`); the opening-hand fan lifts instead, which is the pose it was designed with, so
+  what changes here is the hit area and not the movement.
+- Guard: `e2e/mulligan.spec.ts`
+
+### PRM-22 · A mode question names the card that asks it
+A `GAME_CHOOSE_MODE` is drawn like every other ability prompt: the card asking is named and shown
+beside the options, and the question keeps only its own words. The engine does not send the card
+as a field; it glues it to the end of the message after a `<br>`, with the colours of its log name,
+so the client splits it there.
+
+- Why: the player chose between two modes of a trigger with nothing on screen saying whose trigger
+  it was ("el trigger de jin sakai que me daba a elegir inbloqueable o double strike y no me decía
+  quién era el target de la habilidad", 26-nov-2026). Known limit, and not ours to fix here: a mode
+  of that card reads "It gains double strike until end of turn", where "it" is the attacking
+  creature the ability points at with a `FixedTarget`. A target pointer is engine state that never
+  reaches a `mage.view.*` DTO, so no remote client can name that creature, the desktop one
+  included; naming the source is what the wire allows.
+- Guard: `src/game/feedback/detect.test.ts`
+
+### PRM-23 · The board marks the exact card a prompt comes from
 While a prompt is open, the card it comes from is ringed on the board and tagged "Asking"; the mark
 goes away with the prompt. The card is the object the server names as the prompt's source
 (`object_id` in the source name it sends with a yes/no ask, a target, a choice or an amount), so with
@@ -210,3 +361,21 @@ On that card the tag replaces the turn recap's New/Changed tag.
   times and the bar named only "Aether Vial", so the player could not tell which Vial each answer
   went to (reported 2026-11-30). The same holds for any card with several copies in play.
 - Guard: `src/game/feedback.promptSource.test.ts` · `src/board/CardSlot.promptSource.test.tsx` · `e2e/gallery.spec.ts`
+
+### PRM-24 · The opening-hand screen stays until the game starts
+From the first keep-or-mulligan question of a game until the game is running, the opening-hand
+screen is up. Answering it does not close it: the keep and the mulligan give way to one line
+saying who is still deciding and how long, their time left when the server sends one and the time
+waited when it does not, and the hand stays on screen behind it (the hand already shown, until
+another is dealt). The board is still one button away (BRD-58) and so is conceding. The screen
+yields to the next question instead of standing in front of it, and goes as soon as the game
+leaves the pre-game, or if the view belongs to another game.
+
+- Why: the screen closed on the answer and came back when the next question arrived, so between
+  the two the player was on a board that was not playing, with nothing saying what was being
+  waited for: "hacía mulligan, se cerraba y no sabía qué estaba pasando hasta que me abría otra
+  vez el mulligan" (user report, 2026-12-05, asking for EDHPlay's line in that place, which reads
+  "Game starts in 28s"; here it names the player instead of counting down to a start nobody has
+  promised). The pieces were already there: the dock says "Mulligan — waiting for X" (`waitingState`)
+  behind a screen nobody could see.
+- Guard: `src/board/openingHand.test.ts` · `src/game/MulliganDialog.test.tsx`

@@ -94,22 +94,22 @@ function asSpectator(game: ReturnType<typeof fourPlayerGame>) {
   }
 }
 
-async function loadSpotlight(page: Page, options: { gameUi?: 'v1' | 'v2'; spotlight?: boolean; spectator?: boolean } = {}) {
-  const { gameUi = 'v2', spotlight = true, spectator = false } = options
+async function loadSpotlight(page: Page, options: { spotlight?: boolean; spectator?: boolean } = {}) {
+  const { spotlight = true, spectator = false } = options
   await page.goto('/')
   await dismissSetupWizard(page)
   await expect(page.locator('body')).toBeVisible({ timeout: 10_000 })
   await page.waitForTimeout(400)
-  await page.evaluate(({ gameView, gameUi, spotlight }: { gameView: object; gameUi: 'v1' | 'v2'; spotlight: boolean }) => {
+  await page.evaluate(({ gameView, spotlight }: { gameView: object; spotlight: boolean }) => {
     const store = (globalThis as unknown as { __mageStore?: { getState: () => Record<string, any>; setState: (s: unknown) => void } }).__mageStore
     const st = store?.getState() as { settings: Record<string, unknown> }
     store?.setState({
       phase: 'game',
       gameId: 'g1',
-      settings: { ...st.settings, boardLayout: 'arena', gameUi, boardFill: true, boardSpotlight: spotlight },
+      settings: { ...st.settings, boardFill: true, boardSpotlight: spotlight },
       game: gameView,
     })
-  }, { gameView: spectator ? asSpectator(fourPlayerGame()) : fourPlayerGame(), gameUi, spotlight })
+  }, { gameView: spectator ? asSpectator(fourPlayerGame()) : fourPlayerGame(), spotlight })
   if (spotlight) {
     await expect(page.getByTestId('spotlight-board')).toBeVisible({ timeout: 10_000 })
   } else {
@@ -152,56 +152,8 @@ function intersects(a: { left: number; top: number; right: number; bottom: numbe
   return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
 }
 
-async function pileReport(page: Page, scope: string) {
-  return page.evaluate((scope: string) => {
-    const box = (el: Element) => {
-      const r = el.getBoundingClientRect()
-      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
-    }
-    const corner = document.querySelector(`${scope} [data-testid="pile-corner"]`)
-    const zone = document.querySelector(`${scope} .board-zone`)
-    if (!corner || !zone) return null
-    return {
-      corner: box(corner),
-      zone: box(zone),
-      kids: Array.from(document.querySelectorAll(`${scope} .bz-status-row > *`)).map(box),
-      hand: Array.from(document.querySelectorAll('[data-testid="hand-bar"] .hand-card-slot')).map(box),
-    }
-  }, scope)
-}
 
-async function expectPilesFlush(page: Page, scope: string) {
-  const report = await pileReport(page, scope)
-  expect(report).not.toBeNull()
-  const { corner, zone, kids, hand } = report!
-  expect(hand.filter((card) => intersects(corner, card))).toEqual([])
-  for (const kid of kids) expect(intersects(corner, kid)).toBe(false)
-  if (Math.abs(corner.bottom - zone.bottom) <= 2) return
-  const height = corner.bottom - corner.top
-  const atRest = { left: corner.left, right: corner.right, top: zone.bottom - height, bottom: zone.bottom }
-  const blocking = hand.filter((card) => intersects(atRest, card))
-  expect(blocking.length, 'a corner lifted off the bottom edge must clear a hand card it would overlap').toBeGreaterThan(0)
-  expect(corner.bottom).toBeLessThanOrEqual(Math.min(...blocking.map((card) => card.top)) + 2)
-}
 
-async function cornerOverlaps(page: Page): Promise<string[]> {
-  const corner = await rect(page, '[data-testid="spotlight-main"] [data-testid="pile-corner"]')
-  const others = await page.evaluate(() => {
-    const grab = (sel: string) => Array.from(document.querySelectorAll<HTMLElement>(sel))
-      .filter((el) => !el.closest('.bz-pile-corner') && el.getBoundingClientRect().width > 0)
-      .map((el) => {
-        const r = el.getBoundingClientRect()
-        return { sel, left: r.left, top: r.top, right: r.right, bottom: r.bottom }
-      })
-    return [
-      ...grab('.spotlight-board .card-slot'),
-      ...grab('.spotlight-board .bz-status-row > *'),
-      ...grab('[data-testid="hand-bar"] .hand-card-slot'),
-      ...grab('.hand-switch-btn'),
-    ]
-  })
-  return others.filter((o: { sel: string; left: number; top: number; right: number; bottom: number }) => intersects(corner, o)).map((o: { sel: string }) => o.sel)
-}
 
 for (const vp of VIEWPORTS) {
   test.describe(vp.name, () => {
@@ -213,11 +165,17 @@ for (const vp of VIEWPORTS) {
       const ring = await ringOrder(page)
       const me = ring.indexOf('p1')
       const expected = [...ring.slice(me + 1), ...ring.slice(0, me)]
-      const copies = await page.locator('[data-testid^="spotlight-copy-"]').evaluateAll((els) =>
+      // BRD-6: every seat has a cell, the player's own last, and the one drawn large holds the eye
+      // instead of a second copy of the board already on screen.
+      const seats = await page.locator('.spotlight-copy-item').evaluateAll((els) =>
+        els.map((el) => el.getAttribute('data-seat-id')),
+      )
+      expect(seats).toEqual([...expected, 'p1'])
+      const copies = await page.locator('[data-testid^="spotlight-copy-p"]').evaluateAll((els) =>
         els.map((el) => el.getAttribute('data-copy-player')),
       )
       expect(copies).toEqual(expected)
-      expect(copies).toHaveLength(3)
+      await expect(page.getByTestId('spotlight-main-seat-p1').locator('.is-main-slot')).toBeVisible()
       for (const id of copies) expect(await copyScale(page, id!)).toBeLessThan(1)
       const body = await rect(page, '.spotlight-body')
       const main = await rect(page, '[data-testid="spotlight-main"]')
@@ -255,6 +213,17 @@ for (const vp of VIEWPORTS) {
       }
     })
 
+    test('BRD-6: the room kept for the panel scrollbar is the bar itself, not a band of air @spotlight', async ({ page }) => {
+      await loadSpotlight(page)
+      const list = page.getByTestId('spotlight-panel-list')
+      const kept = await list.evaluate((el) => ({
+        reserved: (el as HTMLElement).offsetWidth - (el as HTMLElement).clientWidth,
+        bar: parseFloat(getComputedStyle(el).getPropertyValue('--panel-scroll-w')),
+      }))
+      expect(kept.bar, 'the panel declares how wide its scrollbar is drawn').toBeGreaterThan(0)
+      expect(kept.reserved, 'the gutter costs what the bar costs').toBe(kept.bar)
+    })
+
     test('BRD-6: with the switch off the opponents row is drawn @spotlight', async ({ page }) => {
       await loadSpotlight(page, { spotlight: false })
       await expect(page.getByTestId('arena-board')).toBeVisible()
@@ -270,6 +239,35 @@ for (const vp of VIEWPORTS) {
         els.filter((el) => el.getBoundingClientRect().width > 0 && el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
       )
       expect(clipped).toEqual([])
+    })
+
+    test('BRD-31: in every panel head the life opens the row on the left and the name closes it on the right @spotlight', async ({ page }) => {
+      await loadSpotlight(page)
+      await expect(page.locator('.spotlight-copy-head-name').first()).toBeVisible()
+      const heads = await page.locator('[data-testid^="spotlight-head-"]').evaluateAll((els) =>
+        els
+          .filter((el) => el.querySelector('.spotlight-copy-head-name') && el.querySelector('.spotlight-copy-head-life'))
+          .map((el) => {
+            const style = getComputedStyle(el)
+            const box = el.getBoundingClientRect()
+            const life = el.querySelector('.spotlight-copy-head-life')!.getBoundingClientRect()
+            // The painted text, not its box: a box that fills the row is flush right while its
+            // name still starts on the left.
+            const range = document.createRange()
+            range.selectNodeContents(el.querySelector('.spotlight-copy-head-name')!)
+            const name = range.getBoundingClientRect()
+            return {
+              seat: el.getAttribute('data-testid'),
+              lifeInset: Math.round(life.left - (box.left + (parseFloat(style.paddingLeft) || 0))),
+              nameInset: Math.round(box.right - (parseFloat(style.paddingRight) || 0) - name.right),
+            }
+          }),
+      )
+      expect(heads.length, 'the panel draws heads').toBeGreaterThan(1)
+      for (const head of heads) {
+        expect(head.lifeInset, `${head.seat}: the life opens the row`).toBeLessThanOrEqual(1)
+        expect(head.nameInset, `${head.seat}: the name closes it on the right`).toBeLessThanOrEqual(1)
+      }
     })
 
     test('BRD-7: clicking a copy brings that board to the main area and the old main board to the panel @spotlight', async ({ page }) => {
@@ -297,10 +295,10 @@ for (const vp of VIEWPORTS) {
       await loadSpotlight(page, { spectator: true })
       await expect(page.getByTestId('hand-bar')).toHaveCount(0)
       expect(await mainSeat(page)).toBe('p4')
-      const copies = await page.locator('[data-testid^="spotlight-copy-"]').evaluateAll((els) =>
-        els.map((el) => el.getAttribute('data-copy-player')),
-      )
-      expect(copies).toEqual(['p3', 'p2', 'p1'])
+      const seats = () => page.locator('.spotlight-copy-item').evaluateAll((els) => els.map((el) => el.getAttribute('data-seat-id')))
+      const column = await seats()
+      expect(column.length, 'every seat of the table has its cell').toBe(4)
+      expect(column).toContain('p4')
       await clickCopy(page, 'p2')
       await expect(page.getByTestId('spotlight-main')).toHaveAttribute('data-main-seat', 'p2')
       await expect(page.getByTestId('spotlight-copy-p4')).toBeVisible()
@@ -308,6 +306,8 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByTestId('spotlight-main')).toHaveAttribute('data-main-seat', 'p3')
       await expect(page.getByTestId('tor-seat-p3')).toHaveAttribute('aria-pressed', 'true')
       await expect(page.getByTestId('spotlight-copy-p3')).toHaveCount(0)
+      // BRD-6: two changes of main board, and not one seat has moved in the column.
+      expect(await seats()).toEqual(column)
     })
 
     test('BRD-7: the own hand stays centred under the main area whatever board is main @spotlight', async ({ page }) => {
@@ -339,69 +339,75 @@ for (const vp of VIEWPORTS) {
     })
 
     test('BRD-6: an opponent hand in the main area is a stack of backs that never sits under the own hand bar (classic interface) @spotlight', async ({ page }) => {
-      await loadSpotlight(page, { gameUi: 'v1' })
+      await loadSpotlight(page)
       await clickCopy(page, 'p3')
       await expect(page.getByTestId('spotlight-main')).toHaveAttribute('data-main-seat', 'p3')
       const stack = page.getByTestId('spotlight-main').locator('[data-testid="opp-hand-stack"]')
       await expect(stack).toHaveAttribute('data-count', '2')
-      const handCards = await page.locator('[data-testid="hand-bar"] .hand-card-slot').evaluateAll((els) =>
-        els.map((el) => {
-          const b = el.getBoundingClientRect()
-          return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }
-        }),
-      )
-      expect(handCards.length).toBeGreaterThan(0)
-      for (const zone of await page.locator('[data-testid="spotlight-main"] .hand-zone').all()) {
-        const r = await zone.evaluate((el) => {
-          const b = el.getBoundingClientRect()
-          return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }
-        })
-        for (const card of handCards) expect(intersects(r, card)).toBe(false)
+      const overlaps = async () => {
+        const handCards = await page.locator('[data-testid="hand-bar"] .hand-card-slot').evaluateAll((els) =>
+          els.map((el) => {
+            const b = el.getBoundingClientRect()
+            return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }
+          }),
+        )
+        if (handCards.length === 0) return -1
+        let hits = 0
+        for (const zone of await page.locator('[data-testid="spotlight-main"] .hand-zone').all()) {
+          const r = await zone.evaluate((el) => {
+            const b = el.getBoundingClientRect()
+            return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }
+          })
+          hits += handCards.filter((card) => intersects(r, card)).length
+        }
+        return hits
       }
+      await expect.poll(overlaps, { message: 'the settled hand fan clears the opponent hand zone' }).toBe(0)
       await expect(stack).toBeVisible()
     })
 
-    for (const gameUi of ['v2', 'v1'] as const) {
-      test(`BRD-11: the phase strip is above the main area and the panel (${gameUi}) @spotlight`, async ({ page }) => {
-        await loadSpotlight(page, { gameUi })
-        const strip = await rect(page, gameUi === 'v2' ? '[data-testid="game-topbar"]' : '[data-testid="game-strip"]')
-        const main = await rect(page, '[data-testid="spotlight-main"]')
-        const panel = await rect(page, '[data-testid="spotlight-panel"]')
-        expect(strip.bottom).toBeLessThanOrEqual(main.top + 1)
-        expect(strip.bottom).toBeLessThanOrEqual(panel.top + 1)
-      })
-    }
-
-    test('BRD-12: every board shows library, graveyard and exile as cards in its corner, clicking one opens the viewer @spotlight', async ({ page }) => {
+    test('BRD-11: the phase strip is above the main area and the panel @spotlight', async ({ page }) => {
       await loadSpotlight(page)
-      await expect(page.getByTestId('pile-corner')).toHaveCount(4)
+      const strip = await rect(page, '[data-testid="game-strip"]')
+      const main = await rect(page, '[data-testid="spotlight-main"]')
+      const panel = await rect(page, '[data-testid="spotlight-panel"]')
+      expect(strip.bottom).toBeLessThanOrEqual(main.top + 1)
+      expect(strip.bottom).toBeLessThanOrEqual(panel.top + 1)
+    })
+
+    test('BRD-12: every board shows library, graveyard and exile as cards in its bottom row, clicking one opens the viewer @spotlight', async ({ page }) => {
+      await loadSpotlight(page)
+      await expect(page.getByTestId('arena-own-piles')).toHaveCount(4)
       for (const pile of ['library', 'graveyard', 'exile']) {
-        await expect(page.getByTestId(`pile-corner`).locator(`[data-testid="pile-card-${pile}"]`)).toHaveCount(4)
+        await expect(page.getByTestId('arena-own-piles').locator(`[data-testid="pile-card-${pile}"]`)).toHaveCount(4)
       }
       await page.locator('[data-testid="spotlight-main"] [data-testid="pile-card-graveyard"]').click()
       await expect(page.locator('.pile-overlay').first()).toBeVisible()
       await dismissInfoWindows(page)
     })
 
-    for (const gameUi of ['v2', 'v1'] as const) {
-      for (const main of ['own', 'opponent'] as const) {
-        test(`BRD-12: the pile corner overlaps no card, no status row and no hand (${gameUi}, ${main} board main) @spotlight`, async ({ page }) => {
-          await loadSpotlight(page, { gameUi })
-          if (main === 'opponent') await clickCopy(page, 'p2')
-          await expect(page.getByTestId('spotlight-main')).toHaveAttribute('data-main-seat', main === 'own' ? 'p1' : 'p2')
-          await expect.poll(() => cornerOverlaps(page)).toEqual([])
-        })
-      }
-    }
 
-    for (const board of ['own main', 'opponent main', 'spectator main', 'copy'] as const) {
-      test(`BRD-12: the piles sit flush with the bottom edge of their board, beside the status row (${board}) @spotlight`, async ({ page }) => {
-        await loadSpotlight(page, { spectator: board === 'spectator main' })
-        if (board === 'opponent main') await clickCopy(page, 'p2')
-        const scope = board === 'copy' ? '[data-testid="spotlight-copy-p2"]' : '[data-testid="spotlight-main"]'
-        await expectPilesFlush(page, scope)
-      })
-    }
+    for (const main of ['own', 'opponent'] as const) test(`BRD-32, BRD-39: on the board in the main area the bottom row overlaps no card and no hand, and the chip no card (${main} board main) @spotlight`, async ({ page }) => {
+      await loadSpotlight(page)
+      if (main === 'opponent') await clickCopy(page, 'p2')
+      await expect(page.getByTestId('spotlight-main')).toHaveAttribute('data-main-seat', main === 'own' ? 'p1' : 'p2')
+      await expect(page.locator('[data-testid="spotlight-main"] [data-testid="arena-own-row"] [data-testid="pile-caption"]')).toHaveCount(3)
+      await expect.poll(() => page.evaluate(() => {
+        const box = (el: Element) => el.getBoundingClientRect()
+        const hit = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+        const main = document.querySelector('[data-testid="spotlight-main"]')!
+        const panels = Array.from(main.querySelectorAll('.arena-own-row > *, [data-testid="arena-own-chip"]')).filter((el) => box(el).width > 0)
+        const cards = Array.from(main.querySelectorAll('.bz-creatures-row .card-slot, .bz-permanents-row .card-slot')).filter((el) => box(el).width > 0)
+        const hand = Array.from(document.querySelectorAll('[data-testid="hand-bar"] .hand-card-slot')).filter((el) => box(el).width > 0)
+        const out: string[] = []
+        for (const p of panels) {
+          for (const c of cards) if (hit(box(p), box(c))) out.push(`${p.className} x card`)
+          if (!p.matches('[data-testid="arena-own-chip"]')) for (const h of hand) if (hit(box(p), box(h))) out.push(`${p.className} x hand`)
+        }
+        return out
+      })).toEqual([])
+    })
+
 
     test('BRD-8: a copy rings while the prompt can target a card on its board @spotlight', async ({ page }) => {
       await loadSpotlight(page)
@@ -433,7 +439,8 @@ for (const vp of VIEWPORTS) {
       const cy = (handle.top + handle.bottom) / 2
       await page.mouse.move(cx, cy)
       await page.mouse.down()
-      await page.mouse.move(cx - 120, cy, { steps: 12 })
+      // BRD-6: the panel grows rightwards now that it is the left column.
+      await page.mouse.move(cx + 120, cy, { steps: 12 })
       await page.mouse.up()
       await expect.poll(() => panelWidth(page)).toBeGreaterThan(widthBefore + 20)
       await expect.poll(() => copyScale(page, 'p2')).toBeGreaterThanOrEqual(scaleBefore)

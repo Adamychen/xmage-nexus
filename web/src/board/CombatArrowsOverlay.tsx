@@ -1,7 +1,8 @@
-import { useEffect, useState, useMemo, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { BOARD_RELAYOUT_EVENT } from './layout/relayout'
 import { isPlayerOut } from './boardShared'
-import type { GameView } from '../net/types'
+import type { CardView, CombatGroupView, GameView } from '../net/types'
+import { stackTargetIds } from './stackEntries'
 import { seatColorVar, seatIndexOf } from './seatColor'
 import './CombatArrowsOverlay.css'
 
@@ -28,28 +29,97 @@ interface CombatArrowsOverlayProps {
   combatChosen?: string[]
   combatMode?: 'attack' | 'block' | null
   stackFocusIds?: ReadonlySet<string> | null
-  variant?: 'v1' | 'v2'
 }
 
 const EMPTY_ARRAY: string[] = []
 
 type Pt = { x: number; y: number }
 
-export function rectEdgePoint(center: Pt, halfW: number, halfH: number, toward: Pt): Pt {
-  const dx = toward.x - center.x
-  const dy = toward.y - center.y
-  if (dx === 0 && dy === 0) return center
-  const tx = dx === 0 ? Infinity : halfW / Math.abs(dx)
-  const ty = dy === 0 ? Infinity : halfH / Math.abs(dy)
-  const t = Math.min(tx, ty, 1)
-  return { x: center.x + dx * t, y: center.y + dy * t }
+/** How far inside its own box each end of an arrow sits, as a share of the way out to the edge. */
+const ANCHOR_INSET = 0.62
+
+/** The point on the ray from a box's centre towards (dx, dy), over the box itself rather than on its
+ *  border: an arrow that starts on the card it comes from cannot be read as starting anywhere else. */
+function facingEdge(box: Pt & { rect: DOMRect }, dx: number, dy: number, inset = ANCHOR_INSET): Pt {
+  const halfW = Math.max(1, box.rect.width) / 2
+  const halfH = Math.max(1, box.rect.height) / 2
+  if (dx === 0 && dy === 0) return { x: box.x, y: box.y }
+  const byX = dx === 0 ? Infinity : halfW / Math.abs(dx)
+  const byY = dy === 0 ? Infinity : halfH / Math.abs(dy)
+  const scale = Math.min(byX, byY) * inset
+  return { x: box.x + dx * scale, y: box.y + dy * scale }
 }
 
-export function liftedArcPath(a: Pt, b: Pt): string {
-  const lift = Math.min(90, Math.hypot(b.x - a.x, b.y - a.y) * 0.18)
-  const mx = Math.round((a.x + b.x) / 2)
-  const my = Math.round((a.y + b.y) / 2 - lift)
-  return `M ${Math.round(a.x)} ${Math.round(a.y)} Q ${mx} ${my} ${Math.round(b.x)} ${Math.round(b.y)}`
+/**
+ * TGT-12: an arrow leaves and arrives by the sides that face each other, with each end **over** its
+ * own card rather than on its border, so a beam reads as coming out of a card and a tie between two
+ * cards reaches both of them. It never passes over what sits above its target (a seat's chip) and
+ * never loops around to come in from underneath.
+ */
+export function arrowAnchors(
+  from: Pt & { rect: DOMRect },
+  to: Pt & { rect: DOMRect },
+): { a: Pt; b: Pt } {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  return { a: facingEdge(from, dx, dy), b: facingEdge(to, -dx, -dy) }
+}
+
+/** The curve between those two: a shallow arc, bowed to the same side of its own direction for every
+ *  arrow, so arrows that run alongside each other stay apart instead of crossing. The handles stay
+ *  inside the board (`height`, when it is known), because a curve that swings off the screen is
+ *  drawn as a straight cut across the edge and reads as two arrows instead of one. */
+export function arrowPath(a: Pt, b: Pt, height?: number, head = 0, headStart = 0): string {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const span = Math.hypot(dx, dy) || 1
+  const bow = Math.max(8, Math.min(48, span * 0.16))
+
+  const nx = -dy / span
+  const ny = dx / span
+  // TGT-11: the line stops where a head begins, so no stroke pokes out of a dart's tip or shows
+  // through the notch at its back; each head covers the last stretch up to its own edge. A tie
+  // (CMB-4) carries one at each end, so both are trimmed.
+  // A tie between a blocker and the attacker right below it spans little more than the gap between
+  // the two rows, so a head takes at most a third of it and a short tie keeps a line of its own.
+  const room = Math.max(1, span - 1)
+  const trimEnd = Math.min(head, room * 0.34)
+  const trimStart = Math.min(headStart, room * 0.34)
+  const start = { x: a.x + (dx / span) * trimStart, y: a.y + (dy / span) * trimStart }
+  const end = { x: b.x - (dx / span) * trimEnd, y: b.y - (dy / span) * trimEnd }
+  const ex = end.x - start.x
+  const ey = end.y - start.y
+  const r = (v: number) => Math.round(v)
+  const bounded = !!height && height > 40
+  const clampY = (v: number) => (bounded ? Math.max(6, Math.min(height - 6, v)) : v)
+  const c1 = { x: start.x + ex * 0.3 + nx * bow, y: clampY(start.y + ey * 0.3 + ny * bow) }
+  const c2 = { x: start.x + ex * 0.7 + nx * bow, y: clampY(start.y + ey * 0.7 + ny * bow) }
+  return `M ${r(start.x)} ${r(start.y)} C ${r(c1.x)} ${r(c1.y)} ${r(c2.x)} ${r(c2.y)} ${r(end.x)} ${r(end.y)}`
+}
+
+/** CMB-4: how far apart two ties land on the same attacker, in board pixels. */
+export const TIE_SPREAD = 22
+
+/** TGT-11: how long the dart is, in board pixels; the line is trimmed by it. */
+export const ARROW_HEAD = 13
+
+/**
+ * TGT-12 inside the cascade: an object aimed at another object on the stack leaves through its top
+ * edge like any arrow, swings out past the cascade's left edge (`left`) and rises into the bottom
+ * of its target, at the corner of a covered card that stays in view. A straight beam between two
+ * cards that lie over each other would be a stub hidden under them.
+ */
+export function stackLoopPath(a: Pt, b: Pt, left: number, height?: number): string {
+  const r = (v: number) => Math.round(v)
+  const bounded = !!height && height > 40
+  const clamp = (v: number) => (bounded ? Math.max(6, Math.min(height - 6, v)) : v)
+  const drop = Math.max(24, Math.min(60, Math.abs(a.y - b.y) * 0.4))
+  const midY = (a.y + b.y) / 2
+  return [
+    `M ${r(a.x)} ${r(a.y)}`,
+    `C ${r(a.x)} ${r(clamp(a.y - drop))} ${r(left)} ${r(clamp(a.y - drop))} ${r(left)} ${r(midY)}`,
+    `C ${r(left)} ${r(clamp(b.y + drop * 2))} ${r(b.x)} ${r(clamp(b.y + drop * 2))} ${r(b.x)} ${r(b.y)}`,
+  ].join(' ')
 }
 
 export default function CombatArrowsOverlay({
@@ -60,12 +130,8 @@ export default function CombatArrowsOverlay({
   combatChosen = EMPTY_ARRAY,
   combatMode,
   stackFocusIds = null,
-  variant = 'v1',
 }: CombatArrowsOverlayProps) {
   const [arrows, setArrows] = useState<ArrowItem[]>([])
-
-  const me = useMemo(() => game?.players?.find((p) => p.controlled), [game?.players])
-  const opp = useMemo(() => game?.players?.find((p) => !p.controlled), [game?.players])
 
   const computeArrows = useCallback((): ArrowItem[] => {
     const boardEl = boardRef.current
@@ -145,84 +211,53 @@ export default function CombatArrowsOverlay({
       return null
     }
 
-    const seated = variant === 'v2'
-    const controllerOf = (cardId: string): string | undefined => {
-      for (const p of game.players ?? []) {
-        if (cardId in (p.battlefield ?? {})) return p.playerId
-      }
-      const onStack = (game.stack as Record<string, { controllerId?: string }> | undefined)?.[cardId]
-      if (onStack?.controllerId) return String(onStack.controllerId)
-      if (cardId in (game.myHand ?? {})) return me?.playerId
-      return undefined
-    }
-
     const makeArrow = (id: string, from: { x: number; y: number; rect: DOMRect }, to: { x: number; y: number; rect: DOMRect }, type: ArrowItem['type'], fromId = '', toId = ''): ArrowItem => {
-      if (seated) {
-        const a = rectEdgePoint(from, from.rect.width / 2, from.rect.height / 2, to)
-        const edge = rectEdgePoint(to, to.rect.width / 2, to.rect.height / 2, from)
-        const len = Math.hypot(edge.x - a.x, edge.y - a.y) || 1
-        const b = { x: edge.x - ((edge.x - a.x) / len) * 3, y: edge.y - ((edge.y - a.y) / len) * 3 }
-        return {
-          id,
-          x1: Math.round(a.x),
-          y1: Math.round(a.y),
-          x2: Math.round(b.x),
-          y2: Math.round(b.y),
-          type,
-          fromId,
-          toId,
-          path: liftedArcPath(a, b),
-          color: seatColorVar(seatIndexOf(game.players, controllerOf(fromId) ?? me?.playerId)),
-        }
-      }
-      const dx = to.x - from.x
-      const dy = to.y - from.y
-      const dist = Math.hypot(dx, dy) || 1
-      const ux = dx / dist
-      const uy = dy / dist
-      const startInset = Math.min(Math.round(from.rect.width), Math.round(from.rect.height)) * 0.42
-      const endInset = type === 'target' ? 12 : 18
-      // Extremos a píxel entero: con entradas enteras el trazo discontinuo y la
-      // punta del marcador quedan idénticos entre sesiones.
+      // TGT-12: both ends on the edges that face each other.
+      const { a, b } = arrowAnchors(from, to)
+      // Whole pixels at both ends: with integer input the dart sits identically between sessions.
       const end = (v: number) => Math.round(v)
       return {
         id,
-        x1: end(from.x + ux * startInset),
-        y1: end(from.y + uy * startInset),
-        x2: end(to.x - ux * endInset),
-        y2: end(to.y - uy * endInset),
+        x1: end(a.x),
+        y1: end(a.y),
+        x2: end(b.x),
+        y2: end(b.y),
         type,
         fromId,
         toId,
+        path: arrowPath(a, b, boardRect.height, ARROW_HEAD, type === 'block' ? ARROW_HEAD : 0),
       }
     }
 
     // 1. Attack arrows from game.combat groups
     if (Array.isArray(game.combat) && game.combat.length > 0) {
       game.combat.forEach((group, gi) => {
-        const record = group as Record<string, unknown>
+        const record = group as CombatGroupView & Record<string, unknown>
         const attackersObj = record.attackers
         const attackerIds = Array.isArray(attackersObj)
           ? attackersObj
           : attackersObj && typeof attackersObj === 'object'
           ? Object.keys(attackersObj)
           : []
+        const blockersObj = record.blockers
+        const blockerIds = Array.isArray(blockersObj)
+          ? blockersObj
+          : blockersObj && typeof blockersObj === 'object'
+          ? Object.keys(blockersObj)
+          : []
+        // CMB-4: a blocked group has no beam to the defender; the tie to its blockers is the whole
+        // story, and the beam comes back only when the view says the group is no longer blocked. A
+        // blocker that dies in combat empties `blockers` while `isBlocked` stays true, and an
+        // attacker that was stopped never hits the player.
+        const blockedGroup = record.isBlocked === true || blockerIds.length > 0
         attackerIds.forEach((attId) => {
-          let defenderId = (record.defenderId as string) || null
-
-          if (!defenderId) {
-            // If attacker is controlled by me, target opponent; if controlled by opponent, target me
-            const isMyAttacker = me && String(attId) in (me.battlefield ?? {})
-            const isOppAttacker = opp && String(attId) in (opp.battlefield ?? {})
-            if (isMyAttacker) {
-              defenderId = opp ? opp.playerId : null
-            } else if (isOppAttacker) {
-              defenderId = me ? me.playerId : null
-            } else {
-              const isMyTurn = game.activePlayerId === me?.playerId
-              defenderId = isMyTurn ? (opp ? opp.playerId : null) : (me ? me.playerId : null)
-            }
-          }
+          if (blockedGroup) return
+          // CMB-14: the beam goes where the view says and nowhere else. This used to fall back to
+          // "the other player" when the group named no defender, and the one time that happens in
+          // a real game is when the defender has just left the battlefield (a planeswalker
+          // sacrificed to an annihilator trigger): the arrow jumped from the planeswalker that was
+          // gone to the player, as if the attack had been redirected, which it had not.
+          const defenderId = (record.defenderId as string) || null
 
           if (defenderId) {
             const defCenter = getCenter(defenderId)
@@ -233,22 +268,18 @@ export default function CombatArrowsOverlay({
           }
         })
 
-        // 2. Block arrows from group.blockers -> attackers
-        const blockersObj = record.blockers
-        const blockerIds = Array.isArray(blockersObj)
-          ? blockersObj
-          : blockersObj && typeof blockersObj === 'object'
-          ? Object.keys(blockersObj)
-          : []
-
+        // 2. The tie between each blocker and the attacker it stops. Several blockers land side by
+        //    side on their attacker, in their own order, instead of piling onto the same point:
+        //    two ties arriving together cannot be told apart (CMB-4).
         if (attackerIds.length > 0) {
           const firstAttCenter = getCenter(String(attackerIds[0]))
           if (firstAttCenter) {
-            blockerIds.forEach((blkId) => {
-              const blkCenter = getCenter(String(blkId))
-              if (blkCenter) {
-                newArrows.push(makeArrow(`blk-${gi}-${blkId}`, blkCenter, firstAttCenter, 'block', String(blkId), String(attackerIds[0])))
-              }
+            const landing = blockerIds.map((blkId) => ({ blkId, center: getCenter(String(blkId)) })).filter((entry) => entry.center)
+            const spread = Math.min(TIE_SPREAD, (firstAttCenter.rect.width || TIE_SPREAD * 2) / (landing.length + 1))
+            landing.forEach((entry, i) => {
+              const offset = (i - (landing.length - 1) / 2) * spread
+              const target = { ...firstAttCenter, x: firstAttCenter.x + offset }
+              newArrows.push(makeArrow(`blk-${gi}-${entry.blkId}`, entry.center!, target, 'block', String(entry.blkId), String(attackerIds[0])))
             })
           }
         }
@@ -258,7 +289,11 @@ export default function CombatArrowsOverlay({
     // 3. Attack arrows from combatChosen during DECLARE_ATTACKERS
     if (game.step === 'DECLARE_ATTACKERS' && combatMode === 'attack' && combatChosen.length > 0) {
       const activePlayer = game.players?.find((p) => p.playerId === game.activePlayerId)
-      const defendingPlayer = game.players?.find((p) => p.playerId !== game.activePlayerId)
+      // CMB-18: the beam a marked attacker gets before the server pairs it is a guess, and with
+      // more than one seat left to attack the guess is wrong as often as it is right. Only a table
+      // where a single seat can be attacked has nothing to guess.
+      const canBeAttacked = (game.players ?? []).filter((p) => p.playerId !== game.activePlayerId && !isPlayerOut(p))
+      const defendingPlayer = canBeAttacked.length === 1 ? canBeAttacked[0] : undefined
       if (activePlayer && defendingPlayer) {
         const defCenter = getCenter(defendingPlayer.playerId)
         if (defCenter) {
@@ -298,47 +333,44 @@ export default function CombatArrowsOverlay({
         if (!sourceCenter) return
 
         const cardObj = stackCard as unknown as Record<string, unknown>
-        const targets = cardObj.targets ?? cardObj.targetIds ?? cardObj.chosenTargets ?? []
-        const targetList: string[] = Array.isArray(targets)
-          ? targets.map((t: unknown) => typeof t === 'string' ? t : (t as { id?: string } | null)?.id).filter((id): id is string => !!id)
-          : typeof targets === 'object' && targets !== null
-          ? Object.keys(targets)
-          : []
+        const targetList = stackTargetIds(stackCard as CardView)
 
-        const inDeck = !!stackFocusIds && !!sourceCenter.rect && !!boardEl.querySelector('.stack-deck')?.contains(
-          boardEl.querySelector(`[data-card-id="${stackId}"]`),
-        )
+        // Both ends on the stack: the objects lie over each other, so a straight line between them
+        // is a stub hidden under the cards. Those arrows loop out past the cascade's left edge and
+        // rise into the bottom of the covered card, at the corner of it that stays in view.
+        const stackEl = boardEl.querySelector('.stack-zone')
         const controllerId = String(cardObj.controllerId ?? '')
         const seatColor = seatColorVar(seatIndexOf(game.players, controllerId))
 
         targetList.forEach((tgtId, ti) => {
           const tgtCenter = getCenter(tgtId)
+          if (!tgtCenter) return
           const tgtEl = boardEl.querySelector(`[data-card-id="${tgtId}"]`)
-          if (inDeck && tgtCenter && tgtEl && boardEl.querySelector('.stack-deck')?.contains(tgtEl)) {
-            const ax = Math.round(sourceCenter.rect.left - boardRect.left)
-            const ay = Math.round(sourceCenter.y)
-            const bx = Math.round(tgtCenter.rect.left - boardRect.left)
-            const by = Math.round(tgtCenter.y)
+          const sourceEl = boardEl.querySelector(`[data-card-id="${stackId}"]`)
+          const inDeck = !!stackFocusIds && !!stackEl?.contains(sourceEl) && !!tgtEl && stackEl.contains(tgtEl)
+          if (inDeck && stackEl) {
+            const cascadeLeft = (stackEl.querySelector('.stack-cascade') ?? stackEl).getBoundingClientRect().left
+            const { a } = arrowAnchors(sourceCenter, tgtCenter)
+            const corner = Math.min(24, tgtCenter.rect.width / 4)
+            const b = { x: tgtCenter.rect.left - boardRect.left + corner, y: tgtCenter.rect.bottom - boardRect.top }
             newArrows.push({
               id: `stack-target-${stackId}-${ti}-${tgtId}`,
-              x1: ax, y1: ay, x2: bx, y2: by,
+              x1: Math.round(a.x), y1: Math.round(a.y), x2: Math.round(b.x), y2: Math.round(b.y),
               type: 'target',
               fromId: String(stackId),
               toId: String(tgtId),
-              path: `M ${ax} ${ay} C ${ax - 80} ${ay} ${bx - 80} ${by} ${bx - 2} ${by}`,
+              path: stackLoopPath(a, b, cascadeLeft - boardRect.left - 40, boardRect.height),
               color: seatColor,
             })
             return
           }
-          if (tgtCenter) {
-            newArrows.push(makeArrow(`stack-target-${stackId}-${ti}-${tgtId}`, sourceCenter, tgtCenter, 'target', String(stackId), String(tgtId)))
-          }
+          newArrows.push(makeArrow(`stack-target-${stackId}-${ti}-${tgtId}`, sourceCenter, tgtCenter, 'target', String(stackId), String(tgtId)))
         })
       })
     }
 
     return newArrows
-  }, [game, boardRef, targetSourceId, chosenTargetIds, combatChosen, combatMode, me, opp, stackFocusIds, variant])
+  }, [game, boardRef, targetSourceId, chosenTargetIds, combatChosen, combatMode, stackFocusIds])
 
   useEffect(() => {
     const update = () => {
@@ -372,58 +404,24 @@ export default function CombatArrowsOverlay({
   return (
     <svg className="combat-arrows-overlay" aria-hidden="true">
       <defs>
-        {/* Attack Arrow Marker (Red / Crimson) */}
-        <marker
-          id="marker-attack"
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="8.5"
-          markerHeight="8.5"
-          orient="auto-start-reverse"
-        >
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#ff4757" stroke="#7a1020" strokeWidth="0.6" />
-        </marker>
+        {/* TGT-11: the head is a dart, notched at the back, so it reads as a point and not as a
+            blob where the stroke ends. */}
+        {(['attack', 'block', 'target'] as const).map((kind) => (
+          <marker
+            key={kind}
+            id={`marker-${kind}`}
+            viewBox="0 0 10 8"
+            refX="0"
+            refY="4"
+            markerWidth={ARROW_HEAD}
+            markerHeight={ARROW_HEAD * 0.8}
+            markerUnits="userSpaceOnUse"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 0 L 10 4 L 0 8 L 2.2 4 z" className={`arrow-head arrow-head-${kind}`} />
+          </marker>
+        ))}
 
-        {/* Block Arrow Marker (Cyan / Blue) */}
-        <marker
-          id="marker-block"
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="8.5"
-          markerHeight="8.5"
-          orient="auto-start-reverse"
-        >
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" stroke="#0c4a6e" strokeWidth="0.6" />
-        </marker>
-
-        {/* Target Arrow Marker (Gold / Amber) */}
-        <marker
-          id="marker-target"
-          viewBox="0 0 10 10"
-          refX="9"
-          refY="5"
-          markerWidth="8.5"
-          markerHeight="8.5"
-          orient="auto-start-reverse"
-        >
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffd070" stroke="#7c4a03" strokeWidth="0.6" />
-        </marker>
-
-        {/* Glow Filters */}
-        <filter id="glow-attack" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="3" result="blur" />
-          <feComposite in="SourceGraphic" in2="blur" operator="over" />
-        </filter>
-        <filter id="glow-block" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="3" result="blur" />
-          <feComposite in="SourceGraphic" in2="blur" operator="over" />
-        </filter>
-        <filter id="glow-target" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="3" result="blur" />
-          <feComposite in="SourceGraphic" in2="blur" operator="over" />
-        </filter>
       </defs>
 
       {arrows.map((a) => {
@@ -450,8 +448,8 @@ export default function CombatArrowsOverlay({
               data-arrow-from={a.fromId}
               data-arrow-to={a.toId}
             >
-              <marker id={markerId} markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-                <path d="M1,1 L9,5 L1,9 z" style={{ fill: a.color }} />
+              <marker id={markerId} viewBox="0 0 10 8" markerWidth={ARROW_HEAD} markerHeight={ARROW_HEAD * 0.8} refX="0" refY="4" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 4 L 0 8 L 2.2 4 z" className="arrow-head" style={{ fill: a.color }} />
               </marker>
               <path
                 d={pathData}
@@ -470,17 +468,14 @@ export default function CombatArrowsOverlay({
             data-arrow-from={a.fromId}
             data-arrow-to={a.toId}
           >
-            {/* Background shadow stroke */}
-            <path
-              d={pathData}
-              className="arrow-shadow"
-            />
-            {/* Glowing animated path */}
+            {/* Two strokes make the beam: a dark seam that keeps it legible over art, and the
+                beam itself, in one colour. */}
+            <path d={pathData} className="arrow-shadow" />
             <path
               d={pathData}
               className={`arrow-path arrow-${a.type}`}
+              markerStart={a.type === 'block' ? `url(#marker-${a.type})` : undefined}
               markerEnd={`url(#marker-${a.type})`}
-              filter={`url(#glow-${a.type})`}
             />
           </g>
         )

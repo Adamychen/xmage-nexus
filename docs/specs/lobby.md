@@ -185,12 +185,21 @@ no life, so the server's own default always wins; the table only mirrors it
 ### LBY-16 · The contributors are credited in a box beside the login card
 The login screen names its contributors in a panel to the right of the login card, vertically
 centred on the card's right edge, under the heading "Contributors" in the player's language. The
-panel is a list of names, never a sentence, and it stays out of the card's way: below 1100 px of
-width it moves under the card instead of beside it, centred with it. It does not take focus or clicks.
+panel is a list of names, never a sentence, ordered by how much each one has worked on the client,
+most first, and it stays out of the card's way: below 1100 px of width it moves under the card
+instead of beside it, centred with it. It does not take focus or clicks.
 
 - Why: the first credit was one sentence pinned to the corner, which read as a footnote and was
   hard to extend. A list in its own box grows by adding a name to `CONTRIBUTORS`
-  (`LoginScreen.tsx`) and needs no translation per name.
+  (`LoginScreen.tsx`) and needs no translation per name. Each entry carries the commits that person
+  has in the repository, a snapshot taken with `git shortlog -sn -- web Mage.Proxy scripts docs
+  site`, and the screen sorts by it, so a name appended at the end of the list still lands where it
+  belongs and nobody has to keep the file in order by hand (asked for on 28-nov-2026). The sum is
+  per person, not per line of that output: one person commits under several names and emails, and
+  reading the lines as people put 746 commits that belong to the repository's owner under another
+  contributor's name, who had 16, leaving the user's 83 below both (user report, 2026-11-30). The
+  identities each name covers are written down beside `CONTRIBUTORS`, and the way to check them is
+  `git log --format='%an|%ae'`, not `shortlog` alone.
 - Guard: `src/lobby/LoginScreen.test.tsx`
 
 ### LBY-17 · The account password is never saved on the device
@@ -401,7 +410,20 @@ seats nobody reported. A table of two Commander seats is still a pod, not a duel
   while no game view ever came.
 - Guard: `src/lobby/SpectatorStagingScreen.test.tsx` · `src/state/events/game.test.ts` · `e2e/spectate-staging.spec.ts`
 
-### LBY-34 · Leaving a table the server will not release keeps you where you are and says why
+### LBY-34 · In the waiting room the red button is the one that gives up the seat
+Of the two ways out of a table's waiting room, only one is destructive, and that is the one drawn
+in red: `Leave the table`, which gives up the seat. `Back to the lobby` only closes the waiting
+room for a player, who keeps their seat and can come back to it, so for a player it is a quiet
+button. For a spectator that same button does leave the room, and there it is the red one.
+
+- Why: they were the other way round, the quiet grey one taking the seat away and the red one
+  doing nothing worse than closing a screen: "tengo un botón abajo de salir de la mesa en gris que
+  me saca de la mesa, y uno en rojo arriba volver al lobby que me lleva al lobby pero no me expulsa
+  de la mesa, creo que los colores están al revés" (28-nov-2026). Each button's own tooltip already
+  said what it did; the colour said the opposite.
+- Guard: `src/lobby/SpectatorStagingScreen.test.tsx`
+
+### LBY-35 · Leaving a table the server will not release keeps you where you are and says why
 The server only lets a player leave a table that is waiting or ready to start. When it refuses, the
 waiting room stays open (with its chat) and says that the match has already started and only the host
 can delete the table; it never sends the player to the lobby while the table still holds their seat,

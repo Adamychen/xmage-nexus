@@ -34,7 +34,7 @@ afterEach(() => {
 })
 
 describe('CardSlot prompt source', () => {
-  it('PRM-18: only the copy the prompt comes from is ringed and tagged', () => {
+  it('PRM-23: only the copy the prompt comes from is ringed and tagged', () => {
     setState({ feedback: ask('vial-2') })
     const { container } = render(
       <>
@@ -48,7 +48,7 @@ describe('CardSlot prompt source', () => {
     expect(container.querySelectorAll('[data-testid="prompt-source"]')).toHaveLength(1)
   })
 
-  it('PRM-18: the mark goes away with the prompt', () => {
+  it('PRM-23: the mark goes away with the prompt', () => {
     setState({ feedback: ask('vial-2') })
     const { container } = render(<CardSlot cardId="vial-2" card={vial('vial-2')} />)
     expect(container.querySelector('[data-prompt-source]')).not.toBeNull()
@@ -56,7 +56,7 @@ describe('CardSlot prompt source', () => {
     expect(container.querySelector('[data-prompt-source]')).toBeNull()
   })
 
-  it('PRM-18: a prompt without a source object marks nothing', () => {
+  it('PRM-23: a prompt without a source object marks nothing', () => {
     setState({ feedback: ask(undefined) })
     const { container } = render(<CardSlot cardId="vial-2" card={vial('vial-2')} />)
     expect(container.querySelector('[data-prompt-source]')).toBeNull()

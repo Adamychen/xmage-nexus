@@ -140,38 +140,6 @@
   box-shadow: 0 2px 4px var(--shade-2);
 }
 
-/* Glowing priority ring animation around avatar */
-.avatar-priority-ring {
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 2px solid var(--ok);
-  animation: priorityPulse 1.6s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.opp .avatar-priority-ring {
-  border-color: var(--err);
-}
-
-@keyframes priorityPulse {
-  0% {
-    transform: scale(0.96);
-    opacity: 0.9;
-    box-shadow: 0 0 4px currentColor;
-  }
-  50% {
-    transform: scale(1.08);
-    opacity: 0.4;
-    box-shadow: 0 0 14px currentColor;
-  }
-  100% {
-    transform: scale(0.96);
-    opacity: 0.9;
-    box-shadow: 0 0 4px currentColor;
-  }
-}
-
 .player-details {
   display: flex;
   flex-direction: column;
@@ -224,9 +192,18 @@
   color: var(--gold-300);
 }
 
+/* BRD-54: the heart reads with the number, not under it: it takes the life's own size, a touch
+   under it so its round shape does not outweigh the digits. */
 .life-counter .counter-icon {
   color: var(--err);
-  font-size: var(--fs-md);
+  display: inline-flex;
+  align-items: center;
+  font-size: inherit;
+}
+
+.life-counter .counter-icon > svg {
+  width: 0.78em;
+  height: 0.78em;
 }
 
 .life-counter.low-life {
@@ -264,22 +241,41 @@ html.fx-off .life-value {
   50% { scale: 1.16; }
 }
 
+/* BRD-54: a player's counter is its symbol and its number in the counter's own colour, with no
+   box around them: the symbol sits right beside its number and the counters sit apart from each
+   other, which is what tells one from the next. */
 .player-counter-badge {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-1);
-  font-size: var(--fs-2xs);
+  gap: var(--sp-0h);
+  font-size: var(--fs-xs);
   font-weight: 800;
-  padding: 1px var(--sp-1h);
-  border-radius: var(--r-xs);
-  background: var(--ink-4);
-  border: 1px solid var(--veil-4);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
   color: var(--fg-1);
+  text-shadow: 0 1px 2px var(--shade-5);
+}
+
+/* BRD-55: the numbers of the chip are written in the interface face, whose figures all stand on
+   the baseline, and lifted onto the middle of their row by the slack their line box leaves above
+   them (`--digit-shift-ui`, measured from the font). */
+.player-counter-badge .counter-val,
+.player-timer-badge .timer-value {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums lining-nums;
+  transform: translateY(calc(var(--digit-shift-ui, 0em) * -1));
+}
+
+/* BRD-53: the symbol of a counter sits in the badge at the size of its text, and takes the
+   badge's colour. */
+.player-counter-badge .counter-emoji {
+  display: inline-flex;
+  --counter-art-size: 1.15em;
 }
 
 .counter-poison {
-  background: rgb(var(--toxic-rgb) / 0.14);
-  border-color: rgb(var(--toxic-rgb) / 0.4);
   color: var(--toxic);
 }
 
@@ -290,15 +286,24 @@ html.fx-off .life-value {
 }
 
 .counter-energy {
-  background: rgb(var(--brand-rgb) / 0.25);
-  border-color: rgb(var(--brand-rgb) / 0.6);
   color: var(--brand-fg);
 }
 
+/* BRD-53: radiation is the yellow trefoil the game prints, not another green chip. */
 .counter-rad {
-  background: rgb(var(--ok-rgb) / 0.25);
-  border-color: rgb(var(--ok-rgb) / 0.6);
-  color: var(--ok);
+  color: var(--warn);
+}
+
+.counter-experience {
+  color: var(--purple-300, var(--purple));
+}
+
+.counter-ticket {
+  color: var(--brand-fg);
+}
+
+.counter-acorn {
+  color: var(--gold-300);
 }
 
 /* A player counter whose count changed (useCounterPulse via usePlayerCounters): the badge pops,
@@ -313,28 +318,18 @@ html.fx-off .life-value {
 
 .player-counter-badge.counter-poison { --pulse-rgb: var(--toxic-rgb); }
 .player-counter-badge.counter-energy { --pulse-rgb: var(--volt-rgb); }
-.player-counter-badge.counter-rad { --pulse-rgb: var(--ok-rgb); }
+.player-counter-badge.counter-rad { --pulse-rgb: var(--warn-rgb); }
 .player-counter-badge.counter-experience { --pulse-rgb: var(--purple-rgb); }
 .player-counter-badge.counter-ticket { --pulse-rgb: var(--brand-rgb); }
+.player-counter-badge.counter-acorn { --pulse-rgb: var(--gold-rgb); }
 .player-counter-badge.counter-speed,
 .player-badges .badge-speed { --pulse-rgb: var(--ember-rgb); }
 
-.is-portrait .player-chips .player-counter-badge.counter-poison {
-  background: rgb(var(--toxic-rgb) / 0.14);
-  border-color: rgb(var(--toxic-rgb) / 0.45);
-  color: var(--toxic);
-}
-
-.is-portrait .player-chips .player-counter-badge.counter-energy {
-  background: rgb(var(--volt-rgb) / 0.12);
-  border-color: rgb(var(--volt-rgb) / 0.45);
-  color: var(--volt);
-}
-
+/* BRD-54: a counter with no box cannot flash a box. The change lights the symbol and the number
+   themselves, so what the eye catches is the counter, not a rectangle around nothing. */
 .player-counter-badge.counter-badge-changed,
 .player-badges .badge-speed.counter-badge-changed {
-  box-shadow: 0 0 12px 2px rgb(var(--pulse-rgb) / 0.85);
-  filter: brightness(1.3);
+  filter: brightness(1.3) drop-shadow(0 0 6px rgb(var(--pulse-rgb) / 0.9));
 }
 
 .player-counter-badge.counter-badge-pulse,
@@ -349,20 +344,22 @@ html.fx-off .life-value {
   100% { scale: 1; }
 }
 
+/* BRD-54: and the wave it sends out is a halo around the symbol, not a square ring: the badge has
+   no border to inherit a shape from, so a bordered ring drew the box the rule took away. */
 .player-counter-badge .counter-change-ring,
 .player-badges .badge-speed .counter-change-ring {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 2px solid rgb(var(--pulse-rgb) / 0.95);
-  box-shadow: 0 0 10px 1px rgb(var(--pulse-rgb) / 0.8);
+  inset: -6px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: radial-gradient(circle, rgb(var(--pulse-rgb) / 0.4) 0%, rgb(var(--pulse-rgb) / 0.12) 55%, transparent 72%);
   pointer-events: none;
   animation: playerCounterRing calc(0.5s / var(--fx-speed, 1)) var(--ease-out) both;
 }
 
 @keyframes playerCounterRing {
-  0% { scale: 1; opacity: 0.95; }
-  100% { scale: 2.1; opacity: 0; }
+  0% { scale: 0.6; opacity: 0.95; }
+  100% { scale: 1.8; opacity: 0; }
 }
 
 .player-counter-badge .counter-tick,
@@ -451,29 +448,28 @@ html.fx-off .player-badges .badge-speed * {
 }
 
 /* Priority Timer Clock */
+/* BRD-54: the clock carries no box either; its own colour says what it has to say, and the
+   urgency tiers below paint the number instead of a border. */
 .player-timer-badge {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: var(--sp-0h);
   font-size: var(--fs-2xs);
   font-weight: 800;
-  padding: 1px var(--sp-1h);
-  border-radius: var(--r-xs);
-  background: rgb(var(--ink-2-rgb) / 0.9);
-  border: 1px solid var(--veil-5);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--fg-2);
+  text-shadow: 0 1px 2px var(--shade-5);
   font-family: var(--font-mono, monospace);
-  transition: color 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms cubic-bezier(0.16, 1, 0.3, 1), transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: color 200ms cubic-bezier(0.16, 1, 0.3, 1), transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .player-timer-badge.timer-active {
-  border-color: var(--ok);
   color: var(--ok);
-  box-shadow: 0 0 8px rgb(var(--ok-rgb) / 0.3);
 }
 
 .player-timer-badge.timer-low {
-  border-color: var(--err);
   color: var(--err);
 }
 
@@ -482,13 +478,11 @@ html.fx-off .player-badges .badge-speed * {
    once per second instead of free-running. */
 .player-timer-badge.warn {
   color: var(--warn);
-  border-color: var(--warn);
   transform: scale(1.02);
 }
 
 .player-timer-badge.urgent {
   color: var(--err);
-  border-color: var(--err);
 }
 
 .player-timer-badge.urgent .timer-value {
@@ -503,7 +497,6 @@ html.fx-off .player-badges .badge-speed * {
 
 .player-timer-badge.critical {
   color: var(--err);
-  border-color: var(--err);
   transform: scale(1.1);
 }
 
@@ -607,31 +600,25 @@ html.fx-off .badge-dungeon.fx-dungeon-advance {
 }
 
 /* Targeting pulse on player */
-@keyframes playerTargetPulse {
-  0%, 100% {
-    border-color: var(--gold-300);
-    box-shadow: 0 0 16px 2px rgb(var(--gold-rgb) / 0.5), 0 8px 24px var(--shade-3);
-  }
-  50% {
-    border-color: var(--line-3);
-    box-shadow: 0 0 32px 6px rgb(var(--gold-rgb) / 0.95), 0 8px 24px var(--shade-3);
-  }
-}
 
+/* BRD-70: a seat you can aim at takes the mark on its photo, which is the one solid thing the chip
+   has. Colouring the chip's border made a box appear around a player who in rest has no frame
+   drawn at all, and the three-beat pulse was a language of its own, out of step with the cards. */
 .player-info-bar.targetable {
-  animation: playerTargetPulse 1.2s ease-in-out 3;
   cursor: pointer;
-  border-color: var(--gold-300);
   z-index: 30;
 }
 
+.player-info-bar.targetable .avatar-image {
+  border-color: var(--gold-500);
+  box-shadow: 0 0 0 3px var(--gold-500), 0 0 12px rgb(var(--gold-rgb) / 0.7);
+}
+
+.player-info-bar.targetable:hover .avatar-image {
+  box-shadow: 0 0 0 3px var(--gold-300), 0 0 18px rgb(var(--gold-rgb) / 0.95);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .player-info-bar.targetable {
-    animation: none;
-    border-color: var(--gold-300);
-    box-shadow: 0 0 16px 2px rgb(var(--gold-rgb) / 0.5), 0 8px 24px var(--shade-3);
-  }
-  .avatar-priority-ring,
   .life-counter.low-life,
   .life-counter.low-life.critical {
     animation: none;
@@ -664,10 +651,7 @@ html.fx-off .player-info-bar.active-glow {
   }
 }
 
-.player-info-bar.targetable:hover {
-  border-color: var(--line-3);
-  box-shadow: 0 0 36px 8px rgb(var(--gold-rgb) / 1), 0 8px 24px var(--shade-4);
-}
+
 
 /* Defeated / Left status */
 .player-info-bar.player-defeated {
@@ -702,174 +686,9 @@ html.fx-off .player-info-bar.active-glow {
   border: 1px solid var(--line-3);
 }
 
-/* ── Portrait (new table interface) ─────────────────────────────────────── */
-.player-info-bar.is-portrait {
-  display: grid;
-  grid-template-columns: auto auto auto;
-  grid-template-areas:
-    'av who life'
-    'chips chips chips'
-    'pool pool pool';
-  justify-content: start;
-  column-gap: var(--sp-3);
-  row-gap: var(--sp-2);
-  align-items: center;
-  width: fit-content;
-  max-width: 100%;
-  min-width: 0;
-  height: auto;
-  padding: var(--sp-2) var(--sp-3h) var(--sp-2) var(--sp-2);
-  border: 1px solid var(--line-1);
-  border-radius: var(--r-xl);
-  background: rgb(var(--ink-2-rgb) / 0.55);
-  box-sizing: border-box;
-}
-
-.player-info-bar.is-portrait::before,
-.player-info-bar.is-portrait::after {
-  display: none;
-}
-
-.is-portrait .player-avatar {
-  grid-area: av;
-  position: relative;
-  margin: 0;
-}
-
-.is-portrait .player-avatar .avatar-image {
-  width: 56px;
-  height: 56px;
-  border: 0;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--ink-gap), 0 0 0 3px color-mix(in srgb, var(--seat) 70%, transparent);
-}
-
-.is-portrait.is-turn .player-avatar .avatar-image {
-  box-shadow: 0 0 0 2px var(--ink-gap), 0 0 0 4px var(--gold-300), 0 0 22px rgb(var(--gold-rgb) / 0.6);
-}
-
-.is-portrait .player-details {
-  grid-area: who;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  min-width: 0;
-}
-
-.is-portrait .player-name-row {
-  min-width: 0;
-}
-
-.is-portrait .player-name {
-  font-size: var(--fs-md);
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (max-width: 600px) {
-  .player-info-bar.is-portrait.compact {
-    grid-template-areas:
-      'who who'
-      'av life'
-      'chips chips'
-      'pool pool';
-    grid-template-columns: auto minmax(0, 1fr);
-    justify-content: start;
-    column-gap: var(--sp-2);
-  }
-
-  .player-info-bar.is-portrait.compact .player-avatar,
-  .player-info-bar.is-portrait.compact .player-avatar .avatar-image {
-    width: 40px;
-    height: 40px;
-  }
-
-  .player-info-bar.is-portrait.compact .pp-life {
-    font-size: var(--fs-2xl);
-  }
-
-  .player-info-bar.is-portrait.compact .player-details {
-    overflow: visible;
-  }
-
-  .player-info-bar.is-portrait.compact .pp-stats {
-    flex-wrap: wrap;
-  }
-}
-
-.pp-hand-badge {
-  position: absolute;
-  right: -8px;
-  bottom: -4px;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-0h);
-  height: 22px;
-  padding: 0 var(--sp-1h) 0 var(--sp-1);
-  border-radius: var(--r-mid);
-  background: var(--ink-gap);
-  border: 1.5px solid var(--gold-500);
-  color: var(--gold-300);
-  font-family: var(--font-ui);
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  text-shadow: none;
-  box-shadow: 0 2px 8px var(--shade-2);
-  pointer-events: none;
-}
-
-.rank-badge.pp-rank-icon {
-  position: absolute;
-  left: -8px;
-  top: -4px;
-  padding: 0;
-  justify-content: center;
-  border-radius: 50%;
-  border-width: 1.5px;
-  background: var(--ink-gap);
-  box-shadow: 0 2px 8px var(--shade-2);
-  pointer-events: auto;
-}
-
-.rank-badge.pp-rank-icon-lg {
-  font-size: var(--fs-lg);
-  width: 2.2em;
-  height: 2.2em;
-}
-
-.rank-badge.pp-rank-icon-lg .rank-badge-icon {
-  font-size: 1em;
-}
-
-.arena-board > .zone-bottom .pz-bottom-row > .player-info-bar.is-portrait .rank-badge.pp-rank-icon-lg {
-  font-size: var(--fs-xl);
-  left: -10px;
-}
-
-.pp-hand-badge.is-viewable {
-  cursor: pointer;
-  pointer-events: auto;
-  font-family: var(--font-ui);
-  animation: pp-hand-reveal 1.8s ease-in-out infinite;
-}
-
-.pp-hand-badge.is-viewable:hover {
-  background: var(--gold-soft);
-}
-
 @keyframes pp-hand-reveal {
   50% {
     box-shadow: 0 0 0 4px rgb(var(--gold-rgb) / 0.35), 0 2px 8px var(--shade-2);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pp-hand-badge.is-viewable {
-    animation: none;
   }
 }
 
@@ -924,80 +743,6 @@ html.fx-off .player-info-bar.active-glow {
   }
 }
 
-.pp-stats .resource-chip {
-  position: relative;
-}
-
-.pp-stats {
-  display: flex;
-  min-width: 0;
-}
-
-.pp-stats .resource-bar.stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  align-self: auto;
-  gap: var(--sp-1);
-  padding: 0;
-  min-width: 0;
-}
-
-.pp-stats .resource-piles {
-  display: grid;
-  grid-template-columns: repeat(2, max-content);
-  align-items: center;
-  gap: var(--sp-1);
-}
-
-.pp-stats .resource-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  height: auto;
-  padding: var(--sp-0h) var(--sp-1h) var(--sp-0h) var(--sp-1);
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line-1);
-  background: rgb(var(--ink-2-rgb) / 0.7);
-  color: var(--fg-2);
-  box-shadow: none;
-  font-family: var(--font-ui);
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.pp-stats .resource-chip .chip-icon {
-  display: inline-flex;
-  font-size: var(--fs-md);
-  color: var(--fg-3);
-}
-
-.pp-stats .resource-chip .chip-icon svg {
-  width: 1.375em;
-  height: 1.375em;
-}
-
-.pp-stats .resource-chip.has-playable {
-  border-color: rgb(var(--ok-rgb) / 0.8);
-}
-
-.pp-life {
-  grid-area: life;
-  position: relative;
-  font-family: var(--font-display);
-  font-size: var(--fs-life);
-  font-weight: 800;
-  line-height: 0.9;
-  font-variant-numeric: tabular-nums;
-  color: var(--fg-hi);
-  text-shadow: 0 2px 10px var(--shade-3);
-}
-
-.pp-life.life-danger {
-  color: var(--err);
-}
-
 .player-chips {
   grid-area: chips;
   display: flex;
@@ -1010,218 +755,6 @@ html.fx-off .player-info-bar.active-glow {
 .player-chips:empty {
   display: none;
 }
-
-.is-portrait .player-badges {
-  display: contents;
-}
-
-.is-portrait .player-badges .badge,
-.commander-chip,
-.is-portrait .player-chips .counter,
-.is-portrait .player-chips .player-timer-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-  height: auto;
-  padding: var(--sp-0h) var(--sp-2) var(--sp-0h) var(--sp-1h);
-  border-radius: var(--r-pill);
-  border: 1px solid var(--line-2);
-  background: rgb(var(--ink-2-rgb) / 0.8);
-  color: var(--fg-2);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  line-height: 1.2;
-  filter: none;
-  max-width: 100%;
-}
-
-.is-portrait .badge-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 120px;
-}
-
-.is-portrait .badge-monarch,
-.is-portrait .badge-ring {
-  color: var(--gold-300);
-  border-color: var(--gold-line);
-  background: var(--gold-soft);
-}
-
-.is-portrait .badge-initiative {
-  color: var(--warn);
-  border-color: var(--warn-line);
-  background: var(--warn-soft);
-}
-
-.is-portrait .badge[role='button'],
-.is-portrait .badge.interactive-badge {
-  cursor: default;
-}
-
-.is-portrait .badge[role='button'] {
-  cursor: pointer;
-}
-
-.commander-chip {
-  color: var(--fg-2);
-  padding-left: var(--sp-0h);
-}
-
-.commander-chip-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--chip-seat, var(--fg-3));
-  box-shadow: 0 0 0 1px var(--shade-3) inset;
-}
-
-.commander-chip.tone-warning {
-  color: var(--warn);
-  border-color: var(--warn-line);
-  background: var(--warn-soft);
-}
-
-.commander-chip.tone-lethal {
-  color: var(--err);
-  border-color: var(--err-line);
-  background: var(--err-soft);
-}
-
-.pp-pool {
-  grid-area: pool;
-  min-width: 0;
-}
-
-.pp-pool .mana-inline {
-  justify-content: flex-start;
-  min-height: 30px;
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-md);
-  border: 1px solid var(--line-2);
-  background: rgb(var(--ink-2-rgb) / 0.82);
-}
-
-.bz-status-row > .player-info-bar.is-portrait,
-.pz-bottom-row > .player-info-bar.is-portrait,
-.oz-top-row > .player-info-bar.is-portrait {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.arena-board > .zone-bottom .pz-bottom-row > .player-info-bar.is-portrait .player-avatar .avatar-image {
-  width: 76px;
-  height: 76px;
-}
-
-.arena-board > .zone-bottom .pz-bottom-row > .player-info-bar.is-portrait {
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    'chips chips'
-    'av name'
-    'av life'
-    'stats stats'
-    'pool pool';
-  row-gap: var(--sp-1h);
-  width: 100%;
-}
-
-.arena-board > .zone-bottom .pz-bottom-row > .player-info-bar.is-portrait .player-details {
-  display: contents;
-}
-
-.arena-board > .zone-bottom .pz-bottom-row > .player-info-bar.is-portrait .player-name-row {
-  grid-area: name;
-  align-self: end;
-}
-
-.arena-board > .zone-bottom .pz-bottom-row > .player-info-bar.is-portrait .player-name {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--fg-3);
-}
-
-.arena-board > .zone-bottom .pz-bottom-row > .player-info-bar.is-portrait .pp-stats {
-  grid-area: stats;
-}
-
-.arena-board > .zone-bottom .pz-bottom-row > .player-info-bar.is-portrait .pp-life {
-  font-size: var(--fs-life-lg);
-  align-self: start;
-}
-
-.arena-board > .zone-bottom .pz-bottom-row > .player-info-bar.is-portrait .pp-hand-badge {
-  height: 26px;
-  font-size: var(--fs-md);
-  right: -10px;
-}
-
-.pp-pool .resource-bar-pool {
-  --pool-label-w: 96px;
-  position: relative;
-}
-
-.pp-pool .resource-bar-pool .mana-inline {
-  flex-wrap: wrap;
-  gap: var(--sp-0h) var(--sp-1h);
-  padding-inline: var(--sp-1h);
-}
-
-.pp-pool .resource-bar-pool .mana-inline.is-empty {
-  padding-right: var(--pool-label-w);
-}
-
-.pp-pool .mana-inline-pip {
-  gap: var(--sp-0h);
-  font-size: var(--fs-xs);
-}
-
-.pp-pool .mana-inline-count {
-  min-width: 0;
-}
-
-.pp-pool .resource-pool-label {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-style: normal;
-  font-size: var(--fs-3xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-3);
-  pointer-events: none;
-}
-
-.pp-av {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  font-family: var(--font-display);
-  font-size: var(--fs-xl);
-  font-weight: 800;
-  color: var(--fg-hi);
-  text-shadow: 0 1px 3px var(--shade-3);
-  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--seat) 80%, var(--fg-hi) 20%), color-mix(in srgb, var(--seat) 55%, var(--ink-0) 45%));
-  box-shadow: 0 0 0 2px var(--ink-gap), 0 0 0 3px color-mix(in srgb, var(--seat) 70%, transparent);
-}
-
-.is-portrait.is-turn .pp-av {
-  box-shadow: 0 0 0 2px var(--ink-gap), 0 0 0 4px var(--gold-300), 0 0 22px rgb(var(--gold-rgb) / 0.6);
-}
-
-.arena-board > .zone-bottom .pz-bottom-row > .player-info-bar.is-portrait .pp-av {
-  width: 76px;
-  height: 76px;
-  font-size: var(--fs-2xl);
-}
-
 
 /* Paid to prevent: a gold ring sweeps out of the portrait. */
 @keyframes payPaid {
@@ -1270,4 +803,42 @@ html.fx-off .badge-dungeon.fx-dungeon-complete {
   .badge-dungeon.fx-dungeon-complete {
     animation: none;
   }
+}
+
+.player-info-bar.is-bare {
+  backdrop-filter: none;
+}
+
+/* BRD-32: the frameless chip keeps the priority clock on its own line under the photo and life. */
+.player-info-bar.is-bare {
+  flex-wrap: wrap;
+  row-gap: var(--sp-1);
+}
+
+.player-info-bar.is-bare > .bare-timer {
+  flex-basis: 100%;
+  display: flex;
+}
+
+/* BRD-32: the frameless chip has no turn bar or tint (the strip and the board frame mark the
+   turn), and its counters fill a column down beside the life, opening a new column only when
+   three are stacked. */
+.player-info-bar.is-bare.is-turn {
+  background: transparent;
+}
+
+.player-info-bar.is-bare::before {
+  display: none;
+}
+
+/* BRD-54: the counters hang under the chip, on a line of their own, and run sideways from the
+   left edge, wrapping onto another line when there are many. Beside the photo they ate the width
+   the board needs; under it the chip spends height, which it has. */
+.player-info-bar.is-bare > .bare-counters {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-0h) var(--sp-2);
+  align-items: center;
+  justify-content: flex-start;
 }

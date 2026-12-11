@@ -29,34 +29,53 @@ import {
   type GameFrame,
 } from './frames'
 import { parsedLen } from './frames'
+import { CASCADE_MAX_SHOWN } from '../../src/board/stackCascadeFit'
 import { FAKE_MODE } from '../dual'
 
-export type DrawerTab = 'stack' | 'log' | 'chat' | 'tracker' | 'commander' | 'mechanics'
+export type DrawerTab = 'log' | 'chat' | 'commander' | 'mechanics'
 
+/** PNL-10: log and chat open in the floating chat and log panel; commander damage and mechanics
+ *  drop down from the strip. */
 export async function openDrawerTab(page: Page, tab: DrawerTab): Promise<void> {
-  const active = page.locator(`[data-testid="game-drawer"][data-tab="${tab}"]`)
-  if ((await active.count()) === 0) await page.locator(`[data-testid="drawer-tab-${tab}"]`).click()
+  const chatLog = tab === 'log' || tab === 'chat'
+  const active = chatLog
+    ? page.locator(`[data-testid="chatlog-panel"][data-tab="${tab}"]`)
+    : page.locator(`[data-testid="game-drawer"][data-tab="${tab}"]`)
+  if ((await active.count()) === 0) await page.locator(chatLog ? `[data-testid="chatlog-toggle-${tab}"]` : `[data-testid="drawer-tab-${tab}"]`).click()
   await expect(active).toBeVisible({ timeout: 10_000 })
 }
 
-/** El contador de la pila vive en la cabecera del drawer cuando está abierto
- *  (el título se pinta ahí) y en la propia zona cuando se usa suelta. */
+/** How many objects the stack is showing. The cascade draws one card per object (STK-1), with no
+ *  header to read a number off, and folds the tail past `CASCADE_MAX_SHOWN` into the count of the
+ *  button that opens the whole stack (STK-11). An empty stack draws nothing at all (STK-2). */
 export async function expectStackCount(page: Page, n: number): Promise<void> {
-  await expect(page.locator('.stack-zone')).toBeVisible()
-  const drawer = page.locator('[data-testid="game-drawer"][data-tab="stack"]')
-  const title =
-    (await drawer.count()) > 0
-      ? drawer.locator('.game-drawer-title')
-      : page.locator('.stack-zone .stack-header-title')
-  await expect(title).toContainText(`(${n})`)
+  const zone = page.locator('.stack-zone')
+  if (n === 0) {
+    await expect(zone).toHaveCount(0)
+    return
+  }
+  await expect(zone).toBeVisible()
+  const shown = Math.min(n, CASCADE_MAX_SHOWN)
+  await expect(zone.locator('.stack-card')).toHaveCount(shown)
+  if (n > shown) await expect(page.locator('[data-testid="stack-open-viewer"]')).toContainText(`+${n - shown}`)
+  else await expect(page.locator('[data-testid="stack-open-viewer"]')).toHaveCount(0)
 }
 
 export function feedbackDialog(page: Page) {
   return page.locator('.feedback-dialog, .targeting-bar, .mana-prompt-bar')
 }
 
-export async function expectFeedbackDialog(page: Page, title: string, timeoutMs = 15_000): Promise<void> {
-  await expect(feedbackDialog(page)).toContainText(title, { timeout: timeoutMs })
+/**
+ * PRM-18: what a prompt says is now in two places — the order across the middle of the board, and
+ * the bar in the dock with the hint and the controls. Either one naming the thing is the prompt
+ * naming it.
+ */
+export function promptText(page: Page) {
+  return page.locator('[data-testid="board-order"], .feedback-dialog, .targeting-bar, .mana-prompt-bar')
+}
+
+export async function expectFeedbackDialog(page: Page, title: string | RegExp, timeoutMs = 15_000): Promise<void> {
+  await expect(promptText(page).filter({ hasText: title }).first()).toBeVisible({ timeout: timeoutMs })
 }
 
 export function dumpE2E(page: Page, tag: string): void {

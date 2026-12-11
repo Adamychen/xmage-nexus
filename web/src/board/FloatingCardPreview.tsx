@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { CardView, PermanentView } from '../net/types'
 import { cardName, getSourceCardName, hiddenFaceDownName, isAbilityCard } from '../cards/cardImages'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
@@ -7,11 +8,16 @@ import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
 import FormattedText from '../game/FormattedText'
 import { ManaCost } from '../decks/ArenaManaSymbols'
+import CounterMark from './CounterMark'
+import { isSaga, sagaChapter, sagaChapters } from './saga'
+import SagaTrack from './SagaTrack'
+import AbilityCard from './AbilityCard'
+import { counterTip } from './counterName'
+import { DefensePlate, LoyaltyPlate } from './StatPlate'
 import { useTranslation } from '../i18n'
 import { useStore, useSettings, isBlockingModal } from '../state/store'
 import RenderedCard from '../cards/rendered/RenderedCard'
 import Icon from '../ui/Icon'
-import { KeywordCoin } from './KeywordGlyph'
 import { fxEnabled } from './fx'
 import { CARD_PREVIEW_SCALE_MIN, KEYWORDS_BASE_WIDTH, PREVIEW_BASE_HEIGHT, PREVIEW_BASE_WIDTH, fitPreviewScale, normalizeCardPreviewScale, previewWidthAt } from './cardPreviewScale'
 import './FloatingCardPreview.css'
@@ -24,6 +30,8 @@ interface FloatingCardPreviewProps {
   inModal?: boolean
   /** Leaving phase: set by the presenter while the hover is being dropped. */
   leaving?: boolean
+  /** STK-6: a chip drawn over the preview, for what the card itself cannot say (who controls it). */
+  badge?: ReactNode
 }
 
 export function foilKind(rarity: string | undefined | null): 'mythic' | 'rare' | null {
@@ -54,6 +62,7 @@ export default function FloatingCardPreview({
   fixedSide = 'auto',
   inModal = false,
   leaving = false,
+  badge,
 }: FloatingCardPreviewProps) {
   const modalOpen = useStore(isBlockingModal)
   const { cardRender, cardPreviewScale } = useSettings()
@@ -206,6 +215,15 @@ export default function FloatingCardPreview({
   const manaCost = (activeCard.manaCostLeftStr ?? []).join('')
   const rules = activeCard.rules ?? []
 
+  // BRD-42: the loyalty, the defense and the chapter have their own plate, so
+  // they are not counted again. BRD-46: the +1/+1 and the -1/-1 counters get
+  // their own chip here as well, and the rest stay as a count.
+  const previewCounters = (activeCard.counters ?? []).filter((c) => !/^(loyalty|defense)$/i.test(c.name) && !/lore/i.test(c.name))
+  const plusMinus = previewCounters.filter((c) => /\+1\/\+1|^p1p1$|-1\/-1|^m1m1$/i.test(c.name))
+  const otherCounters = previewCounters
+    .filter((c) => !plusMinus.includes(c))
+    .reduce((sum, c) => sum + c.count, 0)
+
   const isNearRightEdge = style.left ? parseInt(String(style.left), 10) + (PREVIEW_BASE_WIDTH + KEYWORDS_BASE_WIDTH) * scale > (boardRect?.width ?? window.innerWidth) - 20 : false
 
   return (
@@ -215,6 +233,7 @@ export default function FloatingCardPreview({
       data-preview-scale={scale}
     >
       <div className="floating-card-main" ref={mainRef}>
+        {badge && <div className="floating-card-badge">{badge}</div>}
         <div className="floating-card-inner" data-foil={imgUrl ? foilKind(activeCard.rarity) ?? undefined : undefined}>
           {hasSecondFace && (
             <div className="floating-card-flip-badge" title={t('wiki', 'flip_hint')}>
@@ -258,15 +277,43 @@ export default function FloatingCardPreview({
             </div>
           )}
 
+          {/* BRD-43, BRD-44: the same plates the board draws, so a card under
+              the pointer reads the way it does on the battlefield. */}
           {cardRender !== 'rendered' && activeCard.cardTypes?.some((t) => String(t).toLowerCase() === 'planeswalker') && perm.loyalty && (
-            <div className="floating-card-loyalty" title={`${t('game', 'ability_loyalty')}: ${perm.loyalty}`}>
-              <Icon name="shield" size={12} /> {perm.loyalty}
+            <div className="loyalty-badge" title={`${t('game', 'ability_loyalty')}: ${perm.loyalty}`}>
+              <LoyaltyPlate value={String(perm.loyalty)} />
             </div>
           )}
 
-          {cardRender !== 'rendered' && activeCard.counters && activeCard.counters.length > 0 && (
+          {cardRender !== 'rendered' && activeCard.cardTypes?.some((t) => String(t).toLowerCase() === 'battle') && perm.defense && (
+            <div className="defense-badge" title={`${t('game', 'damage')}: ${perm.defense}`}>
+              <DefensePlate value={String(perm.defense)} />
+            </div>
+          )}
+
+          {cardRender !== 'rendered' && isSaga(activeCard) && (
+            <div className="saga-badge" title={`${t('game', 'ability_chapter')}: ${sagaChapter(perm)}/${sagaChapters(activeCard)}`}>
+              <SagaTrack chapters={sagaChapters(activeCard)} current={sagaChapter(perm)} />
+            </div>
+          )}
+
+          {cardRender !== 'rendered' && plusMinus.length > 0 && (
+            <div className="floating-card-plusminus">
+              {plusMinus.map((c) => {
+                const plus = /\+1\/\+1|^p1p1$/i.test(c.name)
+                return (
+                  <span key={c.name} className={`counter-badge ${plus ? 'p1p1' : 'm1m1'}`} title={counterTip(c.name, c.count)}>
+                    <span className="counter-text-val">{c.count}</span>
+                    <span className="counter-icon-symbol"><CounterMark kind={plus ? 'plus' : 'minus'} /></span>
+                  </span>
+                )
+              })}
+            </div>
+          )}
+
+          {cardRender !== 'rendered' && otherCounters > 0 && (
             <div className="floating-card-counters">
-              +{activeCard.counters.reduce((sum, c) => sum + c.count, 0)} {t('wiki', 'cat_counters').toLowerCase()}
+              +{otherCounters} {t('wiki', 'cat_counters').toLowerCase()}
             </div>
           )}
 
@@ -283,16 +330,14 @@ export default function FloatingCardPreview({
             const secondaryName = lang !== 'en' && kw.name !== primaryName ? kw.name : null
 
             return (
-              <div key={kw.id} className={`floating-card-kw-box cat-${kw.category}`}>
-                <div className="kw-box-header">
-                  <KeywordCoin id={kw.id} category={kw.category} size={20} />
-                  <span className="kw-box-name">{primaryName}</span>
-                  {secondaryName && <span className="kw-box-es">({secondaryName})</span>}
-                </div>
-                <p className="kw-box-summary">
-                  <FormattedText text={keywordSummary(kw.id, (k) => t('keywords', k), kw.parameter)} />
-                </p>
-              </div>
+              <AbilityCard
+                key={kw.id}
+                id={kw.id}
+                category={kw.category}
+                name={primaryName}
+                secondary={secondaryName}
+                summary={keywordSummary(kw.id, (k) => t('keywords', k), kw.parameter)}
+              />
             )
           })}
         </aside>

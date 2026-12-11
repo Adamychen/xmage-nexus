@@ -6,8 +6,7 @@ import type { AutoAnswerRule } from '../../game/autoAnswers'
 import type { ChoiceMemoryRule } from '../../game/choiceMemory'
 import { normalizePlaymat, type PlaymatId } from '../../appearance/playmats'
 import { normalizeCardStyle, normalizeTapStyle, type CardStyle, type TapStyle } from '../../board/compactCard'
-import { normalizeBoardSpotlight, normalizeBoardSpotlightPanel, normalizeBoardFill, normalizeStackCaption, normalizeCardRender, normalizeHandRail, normalizeHandRailWidth, normalizeHandRow, normalizePtBadgeMode, normalizeShowHandCost, normalizeShowManaSource, normalizeSicknessStyle, normalizeKeywordIconSet, normalizeKeywordAuraMode, type CardRender, type KeywordIconSet, type KeywordAuraMode, type PtBadgeMode, type SicknessStyle } from '../../board/cardOverlays'
-import { normalizeGameUi, type GameUi } from '../../game/gameUi'
+import { normalizeBoardSpotlight, normalizeSpotlightFollowTurn, normalizeBoardSpotlightPanel, normalizeBoardFill, normalizeStackCaption, normalizeCardRender, normalizeHandRail, normalizeHandRailWidth, normalizeHandRow, normalizePtBadgeMode, normalizeShowHandCost, normalizeShowManaSource, normalizeSicknessStyle, normalizeKeywordAuraMode, type CardRender, type KeywordAuraMode, type PtBadgeMode, type SicknessStyle } from '../../board/cardOverlays'
 import { normalizeAppearanceChoice, type AppearanceChoice } from '../../appearance/appearanceChoice'
 import { normalizeCardPreviewScale } from '../../board/cardPreviewScale'
 import { gameplayPreset, isGameplayPresetId, type GameplayPresetId } from '../../settings/gameplayPresets'
@@ -35,8 +34,6 @@ export interface SettingsState {
   browserNotifications: boolean
   boardRewind: boolean
   turnRecap: boolean
-  boardLayout: 'standard' | 'pod' | 'arena'
-  boardLayoutManual: boolean
   effects: boolean
   animationSpeed: number
   soundEnabled: boolean
@@ -60,11 +57,10 @@ export interface SettingsState {
   boardFill: boolean
   boardSpotlight: boolean
   boardSpotlightPanel: number
+  spotlightFollowTurn: boolean
   stackCaption: boolean
-  gameUi: GameUi
   cardPreviewScale: number
   sicknessStyle: SicknessStyle
-  keywordIcons: KeywordIconSet
   keywordAura: KeywordAuraMode
   uiScale: ZoomLevel
   cjkBoost: boolean
@@ -80,7 +76,6 @@ export function loadAppearanceSlice() {
   return {
     ...appearance,
     appearance: normalizeAppearanceChoice(appearance.appearance),
-    boardLayoutManual: appearance.boardLayoutManual ?? false,
     transparentDialogs: appearance.transparentDialogs ?? false,
     playmatId: normalizePlaymat(appearance.playmatId),
     cardStyle: normalizeCardStyle(appearance.cardStyle),
@@ -95,11 +90,10 @@ export function loadAppearanceSlice() {
     boardFill: normalizeBoardFill(appearance.boardFill),
     boardSpotlight: normalizeBoardSpotlight(appearance.boardSpotlight),
     boardSpotlightPanel: normalizeBoardSpotlightPanel(appearance.boardSpotlightPanel),
+    spotlightFollowTurn: normalizeSpotlightFollowTurn(appearance.spotlightFollowTurn),
     stackCaption: normalizeStackCaption(appearance.stackCaption),
-    gameUi: normalizeGameUi(appearance.gameUi),
     cardPreviewScale: normalizeCardPreviewScale(appearance.cardPreviewScale),
     sicknessStyle: normalizeSicknessStyle(appearance.sicknessStyle),
-    keywordIcons: normalizeKeywordIconSet(appearance.keywordIcons),
     keywordAura: normalizeKeywordAuraMode(appearance.keywordAura),
   }
 }

@@ -7,8 +7,12 @@
   height: 100%;
   min-height: 0;
   gap: var(--sp-1);
-  overflow: hidden;
+  overflow: clip;
   box-sizing: border-box;
+  /* BRD-34: a seat is a layer of its own, so what it stacks inside (a pile's count badge sits at
+     30) cannot climb over the hand in front of it: a grown commander had a land pile's "x12"
+     printed across its art. */
+  isolation: isolate;
 }
 
 .board-zone.empty,
@@ -221,7 +225,9 @@
   flex-wrap: nowrap;
   gap: var(--sp-2h);
   row-gap: var(--sp-0h);
-  padding: var(--sp-0h) var(--sp-2);
+  /* BRD-70: the vertical padding is the room the state ring of a card needs. The band has to clip
+     (it scrolls sideways), so what must not reach the edge is the mark. */
+  padding: var(--sp-1h) var(--sp-2);
   overflow-x: auto;
   overflow-y: hidden;
   border-radius: var(--r-md);
@@ -272,6 +278,18 @@
   overflow-x: hidden;
 }
 
+/* BRD-35: a band in several lines is as wide as its widest even line, so the browser breaks the
+   lines where the layout engine counted them (seven lands in two lines are four and three, not
+   five and two). The width its row gave it over that is kept outside the lines, half on each
+   side, so the lines stay centred in the band. */
+.bz-band[data-band-cols],
+.pz-band[data-band-cols],
+.oz-band[data-band-cols] {
+  border-left: calc(var(--band-spare, 0px) / 2) solid transparent;
+  border-right: calc(var(--band-spare, 0px) / 2) solid transparent;
+}
+
+
 /* ── Drag-to-Scroll (Hand tool ✋) ────────────────────────────────── */
 .bz-band.has-overflow {
   cursor: grab;
@@ -320,10 +338,6 @@
   overflow-x: auto;
   overflow-y: hidden;
   border-radius: var(--r-md);
-  border: 1px solid rgb(var(--gold-rgb) / 0.16);
-  border-left: 2px solid rgb(var(--gold-rgb) / 0.45);
-  background: linear-gradient(180deg, rgb(var(--gold-rgb) / 0.06) 0%, rgb(var(--gold-rgb) / 0.02) 100%);
-  box-shadow: inset 0 1px 0 var(--veil-1);
   min-width: 0;
   min-height: 0;
   height: 100%;
@@ -350,10 +364,6 @@
 .bz-band.bz-marquee-band {
   flex: 1 1 0;
   width: auto;
-  border: 1px solid rgb(var(--gold-rgb) / 0.16);
-  border-left: 2px solid rgb(var(--gold-rgb) / 0.45);
-  background: linear-gradient(180deg, rgb(var(--gold-rgb) / 0.06) 0%, rgb(var(--gold-rgb) / 0.02) 100%);
-  box-shadow: inset 0 1px 0 var(--veil-1);
 }
 
 .stack-group,
@@ -381,13 +391,16 @@
               scale 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
               box-shadow 0.2s ease,
               border-color 0.2s ease,
-              margin 0.25s cubic-bezier(0.16, 1, 0.3, 1),
               opacity 0.18s ease,
               left 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .stack-group[data-spread] {
   z-index: 30;
+}
+
+.bz-band:not([data-band-overflow]):has(> .stack-group[data-spread]) {
+  overflow: visible;
 }
 
 .stack-group[data-spread] > :not(.stack-group-badge) {
@@ -411,28 +424,50 @@
   width: var(--spread-w, 100%);
 }
 
+/* BRD-53/BRD-55: how many cards the pile holds is one of the card's badges, so it is drawn like
+   the rest of them: a dark plate, the number in white, the gold on the rim, and the figures in the
+   interface face lifted onto the middle of the plate instead of sitting low in it. */
 .stack-group-badge,
 .land-group-badge {
   position: absolute;
   top: 2px;
   right: 2px;
-  background: rgb(var(--ink-2-rgb) / 0.94);
+  background: var(--ink-1);
   border: 1px solid rgb(var(--gold-rgb) / 0.75);
-  color: var(--gold-300);
-  font-size: var(--fs-3xs);
+  color: var(--fg-hi);
+  font-size: var(--fs-2xs);
   font-weight: 800;
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums lining-nums;
   border-radius: var(--r-xs);
-  padding: 1px 4.5px;
+  padding: var(--sp-0h) var(--sp-1h);
   z-index: 6;
   pointer-events: none;
-  box-shadow: 0 2px 6px var(--shade-4);
+  box-shadow: 0 2px 4px var(--shade-4);
   transition: opacity 0.15s ease;
-  line-height: 1.2;
+  line-height: 1.1;
+  transform: translateY(calc(var(--digit-shift-ui, 0em) * -1));
 }
 
 .stack-group[data-spread] .stack-group-badge {
   opacity: 0;
+}
+
+/* BRD-20: a land pile opens from its count, so the count is a button that stays up while open. */
+.stack-group-badge.is-toggle {
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 30;
+}
+
+.stack-group-badge.is-toggle:hover,
+.stack-group-badge.is-toggle:focus-visible {
+  border-color: var(--gold-300);
+  outline: none;
+}
+
+.stack-group[data-spread] .stack-group-badge.is-toggle {
+  opacity: 1;
 }
 
 /* ── Compact Pod Layout (Commander 4-Player 2x2 grid & Arena) ─────── */
@@ -490,14 +525,9 @@
   grid-template-rows: 1fr 1fr auto;
 }
 
-/* Las bandas no dibujan caja: las cartas descansan sobre el tapete. Una
-   banda vacía deja solo un halo tenue y la frontera entre criaturas y
-   permanentes es una línea fina que se desvanece en los extremos. */
-.board-zone .bz-band:empty,
-.opponent-zone .oz-band:empty,
-.player-zone .pz-band:empty {
-  background: radial-gradient(ellipse 60% 70% at 50% 50%, rgb(var(--brand-rgb) / 0.06) 0%, transparent 100%);
-}
+/* BRD-60: a band draws no box and no halo. The cards rest on the mat, and the only line the board
+   draws is the thin one between creatures and the other permanents, fading at both ends. An empty
+   band used to leave a soft ellipse behind, which showed the boxes the layout works in. */
 
 .bz-permanents-row {
   position: relative;
@@ -660,6 +690,17 @@
   filter: brightness(0.45);
 }
 
+/* BRD-20: a pile holds every identical copy, but shows at most five edges: from the sixth card on
+   each back sits exactly on the one before it, so fifty Soldiers take the width of five and the
+   count badge carries the real number. Without this the pile grew one edge per card and fifty
+   tokens were a staircase wider than the board. */
+.board-zone .stack-group > .card-slot:nth-child(n + 6),
+.board-zone .stack-group.token-pile > .card-slot:nth-child(n + 6),
+.board-zone.card-style-compact .stack-group.token-pile > .card-slot.tapped:nth-child(n + 6),
+.board-zone.card-style-compact.tap-tilted .stack-group.token-pile > .card-slot.tapped:nth-child(n + 6) {
+  margin-left: calc(-1 * var(--card-w));
+}
+
 /* Graveyard/exile dissolve (D4): a detached clone of a card that just left the
    battlefield. It sits in the board shell (or on <body> outside one) and carries
    its own size and transform; the positioning is set inline. */
@@ -734,4 +775,38 @@
   z-index: 11;
   max-width: 25cqw;
   min-width: 0;
+}
+
+/* CMB-14: a declared combat splits a board's creatures into columns. The creatures of one combat
+   group stand together, a gap of a third of a card opens before the next group, and what is not in
+   combat keeps its place a step back, dimmed, so the engaged cards read first. The attacker's
+   columns and its blockers' are numbered the same, so the pairing lines up across the table. */
+.board-zone .creatures-band > .combat-column-start:not(:first-child) {
+  margin-left: calc(var(--card-w, var(--card-w-base)) * 0.34);
+}
+
+.board-zone .creatures-band > .combat-at-ease {
+  opacity: 0.55;
+  filter: saturate(0.75);
+}
+
+.board-zone .creatures-band > .combat-at-ease:hover {
+  opacity: 1;
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-zone .creatures-band > .combat-at-ease {
+    transition: none;
+  }
+}
+
+/* CMB-15: while a combat selection is open the pile is the thing the player aims at, so it takes
+   the pointer as one target instead of fanning into cards under it. */
+.board-zone .stack-group[data-picking] {
+  cursor: pointer;
+}
+
+.board-zone .stack-group[data-picking] > .card-slot {
+  pointer-events: none;
 }

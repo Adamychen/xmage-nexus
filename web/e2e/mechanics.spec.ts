@@ -23,16 +23,51 @@ test.describe('Mechanics & Reminder Tray Widget', { tag: '@mechanics' }, () => {
       const myZone = page.locator('.player-zone:not(.mirrored)')
       await expect(myZone).toBeVisible({ timeout: 30_000 })
 
-      const dock = myZone.locator('.bz-marquee')
+      const dock = myZone.locator('[data-testid="marquee-band"]')
       await expect(dock, 'dock marquee visible').toBeVisible({ timeout: 30_000 })
       await expect(dock.locator('.card-slot', { hasText: 'Jace' })).toHaveCount(1)
       await expect(dock.locator('.card-slot', { hasText: 'Invasion of Zendikar' })).toHaveCount(1)
 
       // Bard Class (encantamiento normal) se queda en la banda de permanentes.
-      await expect(myZone.locator('.permanents-band .card-slot', { hasText: 'Bard Class' })).toHaveCount(1)
-      await expect(myZone.locator('.permanents-band .card-slot', { hasText: 'Jace' })).toHaveCount(0)
+      await expect(myZone.locator('[data-testid="others-band"] .card-slot', { hasText: 'Bard Class' })).toHaveCount(1)
+      await expect(myZone.locator('[data-testid="others-band"] .card-slot', { hasText: 'Jace' })).toHaveCount(0)
 
       expect(pageErrors).toEqual([])
+    })
+  })
+
+  test('BRD-41: an attached card peeks as itself, and its preview opens from that strip @mechanics', async ({ page }) => {
+    await withFakeServer(mechanicsScenario, async () => {
+      await blockLocalizedEnrich(page)
+      const { pageErrors } = await quickStartGame(page, { prefix: 'mechat' })
+      await dismissInfoWindows(page)
+
+      const rancor = page.locator('.attachment-subcard[data-card-id="aura1"]')
+      await expect(rancor).toBeVisible({ timeout: 30_000 })
+
+      // The strip is the card itself, never a tab with its name written sideways.
+      const tab = await rancor.evaluate((el) => getComputedStyle(el, '::after').content)
+      expect(tab, 'the strip draws no text of its own').not.toContain('Rancor')
+
+      // A whole card behind its host, pushed out by the one step the row reserves.
+      const geom = await rancor.evaluate((el) => {
+        const group = el.closest('.card-attachment-group') as HTMLElement
+        const style = getComputedStyle(group)
+        return {
+          left: parseFloat(getComputedStyle(el).left),
+          width: el.getBoundingClientRect().width,
+          step: parseFloat(style.getPropertyValue('--attach-step')),
+          cardW: parseFloat(style.getPropertyValue('--card-w')),
+        }
+      })
+      expect(Math.abs(geom.left - geom.step), `pushed out ${geom.left} of ${geom.step}`).toBeLessThanOrEqual(1)
+      expect(Math.abs(geom.width - geom.cardW), `a whole card wide: ${geom.width} of ${geom.cardW}`).toBeLessThanOrEqual(1)
+
+      // Only that strip answers the pointer: the host covers the rest of the card.
+      await rancor.hover({ position: { x: geom.width - geom.step / 2, y: 20 } })
+      await expect(page.locator('.floating-card-preview')).toBeVisible({ timeout: 10_000 })
+
+      expect(pageErrors, `pageerrors: ${pageErrors.map(String).join(' | ')}`).toEqual([])
     })
   })
 
@@ -46,11 +81,9 @@ test.describe('Mechanics & Reminder Tray Widget', { tag: '@mechanics' }, () => {
       await expect(myZone).toBeVisible({ timeout: 30_000 })
 
       const pool = myZone.locator('[data-testid="mana-inline"]')
-      await expect(pool, 'el pool inline siempre está montado').toBeVisible({ timeout: 30_000 })
-      // Este escenario no reparte maná: fuera del pago no se pintan los seis
-      // ceros, solo el placeholder (la caja no colapsa y la fila no salta).
+      await expect(pool, 'the inline pool is mounted').toHaveCount(1, { timeout: 30_000 })
+      // BRD-32: this scenario floats no mana, so the own pool draws no pip at all.
       expect(await pool.locator('.mana-inline-pip').count()).toBe(0)
-      await expect(pool.locator('.mana-inline-empty')).toHaveCount(1)
       // La garantía original del test: nunca vuelve a ser un desplegable.
       await expect(myZone.locator('.resource-mana')).toHaveCount(0)
       await expect(myZone.locator('.mana-breakdown')).toHaveCount(0)
@@ -146,7 +179,7 @@ test.describe('Mechanics & Reminder Tray Widget', { tag: '@mechanics' }, () => {
       // Revealed / known hand (opponent)
       await expect(page.locator('.opponent-zone [data-card-name="Shock"]').first()).toBeVisible()
       // Revealed top of library (scry/mill support)
-      await expect(page.locator('.library-stack.has-top-revealed').first()).toBeVisible()
+      await expect(page.locator('.player-zone [data-testid="pile-card-library"] .pile-card-face').first()).toBeVisible()
 
       // Full board screenshot with the Mechanics Tray open
       const finalFullShot = await page.screenshot({ fullPage: true })

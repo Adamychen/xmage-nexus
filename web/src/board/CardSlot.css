@@ -1,21 +1,36 @@
 .card-slot {
   --badge-size: clamp(14px, calc(var(--card-w, 100px) * 0.2), 24px);
   width: var(--card-w, 100px);
-  height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.4));
+  height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.39344));
   position: relative;
   isolation: isolate;
-  border-radius: var(--r-base);
+  /* The slot is the shape of the picture it holds, 680 / 488, which is what Scryfall's
+     `normal` images measure, so the file fills it with nothing left over on any side. The corner
+     is then rounded by a share of that size instead of a fixed 8 px. Rounded by a constant, the arc misses the printed one at
+     every size but one: too little leaves the white the JPEG has outside the card's corner (those
+     files carry no transparency), too much bites into the card's own black border. The 6 % is the
+     arc those files actually carry, found by clipping the same picture at 4, 5, 6, 7, 8 and 9 %
+     and looking: the wedge is there at 4 and 5 and gone from 6. */
+  border-radius: 6% / 4.3%;
   overflow: hidden;
   box-sizing: border-box;
   box-shadow: 0 4px 12px var(--shade-2);
   background: var(--ink-2);
-  border: 1.5px solid var(--veil-3);
+  /* The slot's ring is drawn over the picture, not as a border. A border eats into the
+     content box, so the picture ends up 1.5 px short on each side, and the rounding that is meant
+     to follow the card's printed corner then clips the slot's edge instead of the picture's. The
+     ring keeps every state it had; only `--slot-ring` changes colour now. */
+  --slot-ring: var(--veil-3);
+  border: 0;
+  /* BRD-68: `margin` is not in this list. A card's margins are the layout's own numbers, derived
+     from `--card-w`, so animating them draws the row at the previous card size for a quarter of a
+     second: in a pile each card's error adds to the one before it and the tail is thrown out of the
+     band, where it is drawn sliced. */
   transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
               translate 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
               scale 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
               box-shadow 0.2s ease,
               border-color 0.2s ease,
-              margin 0.25s cubic-bezier(0.16, 1, 0.3, 1),
               opacity 0.18s ease;
   user-select: none;
   flex-shrink: 0;
@@ -59,14 +74,9 @@
   transition: none;
 }
 
-/* Crossfade when the real card takes over from the landed clone */
-@keyframes cardLand {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
+/* Instant handover under the landed clone so opacity never dips during swap. */
 .card-slot.flight-land {
-  animation: cardLand 0.17s ease-out both;
+  opacity: 1;
 }
 
 /* `translate` (no `transform: translateY`) para que el alzado se componga con
@@ -507,22 +517,50 @@ html.fx-off .card-slot.stack-source-pulse {
   }
 }
 
-/* Playable glow (green) */
-.card-slot.playable {
-  border-color: var(--ok);
-  box-shadow: 0 0 14px 2px rgb(var(--ok-rgb) / 0.65), 0 4px 12px var(--shade-2);
+/* BRD-70: what you can do with a card is a ring on its own edge, in one colour at a time. Which
+   colour is decided in `CardSlot` (chosen, then target, then playable) and not by the order of
+   this sheet, which is what used to decide it. The glow around it is short on purpose: the 14 px
+   spill this used to carry was cut by every band (`overflow-y: hidden`) and bled over the
+   neighbours of the hand's fan. Inwards nothing is painted: that is where the keyword auras of
+   `KeywordAura.css` live, and two of them (hexproof in --ok, lifelink in --gold) are these very
+   colours. */
+.card-slot[data-state='playable'] {
+  --slot-ring: var(--ok);
+  --slot-state-rgb: var(--ok-rgb);
   cursor: pointer;
 }
 
-.card-slot.playable:hover {
-  box-shadow: 0 0 20px 4px rgb(var(--ok-rgb) / 0.9), 0 10px 24px var(--shade-3);
+.card-slot[data-state='target'] {
+  --slot-ring: var(--gold-500);
+  --slot-state-rgb: var(--gold-rgb);
+  cursor: crosshair;
+}
+
+/* Red on a card is not an error: it is committed. The same colour marks the attacker and the
+   blocker, and damage is a flash of brightness, never this ring. */
+.card-slot[data-state='chosen'] {
+  --slot-ring: var(--err);
+  --slot-state-rgb: var(--err-rgb);
+  cursor: pointer;
+}
+
+.card-slot[data-state] {
+  box-shadow: 0 0 8px -1px rgb(var(--slot-state-rgb) / 0.8), 0 4px 12px var(--shade-2);
+}
+
+.card-slot[data-state]:hover {
+  box-shadow: 0 0 12px -1px rgb(var(--slot-state-rgb) / 0.95), 0 10px 24px var(--shade-3);
+}
+
+.card-slot[data-state]::after {
+  border-width: 2px;
 }
 
 .card-slot.clickable:focus-visible,
-.card-slot.playable:focus-visible {
-  outline: 2px solid var(--ok);
+.card-slot.playable:focus-visible,
+.card-slot[data-state]:focus-visible {
+  outline: 2px solid var(--slot-ring);
   outline-offset: 2px;
-  box-shadow: 0 0 20px 4px rgb(var(--ok-rgb) / 0.9), 0 10px 24px var(--shade-3);
 }
 
 /* Cast press on a playable card: an 80 ms squeeze, then a spring pop back.
@@ -571,30 +609,30 @@ html.fx-off .card-slot.casting-pop {
    the static border and never animates. A chosen target (`.chosen`) drops the
    beacon and keeps its static error border (below). */
 @keyframes targetBeacon {
-  0%, 50%, 100% {
-    box-shadow: 0 0 12px 2px rgb(var(--gold-rgb) / 0.6), 0 4px 12px var(--shade-2);
-  }
-  20% {
-    box-shadow: 0 0 26px 8px rgb(var(--gold-rgb) / 0.95), 0 4px 12px var(--shade-2);
-  }
+  0%, 55%, 100% { opacity: 0.25; }
+  22% { opacity: 1; }
 }
 
-.card-slot.targetable {
-  box-shadow: 0 0 12px 2px rgb(var(--gold-rgb) / 0.6), 0 4px 12px var(--shade-2);
-  cursor: crosshair;
-  border-color: var(--gold-500);
-}
-
-.card-slot.target-beacon {
-  animation: targetBeacon 1.5s ease-out infinite;
+/* BRD-70: the beacon of a required choice is a second ring just outside the first, fading in and
+   out. It used to animate the box-shadow, which the bands cut along with the glow. */
+.card-slot.target-beacon::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 2px solid rgb(var(--gold-rgb) / 0.95);
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  animation: targetBeacon 1.6s ease-out infinite;
 }
 
 /* Infinite beacon: reduced motion keeps the static gold glow. */
 @media (prefers-reduced-motion: reduce) {
-  .card-slot.target-beacon,
+  .card-slot.target-beacon::before,
   .sickness-badge,
   .sickness-veil {
     animation: none;
+    opacity: 1;
   }
 }
 
@@ -603,7 +641,7 @@ html.fx-off .card-slot.casting-pop {
    so the list composes; the shorthand on .card-slot.target-beacon would otherwise
    drop the shake. */
 .card-slot.target-beacon.took-damage {
-  animation: targetBeacon 1.5s ease-out infinite, shakeHit 300ms ease-in-out, damageFlash 120ms var(--ease-out);
+  animation: shakeHit 300ms ease-in-out, damageFlash 120ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -612,17 +650,7 @@ html.fx-off .card-slot.casting-pop {
   }
 }
 
-/* Chosen / Attacking / Blocking glow (crimson / cyan) */
-.card-slot.chosen {
-  border-color: var(--err);
-  box-shadow: 0 0 18px 4px rgb(var(--err-rgb) / 0.8), 0 4px 12px var(--shade-3);
-}
-
-.card-slot.tapped.chosen {
-  border-color: var(--err);
-  box-shadow: 0 0 18px 4px rgb(var(--err-rgb) / 0.8), 0 4px 12px var(--shade-3);
-  cursor: pointer;
-}
+/* Attacking / Blocking (cyan); the chosen one takes its red from `[data-state='chosen']`. */
 
 /* Optimistic ack (<100 ms) while the server echo has not arrived: scale 0.98
    and opacity 0.85 (`scale`, not `transform`, so it composes with the `.tapped`
@@ -636,7 +664,6 @@ html.fx-off .card-slot.casting-pop {
               scale var(--dur-quick) var(--ease-out),
               box-shadow 0.2s ease,
               border-color 0.2s ease,
-              margin 0.25s cubic-bezier(0.16, 1, 0.3, 1),
               opacity var(--dur-quick) var(--ease-out);
 }
 
@@ -665,7 +692,7 @@ html.fx-off .card-slot.casting-pop {
 /* One-shot confirmation ring while the chosen target awaits the server echo. */
 .card-slot.is-chosen-pending {
   animation: chosenPendingRing 0.6s var(--ease-out) both;
-  border-color: var(--gold-300);
+  --slot-ring: var(--gold-300);
 }
 
 @keyframes chosenPendingRing {
@@ -688,6 +715,18 @@ html.fx-off .card-slot.casting-pop {
   .card-slot.is-chosen-pending {
     animation: none;
   }
+}
+
+/* The ring: over the picture, outside the layout. */
+.card-slot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--slot-ring);
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  transition: border-color 0.2s ease;
 }
 
 /* Card image */
@@ -736,12 +775,16 @@ html.fx-off .card-slot.casting-pop {
   line-height: 1.2;
 }
 
-/* Badges */
+/* Badges. The height they take at the bottom edge, from their own tokens, so a tag stacked over
+   them (BRD-64) follows the same metrics instead of a number measured on one machine. */
+.card-slot {
+  --stat-badge-h: calc(var(--fs-sm) * 1.1 + var(--sp-0h) * 2);
+}
+
 .pt-badge,
 .loyalty-badge,
 .defense-badge,
-.counter-badge,
-.damage-badge {
+.counter-badge {
   position: absolute;
   bottom: 4px;
   right: 4px;
@@ -763,25 +806,78 @@ html.fx-off .card-slot.casting-pop {
   box-shadow: 0 2px 6px var(--shade-3);
 }
 
+/* BRD-43: the loyalty is printed on its own plate, the shape of the card's
+   loyalty symbol, with the number inside it instead of a pill with an icon. */
 .loyalty-badge {
-  background: rgb(var(--ink-2-rgb) / 0.95);
-  border: 1.5px solid var(--purple);
-  color: var(--purple-fg);
-  box-shadow: 0 2px 6px var(--shade-3);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--fg-hi);
+  display: grid;
+  place-items: center;
+  --plate-w: clamp(17px, calc(var(--card-w, 100px) * 0.26), 40px);
+  width: var(--plate-w);
+  aspect-ratio: 35.2 / 21.8;
+  filter: drop-shadow(0 2px 4px var(--shade-4));
 }
 
-.defense-badge {
-  background: var(--err-surface);
-  border: 1.5px solid var(--warn);
-  color: var(--warn);
-  box-shadow: 0 2px 6px var(--shade-3);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
+.loyalty-plate,
+.defense-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
+
+/* Opaque: the number has to read over whatever art is under the badge. The
+   stroke of each plate is in the units of its own drawing. */
+.loyalty-plate path,
+.defense-plate path {
+  fill: var(--ink-2);
+  stroke: var(--fg-2);
+  stroke-linejoin: round;
+}
+
+.loyalty-plate path {
+  stroke-width: 2.4;
+}
+
+.defense-plate path {
+  stroke-width: 64;
+}
+
+/* BRD-43: the number is drawn inside the plate, placed from the shape's centre
+   and the cap height of the digits (StatPlate), so the badge needs no font
+   metrics of its own. */
+.loyalty-val,
+.defense-val {
+  fill: var(--fg-hi);
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+
+
+/* BRD-43: a battle's defense sits on its shield, the same treatment the
+   loyalty gets on its plate, so both read as the card prints them. */
+.defense-badge {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--fg-hi);
+  display: grid;
+  place-items: center;
+  --plate-w: clamp(16px, calc(var(--card-w, 100px) * 0.24), 36px);
+  width: var(--plate-w);
+  aspect-ratio: 822.35 / 858.84;
+  filter: drop-shadow(0 2px 4px var(--shade-4));
+}
+
+
 
 .card-counters-wrap {
   position: absolute;
@@ -806,10 +902,13 @@ html.fx-off .card-slot.casting-pop {
   font-weight: 800;
   font-family: var(--font-display);
   line-height: 1.1;
-  background: rgb(var(--gold-rgb) / 0.95);
-  color: var(--ink-0);
-  border: 1px solid rgb(var(--gold-rgb) / 0.8);
-  box-shadow: 0 2px 4px var(--shade-3);
+  /* BRD-53: one family with the rest of the card's badges: a dark plate, the number in white and
+     the counter's own colour on the rim and the symbol. */
+  --counter-rgb: var(--gold-rgb);
+  background: var(--ink-1);
+  color: var(--fg-hi);
+  border: 1px solid rgb(var(--counter-rgb) / 0.75);
+  box-shadow: 0 2px 4px var(--shade-4);
   display: inline-flex;
   align-items: center;
   gap: var(--sp-0h);
@@ -972,43 +1071,125 @@ html.fx-off .loyalty-badge .counter-tick {
   animation: none !important;
 }
 
-.counter-badge.p1p1 {
-  background: rgb(var(--ok-rgb) / 0.95);
+/* BRD-46: the +1/+1 and the -1/-1 counters carry their own symbol, with the
+   sign cut into it, on the dark plate the other badges of the card use: the
+   colour and the symbol say which counter it is, the number how many. */
+.counter-badge.p1p1,
+.counter-badge.m1m1 {
+  background: var(--ink-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-0h);
+  padding: var(--sp-0h) var(--sp-1);
   color: var(--fg-hi);
-  border-color: var(--ok);
+}
+
+.counter-badge.p1p1 {
+  border-color: var(--gold-300);
+}
+
+.counter-badge.p1p1 .counter-mark {
+  fill: var(--gold-300);
 }
 
 .counter-badge.m1m1 {
-  background: rgb(var(--err-rgb) / 0.95);
-  color: var(--fg-hi);
   border-color: var(--err);
 }
 
-.counter-badge.shield {
-  background: rgb(var(--brand-rgb) / 0.95);
-  color: var(--fg-hi);
-  border-color: var(--brand);
+.counter-badge.m1m1 .counter-mark {
+  fill: var(--err);
 }
 
-.counter-badge.stun {
-  background: rgb(var(--warn-rgb) / 0.95);
-  color: var(--ink-0);
-  border-color: var(--warn);
+.counter-mark {
+  width: 1.05em;
+  height: 1.3em;
+  flex: 0 0 auto;
+  fill: currentColor;
 }
 
-.counter-badge.oil {
-  background: rgb(var(--purple-rgb) / 0.95);
-  color: var(--fg-hi);
-  border-color: var(--purple);
+/* The ink of a digit sits above the middle of its line box (see StatPlate), so
+   the count is nudged down to sit level with the symbol beside it. */
+.counter-badge.p1p1 .counter-text-val,
+.counter-badge.m1m1 .counter-text-val {
+  translate: 0 0.05em;
 }
 
-.counter-badge.finality {
-  background: var(--ink-4);
-  color: var(--fg-1);
-  border-color: var(--line-3);
+/* BRD-53: a counter's published symbol inside the chip of a card, at the size the drawn icons
+   used to be and in the chip's own colour. */
+.counter-badge .counter-icon-symbol {
+  display: inline-flex;
+  align-items: center;
+  --counter-art-size: 1.05em;
 }
+
+.counter-badge .counter-icon-symbol:has(.counter-mark) {
+  display: inline-flex;
+  align-items: center;
+}
+
+.counter-badge .counter-icon-symbol {
+  color: rgb(var(--counter-rgb));
+}
+
+/* BRD-55: a number on a badge is written in the interface face, whose figures all stand on the
+   baseline and reach the same height; the display face of the board draws them old style, so a 3
+   dropped below a 2 and no two chips lined up. It is then lifted onto the middle of its plate by
+   `--digit-shift-ui`, the slack its line box leaves above the digits, measured from the font. */
+.counter-badge .counter-text-val,
+.pt-badge .pt-value,
+.counter-badge .counter-change-label {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums lining-nums;
+  transform: translateY(calc(var(--digit-shift-ui, 0em) * -1));
+}
+
+/* The counters whose colour says something keep it; the rest wear the gold of the card's badges. */
+.counter-badge.shield { --counter-rgb: var(--brand-rgb); }
+.counter-badge.stun { --counter-rgb: var(--warn-rgb); }
+.counter-badge.oil { --counter-rgb: var(--purple-rgb); }
+.counter-badge.finality { --counter-rgb: var(--err-rgb); }
+.counter-badge.flame { --counter-rgb: var(--ember-rgb); }
+.counter-badge.flood { --counter-rgb: var(--mana-u-rgb); }
+.counter-badge.fungus { --counter-rgb: var(--mana-g-rgb); }
+.counter-badge.slime { --counter-rgb: var(--mana-g-rgb); }
+.counter-badge.time { --counter-rgb: var(--mana-u-rgb); }
+.counter-badge.charge { --counter-rgb: var(--volt-rgb); }
+.counter-badge.doom { --counter-rgb: var(--err-rgb); }
+.counter-badge.skull { --counter-rgb: var(--err-rgb); }
+.counter-badge.devotion { --counter-rgb: var(--purple-rgb); }
+.counter-badge.plain { --counter-rgb: var(--line-3-rgb, var(--gold-rgb)); }
 
 /* Card restriction / ability icons (Goad, combat restrictions, keywords) */
+/* BRD-59: the commander coin, on the left of the row the keyword coins start on. The server sends
+   the commander as a card icon with no text, and the generic fallback abbreviated its hint
+   ("Card is commander") to a meaningless "CI". It is a coin like a keyword's: same size, same row,
+   and the symbol fills it the way `.kw-art` fills a keyword coin. */
+.card-commander-mark {
+  position: absolute;
+  left: 4px;
+  /* The row the keyword coins start on, and never under the badge that owns that corner. */
+  top: max(22px, calc(8px + var(--badge-size)));
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--badge-size);
+  height: var(--badge-size);
+  border-radius: 50%;
+  /* The ring is the symbol's own gold, so the coin reads as one piece. */
+  border: 1px solid var(--gold-300);
+  background: rgb(var(--ink-rgb) / 0.92);
+  box-shadow: 0 2px 6px var(--shade-4);
+  pointer-events: auto;
+}
+
+.card-commander-mark .commander-mark {
+  width: 80%;
+  height: 80%;
+  fill: var(--gold-300);
+}
+
 .card-icons {
   position: absolute;
   left: 2px;
@@ -1081,14 +1262,36 @@ html.fx-off .card-icon.icon-gained {
   border: 1px solid var(--veil-5);
 }
 
-.damage-badge {
-  bottom: 4px;
+/* BRD-64: the token tag on the table: small, in the middle of the bottom edge, where the damage
+   badge used to be (BRD-63), so it sits clear of the counters and the power and toughness. */
+.token-tag {
+  position: absolute;
+  /* BRD-64: under the printed name, where the card itself leaves a band free. In the middle of the
+     card it sat on the rules text and covered the abilities. */
+  top: 11%;
   left: 50%;
   transform: translateX(-50%);
-  right: auto;
-  background: rgb(var(--err-rgb) / 0.95);
-  color: var(--fg-hi);
-  border: 1px solid rgb(var(--err-rgb) / 0.8);
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-xs);
+  background: rgb(var(--gold-rgb) / 0.92);
+  color: var(--ink-0);
+  font-family: var(--font-ui);
+  font-size: var(--fs-3xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* A compact tile carries its name on the plate at the bottom edge, so the tag goes against it. */
+.card-slot.is-compact .token-tag {
+  top: auto;
+  bottom: calc(var(--plate-h) + 3px);
 }
 
 /* Summoning Sickness */
@@ -1228,6 +1431,7 @@ html.fx-off .card-icon.icon-gained {
 .designation-badge.is-evidence { border-color: var(--brand); color: var(--brand-fg); }
 .designation-badge.is-prepared { border-color: var(--brand-fg); color: var(--fg-1); }
 .designation-badge.is-protector { border-color: var(--ok); color: var(--ok); }
+.designation-badge.is-chosenmode { border-color: var(--brand); color: var(--brand-fg); }
 
 /* A designation gained between views pops in and glows in its own colour. */
 .designation-badge.designation-gained {
@@ -1275,10 +1479,10 @@ html.fx-off .card-slot.fx-designation-swell {
 }
 
 /* Attached Auras & Equipment: el anfitrión va delante y entero; cada anexo
-   queda detrás y asoma a la derecha en una pestaña con su nombre en vertical. */
+   queda detrás y asoma a la derecha enseñando su propia carta (BRD-41). */
 .card-attachment-group,
 .card-mutate-pile {
-  --attach-step: 24px;
+  --attach-step: 28px;
 }
 
 .card-attachment-group {
@@ -1286,7 +1490,7 @@ html.fx-off .card-slot.fx-designation-swell {
   display: inline-flex;
   flex-shrink: 0;
   overflow: visible;
-  height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.4));
+  height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.39344));
 }
 
 .card-attachment-group > .card-slot,
@@ -1312,42 +1516,14 @@ html.fx-off .card-slot.fx-designation-swell {
   pointer-events: auto;
   border-radius: var(--r-base);
   box-shadow: 2px 0 8px var(--shade-2);
-  border-right: 2px solid rgb(var(--gold-rgb) / 0.85);
   transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
               box-shadow 0.18s ease;
   overflow: hidden;
 }
 
-.attachment-subcard::after {
-  content: attr(data-card-name);
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: var(--attach-step);
-  box-sizing: border-box;
-  padding: var(--sp-1) 0;
-  overflow: hidden;
-  writing-mode: vertical-rl;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  line-height: var(--attach-step);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  color: var(--fg-1);
-  background: var(--ink-2);
-  border-left: 1px solid rgb(var(--gold-rgb) / 0.6);
-  pointer-events: none;
-  z-index: 8;
-}
-
 .attachment-subcard:hover {
-  transform: translateX(6px) !important;
+  transform: translateX(12px) !important;
   box-shadow: 0 4px 16px var(--shade-3), 0 0 16px rgb(var(--gold-rgb) / 0.6);
-}
-
-.attachment-subcard:hover::after {
-  color: var(--gold-300);
 }
 
 /* Kamigawa Flip Card rotation (180deg) */
@@ -1363,7 +1539,7 @@ html.fx-off .card-slot.fx-designation-swell {
   display: inline-flex;
   flex-shrink: 0;
   overflow: visible;
-  height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.4));
+  height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.39344));
 }
 
 .mutate-parts {
@@ -1414,15 +1590,26 @@ html.fx-off .card-slot.fx-designation-swell {
   background: rgb(var(--ink-2-rgb) / 0.88);
 }
 
+/* BRD-48: the keyword badges run down the right edge of the card, one under
+   another, so they never cross the title and a card with four of them keeps
+   them off the art's centre. */
+/* BRD-52: the keyword badges run down the right edge of the card, four to a column: five to eight
+   open a second column towards the middle of the card, nine a third, and so on, with the first
+   column always where it was. The group of four is what keeps a column clear of the type line, so
+   a card too short for it draws its badges smaller (`--kw-fit`) instead of breaking the group. */
 .keyword-badges {
-  --kw-size: var(--badge-size);
+  --badge-rows: 4;
+  --kw-size: var(--kw-fit, var(--badge-size));
   position: absolute;
   top: 22px;
-  left: 4px;
   right: 4px;
-  justify-content: flex-end;
+  bottom: 22px;
   display: flex;
-  flex-wrap: nowrap;
+  flex-flow: column wrap-reverse;
+  align-items: center;
+  align-content: flex-start;
+  justify-content: flex-start;
+  max-height: calc(var(--badge-rows) * var(--kw-size) + (var(--badge-rows) - 1) * var(--sp-0h));
   overflow: hidden;
   gap: var(--sp-0h);
   z-index: 6;
@@ -1440,9 +1627,14 @@ html.fx-off .card-slot.fx-designation-swell {
   justify-content: center;
   font-size: var(--fs-2xs);
   line-height: 1;
-  background: rgb(var(--ink-2-rgb) / 0.92);
-  border: 1px solid var(--veil-5);
   box-shadow: 0 1px 4px var(--shade-3);
+}
+
+/* BRD-47: a keyword badge is painted by the chip (KeywordCoin.css), which gives
+   it the colour of its keyword and no border; the dark plate is for the
+   "+N more" badge. */
+.keyword-badge:not(.kw-coin) {
+  background: rgb(var(--ink-2-rgb) / 0.92);
 }
 
 .keyword-badge-more {
@@ -1548,6 +1740,17 @@ html.fx-off .card-slot[data-prompt-source] {
 
 .pt-value[data-trend='down'] {
   color: var(--err);
+}
+
+/* BRD-63: marked damage is read on the toughness itself, which drops to what the creature has left
+   and turns red while the damage is on it. The exact damage is in the badge's tooltip. */
+.pt-value[data-damaged] {
+  color: var(--err);
+  text-shadow: 0 0 8px rgb(var(--err-rgb) / 0.55);
+}
+
+.pt-badge[data-damaged] {
+  border-color: rgb(var(--err-rgb) / 0.85);
 }
 
 .pt-badge[data-trend='changed'] {
@@ -1752,10 +1955,6 @@ html.fx-off .entered-glow {
   bottom: calc(var(--plate-h) + 3px);
 }
 
-.card-slot.is-compact .damage-badge {
-  bottom: calc(var(--plate-h) + 3px);
-}
-
 .card-slot.is-compact .card-icons {
   bottom: calc(var(--plate-h) + 22px);
 }
@@ -1838,4 +2037,71 @@ html.fx-off .card-slot.fx-behold {
   .card-slot.fx-behold {
     animation: none;
   }
+}
+
+
+/* BRD-44: the chapters of a saga, one hexagon each along the bottom edge: read
+   and current in gold, the ones to come in the dark of the board. */
+.saga-badge {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  translate: -50% 0;
+  width: clamp(42px, calc(var(--card-w, 100px) * 0.8), 124px);
+  pointer-events: none;
+  z-index: 5;
+  filter: drop-shadow(0 2px 4px var(--shade-4));
+}
+
+.saga-track {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.saga-track polygon {
+  fill: var(--ink-2);
+  stroke: var(--ink-0);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.saga-track [data-chapter-state='read'] polygon {
+  fill: var(--gold-500);
+}
+
+.saga-track [data-chapter-state='now'] polygon {
+  fill: var(--gold-300);
+  stroke: var(--fg-hi);
+}
+
+.saga-track text {
+  fill: var(--gold-line);
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+.saga-track [data-chapter-state='read'] text,
+.saga-track [data-chapter-state='now'] text {
+  fill: var(--ink-0);
+}
+
+/* CRD-9: the caption `?artdebug=1` draws over a card, on the board and on the stack alike. It is
+   the only thing in the client that prints the art key, and it is off unless the URL asks. */
+.art-debug {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  z-index: 40;
+  padding: 1px var(--sp-1);
+  border-radius: var(--r-xs);
+  background: var(--shade-4);
+  color: var(--ok);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-3xs);
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
 }

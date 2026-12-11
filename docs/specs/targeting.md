@@ -10,10 +10,11 @@ block and how card grids pick are in `prompts.md` (PRM-1, PRM-4 to PRM-7); the z
 pile that opens by itself are PRM-8.
 
 ### TGT-1 · A target choice without a card list is made on the board
-A `GAME_TARGET` that carries no card list opens no dialog: a bar in the dock names the source
-(the spell or ability asking), says what to choose and, for multi-target choices, how many are
-picked so far; the hint is announced to screen readers. The legal targets are marked on the board
-and a click on one answers the prompt. When the targeting ends, nothing stays marked.
+A `GAME_TARGET` that carries no card list opens no dialog: what to choose is the order read across
+the board (PRM-18), in the words the server sent, and it is what gets announced to screen readers.
+The dock keeps the buttons and, for multi-target choices, how many are picked so far, which is a
+count and not a hint. The legal targets are marked on the board and a click on one answers the
+prompt. When the targeting ends, nothing stays marked.
 
 - Why: the player reads the board to choose a target, so the board stays the picker
   (`5378774879`, non-modal action bars for mana and targeting; PRM-1 keeps plain targeting
@@ -63,23 +64,24 @@ nor playable take no click.
 - Guard: `src/board/PileOverlay.test.tsx` · `src/game/InfoWindows.test.tsx` · `src/board/HandViewer.test.tsx` · `src/board/HandBar.test.tsx`
 
 ### TGT-6 · A legal target is never folded into a group
-Piles that collapse identical permanents (lands, tokens) leave a legal target out as its own card,
-and the stack's `×N` rows of identical abilities never absorb an entry that is a legal target.
-The player always clicks the exact object the server will receive.
+Piles that collapse identical permanents (lands, tokens) leave a legal target out as its own card.
+The player always clicks the exact object the server will receive. The stack folds nothing into
+anything any more (STK-4), so this is a rule about the battlefield now.
 
-- Why: on the stack, so that the targeting click stays per entry (`90b4c9be46`); on the
-  battlefield, the review in `8fbb005e7b` ("stacks exclude targets and attachments").
-- Guard: `src/board/BoardZone.battlefield.test.tsx` · `src/board/stackGroups.test.ts` · `src/board/StackZone.test.tsx`
+- Why: on the stack, so that the targeting click stayed per entry (`90b4c9be46`), until the
+  cascade stopped folding at all; on the battlefield, the review in `8fbb005e7b` ("stacks exclude
+  targets and attachments").
+- Guard: `src/board/BoardZone.battlefield.test.tsx` · `src/board/stackGroups.test.ts`
 
 ### TGT-7 · A target on the stack brings the stack into view
-When a legal target is a spell or ability on the stack (a counterspell, Stifle), the stack opens
-by itself (the stack drawer, or the stack deck in the Table layout), even if the player had
-another tab open. Only the eligible entries are marked, they stay selectable after the stack is
-closed and reopened, and clicking one sends the stack object's id.
+When a legal target is a spell or ability on the stack (a counterspell, Stifle), the stack is in
+view. It is always on the board now (STK-2), so what this asks for is narrower than it used to be:
+a stack the player had pushed aside comes back by itself. Only the eligible objects are marked,
+they stay marked while the stack moves, and clicking one sends the stack object's id.
 
 - Why: added in v0.2.7 (`1d104eef17`), so that a counterspell's target is on screen without the
-  player hunting for the stack tab.
-- Guard: `src/game/stackTargeting.test.ts` · `src/board/StackZone.test.tsx` · `src/board/StackDeck.test.tsx` · `e2e/stack-target.spec.ts`
+  player hunting for the stack tab; the tab and the deck are gone, the grip is not.
+- Guard: `src/game/stackTargeting.test.ts` · `src/board/StackZone.test.tsx` · `e2e/stack-target.spec.ts`
 
 ### TGT-8 · Players are targeted on their own bar
 When a player is a legal target ("any target", "target player"), that player's info bar is marked
@@ -92,12 +94,67 @@ Your own pill in the switcher is never a target; your own bar is.
   only checks the opponent is among the legal ids)
 
 ### TGT-9 · Arrows show what each spell points at
-Every spell or ability on the stack draws an arrow from its stack entry to each of its targets.
-In the Table layout only the top object and the hovered tab draw arrows, so a long chain hides the
-rest by design. While a choice is open, an arrow also runs from the source to each target already
-chosen.
+An arrow runs from an object on the stack to each of its targets, drawn from the card the object
+is. Which objects draw one is STK-3: the one about to resolve and the one under the pointer, in
+every layout, so a long chain never becomes a thicket. While a choice is open, an arrow also runs
+from the source to each target already chosen.
 
-- Why: arrows were added in `09f8b123bd`; the Table layout filters them to the top and the hovered
-  object (`ROADMAP.md` §4, "Stack tabs past the 7th and the arrow filter").
-- Guard: `src/board/CombatArrowsOverlay.test.tsx` · `src/board/StackDeck.test.tsx` (the
-  source-to-chosen arrow during a choice is not asserted)
+- Why: arrows were added in `09f8b123bd`, filtered to the top and the hovered object in the Table
+  layout only; the cascade made that the rule everywhere (`ROADMAP.md` §4).
+- Guard: `src/board/CombatArrowsOverlay.test.tsx` (the source-to-chosen arrow during a choice is
+  not asserted)
+
+### TGT-10 · An arrow is drawn over the board, not under it
+The arrow layer sits above everything the board itself paints: the phase strip, the player chips,
+the zone piles and the badges on a card. It still passes under what is deliberately in front of
+the board: the chat and log panel, the dock, a card lifted out of the hand, the menus and the
+dialogs. Reading the chat during a combat is one of the things the arrows are drawn for.
+
+- Why: an arrow that disappears behind a strip of chrome does not say who is attacking whom, which
+  is its whole job; it was drawn at `z-index: 28`, under the phase strip and the piles, with an
+  exception that lifted it only while the stack drawer was open. It then shared a layer with the
+  chat and log panel and won on document order, so the blockers' arrows were drawn across the chat
+  the player was reading (user, 26-nov-2026): one below it now, still over the stack's cascade.
+- Guard: `src/board/CombatArrowsOverlay.test.tsx` · `src/board/CombatArrowsOverlay.css.test.ts` · `e2e/game-menu-overlay.spec.ts`
+
+### TGT-11 · An arrow is a beam that points, not a ladder of dashes
+An arrow is one colour the whole way, ending in a notched dart, with a dark seam under it where it
+crosses the board. Nothing marches, nothing fades and nothing glows: the direction is in the dart.
+A halo was tried under the beam and taken out again, and so was a gradient along it. The dart is
+drawn in board pixels, never in multiples of the line's thickness, its back is where the line stops
+and its tip is the point being pointed at, so no stroke ever pokes out past the tip or shows through
+the notch; where two darts share one short line, each takes at most a third of it.
+
+- Why: the arrows were dashed strokes animated forever, which read as a ladder and told the
+  direction only by watching them move; a gradient along the beam was tried first and read as the
+  arrow fading out rather than as a direction. A capture of the board was also never reproducible,
+  because the dash phase depends on the instant of capture and on the path's sub-pixel length, and
+  WebKit does not freeze it; the reduced-motion rule existed only to make screenshots settle. The
+  halo went the same way: over a board of card art it read as a smear around the beam. The dart was
+  sized in stroke widths and anchored at nine tenths of its own length, so the round cap of the seam
+  stuck out past the tip and the line met the head at its notch: "the heads still look odd, the line
+  doesn't meet the head and sometimes comes in from one side of it" (user report, 25-nov-2026).
+- Guard: `src/board/CombatArrowsOverlay.test.tsx` · `e2e/arena-chrome.spec.ts`
+
+### TGT-12 · An arrow runs between the sides that face each other, with both ends over their cards
+Every arrow leaves what is acting and reaches what it points at by the sides that face each other,
+whatever is acting: a spell or an ability on the stack, an attacker, a blocker. Each end sits over
+its own card rather than on its border, a bit inside it, so a beam reads as coming out of that card
+and a tie between two cards (CMB-4) reaches both of them. The curve between the two is a shallow arc,
+bowed to the same side of its own direction for every arrow, so arrows that run alongside each other
+stay apart; it never loops around to come in from underneath and never passes over whatever sits
+above its target, such as a seat's chip. An arrow between two objects on the stack, which lie over
+each other, still swings out past the cascade's left edge and rises into the covered card that stays
+in view.
+
+- Why: the arrows were anchored on the line between the two centres, trimmed by a fixed inset, so
+  the same pair of cards gave a different entry point as either one moved and the dart could sit on
+  the card's own art. A first fix brought every arrow in over the target's top and sent the stack's
+  out of the bottom of its card; with the stack's bubble under the cascade (STK-9) that crossed the
+  bubble's text, and it was not what the user had asked for: any card that targets has its arrow
+  leaving through the top, and any card that is targeted has it arriving through the bottom, as in
+  MTG Arena (2026-11-23). That convention was dropped on 25-nov-2026, at the user's request: with the
+  attackers' row against the dividing line, a beam leaving upwards and coming in from below crossed
+  the defender's chip on its way, and the 35 % bow made every arrow a loop. The sides that face each
+  other give the same reading with a third of the curve.
+- Guard: `src/board/CombatArrowsOverlay.test.tsx`

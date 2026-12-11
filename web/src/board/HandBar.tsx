@@ -7,39 +7,54 @@ import {
   computeHandBarSizing,
   computeHandHoverScale,
   computeHandSideReserve,
+  handFanSpill,
   computeCostPipLayout,
   computeCostPipSize,
   handLandsGap,
   handRestHeight,
   handRestStripWidth,
+  handTrailingRatio,
   type HandSideReserve,
   HAND_ARC_PLAYABLE_RISE_PX,
   HAND_BAR_MAX_CARD_W,
+  HAND_BAR_MIN_CARD_W,
+  HAND_BAR_PANEL_GAP_PX,
   HAND_BAR_PEEK_RATIO,
   HAND_BAR_REST_OVERLAP_RATIO,
   HAND_CARD_ASPECT,
   HAND_BAR_PADDING_Y,
 } from './handSizing'
+import { costWithCommanderTax } from './commanders'
 import { handDropIndex, moveHandCard, reconcileHandOrder } from './handOrder'
 import { useDrawSlide } from './useDrawSlide'
 import { useSettings } from '../state/store'
+import type { HandTrailingCard } from './handCommander'
 import './HandBar.css'
 import './drawSlide.css'
 
 const HAND_DRAG_THRESHOLD_PX = 8
+const NO_TRAILING: HandTrailingCard[] = []
 /** Side panels the hand must not cover: the bottom-left player panel (its mana pool row) and the command wheel. */
-const HAND_SIDE_PANELS = '.pz-bottom-row, [data-testid="game-dock"], .spotlight-panel'
+const HAND_SIDE_PANELS = '.pz-bottom-row:not(.arena-own-row), [data-testid="game-dock"], .spotlight-panel, .hand-side-panel'
 const SCALED_COPY = '.spotlight-copy'
+/** BRD-21: the bar's card size feeds the reserve it leaves the board, which feeds the width it
+ *  measures itself from, so two answers close together chase each other. The sizes are whole pixels
+ *  now (`computeHandBarSizing`), which is what stops the chase without giving the bar a memory of
+ *  the path it came by; half a pixel of slack is enough to absorb a rounding of the measurement. */
+const CARD_W_HYSTERESIS_PX = 0.5
+const RESERVE_HYSTERESIS_PX = 1
 const SPOTLIGHT_MAIN_ROW = '.spotlight-main .pz-bottom-row'
+import { BOARD_RELAYOUT_EVENT } from './layout/relayout'
 import './targetZone.css'
 
-/** Printed mana cost as bubbles over the card's top edge (split cards show
- *  both halves). The server never sends the reduced cost of a card in hand.
- *  They sit at the left of the card, in the strip the next card leaves
- *  uncovered, and a long cost stacks its bubbles to stay inside that strip. */
-function HandCardCost({ card, pipSize, stripW }: { card: CardView; pipSize: number; stripW: number }) {
+/** Mana cost as bubbles over the card's top edge (split cards show both halves): what casting the
+ *  card costs now, so a commander's tax is already in it (BRD-34). Other modifiers are not, because
+ *  the server never sends a card's modified cost. They sit at the left of the card, in the strip the
+ *  next card leaves uncovered, and a long cost stacks its bubbles to stay inside that strip. */
+function HandCardCost({ card, pipSize, stripW, tax = 0 }: { card: CardView; pipSize: number; stripW: number; tax?: number }) {
   if (card.faceDown) return null
-  const symbols = [...(card.manaCostLeftStr ?? []), ...(card.manaCostRightStr ?? [])].flatMap((s) => (s.includes('{') ? parseManaSymbols(s) : [s]))
+  const printed = [...(card.manaCostLeftStr ?? []), ...(card.manaCostRightStr ?? [])].flatMap((s) => (s.includes('{') ? parseManaSymbols(s) : [s]))
+  const symbols = costWithCommanderTax(printed, tax)
   if (symbols.length === 0) return null
   const { step } = computeCostPipLayout(stripW, pipSize, symbols.length)
   return (
@@ -63,6 +78,9 @@ interface HandBarProps {
   raised?: boolean
   /** Slot above the hand where prompts about the hand (mulligan) are portaled. */
   promptSlotRef?: (el: HTMLElement | null) => void
+  /** BRD-32: drawn apart after the fan, like more cards (the own commander, with its tax). */
+  trailing?: HandTrailingCard[]
+  onTrailingClick?: (id: string) => void
 }
 
 export default function HandBar({
@@ -73,6 +91,8 @@ export default function HandBar({
   targetIds = new Set(),
   raised = false,
   promptSlotRef,
+  trailing = NO_TRAILING,
+  onTrailingClick,
 }: HandBarProps) {
   const { showHandCost: showHandCostSetting, cardRender } = useSettings()
   const showHandCost = showHandCostSetting && cardRender !== 'rendered'
@@ -102,7 +122,7 @@ export default function HandBar({
       }
       const zone = zoneRef.current
       if (!zone) return
-      const centers = Array.from(zone.querySelectorAll<HTMLElement>('.hand-card-slot'))
+      const centers = Array.from(zone.querySelectorAll<HTMLElement>('.hand-card-slot[data-hand-id]'))
         .filter((slot) => slot.dataset.handId !== drag.id)
         .map((slot) => {
           const r = (slot.querySelector('.hand-card') ?? slot).getBoundingClientRect()
@@ -138,6 +158,10 @@ export default function HandBar({
   const [cardW, setCardW] = useState(HAND_BAR_MAX_CARD_W)
   const [gap, setGap] = useState(0)
   const [sideReserve, setSideReserve] = useState<HandSideReserve>({ left: 0, right: 0 })
+  const clearRef = useRef<HandSideReserve>({ left: 0, right: 0 })
+  const clearPassesRef = useRef(0)
+  const panelRectsRef = useRef<DOMRect[]>([])
+  const measureRef = useRef<(() => void) | null>(null)
   const [hoverScale, setHoverScale] = useState(1.5)
   const [viewportH, setViewportH] = useState<number | null>(null)
   const arcEntries = useMemo(() => computeHandArc(entries.length, cardW), [entries.length, cardW])
@@ -154,7 +178,10 @@ export default function HandBar({
     if (!el || !scope || viewportH === null) return
     reserveScopeRef.current = scope
     const paddingBottom = parseFloat(getComputedStyle(el).paddingBottom) || 0
-    scope.style.setProperty('--hand-reserve', `${Math.ceil(restH + paddingBottom) + handLandsGap(viewportH)}px`)
+    const next = Math.ceil(restH + paddingBottom) + handLandsGap(viewportH)
+    const prev = parseFloat(scope.style.getPropertyValue('--hand-reserve'))
+    if (Number.isFinite(prev) && Math.abs(prev - next) <= RESERVE_HYSTERESIS_PX) return
+    scope.style.setProperty('--hand-reserve', `${next}px`)
   }, [restH, viewportH])
 
   useEffect(() => () => { reserveScopeRef.current?.style.removeProperty('--hand-reserve') }, [])
@@ -171,21 +198,73 @@ export default function HandBar({
       const barRect = el.getBoundingClientRect()
       const panels = Array.from(scope.querySelectorAll<HTMLElement>(HAND_SIDE_PANELS))
         .filter((panel) => !panel.closest(SCALED_COPY) && !panel.matches(SPOTLIGHT_MAIN_ROW))
-        .map((panel) => panel.getBoundingClientRect())
-        .filter((r) => r.width > 0 && r.top < barRect.bottom && r.bottom > barRect.top)
-      const reserve = computeHandSideReserve({ left: hostRect.left, right: hostRect.right }, panels)
-      const availW = hostRect.width - reserve.left - reserve.right
+        .filter((panel) => {
+          const r = panel.getBoundingClientRect()
+          return r.width > 0 && r.top < barRect.bottom && r.bottom > barRect.top
+        })
+      const dockPanel = panels.map((panel) => panel.dataset.testid === 'game-dock')
+      const panelRects = panels.map((panel) => panel.getBoundingClientRect())
+      // BRD-6: with a side panel the hand belongs to the board being played on, so its band is the
+      // main area and the panel falls outside it instead of eating the fan's width from one side.
+      const area = scope.querySelector<HTMLElement>('.spotlight-main')
+      const areaRect = area?.getBoundingClientRect()
+      const band = areaRect && areaRect.width > 0 ? areaRect : hostRect
+      const base = computeHandSideReserve({ left: band.left, right: band.right }, panelRects)
+      const spill = handFanSpill(entries.length, HAND_BAR_MAX_CARD_W)
+      const trailingSpill = trailing.length > 0 ? Math.ceil(HAND_BAR_MAX_CARD_W * 0.2) : 0
+      const outside = { left: Math.max(0, band.left - hostRect.left), right: Math.max(0, hostRect.right - band.right) }
+      const reserve = {
+        left: outside.left + (base.left > 0 ? base.left + spill + clearRef.current.left : 0),
+        right: outside.right + (base.right > 0 ? base.right + (trailing.length > 0 ? trailingSpill : spill) + clearRef.current.right : 0),
+      }
+      panelRectsRef.current = panelRects
+      // BRD-34: at a narrow window with the side panel the piles on one side and the dock on the
+      // other ask for more room than the bar has. Bailing out left the bar with the size it starts
+      // with, 156 px cards and no reserve at all, and the commander at its end was drawn past the
+      // window's edge and under the dock. The dock is the one that must be kept clear, because it
+      // takes the clicks and the hover; the piles are a row of half cards the fan may lean over.
+      const MIN_BAND_W = HAND_BAR_MIN_CARD_W * 2
+      let availW = hostRect.width - reserve.left - reserve.right
+      if (availW < MIN_BAND_W) {
+        // The dock keeps its room whatever happens: it takes the clicks and the hover, and a card
+        // under it cannot be read or picked. What gives way is the piles row, half cards the fan
+        // may lean over, and the cards shrink to what is left.
+        const docked = computeHandSideReserve({ left: band.left, right: band.right }, panelRects.filter((_, i) => dockPanel[i]))
+        reserve.left = outside.left + (docked.left > 0 ? docked.left : 0)
+        reserve.right = outside.right + (docked.right > 0 ? docked.right : 0)
+        availW = hostRect.width - reserve.left - reserve.right
+      }
+      if (availW < MIN_BAND_W) {
+        reserve.left = outside.left
+        reserve.right = outside.right
+        availW = hostRect.width - reserve.left - reserve.right
+      }
       if (availW <= 0) return
-      const sizing = computeHandBarSizing(availW, entries.length)
+      const sizing = computeHandBarSizing(availW, entries.length, handTrailingRatio(trailing.length))
       setSideReserve(reserve)
-      setCardW(sizing.cardW)
+      setCardW((prev) => (Math.abs(prev - sizing.cardW) < CARD_W_HYSTERESIS_PX ? prev : sizing.cardW))
       setGap(sizing.gap)
       setHoverScale(computeHandHoverScale(sizing.cardW, window.innerHeight))
       setViewportH(window.innerHeight)
     }
 
+    // BRD-21: the clearances the fan adds (below) are a refinement of one layout, not a fact about
+    // the hand: carried across a resize they made the board path-dependent, so a window taken to
+    // 1000 px and back to 1600 drew narrower bands than it had at 1600. Each new width starts over.
+    const remeasure = () => {
+      clearRef.current = { left: 0, right: 0 }
+      clearPassesRef.current = 0
+      measure()
+    }
+
+    measureRef.current = measure
     measure()
-    window.addEventListener('resize', measure)
+    window.addEventListener('resize', remeasure)
+    // BRD-21: the width the bar fits its cards in comes from the board's own layout, so it measures
+    // again as soon as the board has solved. Waiting for a resize or a stray mutation instead left
+    // the bar a couple of pixels wide of its size until something else nudged it, after the board
+    // had settled.
+    window.addEventListener(BOARD_RELAYOUT_EVENT, measure)
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     ro?.observe(host)
     scope.querySelectorAll<HTMLElement>(HAND_SIDE_PANELS).forEach((panel) => {
@@ -194,13 +273,45 @@ export default function HandBar({
     const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measure)
     mo?.observe(scope, { childList: true })
     return () => {
-      window.removeEventListener('resize', measure)
+      window.removeEventListener('resize', remeasure)
+      window.removeEventListener(BOARD_RELAYOUT_EVENT, measure)
       ro?.disconnect()
       mo?.disconnect()
     }
-  }, [entries.length])
+  }, [entries.length, trailing.length])
 
-  if (entries.length === 0) return null
+  // BRD-32: the outer cards of the drawn fan (rotation, overlap, the commander's gap) must clear the
+  // side panels. Once the fan has settled (its slide lasts 0.25 s) an overlap still measured widens
+  // that side's reserve by it, at most a few times per hand.
+  useEffect(() => {
+    clearRef.current = { left: 0, right: 0 }
+    clearPassesRef.current = 0
+  }, [entries.length, trailing.length])
+  useEffect(() => {
+    const el = zoneRef.current
+    if (!el || panelRectsRef.current.length === 0 || clearPassesRef.current >= 3) return
+    const timer = window.setTimeout(() => {
+      const cards = Array.from(el.querySelectorAll<HTMLElement>('.hand-card')).map((c) => c.getBoundingClientRect())
+      if (cards.length === 0) return
+      const left = Math.min(...cards.map((r) => r.left))
+      const right = Math.max(...cards.map((r) => r.right))
+      const bar = el.getBoundingClientRect()
+      const mid = (bar.left + bar.right) / 2
+      let addL = 0
+      let addR = 0
+      for (const p of panelRectsRef.current) {
+        if ((p.left + p.right) / 2 < mid) addL = Math.max(addL, Math.ceil(p.right + HAND_BAR_PANEL_GAP_PX / 2 - left))
+        else addR = Math.max(addR, Math.ceil(right + HAND_BAR_PANEL_GAP_PX / 2 - p.left))
+      }
+      if (addL <= 0 && addR <= 0) return
+      clearPassesRef.current += 1
+      clearRef.current = { left: clearRef.current.left + Math.max(0, addL), right: clearRef.current.right + Math.max(0, addR) }
+      measureRef.current?.()
+    }, 320)
+    return () => window.clearTimeout(timer)
+  }, [cardW, gap, sideReserve])
+
+  if (entries.length === 0 && trailing.length === 0) return null
 
   const cardH = cardW * HAND_CARD_ASPECT
   const stripW = handRestStripWidth(cardW, gap)
@@ -265,6 +376,27 @@ export default function HandBar({
           </div>
         )
       })}
+      {trailing.map((item, i) => (
+        <div
+          key={item.id}
+          className={`hand-card-slot hand-trailing${i === 0 ? ' is-first' : ''}`}
+          data-testid="hand-trailing"
+          data-trailing-id={item.id}
+          style={{ '--rot': '0deg', '--rise': `${playableIds.has(item.id) ? HAND_ARC_PLAYABLE_RISE_PX : 0}px` } as React.CSSProperties}
+          onMouseEnter={onHover ? (e) => onHover(item.card, e.currentTarget.getBoundingClientRect()) : undefined}
+          onMouseLeave={onHover ? () => onHover(null) : undefined}
+        >
+          <CardSlot
+            cardId={item.id}
+            card={item.card}
+            onClick={onTrailingClick ? () => onTrailingClick(item.id) : undefined}
+            isPlayable={playableIds.has(item.id)}
+            isTarget={targetIds.has(item.id)}
+            className="hand-card hand-trailing-card"
+          />
+          {showHandCost && <HandCardCost card={item.card} pipSize={pipSize} stripW={cardW} tax={item.tax} />}
+        </div>
+      ))}
       {promptSlotRef && <div className="hand-bar-prompt" ref={promptSlotRef} />}
     </div>
   )

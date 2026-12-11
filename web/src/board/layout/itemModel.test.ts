@@ -47,18 +47,18 @@ describe('itemModel: single cards (CardSlot.css)', () => {
     expectLinear(card({ tapped: true }), COMPACT_TILTED, 0.75, 0)
   })
 
-  it('BRD-28: a card with one attachment is c + 24px wide (.card-attachment-group, --attach-step), tapped or not', () => {
-    expectLinear(card({ attachments: 1 }), CLASSIC, 1, 24)
-    expectLinear(card({ attachments: 1, tapped: true }), CLASSIC, 1, 24)
-    expectLinear(card({ attachments: 1 }), COMPACT_TILTED, 1, 24)
+  it('BRD-28: a card with one attachment is c + 28px wide (.card-attachment-group, --attach-step), tapped or not', () => {
+    expectLinear(card({ attachments: 1 }), CLASSIC, 1, 28)
+    expectLinear(card({ attachments: 1, tapped: true }), CLASSIC, 1, 28)
+    expectLinear(card({ attachments: 1 }), COMPACT_TILTED, 1, 28)
   })
 
-  it('BRD-28: a card with two attachments is c + 48px wide', () => {
-    expectLinear(card({ attachments: 2 }), CLASSIC, 1, 48)
+  it('BRD-28: a card with two attachments is c + 56px wide', () => {
+    expectLinear(card({ attachments: 2 }), CLASSIC, 1, 56)
   })
 
-  it('BRD-28: a mutated card with two parts and one attachment is c + 2 x 14px + 24px wide (.card-mutate-pile)', () => {
-    expectLinear(card({ mutateParts: 2, attachments: 1 }), CLASSIC, 1, 52)
+  it('BRD-28: a mutated card with two parts and one attachment is c + 2 x 14px + 28px wide (.card-mutate-pile)', () => {
+    expectLinear(card({ mutateParts: 2, attachments: 1 }), CLASSIC, 1, 56)
   })
 })
 
@@ -145,6 +145,14 @@ describe('itemModel: command zone (.command-zone, CommandZone.css)', () => {
 
   it('BRD-28: two commanders and an emblem in a compact pod are 2 x 0.88c + c + 18px (two 4px gaps, the emblem wrapper unscaled)', () => {
     expectLinear(zone(2, true, 0, 1), COMPACT, 2 * 0.88 + 1, 2 * (4 + 1) + 2 * 4)
+  })
+
+  it('CMB-14: the gap a combat column opens is part of the item it opens before', () => {
+    expectLinear(card({ gapBefore: 0.34 }), CLASSIC, 1.34, 0)
+    // It adds to whatever the card itself takes: a tapped card keeps its own side room.
+    expectLinear(card({ tapped: true, gapBefore: 0.34 }), CLASSIC, 1.74, 0)
+    // And to a card carrying attachments, whose width is a card plus pixels per attachment.
+    expectLinear(card({ attachments: 2, gapBefore: 0.34 }), CLASSIC, 1.34, 56)
   })
 
   it('BRD-28: a plane without a commander is c + 14px (the zone is only the plane)', () => {

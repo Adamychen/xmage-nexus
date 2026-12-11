@@ -1,22 +1,16 @@
+/* TGT-10: an arrow says who is attacking whom or what a spell is pointing at, so it is drawn over
+   the board's own chrome (the phase strip, the turn strip, a seat's chip) instead of sliding
+   under it. It still passes under what the player is reading or acting on: the chat and log panel
+   and the dock (40 and 41), a card lifted out of the hand (50), the menus and the dialogs (200 and
+   up) and every overlay above them. Hence 39: over the stack's cascade (38), under all of those. */
 .combat-arrows-overlay {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 28;
+  z-index: 39;
   overflow: visible;
-}
-
-.game:has(.game-drawer[data-tab='stack']) .combat-arrows-overlay {
-  z-index: 45;
-}
-
-/* Con el menú de partida (⋯) abierto las flechas no lo cruzan: es un popup
-   opaco de la franja de control y manda sobre el tablero (la regla del cajón
-   de pila solo manda mientras el menú está cerrado). */
-.game:has(.game-drawer[data-tab='stack']):has(.game-menu-panel) .combat-arrows-overlay {
-  z-index: 28;
 }
 
 .arrow-group {
@@ -24,99 +18,48 @@
   transition: opacity 0.2s ease;
 }
 
+/* TGT-11: an arrow is a beam, not a ladder. Two strokes make it: a dark seam right under it for the same reason, and the beam, drawn
+   in one colour the whole way. The direction is in the dart at its end, so there is no need for a
+   march of dashes to read it by, which also makes a capture of the board reproducible. */
 .arrow-shadow {
   fill: none;
-  stroke: var(--shade-3);
-  stroke-width: 6;
+  stroke: var(--shade-2);
+  stroke-width: 7;
   stroke-linecap: round;
 }
 
 .arrow-path {
   fill: none;
+  stroke-width: 3.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-/* Attack Arrow (Crimson) */
-.arrow-path.arrow-attack {
-  stroke: var(--err);
-  stroke-width: 4;
-  stroke-dasharray: 9 5;
-  animation: arrowFlowAttack 1.2s linear infinite;
-}
+.arrow-path.arrow-target { stroke-width: 3.2; }
 
-@keyframes arrowFlowAttack {
-  from {
-    stroke-dashoffset: 28;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
+/* One colour the whole way. */
+.arrow-path.arrow-attack { stroke: var(--err); }
+/* CMB-4: a block is read as a tie between the two cards, in gold, not as a second attack: the
+   attacker's own beam is the red one, and this one only says who is standing in its way. */
+.arrow-path.arrow-block { stroke: var(--gold-500); stroke-width: 2.4; }
+.arrow-path.arrow-target { stroke: var(--gold-300); }
 
-/* Block Arrow (Cyan / Blue) */
-.arrow-path.arrow-block {
-  stroke: var(--brand-fg);
-  stroke-width: 4;
-  stroke-dasharray: 9 5;
-  animation: arrowFlowBlock 1.2s linear infinite;
-}
+.arrow-head-attack { fill: var(--err); }
+.arrow-head-block { fill: var(--gold-500); }
+.arrow-head-target { fill: var(--gold-300); }
 
-@keyframes arrowFlowBlock {
-  from {
-    stroke-dashoffset: 28;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-/* Target Arrow (Gold / Amber) */
-.arrow-path.arrow-target {
-  stroke: var(--gold-300);
-  stroke-width: 3.5;
-  stroke-dasharray: 7 6;
-  animation: arrowFlowTarget 0.8s linear infinite;
-}
-
-/* El flujo de guiones es una animación infinita: su fase depende del instante
-   de captura y no es reproducible en WebKit (`animations:'disabled'` no la
-   congela). Bajo movimiento reducido el trazo pasa a sólido (sin fase de guion
-   ligada a la longitud sub-píxel del path) y el overlay queda determinista. */
-@media (prefers-reduced-motion: reduce) {
-  .arrow-path.arrow-attack,
-  .arrow-path.arrow-block,
-  .arrow-path.arrow-target {
-    animation: none;
-    stroke-dasharray: none;
-  }
-}
-
+/* The seat-coloured arrows of the Table layout are the same beam, a touch thinner. */
 .arrow-path.arrow-v2 {
-  stroke-width: 2.2;
-  stroke-dasharray: 7 6;
-  opacity: 0.9;
-  filter: drop-shadow(0 0 5px currentColor);
-  animation: arrowFlowV2 1s linear infinite;
+  stroke-width: 3;
 }
 
-@keyframes arrowFlowV2 {
-  to {
-    stroke-dashoffset: -26;
-  }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .arrow-path.arrow-v2 {
-    animation: none;
-  }
-}
 
-@keyframes arrowFlowTarget {
-  from {
-    stroke-dashoffset: 26;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
+/* TGT-11: the dart is drawn in board pixels, not in stroke widths, so its size never follows the
+   beam's thickness, and it carries the same dark seam as the line so it reads over card art. */
+.arrow-head {
+  stroke: var(--shade-2);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }

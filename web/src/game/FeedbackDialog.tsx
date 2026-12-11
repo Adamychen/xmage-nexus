@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import CardGrid from './CardGrid'
-import LibraryOrderDialog from './LibraryOrderDialog'
-import MulliganDialog from './MulliganDialog'
+import MulliganDialog, { MulliganWaitScreen } from './MulliganDialog'
 import PileDialog from './PileDialog'
 import TriggerOrderDialog from './TriggerOrderDialog'
 import VotingDialog from './VotingDialog'
@@ -16,14 +15,31 @@ import ManaBar from './feedbackModes/ManaBar'
 import CombatBar from './feedbackModes/CombatBar'
 import AskBar from './feedbackModes/AskBar'
 import GenericDialog from './feedbackModes/GenericDialog'
+import ArenaLibraryPrompt from './ArenaLibraryPrompt'
 
 export default function FeedbackDialog() {
   const form = useFeedbackForm()
   const { prompt } = form
   const myHand = useStore((s) => s.game?.myHand)
   const [expandedPrompt, setExpandedPrompt] = useState<FeedbackPrompt | null>(null)
+  const libraryPlan = useStore((s) => s.libraryPlan)
+  const libraryPrompt = useStore((s) => s.libraryPrompt)
 
-  if (!prompt) return null
+  if (libraryPlan && libraryPrompt) {
+    return (
+      <div className="chrome-surface">
+        <span data-library-plan={libraryPlan.mode} hidden aria-hidden="true" />
+        {libraryPlan.mode === 'pick' ? (
+          <CardGrid prompt={libraryPrompt} selected={libraryPlan.away} setSelected={noop} send={noop} busy />
+        ) : (
+          <ArenaLibraryPrompt key={promptKey(libraryPrompt)} prompt={libraryPrompt} sending />
+        )}
+      </div>
+    )
+  }
+
+  // PRM-24: with nothing to answer, the opening-hand screen stays up until the game starts.
+  if (!prompt) return <MulliganWaitScreen />
 
   const forceGrid = expandedPrompt === prompt
   const handPick = !forceGrid && myHand ? handPickIds(prompt, new Set(Object.keys(myHand))) : null
@@ -42,14 +58,13 @@ function renderPrompt(form: UseFeedbackForm, handPick: boolean, onExpandHandPick
 
   if (!prompt) return null
 
-  // ── Scry / Surveil / Reorder dialog (GAME_CHOOSE_CARDS_ORDER or mode === 'order')
-  if (prompt.mode === 'order' || prompt.method === 'GAME_CHOOSE_CARDS_ORDER') {
-    return <LibraryOrderDialog prompt={prompt} send={send} cancel={cancel} busy={busy} />
+  if (isArenaLibraryPick(prompt)) {
+    return <ArenaLibraryPrompt key={promptKey(prompt)} prompt={prompt} sending={false} />
   }
 
   // ── Mulligan: diálogo dedicado (Keep/Mulligan y London-bottom)
   if (prompt.isMulligan || prompt.isMulliganLondon) {
-    return <MulliganDialog prompt={prompt} send={send} cancel={cancel} busy={busy} />
+    return <MulliganDialog prompt={prompt} send={send} sendNow={sendNow} cancel={cancel} busy={busy} />
   }
 
   // ── Voting: diálogo dedicado
@@ -69,7 +84,7 @@ function renderPrompt(form: UseFeedbackForm, handPick: boolean, onExpandHandPick
 
   // ── Trigger order: diálogo dedicado (GAME_TARGET PICK_ABILITY)
   if (prompt.isTriggerOrder) {
-    return <TriggerOrderDialog prompt={prompt} send={send} sendNow={sendNow} busy={busy} />
+    return <TriggerOrderDialog prompt={prompt} sendNow={sendNow} busy={busy} />
   }
 
   // ── GAME_TARGET con cardsView1: grid de cartas (tutores, scry, descarte, etc.)
@@ -115,4 +130,29 @@ function renderPrompt(form: UseFeedbackForm, handPick: boolean, onExpandHandPick
   }
 
   return <GenericDialog form={form} />
+}
+
+function noop() {}
+
+const promptKeys = new WeakMap<FeedbackPrompt, number>()
+let promptKeySeq = 0
+
+function promptKey(prompt: FeedbackPrompt): number {
+  let key = promptKeys.get(prompt)
+  if (key === undefined) {
+    key = ++promptKeySeq
+    promptKeys.set(prompt, key)
+  }
+  return key
+}
+
+function isArenaLibraryPick(prompt: FeedbackPrompt): boolean {
+  if (!prompt.cards || prompt.cards.length === 0) return false
+  return (
+    prompt.libraryStep === 'surveil-pick' ||
+    prompt.libraryStep === 'scry-pick' ||
+    prompt.libraryStep === 'top-order' ||
+    prompt.libraryStep === 'bottom-order' ||
+    prompt.libraryStep === 'grave-order'
+  )
 }
