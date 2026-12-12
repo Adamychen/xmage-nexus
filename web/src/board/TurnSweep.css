@@ -1,0 +1,64 @@
+/* BRD-74: whose turn it is, read on the table and not only in the strip: a gold light travels the
+   edge of the active player's place, over a line that shows the path it runs.
+
+   The line is drawn whole, not clipped: the drawing sits half a stroke inside what it frames and
+   shows what overflows it, so the stroke lands exactly on the edge and is the same width all the
+   way round, corners included. Clipping it against the drawing's own square viewport instead cut
+   the rounded corners flat. */
+.turn-sweep {
+  position: absolute;
+  inset: calc(var(--sweep-w) / 2);
+  /* A drawing is a replaced element: without a size of its own it keeps its default 300x150 and
+     the two insets alone never stretch it. */
+  width: calc(100% - var(--sweep-w));
+  height: calc(100% - var(--sweep-w));
+  overflow: visible;
+  z-index: 25;
+  pointer-events: none;
+  --sweep-w: 2px;
+}
+
+.turn-sweep rect {
+  fill: none;
+  /* Concentric with the corners of what it frames: its own radius is theirs less the half stroke
+     it sits inside. A browser without the geometry property keeps the element's square corners. */
+  rx: max(0px, calc(var(--sweep-r, 0px) - var(--sweep-w) / 2));
+}
+
+/* BRD-74: the line and the light that runs it are one gold, told apart by how lit they are and not
+   by their colour: the line used to be the amber token at half strength, a brown beside the pale
+   gold of the light, and the frame read as two yellows. */
+.turn-sweep-track {
+  stroke: color-mix(in srgb, var(--gold-300) 78%, transparent);
+  stroke-width: var(--sweep-w);
+}
+
+.turn-sweep-light {
+  stroke: var(--gold-300);
+  stroke-width: var(--sweep-w);
+  stroke-linecap: round;
+  stroke-dasharray: 12 88;
+  filter: drop-shadow(0 0 6px rgb(var(--gold-rgb) / 0.85));
+  animation: turnSweep calc(7s / var(--fx-speed, 1)) linear infinite;
+}
+
+@keyframes turnSweep {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* FX-1, FX-2: with the effects off, or when the system asks for reduced motion, nothing travels.
+   The edge keeps the still gold line, which carries the same news as the light. */
+html.fx-off .turn-sweep-light {
+  animation: none;
+  stroke-dasharray: none;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-sweep-light {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 0.55;
+  }
+}

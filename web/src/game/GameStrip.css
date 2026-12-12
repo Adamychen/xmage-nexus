@@ -1,4 +1,10 @@
+/* BRD-11: the pieces of the strip are one family of glass pills: the same height, the same glass
+   and the same shadow, each keeping only its own hairline tint. The recipe is declared here and
+   inherited, so a piece drawn outside the strip keeps the look it had. */
 .game-strip {
+  --strip-pill-h: 36px;
+  --strip-pill-bg: linear-gradient(180deg, rgb(var(--ink-2-rgb) / 0.72), rgb(var(--ink-rgb) / 0.92));
+  --strip-pill-shadow: inset 0 1px 0 var(--veil-2), 0 6px 18px rgb(var(--ink-rgb) / 0.48);
   position: absolute;
   inset: 0;
   display: flex;
@@ -22,18 +28,17 @@
   pointer-events: auto;
 }
 
+/* BRD-11: the turn counter is not a pill: it is the heading of the strip, read as type on the bar
+   itself, large enough to be read from the board and with no box around it. */
 .game-strip-left > .game-state {
   display: flex;
   align-items: center;
   gap: var(--sp-1h);
   flex-shrink: 0;
   white-space: nowrap;
-  padding: var(--sp-1) var(--sp-3);
-  border-radius: var(--r-pill);
-  background: linear-gradient(180deg, rgb(var(--ink-2-rgb) / 0.72), rgb(var(--ink-rgb) / 0.92));
-  border: 1px solid color-mix(in srgb, var(--gold-300) 28%, var(--line-2));
-  box-shadow: inset 0 1px 0 var(--veil-2), 0 6px 18px rgb(var(--ink-rgb) / 0.48);
-  backdrop-filter: blur(10px);
+  min-height: var(--strip-pill-h);
+  padding: 0 var(--sp-2) 0 var(--sp-1h);
+  font-size: var(--fs-xl);
 }
 
 .game-strip-left:empty {
@@ -77,11 +82,12 @@
   align-items: center;
   gap: var(--sp-1);
   flex-shrink: 0;
+  min-height: var(--strip-pill-h);
   padding: var(--sp-0h) var(--sp-1h);
   border-radius: var(--r-pill);
-  background: linear-gradient(180deg, rgb(var(--ink-2-rgb) / 0.72), rgb(var(--ink-rgb) / 0.92));
+  background: var(--strip-pill-bg);
   border: 1px solid var(--line-2);
-  box-shadow: inset 0 1px 0 var(--veil-2), 0 6px 18px rgb(var(--ink-rgb) / 0.48);
+  box-shadow: var(--strip-pill-shadow);
   backdrop-filter: blur(10px);
   pointer-events: auto;
 }

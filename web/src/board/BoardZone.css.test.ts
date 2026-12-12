@@ -79,3 +79,18 @@ describe('a pile of identical permanents', () => {
     expect(selectors).toMatch(/tap-tilted/)
   })
 })
+
+/** The bodies of every block of the seat's sheet whose selector list contains exactly this selector. */
+function rulesFor(selector: string): string[] {
+  return [...zone.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter((m) => m[1].split(',').map((one) => one.trim()).includes(selector))
+    .map((m) => m[2])
+}
+
+describe('the seat of whoever holds priority', () => {
+  it('BRD-74: the priority frame is not gold, which now says whose turn it is', () => {
+    const frame = rulesFor('.board-zone[data-priority]').join('\n')
+    expect(frame, 'the frame has a colour of its own').toMatch(/--priority-rgb:\s*var\(--brand-rgb\)/)
+    expect(frame, 'and it is not the gold of the turn').not.toMatch(/--priority-rgb:\s*var\(--gold-rgb\)/)
+  })
+})

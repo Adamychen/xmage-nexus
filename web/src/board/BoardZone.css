@@ -730,7 +730,9 @@
    Own outline/box-shadow only, so `overflow: hidden` never clips it and no
    child positioning context changes. */
 .board-zone[data-priority] {
-  --priority-rgb: var(--gold-rgb);
+  /* BRD-74: blue, not gold: gold is the turn now, and the ring has marked priority blue and the
+     turn gold since BRD-37. */
+  --priority-rgb: var(--brand-rgb);
   outline: 2px solid rgb(var(--priority-rgb) / 0.8);
   outline-offset: -2px;
   box-shadow: inset 0 0 24px rgb(var(--priority-rgb) / 0.28);

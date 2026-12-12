@@ -224,6 +224,133 @@ for (const vp of VIEWPORTS) {
       expect(kept.reserved, 'the gutter costs what the bar costs').toBe(kept.bar)
     })
 
+    test('BRD-11: the pieces of the strip are one family of pills @spotlight', async ({ page }) => {
+      await loadSpotlight(page)
+      const pieces = await page.evaluate(() => {
+        const read = (sel: string) => {
+          const el = document.querySelector(sel)
+          if (!el) return null
+          const style = getComputedStyle(el)
+          return {
+            height: Math.round(el.getBoundingClientRect().height),
+            background: style.backgroundImage,
+            radius: style.borderTopLeftRadius,
+            shadow: style.boxShadow,
+            border: style.borderTopWidth,
+            fontSize: style.fontSize,
+          }
+        }
+        return {
+          pills: {
+            ladder: read('.phase-ladder'),
+            ring: read('.turn-order-ring'),
+            right: read('.game-strip-right'),
+          },
+          turn: read('.game-strip-left > .game-state'),
+          pillType: read('.phase-ladder')?.fontSize ?? '',
+        }
+      })
+      const all = Object.entries(pieces.pills)
+      for (const [name, piece] of all) expect(piece, `the strip draws its ${name}`).toBeTruthy()
+      const [firstName, first] = all[0]
+      for (const [name, piece] of all.slice(1)) {
+        expect(piece!.height, `${name} is as tall as ${firstName}`).toBe(first!.height)
+        expect(piece!.background, `${name} is the same glass as ${firstName}`).toBe(first!.background)
+        expect(piece!.radius, `${name} is rounded like ${firstName}`).toBe(first!.radius)
+        expect(piece!.shadow, `${name} carries the same shadow as ${firstName}`).toBe(first!.shadow)
+      }
+
+      const turn = pieces.turn!
+      expect(turn, 'the strip draws its turn counter').toBeTruthy()
+      expect(turn.background, 'the counter is not a pill: no glass behind it').toBe('none')
+      expect(turn.shadow, 'and no shadow under it').toBe('none')
+      expect(turn.border, 'and no hairline round it').toBe('0px')
+      expect(parseFloat(turn.fontSize), 'it is read bigger than the pills').toBeGreaterThan(parseFloat(pieces.pillType))
+    })
+
+    test('BRD-74: only the mat of whoever is playing carries the travelling light @spotlight', async ({ page }) => {
+      await loadSpotlight(page)
+      const seats = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.spotlight-main .board-zone[data-player-id]')).map((zone) => ({
+        player: zone.dataset.playerId ?? '',
+        turn: zone.dataset.turn === 'true',
+        sweeps: zone.querySelectorAll(':scope > .turn-sweep').length,
+      })))
+      expect(seats.length, 'the main area draws its seat').toBeGreaterThan(0)
+      for (const seat of seats) {
+        expect(seat.sweeps, `${seat.player} draws the light only on its turn`).toBe(seat.turn ? 1 : 0)
+      }
+
+      const light = page.locator('.spotlight-main .board-zone[data-turn] .turn-sweep-light').first()
+      const running = await light.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return { name: style.animationName, state: style.animationPlayState, dash: style.strokeDasharray }
+      })
+      expect(running.name, 'the light is moved by its own animation').toBe('turnSweep')
+      expect(running.state).toBe('running')
+      expect(running.dash, 'and it is a dash, not the whole edge').toMatch(/\d/)
+
+      const box = await rect(page, '.spotlight-main .board-zone[data-turn]')
+      const svg = await rect(page, '.spotlight-main .board-zone[data-turn] .turn-sweep')
+      const pen = await page.locator('.spotlight-main .board-zone[data-turn] .turn-sweep-light')
+        .evaluate((el) => Number.parseFloat(getComputedStyle(el).strokeWidth))
+      // The drawing sits half a stroke inside the mat and shows what overflows it, so the line
+      // itself lands on the mat's edge: nothing of it is clipped and none of it falls outside.
+      expect(svg.width + pen, 'the line runs the whole width of the mat').toBeCloseTo(box.width, 0)
+      expect(svg.height + pen, 'and its whole height').toBeCloseTo(box.height, 0)
+      expect(svg.left - box.left, 'half a stroke inside it on every side').toBeCloseTo(pen / 2, 0)
+
+      await page.evaluate(() => {
+        const store = (globalThis as unknown as { __mageStore?: { getState: () => Record<string, any>; setState: (s: unknown) => void } }).__mageStore
+        const game = store?.getState().game
+        store?.setState({ game: { ...game, activePlayerId: 'p2', activePlayerName: 'Bob', players: game.players.map((one: Record<string, unknown>) => ({ ...one, isActive: one.playerId === 'p2' })) } })
+      })
+      const cell = '[data-testid="spotlight-panel"] .spotlight-copy-item[data-seat-id="p2"]'
+      await expect(page.locator(`${cell} > .turn-sweep`), "an opponent's cell in the panel wears the frame").toHaveCount(1)
+      const moved = await page.evaluate((selector: string) => {
+        const item = document.querySelector(selector)
+        const sweep = item?.querySelector(':scope > .turn-sweep') ?? null
+        const head = item?.querySelector('.spotlight-copy-head')
+        return {
+          name: sweep ? getComputedStyle(sweep.querySelector('.turn-sweep-light')!).animationName : '',
+          pen: sweep ? Number.parseFloat(getComputedStyle(sweep.querySelector('.turn-sweep-light')!).strokeWidth) : 0,
+          sweepBox: sweep?.getBoundingClientRect().toJSON(),
+          cellBox: item?.getBoundingClientRect().toJSON(),
+          headTop: head ? head.getBoundingClientRect().top : Number.NaN,
+          elsewhere: document.querySelectorAll('.spotlight-copy-item:not([data-seat-id="p2"]) > .turn-sweep').length,
+          onTheOldSeat: document.querySelectorAll('.spotlight-main .board-zone[data-player-id="p1"] .turn-sweep').length,
+        }
+      }, cell)
+      expect(moved.name, 'and the light travels there as well').toBe('turnSweep')
+      expect(moved.sweepBox.width + moved.pen, 'the frame is as wide as the cell').toBeCloseTo(moved.cellBox.width, 0)
+      expect(moved.sweepBox.height + moved.pen, 'and as tall, so it closes over the life and the name').toBeCloseTo(moved.cellBox.height, 0)
+      expect(moved.sweepBox.top - moved.pen / 2, 'it starts at the top of the cell, not under its head').toBeLessThanOrEqual(moved.headTop + 1)
+      expect(moved.elsewhere, 'no other cell wears it').toBe(0)
+      expect(moved.onTheOldSeat, 'the seat that stopped playing drops it').toBe(0)
+    })
+
+    test('BRD-73: the panel runs to the bottom of the board at every width and the dock never reaches it @spotlight', async ({ page }) => {
+      await loadSpotlight(page)
+      for (const pct of [15, 22, 35]) {
+        await page.evaluate((value: number) => {
+          const store = (globalThis as unknown as { __mageStore?: { getState: () => Record<string, any>; setState: (s: unknown) => void } }).__mageStore
+          const st = store?.getState() as { settings: Record<string, unknown> }
+          store?.setState({ settings: { ...st.settings, boardSpotlightPanel: value } })
+        }, pct)
+        const pad = await page.getByTestId('spotlight-panel').evaluate((el) => {
+          const style = getComputedStyle(el)
+          return { top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom) }
+        })
+        // Any reserve for the dock shows up here: the band under the copies is the panel's own
+        // padding and nothing else.
+        expect(pad.bottom, `panel at ${pct}% keeps no band under the copies`).toBeCloseTo(pad.top, 1)
+        const panel = await rect(page, '[data-testid="spotlight-panel"]')
+        const list = await rect(page, '[data-testid="spotlight-panel-list"]')
+        expect(list.bottom, `the copies at ${pct}% reach the panel's bottom padding`).toBeGreaterThanOrEqual(panel.bottom - pad.bottom - 1)
+        const dock = await rect(page, '[data-testid="game-dock"]')
+        expect(intersects(panel, dock), `the dock at ${pct}% stays clear of the panel`).toBe(false)
+      }
+    })
+
     test('BRD-6: with the switch off the opponents row is drawn @spotlight', async ({ page }) => {
       await loadSpotlight(page, { spotlight: false })
       await expect(page.getByTestId('arena-board')).toBeVisible()

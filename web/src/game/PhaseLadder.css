@@ -1,4 +1,5 @@
 .phase-ladder-wrap {
+  --ladder-step-w: 26px;
   --ladder-tint: var(--gold-300);
   --ladder-other-tint: var(--fg-2);
   --ladder-your-tint: var(--seat-0);
@@ -17,11 +18,12 @@
   justify-content: space-between;
   width: auto;
   gap: var(--sp-0h);
+  min-height: var(--strip-pill-h);
   padding: var(--sp-0h) var(--sp-2);
   border-radius: var(--r-pill);
-  background: linear-gradient(180deg, rgb(var(--ink-2-rgb) / 0.68), rgb(var(--ink-2-rgb) / 0.94));
+  background: var(--strip-pill-bg, linear-gradient(180deg, rgb(var(--ink-2-rgb) / 0.68), rgb(var(--ink-2-rgb) / 0.94)));
   border: 1px solid var(--line-2);
-  box-shadow: inset 0 1px 0 var(--veil-2), 0 6px 18px rgb(var(--ink-rgb) / 0.45);
+  box-shadow: var(--strip-pill-shadow, inset 0 1px 0 var(--veil-2), 0 6px 18px rgb(var(--ink-rgb) / 0.45));
   backdrop-filter: blur(6px);
   pointer-events: auto;
   user-select: none;
@@ -33,12 +35,19 @@
     backdrop-filter: none;
     background: rgb(var(--ink-2-rgb));
   }
+
+  /* BRD-62: the glass is a flat colour here, so the halo under each icon wears that colour. */
+  .ladder-step {
+    --step-plate: var(--ink-2);
+  }
 }
 
+/* BRD-62: the rail runs from the first icon's centre to the last one's, so it reads as the line
+   the icons are strung on and does not stick out past the row. */
 .ladder-rail {
   position: absolute;
-  left: 18px;
-  right: 18px;
+  left: calc(var(--sp-2) + var(--ladder-step-w) / 2);
+  right: calc(var(--sp-2) + var(--ladder-step-w) / 2);
   top: 50%;
   height: 2px;
   translate: 0 -50%;
@@ -75,13 +84,17 @@
   background: color-mix(in srgb, var(--ladder-tint) 8%, rgb(var(--ink-rgb) / 0.45));
 }
 
+/* BRD-62: a step stands on the pill's own glass, and its icon carries a halo of that same colour
+   (PhaseGlyph), so the rail runs behind the drawing instead of across it. Every state that paints
+   the plate names its colour here, and the halo follows. */
 .ladder-step {
+  --step-plate: color-mix(in srgb, var(--ink-2) 55%, var(--ink-0));
   position: relative;
   z-index: 1;
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 26px;
+  width: var(--ladder-step-w);
   height: 28px;
   padding: 0;
   border: 0;
@@ -100,12 +113,17 @@
 
 .ladder-step:not(:disabled):not(.is-static):hover {
   color: var(--fg-1);
+  --step-plate: color-mix(in srgb, var(--fg-1) 7%, color-mix(in srgb, var(--ink-2) 55%, var(--ink-0)));
   background: rgb(var(--fg-rgb, 255 255 255) / 0.07);
   transform: translateY(-1px);
 }
 
 .ladder-step.is-static {
   cursor: default;
+}
+
+.ladder-step.is-static .phase-glyph-ink,
+.ladder-step.is-static .ladder-stop-notch {
   opacity: 0.72;
 }
 
@@ -122,18 +140,20 @@
   cursor: default;
 }
 
-.ladder-step.is-past {
+.ladder-step.is-past .phase-glyph-ink,
+.ladder-step.is-past .ladder-stop-notch {
   opacity: 0.38;
 }
 
 .ladder-step.is-current {
   color: var(--ladder-tint);
-  opacity: 1;
+  --step-plate: color-mix(in srgb, var(--ladder-tint) 18%, color-mix(in srgb, var(--ink-2) 85%, var(--ink-0)));
   background: color-mix(in srgb, var(--ladder-tint) 18%, rgb(var(--ink-2-rgb) / 0.85));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ladder-tint) 58%, transparent), 0 0 10px color-mix(in srgb, var(--ladder-tint) 36%, transparent);
 }
 
-.ladder-step.is-current.is-static {
+.ladder-step.is-current .phase-glyph-ink,
+.ladder-step.is-current .ladder-stop-notch {
   opacity: 1;
 }
 
@@ -251,4 +271,15 @@
   .ladder-step.is-sweeping {
     animation: none;
   }
+}
+
+/* BRD-62: the halo is the glyph again, fattened and painted in the plate under it, so it hides the
+   rail exactly where the drawing is and nothing else. */
+.phase-glyph-halo,
+.phase-glyph-halo * {
+  stroke: var(--step-plate);
+  stroke-width: 3.5;
+  fill: var(--step-plate);
+  fill-opacity: 1;
+  opacity: 1;
 }

@@ -217,13 +217,18 @@ readable without swapping.
 The turn counter, the phase ladder (BRD-62), the turn-order ring and the right-hand controls
 (log/chat, drawers, menu) sit in their own top row (`.board-shell-top-strip`) above every board —
 both Arena and Spotlight — as floating glass pills over a subtle top bar with a bottom separator
-line dividing it from the board below. The horizontal divider between opponents and the own board
+line dividing it from the board below. The pills are one family: the same height, the same
+glass and the same shadow, each keeping only its own hairline tint. The turn counter is not one
+of them: it is the strip's heading, large gold type on the bar itself with no box around it. The horizontal divider between opponents and the own board
 stays a slim decorative line.
 
 - Why: the user asked for the divider controls to move to the top of the board (24-nov-2026),
   unifying Arena and Spotlight, then asked for the phase ladder to sit beside the turn counter and
   for a visual separator along the bottom of that top row so the opponent's tucked hand peeks cleanly
-  from beneath it (same day).
+  from beneath it (same day). The three pieces had three heights, two glasses and three
+  shadows, and the user asked for them to look alike (12-dec-2026). The counter was a pill among
+  pills, which buried the one number the player looks up most; the user asked for it out of
+  its box and bigger (12-dec-2026).
 - Guard: `src/game/GameStrip.test.tsx` · `src/board/SpotlightBoard.test.tsx` · `e2e/spotlight.spec.ts`
 
 ### BRD-12 · Library, graveyard and exile are cards in the corner of each board
@@ -798,7 +803,8 @@ a spectator gets the same pills and the same lit pair, and no board draws a focu
 The ring never clips a name. When the band gives the row less room than it needs it gives up, in
 order, its spacing and the size of its type (nothing is lost), and then the names of the seats that
 are not playing, which stay as their dot and their seat colour while the seat that is playing keeps
-its name whole. Which of those fits is measured against hidden rulers (`useRingFit`), never decided
+its name whole. The mark before a name is centred in a box of its own, so it sits on
+the middle of the pill at rest and stays there while it pulses. Which of those fits is measured against hidden rulers (`useRingFit`), never decided
 by a width.
 
 - Why: four seats with the 14-character names the server allows need more than the band has at
@@ -806,6 +812,8 @@ by a width.
   read "Youxxxxxxxxx…" while the row spilled over the phase badges on its left. It is the same
   promise the 1v1 walkway already makes, and for the same reason: the width a name needs is a
   property of the font the platform resolves, not of the layout.
+  The mark hung off the text's baseline, which left it 1.5 px low, and the pulse scaled that
+  offset with it, so it bobbed as it beat (user report, 12-dec-2026).
 - Guard: `src/board/TurnOrderRing.test.tsx` · `src/board/TurnOrderRing.css.test.ts` · `src/board/laneFit.test.ts` · `src/board/ArenaBoard.test.tsx` · `e2e/seat-focus.spec.ts`
 
 ### BRD-38 · Opponents' hands: tucked fan facing the player, full fan in the side panel mode
@@ -1229,7 +1237,13 @@ turn (on an opponent's turn, the opponent-turn stop), and a right click (or a to
 toggles the other turn's stop. Each icon shows both turns at once: an aligned notch under it when the
 turn shown stops there, and a corner dot in the other seat's colour when the other turn does. A step
 with no stop (attackers, blockers, damage) lights up as a non-interactive indicator (`is-static`) and
-takes no click, and a spectator, who has no stops, sees the row but cannot change it. The icons carry
+takes no click, and a spectator, who has no stops, sees the row but cannot change it. Each icon is
+drawn optically centred in its slot, the nudge living in the drawing and not in the row, so an icon
+is centred wherever it is used, and the progress rail runs from the first icon's centre to the last
+one's. The rail passes behind the icons and never across them: each icon is drawn over a halo of
+itself in the colour of the plate it stands on, so the line is covered exactly where the drawing is,
+and whatever dims a step, being already played or not clickable, dims its mark and not that plate.
+The icons carry
 no text code: hovering or focusing a step opens an instant styled tooltip below the ladder with the
 step's name, both turns' stops and a stop/smart-stop hint, and the accessible name carries the same
 information. The stops are the one `phaseStops` setting (SET-11).
@@ -1238,8 +1252,12 @@ information. The stops are the one `phaseStops` setting (SET-11).
   (24-nov-2026), moved it beside the turn counter in the top strip, and then asked for all steps
   including combat to run inline in one row so no combat flyout covers the opponent's hand below it
   (same day). Arena's row edits the stops of the turn on screen, so the right click keeps the other
-  turn one gesture away.
-- Guard: `src/game/ladderSteps.test.ts` · `src/game/PhaseLadder.test.tsx` · `src/dev/galleryFixtures.test.ts` · `e2e/phase-stops.spec.ts`
+  turn one gesture away. The icons were drawn wherever each shape fell inside its 24x24 box, so
+  the flag sat 1.5 units left of its slot and the crescent 1.1 right of it and the rail ran 3 px
+  past both ends of the row: the user asked for the dial to be squared up (12-dec-2026). The rail
+  was drawn over the icons, a blue line straight through the middle of every drawing, and the user
+  asked for it not to show over them (12-dec-2026).
+- Guard: `src/game/ladderSteps.test.ts` · `src/game/PhaseLadder.test.tsx` · `src/game/PhaseLadder.css.test.ts` · `src/dev/galleryFixtures.test.ts` · `e2e/phase-stops.spec.ts`
 
 ### BRD-63 · Damage is read on the creature's own toughness, in red
 Damage marked on a creature is not a badge of its own: the power and toughness badge shows what the
@@ -1428,3 +1446,60 @@ and it is the geometry the swatches in Settings show.
   cropped to a seat they came out as a blob stuck to one edge with the rest black, and tides'
   rings read as a target in the corner, so moving the layer meant redrawing them.
 - Guard: `src/appearance/ZonePlaymat.test.tsx` · `src/appearance/appearanceToken.test.ts` · `src/game/GameScreen.test.tsx`
+
+### BRD-73 · The side panel runs to the bottom of the board
+With the side panel on (BRD-6), the panel reserves no room for the action dock at its bottom: its
+copies use the panel's whole height, down to the board's bottom edge, with only the panel's own
+padding below the last one. The dock is anchored to the bottom-right corner of the board and the
+panel to its left edge, so the two never meet at any panel width (BRD-13) or board size.
+
+- Why: the panel reserved the dock's height as bottom padding, from when the dock could sit over
+  the last copy. Since the panel moved to the left edge that reserve covers nothing: it only cut
+  the panel short, leaving a dead band of 83 px under the copies at every size (user report,
+  12-dec-2026). Measured over 1024x700 to 2560x1440 at 15%, 22% and 35%, the horizontal gap
+  between the panel's inner edge and the dock is never below 395 px.
+- Guard: `e2e/spotlight.spec.ts`
+
+### BRD-74 · A light travels the edge of the mat of whoever is playing
+The seat whose turn it is carries a gold hairline around the whole edge of its mat, and a brighter
+light of that same gold that travels that edge without stopping, told apart by how lit it is and
+never by its colour. The line is drawn whole and not cut against the box it is painted on, so it is
+one width the whole way round, its corners following the ones it frames; in the panel the head of
+that seat carries no gold of its own. It is drawn inside the seat, so wherever that seat is
+drawn, the main area or a copy in the side panel (BRD-6), it carries the light with it, and a seat
+that is out of the game (BRD-30) never does. In the panel the frame goes round the copy's whole
+cell, the life and the name included, and follows its corners, so the seat that is playing is
+ringed as one piece; a copy draws the line wider than the main area does, so the same edge reads
+on a cell a third of the size. Gold now says whose turn it is, so the frame that marks who holds
+priority is blue, the colour the turn order ring has used for priority since BRD-37. With the effects off (FX-1) or when the system asks
+for reduced motion (FX-2) nothing travels and the hairline alone stays lit, which is the same news;
+the loop divides by the animation speed (FX-3) like every other.
+
+- Why: whose turn it is was only written in the strip, at the top of the screen, while the player
+  is reading the mats; the user asked for a yellow animation running along the border of the active
+  player's table (12-dec-2026). It is painted over the mat and not around it because the seat clips
+  what it draws, so an outer glow would be cut by the seat next to it. The frame started under the copy's
+  head, which left the gold open across the life and the name, and the cell read as unfinished
+  (user report, 12-dec-2026); the priority frame was gold too, so two golds meant two things. Half
+  the stroke fell outside the drawing, which clipped it, and the rounded corners came out cut flat;
+  the line was the amber token at half strength next to the pale gold of the light, and the active
+  head tinted two of its borders in a third gold, so the user read the frame as two yellows
+  (12-dec-2026).
+- Guard: `src/board/TurnSweep.css.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts`
+
+### BRD-75 · The turn recap is read and closed over the board's chrome
+The recap of the turn that has just been played (SET-2) is drawn at the top of the board, which is
+where the board paints its own top strip: the turn, the phases, the turn order and the controls.
+The recap is painted over that strip, so the strip never covers what the recap says and its close
+button answers its own click. It stays under what is deliberately in front of the board: the stack
+when it is tall (z 38), the combat arrows (TGT-10, z 39), and the strip itself while a menu of its
+own is open (DLG-15), which rises over everything.
+
+- Why: the recap was drawn at z-index 28 and the board's top strip at 30, so the strip was painted
+  over the notice and swallowed the click on its close button. The turn order ring reached the
+  button once it grew to the height of the strip's other pills (BRD-11): measured on the fake
+  server, the ring went from 10..38 px to 6..42 px, the button at 19..43 px stopped answering and
+  `elementFromPoint` on its middle returned the ring (12-dec-2026). The same mistake was corrected
+  once before for the combat arrows, drawn at that same 28 under the strip and lifted over the
+  board's chrome (TGT-10), so the layer is not a number picked by eye.
+- Guard: `src/game/TurnRecapStrip.css.test.ts` · `e2e/game-assist.spec.ts`
