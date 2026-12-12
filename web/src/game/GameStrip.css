@@ -9,9 +9,11 @@
   pointer-events: none;
 }
 
+/* BRD-62: the turn counter and the ladder are one instrument, so the pills are drawn the same
+   height. It is taken from the row and not written down, so the counter follows the ladder. */
 .game-strip-left {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: var(--sp-2);
   flex-shrink: 1;
   min-width: 0;
@@ -28,7 +30,7 @@
   gap: var(--sp-1h);
   flex-shrink: 0;
   white-space: nowrap;
-  padding: var(--sp-1) var(--sp-3);
+  padding: 0 var(--sp-3);
   border-radius: var(--r-pill);
   background: linear-gradient(180deg, rgb(var(--ink-2-rgb) / 0.72), rgb(var(--ink-rgb) / 0.92));
   border: 1px solid color-mix(in srgb, var(--gold-300) 28%, var(--line-2));

@@ -97,7 +97,29 @@ const GLYPHS: Record<LadderGlyph, ReactNode> = {
   ),
 }
 
+/**
+ * BRD-62: each glyph is drawn where its own shape falls in the 24x24 box, so its ink does not sit
+ * in the middle of it: the flag leans 1.5 units left and the crescent 1.1 right, and in the row
+ * they read as if they had slipped off the rail. The nudge brings each glyph's ink box, stroke
+ * included, to the centre of the box; it is measured from the drawing, so it belongs here and not
+ * in the ladder's CSS, where a margin would only centre the glyph in that one place.
+ */
+const NUDGE: Record<LadderGlyph, readonly [number, number]> = {
+  upkeep: [0, -0.75],
+  draw: [0.51, -0.64],
+  main1: [0, -0.5],
+  main2: [0, -0.5],
+  combat: [0, 0.47],
+  beginCombat: [1.5, 0],
+  attackers: [0.25, 0.22],
+  blockers: [0, -0.25],
+  damage: [0, 0],
+  endCombat: [0, 0.28],
+  endStep: [-1.1, 0.2],
+}
+
 export function PhaseGlyph({ glyph, size }: { glyph: LadderGlyph; size: number }) {
+  const [dx, dy] = NUDGE[glyph]
   return (
     <svg
       className="phase-glyph"
@@ -112,7 +134,7 @@ export function PhaseGlyph({ glyph, size }: { glyph: LadderGlyph; size: number }
       aria-hidden="true"
       focusable="false"
     >
-      {GLYPHS[glyph]}
+      <g transform={`translate(${dx} ${dy})`}>{GLYPHS[glyph]}</g>
     </svg>
   )
 }

@@ -1209,7 +1209,12 @@ turn (on an opponent's turn, the opponent-turn stop), and a right click (or a to
 toggles the other turn's stop. Each icon shows both turns at once: an aligned notch under it when the
 turn shown stops there, and a corner dot in the other seat's colour when the other turn does. A step
 with no stop (attackers, blockers, damage) lights up as a non-interactive indicator (`is-static`) and
-takes no click, and a spectator, who has no stops, sees the row but cannot change it. The icons carry
+takes no click, and a spectator, who has no stops, sees the row but cannot change it. Each icon is
+drawn optically centred in its slot, the nudge living in the drawing and not in the row, so an icon
+is centred wherever it is used, and the progress rail runs from the first icon's centre to the last
+one's. The turn counter beside the row is a gauge: the word small and quiet, the number large in
+gold, in a pill the same height as the ladder, and the number keeps its room whatever it says, so
+the row never shifts when the turn reaches two digits. The icons carry
 no text code: hovering or focusing a step opens an instant styled tooltip below the ladder with the
 step's name, both turns' stops and a stop/smart-stop hint, and the accessible name carries the same
 information. The stops are the one `phaseStops` setting (SET-11).
@@ -1218,7 +1223,10 @@ information. The stops are the one `phaseStops` setting (SET-11).
   (24-nov-2026), moved it beside the turn counter in the top strip, and then asked for all steps
   including combat to run inline in one row so no combat flyout covers the opponent's hand below it
   (same day). Arena's row edits the stops of the turn on screen, so the right click keeps the other
-  turn one gesture away.
+  turn one gesture away. The icons were drawn wherever each shape fell inside its 24x24 box, so
+  the flag sat 1.5 units left of its slot and the crescent 1.1 right of it and the rail ran 3 px
+  past both ends of the row: the user asked for the dial to be squared up and the counter better
+  finished (12-dec-2026).
 - Guard: `src/game/ladderSteps.test.ts` · `src/game/PhaseLadder.test.tsx` · `src/dev/galleryFixtures.test.ts` · `e2e/phase-stops.spec.ts`
 
 ### BRD-63 · Damage is read on the creature's own toughness, in red
@@ -1380,3 +1388,16 @@ nothing moves on its own: the board stays where the player left it, which is how
   other half of the time what you want is to watch one board while the turn goes round, which is
   what the panel is for.
 - Guard: `src/board/spotlight.test.ts`
+
+### BRD-72 · The side panel runs to the bottom of the board
+With the side panel on (BRD-6), the panel reserves no room for the action dock at its bottom: its
+copies use the panel's whole height, down to the board's bottom edge, with only the panel's own
+padding below the last one. The dock is anchored to the bottom-right corner of the board and the
+panel to its left edge, so the two never meet at any panel width (BRD-13) or board size.
+
+- Why: the panel reserved the dock's height as bottom padding, from when the dock could sit over
+  the last copy. Since the panel moved to the left edge that reserve covers nothing: it only cut
+  the panel short, leaving a dead band of 83 px under the copies at every size (user report,
+  12-dec-2026). Measured over 1024x700 to 2560x1440 at 15%, 22% and 35%, the horizontal gap
+  between the panel's inner edge and the dock is never below 395 px.
+- Guard: `e2e/spotlight.spec.ts`
