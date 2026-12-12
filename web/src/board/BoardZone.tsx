@@ -25,7 +25,7 @@ import { groupStackables, TOKEN_PILE_FAN_DELAY_MS } from './stackGroups'
 import type { StackGroup } from './stackGroups'
 import StackPile from './StackPile'
 import { isMarqueePermanent } from './marquee'
-import { chipReserve, chipSignature } from './chipReserve'
+import { cardsStillMoving, chipReserve, chipSignature } from './chipReserve'
 import { combatArrangement, combatOrder, combatPileKeys } from './combatColumns'
 import { bandFill, bandShares, permanentKind } from './bandWeights'
 import { EMPTY_TARGET_ZONES, type TargetZoneKind } from './targetZones'
@@ -209,7 +209,8 @@ export default function BoardZone({
       })
       const cardsTop = cards.reduce((top, el) => Math.min(top, el.getBoundingClientRect().top), Infinity)
       const key = `${signature}|${Math.round(cardsTop)}`
-      if (key !== lastKey) stableFrames = 0
+      const moving = typeof row.getAnimations === 'function' && cardsStillMoving(row.getAnimations({ subtree: true }))
+      if (moving || key !== lastKey) stableFrames = 0
       else if (fromFrame) stableFrames++
       lastKey = key
       const next = chipReserve({ reservedFor, signature, cardsTop, chipBottom: arenaChipEl.getBoundingClientRect().bottom, stableFrames })
