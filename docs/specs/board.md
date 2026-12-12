@@ -1486,3 +1486,20 @@ the loop divides by the animation speed (FX-3) like every other.
   head tinted two of its borders in a third gold, so the user read the frame as two yellows
   (12-dec-2026).
 - Guard: `src/board/TurnSweep.css.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts`
+
+### BRD-75 · The turn recap is read and closed over the board's chrome
+The recap of the turn that has just been played (SET-2) is drawn at the top of the board, which is
+where the board paints its own top strip: the turn, the phases, the turn order and the controls.
+The recap is painted over that strip, so the strip never covers what the recap says and its close
+button answers its own click. It stays under what is deliberately in front of the board: the stack
+when it is tall (z 38), the combat arrows (TGT-10, z 39), and the strip itself while a menu of its
+own is open (DLG-15), which rises over everything.
+
+- Why: the recap was drawn at z-index 28 and the board's top strip at 30, so the strip was painted
+  over the notice and swallowed the click on its close button. The turn order ring reached the
+  button once it grew to the height of the strip's other pills (BRD-11): measured on the fake
+  server, the ring went from 10..38 px to 6..42 px, the button at 19..43 px stopped answering and
+  `elementFromPoint` on its middle returned the ring (12-dec-2026). The same mistake was corrected
+  once before for the combat arrows, drawn at that same 28 under the strip and lifted over the
+  board's chrome (TGT-10), so the layer is not a number picked by eye.
+- Guard: `src/game/TurnRecapStrip.css.test.ts` · `e2e/game-assist.spec.ts`

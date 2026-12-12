@@ -1,3 +1,6 @@
+/* BRD-75: the recap is read and closed over the board's own chrome. It is drawn where the top
+   strip is, so at the strip's layer it was the strip that answered a click on the close button.
+   It stays under the stack and the arrows, which are deliberately in front of the board. */
 .turn-recap {
   position: absolute;
   top: var(--sp-2);
@@ -5,7 +8,7 @@
   right: 0;
   margin-inline: auto;
   width: fit-content;
-  z-index: 28;
+  z-index: 31;
   display: flex;
   align-items: center;
   gap: var(--sp-2h);

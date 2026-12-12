@@ -294,3 +294,29 @@ test('smart stops: passes mana-only windows and stops when a spell is castable @
     expect(pageErrors, `pageerrors: ${pageErrors.map(String).join(' | ')}`).toEqual([])
   })
 })
+
+test('BRD-75: the recap is read and closed over the strip it covers @gamefeel', async ({ page }) => {
+  await enableTurnRecap(page)
+  await withFakeServer(recapScenario, async () => {
+    const { pageErrors } = await quickStartGame(page, { prefix: 'recapz', skipAsks: true })
+    await expect(page.locator('.arena-board').first()).toBeVisible({ timeout: 20_000 })
+
+    await playOpponentTurn(page)
+
+    const strip = page.getByTestId('turn-recap')
+    await expect(strip).toBeVisible()
+    // The recap is drawn where the board paints its top strip. What answers a click on the close
+    // button has to be the button itself, not the chrome under it.
+    const answers = await strip.getByRole('button').evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+      return hit ? el.contains(hit) : false
+    })
+    expect(answers, 'the close button is what the click reaches').toBe(true)
+
+    await strip.getByRole('button').click()
+    await expect(strip).toBeHidden()
+
+    expect(pageErrors, `pageerrors: ${pageErrors.map(String).join(' | ')}`).toEqual([])
+  })
+})
