@@ -470,7 +470,7 @@ export default function SpotlightBoard({
               }
               return (
                 <div key={id} className="spotlight-copy-item" data-seat-id={id}>
-                  {/* BRD-73: in the panel the frame goes round the cell, so it closes over the life
+                  {/* BRD-74: in the panel the frame goes round the cell, so it closes over the life
                       and the name instead of starting under them. */}
                   {game?.activePlayerId === id && <TurnSweep />}
                   {player && (

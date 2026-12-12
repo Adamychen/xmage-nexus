@@ -268,7 +268,7 @@ for (const vp of VIEWPORTS) {
       expect(parseFloat(turn.fontSize), 'it is read bigger than the pills').toBeGreaterThan(parseFloat(pieces.pillType))
     })
 
-    test('BRD-73: only the mat of whoever is playing carries the travelling light @spotlight', async ({ page }) => {
+    test('BRD-74: only the mat of whoever is playing carries the travelling light @spotlight', async ({ page }) => {
       await loadSpotlight(page)
       const seats = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.spotlight-main .board-zone[data-player-id]')).map((zone) => ({
         player: zone.dataset.playerId ?? '',
@@ -328,7 +328,7 @@ for (const vp of VIEWPORTS) {
       expect(moved.onTheOldSeat, 'the seat that stopped playing drops it').toBe(0)
     })
 
-    test('BRD-72: the panel runs to the bottom of the board at every width and the dock never reaches it @spotlight', async ({ page }) => {
+    test('BRD-73: the panel runs to the bottom of the board at every width and the dock never reaches it @spotlight', async ({ page }) => {
       await loadSpotlight(page)
       for (const pct of [15, 22, 35]) {
         await page.evaluate((value: number) => {

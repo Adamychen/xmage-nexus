@@ -1,7 +1,7 @@
 import './TurnSweep.css'
 
 /**
- * BRD-73: the gold edge of whoever is playing, with a light travelling it. It is drawn over the
+ * BRD-74: the gold edge of whoever is playing, with a light travelling it. It is drawn over the
  * whole of what reads as that player's place: the mat in the main area, and in the side panel the
  * copy's cell, so the frame closes around the life and the name too.
  */

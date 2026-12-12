@@ -1447,7 +1447,7 @@ and it is the geometry the swatches in Settings show.
   rings read as a target in the corner, so moving the layer meant redrawing them.
 - Guard: `src/appearance/ZonePlaymat.test.tsx` · `src/appearance/appearanceToken.test.ts` · `src/game/GameScreen.test.tsx`
 
-### BRD-72 · The side panel runs to the bottom of the board
+### BRD-73 · The side panel runs to the bottom of the board
 With the side panel on (BRD-6), the panel reserves no room for the action dock at its bottom: its
 copies use the panel's whole height, down to the board's bottom edge, with only the panel's own
 padding below the last one. The dock is anchored to the bottom-right corner of the board and the
@@ -1460,7 +1460,7 @@ panel to its left edge, so the two never meet at any panel width (BRD-13) or boa
   between the panel's inner edge and the dock is never below 395 px.
 - Guard: `e2e/spotlight.spec.ts`
 
-### BRD-73 · A light travels the edge of the mat of whoever is playing
+### BRD-74 · A light travels the edge of the mat of whoever is playing
 The seat whose turn it is carries a gold hairline around the whole edge of its mat, and a brighter
 light of that same gold that travels that edge without stopping, told apart by how lit it is and
 never by its colour. The line is drawn whole and not cut against the box it is painted on, so it is

@@ -45,7 +45,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
-  /* BRD-72: no reserve for the dock at the bottom. The panel is on the board's left edge and the
+  /* BRD-73: no reserve for the dock at the bottom. The panel is on the board's left edge and the
      dock on its bottom-right corner, so they never meet. */
   padding: var(--sp-1);
   min-height: 0;
@@ -181,7 +181,7 @@
   background: var(--ink-3);
 }
 
-/* BRD-73: the head of the seat that is playing carries no gold of its own. It used to tint two of
+/* BRD-74: the head of the seat that is playing carries no gold of its own. It used to tint two of
    its borders, a duller gold a hair from the frame that now rings the whole cell, which read as two
    yellows meeting at the corner; the frame and the badge say it. */
 .spotlight-copy-head.is-active {
@@ -364,7 +364,7 @@
   }
 }
 
-/* BRD-73: in the panel the frame belongs to the whole cell, head included, so the seat that is
+/* BRD-74: in the panel the frame belongs to the whole cell, head included, so the seat that is
    playing is ringed as one piece. A copy is a third of the size of the board in the main area, so
    its line is drawn wider: at the main area's width it reads as a thread. */
 .spotlight-copy-item {

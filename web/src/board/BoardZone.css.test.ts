@@ -88,7 +88,7 @@ function rulesFor(selector: string): string[] {
 }
 
 describe('the seat of whoever holds priority', () => {
-  it('BRD-73: the priority frame is not gold, which now says whose turn it is', () => {
+  it('BRD-74: the priority frame is not gold, which now says whose turn it is', () => {
     const frame = rulesFor('.board-zone[data-priority]').join('\n')
     expect(frame, 'the frame has a colour of its own').toMatch(/--priority-rgb:\s*var\(--brand-rgb\)/)
     expect(frame, 'and it is not the gold of the turn').not.toMatch(/--priority-rgb:\s*var\(--gold-rgb\)/)

@@ -1,4 +1,4 @@
-/* BRD-73: whose turn it is, read on the table and not only in the strip: a gold light travels the
+/* BRD-74: whose turn it is, read on the table and not only in the strip: a gold light travels the
    edge of the active player's place, over a line that shows the path it runs.
 
    The line is drawn whole, not clipped: the drawing sits half a stroke inside what it frames and
@@ -25,7 +25,7 @@
   rx: max(0px, calc(var(--sweep-r, 0px) - var(--sweep-w) / 2));
 }
 
-/* BRD-73: the line and the light that runs it are one gold, told apart by how lit they are and not
+/* BRD-74: the line and the light that runs it are one gold, told apart by how lit they are and not
    by their colour: the line used to be the amber token at half strength, a brown beside the pale
    gold of the light, and the frame read as two yellows. */
 .turn-sweep-track {
