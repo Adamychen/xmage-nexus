@@ -347,7 +347,14 @@ compact hand in a status row (an opponent's hand) takes no height of its own: th
 comes from the rest of the row, the hand stretches to it and sizes its cards from it in one step.
 The room the own creatures leave beside the player chip (BRD-32) is decided only from a settled
 board drawn without it, and kept while the zone, the chip and the number of cards stay the same, so
-a board resized away and back draws the same sizes it had. The guard sweeps the Arena board, with and without the side panel, with 2 and 4 seats, boards of
+a board resized away and back draws the same sizes it had. The chip is drawn against the top of the
+first line of cards, so its bottom edge and their top edge land on the same line: the room is made
+only when the cards reach a step of 8 px into the chip, the same step the sizes of that decision are
+read in, and never on the hair of overlap a browser's rounding leaves on one side or the other.
+Both answers, room and no room, wait for the same board: the same sizes and the same card tops for
+two frames, with nothing in the row still animating into place, because a card's rect while it
+slides in is a frame of that animation and not where it lands. A loop that never ends, a ring or a
+pulse, is the board as it stands and does not hold the question open. The guard sweeps the Arena board, with and without the side panel, with 2 and 4 seats, boards of
 several sizes with planeswalkers, sagas, commanders, tokens and attachments, both card styles and
 several window sizes, both drawn fresh and reached by resizing a drawn board. What it forbids is a
 loop: after the board has settled no size may move twice, and none may come back to a value it
@@ -391,7 +398,20 @@ the board's relayout, not only on a resize, so its correction lands inside the s
   a failure in the six compact Arena cases was the hand bar correcting itself by two pixels after
   the board settled, once, which is the order the sizes depend on each other in and not a loop; the
   guard says now which size moved and judges a second move, not a first. With that and the two
-  hysteresis the fourteen cases pass in a serial run (25-nov-2026).
+  hysteresis the fourteen cases pass in a serial run (25-nov-2026). The third reading of the same
+  decision was a sub-pixel one: with the CPU slowed six times, the spotlight board of four seats at
+  1600 px read the cards 0.45 px above the chip while the avatars were still loading, reserved
+  190 px in two seats and held it; once everything had landed the cards sat 0.44 px below the chip,
+  and the same board resized to 1000 and back drew those creatures bands 1180 px wide instead of
+  990, which is what the guard caught in CI (run 48978052698, 12-dic-2026). The two edges meet by
+  construction, so the sign of that difference was never a reading to move a row by a chip's width
+  on. Reading the overlap in steps then showed what had been hiding behind it: the answer "they do
+  not reach it" was given from the first board that held still for two frames, and the cards of an
+  arena board take about 200 ms to slide in, holding their first position for a hundred of them.
+  The 4-seat compact board at 1000 px read 5 px of overlap mid-animation, answered no and was never
+  asked again, while the same board reached by a resize read the 16 px it really had and made the
+  room: 804 px of creatures on one line against 612 on two (12-dic-2026). Both answers wait for the
+  same still board now, and a card on its way counts as a board moving.
 - Guard: `src/board/HandZone.test.tsx` · `src/board/chipReserve.test.ts` · `src/board/layout/layoutEngine.test.ts` · `e2e/board-settle.spec.ts` · `e2e/board-spotlight-settle.spec.ts`
 
 ### BRD-22 · The phase dial shows the steps of combat
