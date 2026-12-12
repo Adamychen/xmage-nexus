@@ -35,6 +35,7 @@ import { useCommanderInHand, useHandCommander } from './handCommander'
 import { useBattlefieldPulse } from './seatFocus'
 import { pileCornerReaches } from './pileCorner'
 import { useSeatColor } from './seatColor'
+import ZonePlaymat from '../appearance/ZonePlaymat'
 import './BoardZone.css'
 import './targetZone.css'
 
@@ -1147,6 +1148,7 @@ export default function BoardZone({
           : null),
       } as React.CSSProperties}
     >
+      <ZonePlaymat player={player} />
       {isDefeated && (
         <div className="zone-defeated-overlay">
           <div className="zone-defeated-card">

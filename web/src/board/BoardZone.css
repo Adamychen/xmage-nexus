@@ -13,6 +13,8 @@
      30) cannot climb over the hand in front of it: a grown commander had a land pile's "x12"
      printed across its art. */
   isolation: isolate;
+  /* The seat's own mat is an absolute layer inside it (BRD-xx). */
+  position: relative;
 }
 
 .board-zone.empty,

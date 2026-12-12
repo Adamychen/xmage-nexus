@@ -1,0 +1,165 @@
+/* ── PROTOTYPE: the mat drawn inside one seat ───────────────────────────────
+   Design review, variant B ("superficie"): the nine mats of the catalogue read
+   as nine surfaces instead of nine lightings. Each one gives a tint
+   (--mat-1-rgb), an accent (--mat-2-rgb) and, where it has one, a texture; the
+   geometry is shared and anchored to the seat's own edge, so the same mat reads
+   the same in a 1600x478 own zone, a 370x350 rival column and a 165px copy in
+   the side panel. Only `html.mat-v2` turns it on; without that class the
+   catalogue's own full-table gradients are drawn inside the seat, which is
+   variant A of the review. */
+
+html.mat-v2 .zone-playmat {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  pointer-events: none;
+  border-radius: var(--r-lg, 12px);
+  background: var(--mat-zone-base, var(--ink-0));
+}
+
+/* The seat's own edge: where that player sits. The light rises from the rim of
+   the table and falls away toward the divider, which is what the full-table mat
+   did bizonally for two players. */
+html.mat-v2 .board-zone.zone-bottom .zone-playmat { --mat-near: 100%; --mat-far: 0%; --mat-dir: top; }
+html.mat-v2 .board-zone.zone-top .zone-playmat { --mat-near: 0%; --mat-far: 100%; --mat-dir: bottom; }
+
+/* The own board in arena keeps its hand over the bottom of the seat, so the
+   glow stops where the hand starts instead of being hidden under it. */
+html.mat-v2 .board-zone.arena-own .zone-playmat {
+  --mat-near: calc(100% - var(--hand-reserve, 0px));
+}
+
+html.mat-v2 .zone-playmat::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    var(--mat-zone-texture, none),
+    radial-gradient(ellipse 48% 52% at var(--mat-acc-x, 82%) var(--mat-far),
+      rgb(var(--mat-2-rgb) / var(--mat-2-a, 0.26)) 0%, transparent 72%),
+    radial-gradient(ellipse 110% 42% at 50% var(--mat-near),
+      rgb(var(--mat-1-rgb) / var(--mat-1-a, 0.40)) 0%, transparent 72%),
+    linear-gradient(to var(--mat-dir, top),
+      rgb(var(--mat-1-rgb) / 0.16) 0%, rgb(var(--mat-1-rgb) / 0.03) 100%);
+}
+
+/* ── The nine mats: colour and texture only ───────────────────────────────── */
+
+html.mat-v2 .zone-playmat[data-playmat='classic'] {
+  --mat-1-rgb: var(--brand-rgb);
+  --mat-2-rgb: var(--ink-2-rgb);
+  --mat-2-a: 0.45;
+}
+
+html.mat-v2 .zone-playmat[data-playmat='arcane'] {
+  --mat-1-rgb: var(--purple-rgb);
+  --mat-2-rgb: var(--brand-rgb);
+}
+
+html.mat-v2 .zone-playmat[data-playmat='verdant'] {
+  --mat-1-rgb: var(--mana-g-rgb);
+  --mat-2-rgb: var(--gold-rgb);
+  --mat-2-a: 0.18;
+}
+
+html.mat-v2 .zone-playmat[data-playmat='tides'] {
+  --mat-1-rgb: var(--mana-u-rgb);
+  --mat-2-rgb: var(--mana-u-rgb);
+  --mat-2-a: 0.18;
+  --mat-zone-texture: repeating-radial-gradient(circle at 50% var(--mat-near),
+    rgb(var(--mana-u-rgb) / 0.05) 0 2px, transparent 2px 34px);
+}
+
+html.mat-v2 .zone-playmat[data-playmat='ember'] {
+  --mat-1-rgb: var(--ember-rgb);
+  --mat-2-rgb: var(--blood-rgb);
+}
+
+html.mat-v2 .zone-playmat[data-playmat='dawn'] {
+  --mat-1-rgb: var(--mana-w-rgb);
+  --mat-1-a: 0.30;
+  --mat-2-rgb: var(--gold-rgb);
+  --mat-zone-texture: conic-gradient(from var(--mat-rays, 150deg) at 50% var(--mat-near),
+    transparent 0deg, rgb(var(--mana-w-rgb) / 0.05) 18deg, transparent 36deg,
+    rgb(var(--mana-w-rgb) / 0.04) 54deg, transparent 72deg);
+}
+
+html.mat-v2 .zone-playmat[data-playmat='abyss'] {
+  --mat-1-rgb: var(--mana-b-rgb);
+  --mat-1-a: 0.44;
+  --mat-2-rgb: var(--blood-rgb);
+  --mat-2-a: 0.18;
+}
+
+html.mat-v2 .zone-playmat[data-playmat='aurora'] {
+  --mat-1-rgb: var(--brand-rgb);
+  --mat-2-rgb: var(--mana-g-rgb);
+  --mat-acc-x: 24%;
+  --mat-zone-texture: radial-gradient(ellipse 50% 34% at 76% var(--mat-far),
+    rgb(var(--purple-rgb) / 0.24) 0%, transparent 70%);
+}
+
+html.mat-v2 .zone-playmat[data-playmat='identity'] {
+  --mat-1-rgb: var(--mat-a-rgb, var(--brand-rgb));
+  --mat-2-rgb: var(--mat-b-rgb, var(--purple-rgb));
+  --mat-zone-texture: radial-gradient(ellipse 60% 44% at 20% 50%,
+    rgb(var(--mat-c-rgb, var(--gold-rgb)) / 0.16) 0%, transparent 72%);
+}
+
+/* Nobody's mat is known: the seat's own colour, at the weight of a felt, so the
+   board is still read as that player's and never as a hole. */
+html.mat-v2 .zone-playmat[data-playmat='neutral']::before {
+  background:
+    radial-gradient(ellipse 110% 42% at 50% var(--mat-near),
+      color-mix(in srgb, var(--seat) 22%, transparent) 0%, transparent 72%),
+    linear-gradient(to var(--mat-dir, top),
+      color-mix(in srgb, var(--seat) 10%, transparent) 0%,
+      color-mix(in srgb, var(--seat) 2%, transparent) 100%);
+}
+
+html.mat-v2 .zone-playmat[data-playmat='custom']::before {
+  background: var(--mat-img, none) center / cover no-repeat;
+}
+
+html.mat-v2 .zone-playmat[data-playmat='custom']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--shade-1);
+}
+
+/* Only the mats that moved before keep moving, and by a fraction of the seat,
+   not of the screen. */
+html.mat-v2 .zone-playmat[data-playmat='aurora']::before,
+html.mat-v2 .zone-playmat[data-playmat='identity']::before {
+  animation: zoneMatDrift calc(46s / var(--fx-speed, 1)) ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes zoneMatDrift {
+  0% { transform: translate3d(-2%, -1%, 0) scale(1.03); }
+  100% { transform: translate3d(2%, 1%, 0) scale(1.06); }
+}
+
+html.mat-v2.fx-off .zone-playmat::before {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.mat-v2 .zone-playmat::before { animation: none; }
+}
+
+/* ── PROTOTYPE scaffolding (review only) ──────────────────────────────────── */
+
+/* Variant A: the catalogue mats exactly as they are today, clipped to the seat.
+   Only the stacking changes, so the mat stays behind the cards. */
+.zone-playmat {
+  z-index: -1;
+}
+
+/* html.mat-zone hides the single table-sized layer, so the seats are the only
+   place a mat is drawn. */
+html.mat-zone [data-testid='playmat-layer'] {
+  display: none;
+}

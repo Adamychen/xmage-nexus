@@ -12,13 +12,14 @@ const BASIC_LAND_COLOR: Record<string, ManaColor> = {
 
 const ORDER: ManaColor[] = ['w', 'u', 'b', 'r', 'g']
 
-function playerFor(game: GameView | null | undefined): PlayerView | undefined {
+function playerFor(game: GameView | null | undefined, playerId?: string): PlayerView | undefined {
   const players = game?.players ?? []
+  if (playerId) return players.find((p) => p.playerId === playerId)
   return players.find((p) => p.controlled) ?? players[0]
 }
 
-export function identityColors(game: GameView | null | undefined): ManaColor[] {
-  const player = playerFor(game)
+export function identityColorsFor(game: GameView | null | undefined, playerId?: string): ManaColor[] {
+  const player = playerFor(game, playerId)
   if (!player) return []
   const commanderColors = new Set<ManaColor>()
   for (const c of commandersOf(player)) {
@@ -47,4 +48,8 @@ export function playmatVars(colors: ManaColor[]): Record<string, string> {
     '--mat-b-rgb': rgb(colors[1] ?? colors[0], 'var(--purple-rgb)'),
     '--mat-c-rgb': rgb(colors[2] ?? colors[1] ?? colors[0], 'var(--gold-rgb)'),
   }
+}
+
+export function identityColors(game: GameView | null | undefined): ManaColor[] {
+  return identityColorsFor(game)
 }
