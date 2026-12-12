@@ -224,6 +224,84 @@ for (const vp of VIEWPORTS) {
       expect(kept.reserved, 'the gutter costs what the bar costs').toBe(kept.bar)
     })
 
+    test('BRD-11: the pieces of the strip are one family of pills @spotlight', async ({ page }) => {
+      await loadSpotlight(page)
+      const pieces = await page.evaluate(() => {
+        const read = (sel: string) => {
+          const el = document.querySelector(sel)
+          if (!el) return null
+          const style = getComputedStyle(el)
+          return {
+            height: Math.round(el.getBoundingClientRect().height),
+            background: style.backgroundImage,
+            radius: style.borderTopLeftRadius,
+            shadow: style.boxShadow,
+          }
+        }
+        return {
+          turn: read('.game-strip-left > .game-state'),
+          ladder: read('.phase-ladder'),
+          ring: read('.turn-order-ring'),
+          right: read('.game-strip-right'),
+        }
+      })
+      const all = Object.entries(pieces)
+      for (const [name, piece] of all) expect(piece, `the strip draws its ${name}`).toBeTruthy()
+      const [firstName, first] = all[0]
+      for (const [name, piece] of all.slice(1)) {
+        expect(piece!.height, `${name} is as tall as ${firstName}`).toBe(first!.height)
+        expect(piece!.background, `${name} is the same glass as ${firstName}`).toBe(first!.background)
+        expect(piece!.radius, `${name} is rounded like ${firstName}`).toBe(first!.radius)
+        expect(piece!.shadow, `${name} carries the same shadow as ${firstName}`).toBe(first!.shadow)
+      }
+    })
+
+    test('BRD-73: only the mat of whoever is playing carries the travelling light @spotlight', async ({ page }) => {
+      await loadSpotlight(page)
+      const seats = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.board-zone[data-player-id]')).map((zone) => ({
+        player: zone.dataset.playerId ?? '',
+        turn: zone.dataset.turn === 'true',
+        sweeps: zone.querySelectorAll(':scope > .bz-turn-sweep').length,
+      })))
+      expect(seats.length, 'the board draws its seats').toBeGreaterThan(1)
+      for (const seat of seats) {
+        expect(seat.sweeps, `${seat.player} draws the light only on its turn`).toBe(seat.turn ? 1 : 0)
+      }
+      expect(seats.some((seat) => seat.turn), 'someone is playing').toBe(true)
+
+      const light = page.locator('.board-zone[data-turn] .bz-turn-sweep-light').first()
+      const running = await light.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return { name: style.animationName, state: style.animationPlayState, dash: style.strokeDasharray }
+      })
+      expect(running.name, 'the light is moved by its own animation').toBe('bzTurnSweep')
+      expect(running.state).toBe('running')
+      expect(running.dash, 'and it is a dash, not the whole edge').toMatch(/\d/)
+
+      const box = await rect(page, '.board-zone[data-turn]')
+      const svg = await rect(page, '.board-zone[data-turn] .bz-turn-sweep')
+      expect(Math.round(svg.width), 'it runs the whole width of the mat').toBe(Math.round(box.width))
+      expect(Math.round(svg.height), 'and its whole height').toBe(Math.round(box.height))
+
+      await page.evaluate(() => {
+        const store = (globalThis as unknown as { __mageStore?: { getState: () => Record<string, any>; setState: (s: unknown) => void } }).__mageStore
+        const game = store?.getState().game
+        store?.setState({ game: { ...game, activePlayerId: 'p2', activePlayerName: 'Bob', players: game.players.map((one: Record<string, unknown>) => ({ ...one, isActive: one.playerId === 'p2' })) } })
+      })
+      await expect(page.locator('.board-zone[data-player-id="p2"] .bz-turn-sweep')).toHaveCount(1)
+      const moved = await page.evaluate(() => {
+        const copy = document.querySelector('[data-testid="spotlight-panel"] .board-zone[data-player-id="p2"] .bz-turn-sweep')
+        return {
+          inPanel: !!copy,
+          onTheOldSeat: document.querySelectorAll('.board-zone[data-player-id="p1"] .bz-turn-sweep').length,
+          name: copy ? getComputedStyle(copy.querySelector('.bz-turn-sweep-light')!).animationName : '',
+        }
+      })
+      expect(moved.inPanel, "an opponent's copy in the panel carries the light too").toBe(true)
+      expect(moved.name, 'and it travels there as well').toBe('bzTurnSweep')
+      expect(moved.onTheOldSeat, 'the seat that stopped playing drops it').toBe(0)
+    })
+
     test('BRD-72: the panel runs to the bottom of the board at every width and the dock never reaches it @spotlight', async ({ page }) => {
       await loadSpotlight(page)
       for (const pct of [15, 22, 35]) {

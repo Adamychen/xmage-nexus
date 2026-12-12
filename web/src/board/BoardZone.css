@@ -812,3 +812,58 @@
 .board-zone .stack-group[data-picking] > .card-slot {
   pointer-events: none;
 }
+
+/* BRD-73: whose turn it is, read on the table and not only in the strip: a gold light travels the
+   edge of the active player's mat, over a hairline that shows the path it runs. It is drawn inside
+   the seat, so a scaled-down copy carries it too. */
+.bz-turn-sweep {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 25;
+  pointer-events: none;
+  /* Half of the stroke falls outside the mat, which the seat clips, so the line reads half this
+     wide. A copy of a board (BRD-6) sets its own, wider value: the same line on a mat a third of
+     the size is a thread. */
+  --sweep-w: 3px;
+}
+
+.bz-turn-sweep-track {
+  fill: none;
+  stroke: rgb(var(--gold-rgb) / 0.26);
+  stroke-width: var(--sweep-w);
+}
+
+.bz-turn-sweep-light {
+  fill: none;
+  stroke: var(--gold-300);
+  stroke-width: calc(var(--sweep-w) * 1.8);
+  stroke-linecap: round;
+  stroke-dasharray: 12 88;
+  filter: drop-shadow(0 0 5px rgb(var(--gold-rgb) / 0.75));
+  animation: bzTurnSweep calc(7s / var(--fx-speed, 1)) linear infinite;
+}
+
+@keyframes bzTurnSweep {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* FX-1, FX-2: with the effects off, or when the system asks for reduced motion, nothing travels.
+   The mat keeps the still gold line, which carries the same news as the light. */
+html.fx-off .bz-turn-sweep-light {
+  animation: none;
+  stroke-dasharray: none;
+  stroke-width: var(--sweep-w);
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bz-turn-sweep-light {
+    animation: none;
+    stroke-dasharray: none;
+    stroke-width: var(--sweep-w);
+    opacity: 0.55;
+  }
+}

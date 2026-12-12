@@ -360,3 +360,10 @@
     opacity: 0;
   }
 }
+
+/* BRD-73: a copy is a third of the size of the board in the main area, so the light that runs its
+   edge is drawn wider there; at the width the main area uses it reads as a thread between the
+   copy's own frame and the cards. */
+.spotlight-copy-slot .bz-turn-sweep {
+  --sweep-w: 5px;
+}

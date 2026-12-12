@@ -33,4 +33,10 @@ describe('the turn order ring of a pod', () => {
     expect(selectors.every((one) => one.includes('.tor-seats-flow')), 'the ruler keeps its names').toBe(true)
     expect(dots.map((m) => m[2]).join('\n')).toMatch(/display:\s*none/)
   })
+
+  it('BRD-37: the mark before a name is centred in a box of its own, so the pulse cannot tip it', () => {
+    const dot = rulesFor('.tor-seat-dot').join('\n')
+    expect(dot, 'a flex box centres the icon; a line box hangs it off the baseline').toMatch(/display:\s*inline-flex/)
+    expect(dot).toMatch(/align-items:\s*center/)
+  })
 })

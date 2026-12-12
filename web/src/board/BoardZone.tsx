@@ -1150,6 +1150,13 @@ export default function BoardZone({
       } as React.CSSProperties}
     >
       <ZonePlaymat player={player} />
+      {/* BRD-73: whose turn it is, read on the table itself. */}
+      {isTurnZone && !isDefeated && (
+        <svg className="bz-turn-sweep" aria-hidden="true" focusable="false">
+          <rect className="bz-turn-sweep-track" width="100%" height="100%" />
+          <rect className="bz-turn-sweep-light" width="100%" height="100%" pathLength="100" />
+        </svg>
+      )}
       {isDefeated && (
         <div className="zone-defeated-overlay">
           <div className="zone-defeated-card">

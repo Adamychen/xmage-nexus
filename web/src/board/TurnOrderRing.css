@@ -3,11 +3,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: var(--strip-pill-h);
   padding: var(--sp-0h) var(--sp-1h);
-  background: linear-gradient(180deg, rgb(var(--ink-2-rgb) / 0.72), rgb(var(--ink-rgb) / 0.92));
+  background: var(--strip-pill-bg, linear-gradient(180deg, rgb(var(--ink-2-rgb) / 0.72), rgb(var(--ink-rgb) / 0.92)));
   border: 1px solid rgb(var(--brand-rgb) / 0.34);
   border-radius: var(--r-pill);
-  box-shadow: inset 0 1px 0 var(--veil-2), 0 6px 20px rgb(var(--ink-rgb) / 0.5);
+  box-shadow: var(--strip-pill-shadow, inset 0 1px 0 var(--veil-2), 0 6px 20px rgb(var(--ink-rgb) / 0.5));
   backdrop-filter: blur(10px);
   width: fit-content;
   max-width: 100%;
@@ -92,7 +93,13 @@
   outline-offset: 2px;
 }
 
+/* BRD-37: the mark before the name is centred in a box of its own and not hung off the text's
+   baseline, which left it 1.5 px below the middle of the pill. The pulse scales that box, so a
+   baseline offset grew with the scale and the mark bobbed while it pulsed. */
 .tor-seat-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: var(--fs-3xs);
   line-height: 1;
   color: var(--fg-3);

@@ -217,13 +217,15 @@ readable without swapping.
 The turn counter, the phase ladder (BRD-62), the turn-order ring and the right-hand controls
 (log/chat, drawers, menu) sit in their own top row (`.board-shell-top-strip`) above every board —
 both Arena and Spotlight — as floating glass pills over a subtle top bar with a bottom separator
-line dividing it from the board below. The horizontal divider between opponents and the own board
+line dividing it from the board below. The pills are one family: the same height, the same
+glass and the same shadow, each keeping only its own hairline tint. The horizontal divider between opponents and the own board
 stays a slim decorative line.
 
 - Why: the user asked for the divider controls to move to the top of the board (24-nov-2026),
   unifying Arena and Spotlight, then asked for the phase ladder to sit beside the turn counter and
   for a visual separator along the bottom of that top row so the opponent's tucked hand peeks cleanly
-  from beneath it (same day).
+  from beneath it (same day). The three pieces had three heights, two glasses and three
+  shadows, and the user asked for them to look alike (12-dec-2026).
 - Guard: `src/game/GameStrip.test.tsx` · `src/board/SpotlightBoard.test.tsx` · `e2e/spotlight.spec.ts`
 
 ### BRD-12 · Library, graveyard and exile are cards in the corner of each board
@@ -798,7 +800,8 @@ a spectator gets the same pills and the same lit pair, and no board draws a focu
 The ring never clips a name. When the band gives the row less room than it needs it gives up, in
 order, its spacing and the size of its type (nothing is lost), and then the names of the seats that
 are not playing, which stay as their dot and their seat colour while the seat that is playing keeps
-its name whole. Which of those fits is measured against hidden rulers (`useRingFit`), never decided
+its name whole. The mark before a name is centred in a box of its own, so it sits on
+the middle of the pill at rest and stays there while it pulses. Which of those fits is measured against hidden rulers (`useRingFit`), never decided
 by a width.
 
 - Why: four seats with the 14-character names the server allows need more than the band has at
@@ -806,6 +809,8 @@ by a width.
   read "Youxxxxxxxxx…" while the row spilled over the phase badges on its left. It is the same
   promise the 1v1 walkway already makes, and for the same reason: the width a name needs is a
   property of the font the platform resolves, not of the layout.
+  The mark hung off the text's baseline, which left it 1.5 px low, and the pulse scaled that
+  offset with it, so it bobbed as it beat (user report, 12-dec-2026).
 - Guard: `src/board/TurnOrderRing.test.tsx` · `src/board/TurnOrderRing.css.test.ts` · `src/board/laneFit.test.ts` · `src/board/ArenaBoard.test.tsx` · `e2e/seat-focus.spec.ts`
 
 ### BRD-38 · Opponents' hands: tucked fan facing the player, full fan in the side panel mode
@@ -1446,3 +1451,18 @@ panel to its left edge, so the two never meet at any panel width (BRD-13) or boa
   12-dec-2026). Measured over 1024x700 to 2560x1440 at 15%, 22% and 35%, the horizontal gap
   between the panel's inner edge and the dock is never below 395 px.
 - Guard: `e2e/spotlight.spec.ts`
+
+### BRD-73 · A light travels the edge of the mat of whoever is playing
+The seat whose turn it is carries a gold hairline around the whole edge of its mat, and a brighter
+light that travels that edge without stopping. It is drawn inside the seat, so wherever that seat is
+drawn, the main area or a copy in the side panel (BRD-6), it carries the light with it, and a seat
+that is out of the game (BRD-30) never does. A copy draws the line wider than the main area does,
+so the same edge reads on a mat a third of the size. With the effects off (FX-1) or when the system asks
+for reduced motion (FX-2) nothing travels and the hairline alone stays lit, which is the same news;
+the loop divides by the animation speed (FX-3) like every other.
+
+- Why: whose turn it is was only written in the strip, at the top of the screen, while the player
+  is reading the mats; the user asked for a yellow animation running along the border of the active
+  player's table (12-dec-2026). It is painted over the mat and not around it because the seat clips
+  what it draws, so an outer glow would be cut by the seat next to it.
+- Guard: `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts`
