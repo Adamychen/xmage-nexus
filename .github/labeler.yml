@@ -12,7 +12,8 @@
 # use (BRD board, LBY lobby, SET settings, TST testing). Two things carry no label on purpose.
 # One is what every area shares, web/src/state, net, system, ui, utils and data: a PR that only
 # touches the store is not "a board change" or "a lobby change", and guessing one reads worse than
-# a blank. How the client is built and tested is not part of that: vite.config.ts, vitest.config.ts,
+# a blank. web/src/system is only half of that, though, and lobby takes back the part of it that
+# is a screen rather than plumbing. How the client is built and tested is not part of that: vite.config.ts, vitest.config.ts,
 # the tsconfigs, package.json and src/test-setup.ts are plumbing, and they go under dev with the
 # rest of it. #130 is what showed this up, by coming out with no label at all. The other is web/public, the flags, symbols, avatars and sounds that ship with the
 # client; they move in rare batches of their own and belong to no area in particular.
@@ -36,6 +37,16 @@ lobby:
       - 'web/src/decks/**'
       - 'web/src/settings/**'
       - 'web/src/setup/**'
+      # The news and about screens live in web/src/system but belong here: LobbyScreen,
+      # LoginScreen and LobbyHeader are the only places that open them. The rest of that folder
+      # is real infrastructure (errorLog, diagnostics, keyedStore, perfProbe, report) and keeps
+      # no label, and so do Attribution and LoginRetryHint, which App.tsx owns rather than the
+      # lobby. A new user-facing file in web/src/system needs a line here, or better, a home
+      # next to the screen that opens it.
+      - 'web/src/system/AboutModal.*'
+      - 'web/src/system/WhatsNew.*'
+      - 'web/src/system/news.ts'
+      - 'web/src/system/useNewsBadge.ts'
 
 # ── Translations: nine locales, reviewed on their own ────────────────
 i18n:
