@@ -22,6 +22,7 @@ import Icon from '../ui/Icon'
 import { normalizeBoardSpotlightPanel, SPOTLIGHT_PANEL_MAX, SPOTLIGHT_PANEL_MIN } from './cardOverlays'
 import { setSetting, useSettings } from '../state/store'
 import { OUT_ICON, OUT_STATUS } from './outReason'
+import { TurnSweep } from './TurnSweep'
 import './SpotlightBoard.css'
 
 export interface SpotlightBoardProps extends BoardProps {
@@ -469,6 +470,9 @@ export default function SpotlightBoard({
               }
               return (
                 <div key={id} className="spotlight-copy-item" data-seat-id={id}>
+                  {/* BRD-73: in the panel the frame goes round the cell, so it closes over the life
+                      and the name instead of starting under them. */}
+                  {game?.activePlayerId === id && <TurnSweep />}
                   {player && (
                     <CopyHead player={player} players={players} active={game?.activePlayerId === id} onSelect={() => pickOrSwap(id)} />
                   )}

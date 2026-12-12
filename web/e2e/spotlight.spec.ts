@@ -270,47 +270,61 @@ for (const vp of VIEWPORTS) {
 
     test('BRD-73: only the mat of whoever is playing carries the travelling light @spotlight', async ({ page }) => {
       await loadSpotlight(page)
-      const seats = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.board-zone[data-player-id]')).map((zone) => ({
+      const seats = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.spotlight-main .board-zone[data-player-id]')).map((zone) => ({
         player: zone.dataset.playerId ?? '',
         turn: zone.dataset.turn === 'true',
-        sweeps: zone.querySelectorAll(':scope > .bz-turn-sweep').length,
+        sweeps: zone.querySelectorAll(':scope > .turn-sweep').length,
       })))
-      expect(seats.length, 'the board draws its seats').toBeGreaterThan(1)
+      expect(seats.length, 'the main area draws its seat').toBeGreaterThan(0)
       for (const seat of seats) {
         expect(seat.sweeps, `${seat.player} draws the light only on its turn`).toBe(seat.turn ? 1 : 0)
       }
-      expect(seats.some((seat) => seat.turn), 'someone is playing').toBe(true)
 
-      const light = page.locator('.board-zone[data-turn] .bz-turn-sweep-light').first()
+      const light = page.locator('.spotlight-main .board-zone[data-turn] .turn-sweep-light').first()
       const running = await light.evaluate((el) => {
         const style = getComputedStyle(el)
         return { name: style.animationName, state: style.animationPlayState, dash: style.strokeDasharray }
       })
-      expect(running.name, 'the light is moved by its own animation').toBe('bzTurnSweep')
+      expect(running.name, 'the light is moved by its own animation').toBe('turnSweep')
       expect(running.state).toBe('running')
       expect(running.dash, 'and it is a dash, not the whole edge').toMatch(/\d/)
 
-      const box = await rect(page, '.board-zone[data-turn]')
-      const svg = await rect(page, '.board-zone[data-turn] .bz-turn-sweep')
-      expect(Math.round(svg.width), 'it runs the whole width of the mat').toBe(Math.round(box.width))
-      expect(Math.round(svg.height), 'and its whole height').toBe(Math.round(box.height))
+      const box = await rect(page, '.spotlight-main .board-zone[data-turn]')
+      const svg = await rect(page, '.spotlight-main .board-zone[data-turn] .turn-sweep')
+      const pen = await page.locator('.spotlight-main .board-zone[data-turn] .turn-sweep-light')
+        .evaluate((el) => Number.parseFloat(getComputedStyle(el).strokeWidth))
+      // The drawing sits half a stroke inside the mat and shows what overflows it, so the line
+      // itself lands on the mat's edge: nothing of it is clipped and none of it falls outside.
+      expect(svg.width + pen, 'the line runs the whole width of the mat').toBeCloseTo(box.width, 0)
+      expect(svg.height + pen, 'and its whole height').toBeCloseTo(box.height, 0)
+      expect(svg.left - box.left, 'half a stroke inside it on every side').toBeCloseTo(pen / 2, 0)
 
       await page.evaluate(() => {
         const store = (globalThis as unknown as { __mageStore?: { getState: () => Record<string, any>; setState: (s: unknown) => void } }).__mageStore
         const game = store?.getState().game
         store?.setState({ game: { ...game, activePlayerId: 'p2', activePlayerName: 'Bob', players: game.players.map((one: Record<string, unknown>) => ({ ...one, isActive: one.playerId === 'p2' })) } })
       })
-      await expect(page.locator('.board-zone[data-player-id="p2"] .bz-turn-sweep')).toHaveCount(1)
-      const moved = await page.evaluate(() => {
-        const copy = document.querySelector('[data-testid="spotlight-panel"] .board-zone[data-player-id="p2"] .bz-turn-sweep')
+      const cell = '[data-testid="spotlight-panel"] .spotlight-copy-item[data-seat-id="p2"]'
+      await expect(page.locator(`${cell} > .turn-sweep`), "an opponent's cell in the panel wears the frame").toHaveCount(1)
+      const moved = await page.evaluate((selector: string) => {
+        const item = document.querySelector(selector)
+        const sweep = item?.querySelector(':scope > .turn-sweep') ?? null
+        const head = item?.querySelector('.spotlight-copy-head')
         return {
-          inPanel: !!copy,
-          onTheOldSeat: document.querySelectorAll('.board-zone[data-player-id="p1"] .bz-turn-sweep').length,
-          name: copy ? getComputedStyle(copy.querySelector('.bz-turn-sweep-light')!).animationName : '',
+          name: sweep ? getComputedStyle(sweep.querySelector('.turn-sweep-light')!).animationName : '',
+          pen: sweep ? Number.parseFloat(getComputedStyle(sweep.querySelector('.turn-sweep-light')!).strokeWidth) : 0,
+          sweepBox: sweep?.getBoundingClientRect().toJSON(),
+          cellBox: item?.getBoundingClientRect().toJSON(),
+          headTop: head ? head.getBoundingClientRect().top : Number.NaN,
+          elsewhere: document.querySelectorAll('.spotlight-copy-item:not([data-seat-id="p2"]) > .turn-sweep').length,
+          onTheOldSeat: document.querySelectorAll('.spotlight-main .board-zone[data-player-id="p1"] .turn-sweep').length,
         }
-      })
-      expect(moved.inPanel, "an opponent's copy in the panel carries the light too").toBe(true)
-      expect(moved.name, 'and it travels there as well').toBe('bzTurnSweep')
+      }, cell)
+      expect(moved.name, 'and the light travels there as well').toBe('turnSweep')
+      expect(moved.sweepBox.width + moved.pen, 'the frame is as wide as the cell').toBeCloseTo(moved.cellBox.width, 0)
+      expect(moved.sweepBox.height + moved.pen, 'and as tall, so it closes over the life and the name').toBeCloseTo(moved.cellBox.height, 0)
+      expect(moved.sweepBox.top - moved.pen / 2, 'it starts at the top of the cell, not under its head').toBeLessThanOrEqual(moved.headTop + 1)
+      expect(moved.elsewhere, 'no other cell wears it').toBe(0)
       expect(moved.onTheOldSeat, 'the seat that stopped playing drops it').toBe(0)
     })
 

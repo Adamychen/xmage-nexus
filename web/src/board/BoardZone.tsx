@@ -36,6 +36,7 @@ import { useBattlefieldPulse } from './seatFocus'
 import { pileCornerReaches } from './pileCorner'
 import { useSeatColor } from './seatColor'
 import ZonePlaymat from '../appearance/ZonePlaymat'
+import { TurnSweep } from './TurnSweep'
 import './BoardZone.css'
 import './targetZone.css'
 
@@ -1151,12 +1152,7 @@ export default function BoardZone({
     >
       <ZonePlaymat player={player} />
       {/* BRD-73: whose turn it is, read on the table itself. */}
-      {isTurnZone && !isDefeated && (
-        <svg className="bz-turn-sweep" aria-hidden="true" focusable="false">
-          <rect className="bz-turn-sweep-track" width="100%" height="100%" />
-          <rect className="bz-turn-sweep-light" width="100%" height="100%" pathLength="100" />
-        </svg>
-      )}
+      {isTurnZone && !isDefeated && <TurnSweep />}
       {isDefeated && (
         <div className="zone-defeated-overlay">
           <div className="zone-defeated-card">

@@ -1240,7 +1240,10 @@ with no stop (attackers, blockers, damage) lights up as a non-interactive indica
 takes no click, and a spectator, who has no stops, sees the row but cannot change it. Each icon is
 drawn optically centred in its slot, the nudge living in the drawing and not in the row, so an icon
 is centred wherever it is used, and the progress rail runs from the first icon's centre to the last
-one's. The icons carry
+one's. The rail passes behind the icons and never across them: each icon is drawn over a halo of
+itself in the colour of the plate it stands on, so the line is covered exactly where the drawing is,
+and whatever dims a step, being already played or not clickable, dims its mark and not that plate.
+The icons carry
 no text code: hovering or focusing a step opens an instant styled tooltip below the ladder with the
 step's name, both turns' stops and a stop/smart-stop hint, and the accessible name carries the same
 information. The stops are the one `phaseStops` setting (SET-11).
@@ -1251,8 +1254,10 @@ information. The stops are the one `phaseStops` setting (SET-11).
   (same day). Arena's row edits the stops of the turn on screen, so the right click keeps the other
   turn one gesture away. The icons were drawn wherever each shape fell inside its 24x24 box, so
   the flag sat 1.5 units left of its slot and the crescent 1.1 right of it and the rail ran 3 px
-  past both ends of the row: the user asked for the dial to be squared up (12-dec-2026).
-- Guard: `src/game/ladderSteps.test.ts` · `src/game/PhaseLadder.test.tsx` · `src/dev/galleryFixtures.test.ts` · `e2e/phase-stops.spec.ts`
+  past both ends of the row: the user asked for the dial to be squared up (12-dec-2026). The rail
+  was drawn over the icons, a blue line straight through the middle of every drawing, and the user
+  asked for it not to show over them (12-dec-2026).
+- Guard: `src/game/ladderSteps.test.ts` · `src/game/PhaseLadder.test.tsx` · `src/game/PhaseLadder.css.test.ts` · `src/dev/galleryFixtures.test.ts` · `e2e/phase-stops.spec.ts`
 
 ### BRD-63 · Damage is read on the creature's own toughness, in red
 Damage marked on a creature is not a badge of its own: the power and toughness badge shows what the
@@ -1457,15 +1462,27 @@ panel to its left edge, so the two never meet at any panel width (BRD-13) or boa
 
 ### BRD-73 · A light travels the edge of the mat of whoever is playing
 The seat whose turn it is carries a gold hairline around the whole edge of its mat, and a brighter
-light that travels that edge without stopping. It is drawn inside the seat, so wherever that seat is
+light of that same gold that travels that edge without stopping, told apart by how lit it is and
+never by its colour. The line is drawn whole and not cut against the box it is painted on, so it is
+one width the whole way round, its corners following the ones it frames; in the panel the head of
+that seat carries no gold of its own. It is drawn inside the seat, so wherever that seat is
 drawn, the main area or a copy in the side panel (BRD-6), it carries the light with it, and a seat
-that is out of the game (BRD-30) never does. A copy draws the line wider than the main area does,
-so the same edge reads on a mat a third of the size. With the effects off (FX-1) or when the system asks
+that is out of the game (BRD-30) never does. In the panel the frame goes round the copy's whole
+cell, the life and the name included, and follows its corners, so the seat that is playing is
+ringed as one piece; a copy draws the line wider than the main area does, so the same edge reads
+on a cell a third of the size. Gold now says whose turn it is, so the frame that marks who holds
+priority is blue, the colour the turn order ring has used for priority since BRD-37. With the effects off (FX-1) or when the system asks
 for reduced motion (FX-2) nothing travels and the hairline alone stays lit, which is the same news;
 the loop divides by the animation speed (FX-3) like every other.
 
 - Why: whose turn it is was only written in the strip, at the top of the screen, while the player
   is reading the mats; the user asked for a yellow animation running along the border of the active
   player's table (12-dec-2026). It is painted over the mat and not around it because the seat clips
-  what it draws, so an outer glow would be cut by the seat next to it.
-- Guard: `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts`
+  what it draws, so an outer glow would be cut by the seat next to it. The frame started under the copy's
+  head, which left the gold open across the life and the name, and the cell read as unfinished
+  (user report, 12-dec-2026); the priority frame was gold too, so two golds meant two things. Half
+  the stroke fell outside the drawing, which clipped it, and the rounded corners came out cut flat;
+  the line was the amber token at half strength next to the pale gold of the light, and the active
+  head tinted two of its borders in a third gold, so the user read the frame as two yellows
+  (12-dec-2026).
+- Guard: `src/board/TurnSweep.css.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts`

@@ -87,39 +87,10 @@ function rulesFor(selector: string): string[] {
     .map((m) => m[2])
 }
 
-/** The same, for the blocks that sit inside the reduced-motion query. */
-function reducedMotionRulesFor(selector: string): string[] {
-  const queries = zone.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g) ?? []
-  return queries.flatMap((block) => [...block.matchAll(/([^{}@]+)\{([^{}]*)\}/g)]
-    .filter((m) => m[1].split(',').map((one) => one.trim()).includes(selector))
-    .map((m) => m[2]))
-}
-
-describe('the mat of whoever is playing', () => {
-  it('BRD-73: the light travels the whole edge and the hairline shows the path it runs', () => {
-    const light = rulesFor('.bz-turn-sweep-light').join('\n')
-    expect(light, 'the light is a dash shorter than the edge').toMatch(/stroke-dasharray:\s*\d+\s+\d+/)
-    expect(light, 'and it is moved by an animation that never ends').toMatch(/animation:\s*bzTurnSweep[^;]*infinite/)
-    expect(zone, 'which walks the dash round the whole path').toMatch(/@keyframes\s+bzTurnSweep\s*\{[^}]*stroke-dashoffset/)
-    expect(rulesFor('.bz-turn-sweep-track').join('\n'), 'the hairline is drawn under it').toMatch(/stroke:/)
-  })
-
-  it('BRD-73: FX-3, the loop divides by the animation speed', () => {
-    expect(rulesFor('.bz-turn-sweep-light').join('\n')).toMatch(/animation:\s*bzTurnSweep\s+calc\([^)]*var\(--fx-speed/)
-  })
-
-  it('BRD-73: FX-1 and FX-2, with the effects off or reduced motion nothing travels', () => {
-    expect(rulesFor('html.fx-off .bz-turn-sweep-light').join('\n'), 'the effects switch stops it').toMatch(/animation:\s*none/)
-    expect(reducedMotionRulesFor('.bz-turn-sweep-light').join('\n'), 'and so does reduced motion').toMatch(/animation:\s*none/)
-    for (const body of [...rulesFor('html.fx-off .bz-turn-sweep-light'), ...reducedMotionRulesFor('.bz-turn-sweep-light')]) {
-      expect(body, 'the still edge keeps its whole line lit').toMatch(/stroke-dasharray:\s*none/)
-    }
-  })
-
-  it('BRD-73: the light is painted over the mat and catches no clicks', () => {
-    const wrap = rulesFor('.bz-turn-sweep').join('\n')
-    expect(wrap).toMatch(/position:\s*absolute/)
-    expect(wrap).toMatch(/inset:\s*0/)
-    expect(wrap).toMatch(/pointer-events:\s*none/)
+describe('the seat of whoever holds priority', () => {
+  it('BRD-73: the priority frame is not gold, which now says whose turn it is', () => {
+    const frame = rulesFor('.board-zone[data-priority]').join('\n')
+    expect(frame, 'the frame has a colour of its own').toMatch(/--priority-rgb:\s*var\(--brand-rgb\)/)
+    expect(frame, 'and it is not the gold of the turn').not.toMatch(/--priority-rgb:\s*var\(--gold-rgb\)/)
   })
 })

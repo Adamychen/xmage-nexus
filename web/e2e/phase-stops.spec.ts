@@ -139,6 +139,8 @@ test.describe('Phase stops', { tag: '@phasestops' }, () => {
       await expect(page.getByTestId('phase-ladder')).toBeVisible()
       const read = await page.evaluate(() => {
         // The ink box of a glyph, stroke included, in the coordinates of the slot that holds it.
+        // Only the mark the player sees: the halo behind it (BRD-62) is the same shapes under a
+        // fatter stroke, which would weigh the box by that stroke instead of the drawing's own.
         const inkCentre = (svg: SVGGraphicsElement) => {
           const box = svg.getBoundingClientRect()
           let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
@@ -155,7 +157,7 @@ test.describe('Phase stops', { tag: '@phasestops' }, () => {
               minY = Math.min(minY, r.top - half * unit); maxY = Math.max(maxY, r.bottom + half * unit)
             })
           }
-          walk(svg)
+          walk(svg.querySelector('.phase-glyph-ink') ?? svg)
           return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, unit: box.width / 24 }
         }
         const steps = Array.from(document.querySelectorAll<HTMLElement>('.ladder-step'))

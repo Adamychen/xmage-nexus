@@ -134,7 +134,11 @@ export function PhaseGlyph({ glyph, size }: { glyph: LadderGlyph; size: number }
       aria-hidden="true"
       focusable="false"
     >
-      <g transform={`translate(${dx} ${dy})`}>{GLYPHS[glyph]}</g>
+      {/* BRD-62: the glyph is drawn twice. The first copy is a fat silhouette in the colour of what
+          lies behind the icon, so the progress rail passes behind the drawing instead of across it;
+          where nothing is behind it, it is invisible. */}
+      <g className="phase-glyph-halo" transform={`translate(${dx} ${dy})`}>{GLYPHS[glyph]}</g>
+      <g className="phase-glyph-ink" transform={`translate(${dx} ${dy})`}>{GLYPHS[glyph]}</g>
     </svg>
   )
 }
