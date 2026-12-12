@@ -28,6 +28,8 @@
   pointer-events: auto;
 }
 
+/* BRD-11: the turn counter is not a pill: it is the heading of the strip, read as type on the bar
+   itself, large enough to be read from the board and with no box around it. */
 .game-strip-left > .game-state {
   display: flex;
   align-items: center;
@@ -35,12 +37,8 @@
   flex-shrink: 0;
   white-space: nowrap;
   min-height: var(--strip-pill-h);
-  padding: var(--sp-1) var(--sp-3);
-  border-radius: var(--r-pill);
-  background: var(--strip-pill-bg);
-  border: 1px solid color-mix(in srgb, var(--gold-300) 28%, var(--line-2));
-  box-shadow: var(--strip-pill-shadow);
-  backdrop-filter: blur(10px);
+  padding: 0 var(--sp-2) 0 var(--sp-1h);
+  font-size: var(--fs-xl);
 }
 
 .game-strip-left:empty {

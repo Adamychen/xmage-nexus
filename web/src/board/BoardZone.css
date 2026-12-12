@@ -826,22 +826,22 @@
   /* Half of the stroke falls outside the mat, which the seat clips, so the line reads half this
      wide. A copy of a board (BRD-6) sets its own, wider value: the same line on a mat a third of
      the size is a thread. */
-  --sweep-w: 3px;
+  --sweep-w: 4px;
 }
 
 .bz-turn-sweep-track {
   fill: none;
-  stroke: rgb(var(--gold-rgb) / 0.26);
+  stroke: rgb(var(--gold-rgb) / 0.5);
   stroke-width: var(--sweep-w);
 }
 
 .bz-turn-sweep-light {
   fill: none;
   stroke: var(--gold-300);
-  stroke-width: calc(var(--sweep-w) * 1.8);
+  stroke-width: var(--sweep-w);
   stroke-linecap: round;
   stroke-dasharray: 12 88;
-  filter: drop-shadow(0 0 5px rgb(var(--gold-rgb) / 0.75));
+  filter: drop-shadow(0 0 6px rgb(var(--gold-rgb) / 0.85));
   animation: bzTurnSweep calc(7s / var(--fx-speed, 1)) linear infinite;
 }
 

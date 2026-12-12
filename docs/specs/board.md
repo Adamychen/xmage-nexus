@@ -218,14 +218,17 @@ The turn counter, the phase ladder (BRD-62), the turn-order ring and the right-h
 (log/chat, drawers, menu) sit in their own top row (`.board-shell-top-strip`) above every board —
 both Arena and Spotlight — as floating glass pills over a subtle top bar with a bottom separator
 line dividing it from the board below. The pills are one family: the same height, the same
-glass and the same shadow, each keeping only its own hairline tint. The horizontal divider between opponents and the own board
+glass and the same shadow, each keeping only its own hairline tint. The turn counter is not one
+of them: it is the strip's heading, large gold type on the bar itself with no box around it. The horizontal divider between opponents and the own board
 stays a slim decorative line.
 
 - Why: the user asked for the divider controls to move to the top of the board (24-nov-2026),
   unifying Arena and Spotlight, then asked for the phase ladder to sit beside the turn counter and
   for a visual separator along the bottom of that top row so the opponent's tucked hand peeks cleanly
   from beneath it (same day). The three pieces had three heights, two glasses and three
-  shadows, and the user asked for them to look alike (12-dec-2026).
+  shadows, and the user asked for them to look alike (12-dec-2026). The counter was a pill among
+  pills, which buried the one number the player looks up most; the user asked for it out of
+  its box and bigger (12-dec-2026).
 - Guard: `src/game/GameStrip.test.tsx` · `src/board/SpotlightBoard.test.tsx` · `e2e/spotlight.spec.ts`
 
 ### BRD-12 · Library, graveyard and exile are cards in the corner of each board

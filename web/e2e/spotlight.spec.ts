@@ -236,16 +236,21 @@ for (const vp of VIEWPORTS) {
             background: style.backgroundImage,
             radius: style.borderTopLeftRadius,
             shadow: style.boxShadow,
+            border: style.borderTopWidth,
+            fontSize: style.fontSize,
           }
         }
         return {
+          pills: {
+            ladder: read('.phase-ladder'),
+            ring: read('.turn-order-ring'),
+            right: read('.game-strip-right'),
+          },
           turn: read('.game-strip-left > .game-state'),
-          ladder: read('.phase-ladder'),
-          ring: read('.turn-order-ring'),
-          right: read('.game-strip-right'),
+          pillType: read('.phase-ladder')?.fontSize ?? '',
         }
       })
-      const all = Object.entries(pieces)
+      const all = Object.entries(pieces.pills)
       for (const [name, piece] of all) expect(piece, `the strip draws its ${name}`).toBeTruthy()
       const [firstName, first] = all[0]
       for (const [name, piece] of all.slice(1)) {
@@ -254,6 +259,13 @@ for (const vp of VIEWPORTS) {
         expect(piece!.radius, `${name} is rounded like ${firstName}`).toBe(first!.radius)
         expect(piece!.shadow, `${name} carries the same shadow as ${firstName}`).toBe(first!.shadow)
       }
+
+      const turn = pieces.turn!
+      expect(turn, 'the strip draws its turn counter').toBeTruthy()
+      expect(turn.background, 'the counter is not a pill: no glass behind it').toBe('none')
+      expect(turn.shadow, 'and no shadow under it').toBe('none')
+      expect(turn.border, 'and no hairline round it').toBe('0px')
+      expect(parseFloat(turn.fontSize), 'it is read bigger than the pills').toBeGreaterThan(parseFloat(pieces.pillType))
     })
 
     test('BRD-73: only the mat of whoever is playing carries the travelling light @spotlight', async ({ page }) => {
