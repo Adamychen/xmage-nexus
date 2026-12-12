@@ -1,6 +1,13 @@
 name: "Pull Request Labeler (auto)"
 on:
-  - pull_request_target
+  # pull_request, not pull_request_target. GitHub restricts pull_request_target on public
+  # repositories by default, and since that default changed every run of this workflow failed at
+  # startup, before a job was even created, on every PR. pull_request_target exists to give a PR
+  # from a fork a token with write access; the PRs of this repository come from its own branches,
+  # where pull_request already grants the pull-requests: write below, so the only thing the old
+  # trigger bought us was the policy that now blocks it. A PR opened from a fork gets a read-only
+  # token and this job fails; it labels nothing, which is what it did under the restriction too.
+  - pull_request
 
 jobs:
   labeler:
