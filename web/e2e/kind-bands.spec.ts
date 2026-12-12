@@ -64,7 +64,16 @@ function intersects(a: Box, b: Box): boolean {
   return a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1
 }
 
+/** A card arrives with `cardAppear` (0.22 s, scale 0.88 to 1) and `getBoundingClientRect` reads the
+ *  painted box, so a card measured while it is still entering comes back narrower than the slot the
+ *  engine sized its band for: the band then looks wider than its cards need. Measure the board the
+ *  layout settled on, not the frame the animation is in. */
+async function settled(page: import('@playwright/test').Page): Promise<void> {
+  await page.waitForFunction(() => document.querySelector('.card-slot.entering') === null, undefined, { timeout: 5_000 })
+}
+
 async function seatBoxes(page: import('@playwright/test').Page): Promise<SeatBoxes[]> {
+  await settled(page)
   return page.evaluate(() => {
     const box = (el: Element | null): Box | null => {
       if (!el) return null
@@ -176,6 +185,7 @@ test('BRD-48: a band of the own board wraps only when its line would not fit in 
   await showGame(page, withKinds(), ARENA)
   await expect(page.getByTestId('arena-board')).toBeVisible({ timeout: 10_000 })
   await expect(page.locator('.arena-own [data-testid="lands-band"]').first()).toBeVisible({ timeout: 10_000 })
+  await settled(page)
   const rows = await page.evaluate(() => {
     const own = document.querySelector<HTMLElement>('.arena-board .board-zone.arena-own')
     if (!own) return []
