@@ -224,6 +224,29 @@ for (const vp of VIEWPORTS) {
       expect(kept.reserved, 'the gutter costs what the bar costs').toBe(kept.bar)
     })
 
+    test('BRD-72: the panel runs to the bottom of the board at every width and the dock never reaches it @spotlight', async ({ page }) => {
+      await loadSpotlight(page)
+      for (const pct of [15, 22, 35]) {
+        await page.evaluate((value: number) => {
+          const store = (globalThis as unknown as { __mageStore?: { getState: () => Record<string, any>; setState: (s: unknown) => void } }).__mageStore
+          const st = store?.getState() as { settings: Record<string, unknown> }
+          store?.setState({ settings: { ...st.settings, boardSpotlightPanel: value } })
+        }, pct)
+        const pad = await page.getByTestId('spotlight-panel').evaluate((el) => {
+          const style = getComputedStyle(el)
+          return { top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom) }
+        })
+        // Any reserve for the dock shows up here: the band under the copies is the panel's own
+        // padding and nothing else.
+        expect(pad.bottom, `panel at ${pct}% keeps no band under the copies`).toBeCloseTo(pad.top, 1)
+        const panel = await rect(page, '[data-testid="spotlight-panel"]')
+        const list = await rect(page, '[data-testid="spotlight-panel-list"]')
+        expect(list.bottom, `the copies at ${pct}% reach the panel's bottom padding`).toBeGreaterThanOrEqual(panel.bottom - pad.bottom - 1)
+        const dock = await rect(page, '[data-testid="game-dock"]')
+        expect(intersects(panel, dock), `the dock at ${pct}% stays clear of the panel`).toBe(false)
+      }
+    })
+
     test('BRD-6: with the switch off the opponents row is drawn @spotlight', async ({ page }) => {
       await loadSpotlight(page, { spotlight: false })
       await expect(page.getByTestId('arena-board')).toBeVisible()

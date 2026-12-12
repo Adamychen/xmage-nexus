@@ -1,4 +1,5 @@
 .phase-ladder-wrap {
+  --ladder-step-w: 26px;
   --ladder-tint: var(--gold-300);
   --ladder-other-tint: var(--fg-2);
   --ladder-your-tint: var(--seat-0);
@@ -35,10 +36,12 @@
   }
 }
 
+/* BRD-62: the rail runs from the first icon's centre to the last one's, so it reads as the line
+   the icons are strung on and does not stick out past the row. */
 .ladder-rail {
   position: absolute;
-  left: 18px;
-  right: 18px;
+  left: calc(var(--sp-2) + var(--ladder-step-w) / 2);
+  right: calc(var(--sp-2) + var(--ladder-step-w) / 2);
   top: 50%;
   height: 2px;
   translate: 0 -50%;
@@ -81,7 +84,7 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 26px;
+  width: var(--ladder-step-w);
   height: 28px;
   padding: 0;
   border: 0;
