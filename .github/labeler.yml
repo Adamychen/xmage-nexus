@@ -12,7 +12,9 @@
 # use (BRD board, LBY lobby, SET settings, TST testing). Two things carry no label on purpose.
 # One is what every area shares, web/src/state, net, system, ui, utils and data: a PR that only
 # touches the store is not "a board change" or "a lobby change", and guessing one reads worse than
-# a blank. The other is web/public, the flags, symbols, avatars and sounds that ship with the
+# a blank. How the client is built and tested is not part of that: vite.config.ts, vitest.config.ts,
+# the tsconfigs, package.json and src/test-setup.ts are plumbing, and they go under dev with the
+# rest of it. #130 is what showed this up, by coming out with no label at all. The other is web/public, the flags, symbols, avatars and sounds that ship with the
 # client; they move in rare batches of their own and belong to no area in particular.
 
 # ── The table: everything drawn while a game is on ───────────────────
@@ -69,6 +71,7 @@ documentation:
       - 'docs/**'
       - 'site/**'
       - '*.md'
+      - 'web/*.md'
 
 # ── CI, scripts, containers and the rest of the plumbing ─────────────
 dev:
@@ -76,6 +79,12 @@ dev:
     - any-glob-to-any-file:
       - '.github/**'
       - 'scripts/**'
+      - 'web/*.json'
+      - 'web/*.html'
+      - 'web/vite.config.ts'
+      - 'web/vitest.config.ts'
+      - 'web/src/test-setup.ts'
+      - '**/.gitignore'
       - 'ops/**'
       - 'mcp/**'
       - 'docker/**'
