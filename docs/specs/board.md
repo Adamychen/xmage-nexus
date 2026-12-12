@@ -1380,3 +1380,31 @@ nothing moves on its own: the board stays where the player left it, which is how
   other half of the time what you want is to watch one board while the turn goes round, which is
   what the panel is for.
 - Guard: `src/board/spotlight.test.ts`
+
+### BRD-72 · Every seat is drawn on the mat that player chose
+The mat is the surface of one board, not a backdrop for the window: each seat is drawn on the
+mat its own player chose, and the table around the seats keeps its own neutral surface under
+them all. My mat follows my board wherever it is drawn, the main area, a column of the Arena row
+and my copy in the side panel (BRD-6) alike, and so does every other seat's.
+
+A player declares a mat the way they declare a sleeve, in the same token of `userIdStr`
+(`nxs1;slv=nebula;mat=ember`, APR-6), so it reaches the table on connecting, on sitting down and
+on changing mat mid-game. A seat that declares nothing is drawn in that seat's own colour
+(`seatColor.ts`), at the weight of a felt: quieter than any declared mat, because "I do not know
+their mat" must not read louder than "this is their mat", and never a gap, a wait or a spinner.
+So is a seat that declares a mat this client cannot draw, an id from a newer catalogue or a
+`custom` image among them: a custom mat is an image only its owner holds, it is never sent
+anywhere, and it is never shown to anyone else. The `identity` mat takes the colours of the
+commanders of the seat it is drawn in, not those of whoever is looking.
+
+A mat is a surface and not a lighting: it gives a tint, an accent and at most one texture, and a
+single geometry anchored to the seat's near edge draws all of them. That is what lets one mat
+read the same on a board 1600 px wide, a rival's column of 370 and a copy of 165 in the panel,
+and it is the geometry the swatches in Settings show.
+
+- Why: with the side panel on, the player's own mat was spread over the whole table, under
+  everyone's boards, because there was one layer at board size (user request, 2026-12-12). The
+  nine mats of the catalogue were gradients calibrated for a full 16:9 table with `inset: -15%`;
+  cropped to a seat they came out as a blob stuck to one edge with the rest black, and tides'
+  rings read as a target in the corner, so moving the layer meant redrawing them.
+- Guard: `src/appearance/ZonePlaymat.test.tsx` · `src/appearance/appearanceToken.test.ts` · `src/game/GameScreen.test.tsx`

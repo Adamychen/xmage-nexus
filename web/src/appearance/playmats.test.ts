@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { normalizePlaymat, PLAYMAT_DEMO_CARDS, PLAYMATS } from './playmats'
-import { identityColors, playmatVars } from './playmatIdentity'
+import { identityColorsFor, playmatVars } from './playmatIdentity'
 import { showcaseArtUrl } from '../cards/showcaseArt'
 import { makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameViews'
 
@@ -33,11 +33,11 @@ describe('playmats', () => {
         e: makePermanent({ id: 'e', name: 'Sol Ring' }),
       },
     })
-    expect(identityColors(makeGameView({ players: [me] }))).toEqual(['r', 'g'])
+    expect(identityColorsFor(makeGameView({ players: [me] }))).toEqual(['r', 'g'])
   })
 
   it('returns no colours without players', () => {
-    expect(identityColors(null)).toEqual([])
+    expect(identityColorsFor(null)).toEqual([])
   })
 
   it('maps colours to mana tokens with brand fallbacks', () => {

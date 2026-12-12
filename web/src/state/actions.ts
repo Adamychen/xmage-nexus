@@ -523,9 +523,10 @@ export function setSetting<K extends keyof AppState['settings']>(key: K, value: 
   persistClientSettings(next, prev)
   if (key === 'autoAnswers') syncAutoAnswersToServer()
   // One set of stops (SET-11): a change from Settings or from the board reaches the
-  // running game's HumanPlayer right away, not on the next game. A sleeve rides in the same
-  // object, so changing it mid-game reaches the other seats the same way (APR-6).
-  if (key === 'smartStops' || key === 'phaseStops' || key === 'manaPayment' || key === 'sleeveId') {
+  // running game's HumanPlayer right away, not on the next game. A sleeve (APR-6) and a mat
+  // (BRD-72) ride in the same object, so changing either mid-game reaches the other seats the
+  // same way.
+  if (key === 'smartStops' || key === 'phaseStops' || key === 'manaPayment' || key === 'sleeveId' || key === 'playmatId') {
     const gameId = getState().gameId
     if (gameId && (getState().game?.players ?? []).some((p) => p.controlled)) pushServerPreferences(next)
   }

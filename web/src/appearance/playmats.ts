@@ -39,6 +39,11 @@ export const PLAYMAT_DEMO_CARDS: Record<PlaymatId, string[]> = {
 
 export const DEFAULT_PLAYMAT: PlaymatId = 'classic'
 
+/** Whether this build ships a mat under that id, the owner-only `custom` image included. */
+export function isValidPlaymatId(id: string): boolean {
+  return id === CUSTOM_PLAYMAT_ID || PLAYMATS.some((m) => m.id === id)
+}
+
 export function normalizePlaymat(id: unknown): PlaymatId {
   if (id === CUSTOM_PLAYMAT_ID) return CUSTOM_PLAYMAT_ID
   return PLAYMATS.some((m) => m.id === id) ? (id as PlaymatId) : DEFAULT_PLAYMAT

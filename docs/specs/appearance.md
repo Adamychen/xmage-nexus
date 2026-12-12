@@ -87,7 +87,8 @@ whoever is looking: my own choice on my cards, and on another seat's cards the s
 player declared. A player declares one by sending the catalogue id of their sleeve in
 `userIdStr`, the one free string of XMage's `UserData`, which the server copies verbatim into
 the `PlayerView` every client already reads the avatar and the flag from (`nxs1;slv=nebula`,
-built and read by `appearanceToken.ts`). It rides with the server preferences, so it reaches
+built and read by `appearanceToken.ts`). The same token carries the mat under that player's
+board (BRD-72), and either half stands on its own. It rides with the server preferences, so it reaches
 the table on connecting, on sitting down and on changing sleeve mid-game, and the proxy keeps
 the avatar and the flag of the live connection on every such update instead of resetting them.
 A seat that declares nothing is drawn with the classic back, with no wait and no gap: that is

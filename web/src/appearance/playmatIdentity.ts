@@ -12,13 +12,18 @@ const BASIC_LAND_COLOR: Record<string, ManaColor> = {
 
 const ORDER: ManaColor[] = ['w', 'u', 'b', 'r', 'g']
 
-function playerFor(game: GameView | null | undefined): PlayerView | undefined {
+function playerFor(game: GameView | null | undefined, playerId?: string): PlayerView | undefined {
   const players = game?.players ?? []
+  if (playerId) return players.find((p) => p.playerId === playerId)
   return players.find((p) => p.controlled) ?? players[0]
 }
 
-export function identityColors(game: GameView | null | undefined): ManaColor[] {
-  const player = playerFor(game)
+/**
+ * The colours of one seat's own commanders, or of what it has on the battlefield (BRD-72).
+ * With no `playerId` it answers for the player at the keyboard, which is what a preview wants.
+ */
+export function identityColorsFor(game: GameView | null | undefined, playerId?: string): ManaColor[] {
+  const player = playerFor(game, playerId)
   if (!player) return []
   const commanderColors = new Set<ManaColor>()
   for (const c of commandersOf(player)) {
