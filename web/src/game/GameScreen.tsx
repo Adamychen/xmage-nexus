@@ -369,8 +369,7 @@ export default function GameScreen() {
                 className={`game-turn${turnGlow ? ' turn-glow' : ''}`}
                 onAnimationEnd={turnGlow ? clearTurnGlow : undefined}
               >
-                <span className="game-turn-label">{t('game', 'turn')}</span>{' '}
-                <span className="game-turn-n">{game.turn}</span>
+                {t('game', 'turn')} {game.turn}
               </span>
             </div>
             <PhaseLadder game={game} />

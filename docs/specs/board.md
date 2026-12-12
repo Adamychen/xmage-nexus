@@ -1232,9 +1232,7 @@ with no stop (attackers, blockers, damage) lights up as a non-interactive indica
 takes no click, and a spectator, who has no stops, sees the row but cannot change it. Each icon is
 drawn optically centred in its slot, the nudge living in the drawing and not in the row, so an icon
 is centred wherever it is used, and the progress rail runs from the first icon's centre to the last
-one's. The turn counter beside the row is a gauge: the word small and quiet, the number large in
-gold, in a pill the same height as the ladder, and the number keeps its room whatever it says, so
-the row never shifts when the turn reaches two digits. The icons carry
+one's. The icons carry
 no text code: hovering or focusing a step opens an instant styled tooltip below the ladder with the
 step's name, both turns' stops and a stop/smart-stop hint, and the accessible name carries the same
 information. The stops are the one `phaseStops` setting (SET-11).
@@ -1245,8 +1243,7 @@ information. The stops are the one `phaseStops` setting (SET-11).
   (same day). Arena's row edits the stops of the turn on screen, so the right click keeps the other
   turn one gesture away. The icons were drawn wherever each shape fell inside its 24x24 box, so
   the flag sat 1.5 units left of its slot and the crescent 1.1 right of it and the rail ran 3 px
-  past both ends of the row: the user asked for the dial to be squared up and the counter better
-  finished (12-dec-2026).
+  past both ends of the row: the user asked for the dial to be squared up (12-dec-2026).
 - Guard: `src/game/ladderSteps.test.ts` · `src/game/PhaseLadder.test.tsx` · `src/dev/galleryFixtures.test.ts` · `e2e/phase-stops.spec.ts`
 
 ### BRD-63 · Damage is read on the creature's own toughness, in red
