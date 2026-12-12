@@ -1,23 +1,87 @@
+# Which part of the tree a pull request touches, so the PR list reads at a glance.
+#
+# This file used to be mage's, inherited with the fork: its rules named Mage/**, Mage.Client/**,
+# Mage.Sets/** and the rest of upstream's tree, directories this repository does not have, and
+# labels (engine, client, server, tests, cards) that were never created here. No PR of this
+# repository has ever carried a label. The areas below are this tree's, weighted by where the work
+# actually goes: of the files touched in the last 200 commits, 2441 were under web/, 186 under
+# docs/, 55 under scripts/, 38 under launcher/, 19 under .github/ and 18 under Mage.Proxy/.
+#
+# A label earns its place by answering "which part broke?" on its own. web/ as one label would sit
+# on almost every PR and say nothing, so the client is split by the vocabulary the specs already
+# use (BRD board, LBY lobby, SET settings, TST testing). Two things carry no label on purpose.
+# One is what every area shares, web/src/state, net, system, ui, utils and data: a PR that only
+# touches the store is not "a board change" or "a lobby change", and guessing one reads worse than
+# a blank. The other is web/public, the flags, symbols, avatars and sounds that ship with the
+# client; they move in rare batches of their own and belong to no area in particular.
+
+# ── The table: everything drawn while a game is on ───────────────────
+board:
+  - changed-files:
+    - any-glob-to-any-file:
+      - 'web/src/board/**'
+      - 'web/src/game/**'
+      - 'web/src/appearance/**'
+      - 'web/src/cards/**'
+      - 'web/src/fx/**'
+      - 'web/src/audio/**'
+
+# ── Everything before and around a game: tables, decks, settings ─────
+lobby:
+  - changed-files:
+    - any-glob-to-any-file:
+      - 'web/src/lobby/**'
+      - 'web/src/decks/**'
+      - 'web/src/settings/**'
+      - 'web/src/setup/**'
+
+# ── Translations: nine locales, reviewed on their own ────────────────
+i18n:
+  - changed-files:
+    - any-glob-to-any-file:
+      - 'web/src/i18n/**'
+
+# ── The browser suite and what feeds it ──────────────────────────────
+e2e:
+  - changed-files:
+    - any-glob-to-any-file:
+      - 'web/e2e/**'
+      - 'web/fixtures/**'
+      - 'web/playwright.config.ts'
+
+# ── The Java side that talks to an XMage server ──────────────────────
+proxy:
+  - changed-files:
+    - any-glob-to-any-file:
+      - 'Mage.Proxy/**'
+      - 'patches/**'
+
+# ── The Rust launcher that ships the client ──────────────────────────
+launcher:
+  - changed-files:
+    - any-glob-to-any-file:
+      - 'launcher/**'
+
+# ── Specs, guides and the public site ────────────────────────────────
+documentation:
+  - changed-files:
+    - any-glob-to-any-file:
+      - 'docs/**'
+      - 'site/**'
+      - '*.md'
+
+# ── CI, scripts, containers and the rest of the plumbing ─────────────
 dev:
   - changed-files:
-    - any-glob-to-any-file: [ '*', 'Utils/**', '/.github/**' ]
-
-engine:
-  - changed-files:
-    - any-glob-to-any-file: [ 'Mage/**' ]
-
-client:
-  - changed-files:
-    - any-glob-to-any-file: [ 'Mage.Client/**', 'Mage.Common/**', 'Mage.Plugins/**' ]
-
-server:
-  - changed-files:
-    - any-glob-to-any-file: [ 'Mage.Server*/**' ]
-
-tests:
-  - changed-files:
-    - any-glob-to-any-file: [ 'Mage.Verify/**', 'Mage.Tests/**', 'Mage.Reports/**' ]
-
-cards:
-  - changed-files:
-    - any-glob-to-any-file: [ 'Mage.Sets/**' ]
+    - any-glob-to-any-file:
+      - '.github/**'
+      - 'scripts/**'
+      - 'ops/**'
+      - 'mcp/**'
+      - 'docker/**'
+      - '.devcontainer/**'
+      - '.opencode/**'
+      - 'opencode.json'
+      - 'Dockerfile'
+      - 'docker-compose.yml'
+      - '.dockerignore'
