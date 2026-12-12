@@ -51,6 +51,20 @@ describe('GameScreen', () => {
     errors.mockRestore()
   })
 
+  it('BRD-72: no mat is drawn over the whole board, only inside each seat', () => {
+    const { container } = show()
+    const wrap = container.querySelector<HTMLElement>('.board-wrap')!
+    const seats = wrap.querySelectorAll('.board-zone')
+    const mats = wrap.querySelectorAll('.playmat-layer')
+    expect(seats.length).toBeGreaterThan(0)
+    // A layer put back on `.board-wrap` is one more mat than there are seats, and the only one
+    // with no seat of its own around it.
+    expect(mats.length).toBe(seats.length)
+    for (const mat of mats) expect(mat.closest('.board-zone')).not.toBeNull()
+    // and the table keeps its own surface under them, instead of being blanked for a mat
+    expect(wrap.hasAttribute('data-playmat')).toBe(false)
+  })
+
   it('renders a spectator view', () => {
     const { container } = show({ game: spectatorGameView, myPlayerId: null })
     expect(container.querySelector('.game')).not.toBeNull()

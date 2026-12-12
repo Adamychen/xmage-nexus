@@ -50,11 +50,6 @@ import { useGameTransitions } from '../board/gameTransitionEngine'
 import LowLifeVignette from '../board/LowLifeVignette'
 import TurnRecapStrip from './TurnRecapStrip'
 import { useAttentionAlerts } from './attentionAlerts'
-import { identityColors, playmatVars } from '../appearance/playmatIdentity'
-import { CUSTOM_PLAYMAT_ID, effectivePlaymat } from '../appearance/playmats'
-import { useCustomPlaymat } from '../appearance/customPlaymat'
-import type { ManaColor } from '../board/impactFx'
-import '../appearance/playmats.css'
 import { musicEngine } from '../audio/musicEngine'
 import { musicIntensity } from '../audio/musicIntensity'
 import TournamentPanel from './TournamentPanel'
@@ -164,14 +159,6 @@ export default function GameScreen() {
   useEffect(() => {
     musicEngine.setIntensity(intensity)
   }, [intensity])
-
-  const customPlaymat = useCustomPlaymat()
-  const playmatId = effectivePlaymat(settings.playmatId, customPlaymat)
-  const matKey = playmatId === 'identity' ? identityColors(game).join('') : ''
-  const matStyle = useMemo(() => {
-    if (playmatId === CUSTOM_PLAYMAT_ID && customPlaymat) return { '--mat-img': `url("${customPlaymat}")` } as React.CSSProperties
-    return matKey ? (playmatVars(matKey.split('') as ManaColor[]) as React.CSSProperties) : undefined
-  }, [matKey, playmatId, customPlaymat])
 
   const me = game?.players?.find((p) => p.controlled)
   const priorityPlayer = game?.players?.find((p) => p.hasPriority) ?? game?.players?.find((p) => p.isActive)
@@ -456,16 +443,12 @@ export default function GameScreen() {
             <div
               className="board-wrap"
               ref={boardWrapRef}
-              data-playmat={playmatId}
               style={{
                 // PRM-18: the order is centred on the board being played on, so the side panel of
                 // the main board mode (BRD-6) does not push it off to one side.
                 '--order-inset-left': spotlightOn ? `${settings.boardSpotlightPanel}%` : '0px',
               } as React.CSSProperties}
             >
-              {playmatId !== 'classic' && (
-                <div className="playmat-layer" data-playmat={playmatId} data-testid="playmat-layer" style={matStyle} aria-hidden="true" />
-              )}
               {spotlightOn ? (
                 <SpotlightBoard {...boardProps} homeId={homeId ?? ''} mainId={spotlight.mainId!} onSelectSeat={spotlight.select} />
               ) : (

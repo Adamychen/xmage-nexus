@@ -1,94 +1,126 @@
-.board-wrap:not([data-playmat='classic']) .board-shell {
-  background: transparent;
-}
+/* ── The mat, drawn inside one seat (BRD-72) ────────────────────────────────
+   A mat is a surface, not a lighting: each one gives a tint (--mat-1-rgb), an
+   accent (--mat-2-rgb) and, where it has one, a texture of its own, and a
+   single shared geometry draws them. The geometry is relative to the box and
+   anchored to the near edge, so the same mat reads the same in a 1600x478 own
+   board, a 370x350 rival column, a 165px copy in the side panel and a swatch
+   in Settings. The gradients it replaced were calibrated for a full 16:9 table
+   with `inset: -15%`, and at the size of a column they came out as a blob on
+   one edge with the rest black. */
 
 .playmat-layer {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
   pointer-events: none;
-  background: var(--ink-1);
+  border-radius: inherit;
+  background: var(--ink-0);
+  /* The seat's own edge: where that player sits. The light rises from the rim
+     of the table and falls away toward the divider, which is what the bizonal
+     table mat did for two players. Overridden per zone below. */
+  --mat-near: 100%;
+  --mat-far: 0%;
+  --mat-dir: top;
 }
 
 .playmat-layer::before {
   content: '';
   position: absolute;
-  inset: -15%;
-  background: var(--mat-bg, none);
+  inset: 0;
+  background:
+    var(--mat-texture, none),
+    radial-gradient(ellipse 48% 52% at var(--mat-acc-x, 82%) var(--mat-far),
+      rgb(var(--mat-2-rgb) / var(--mat-2-a, 0.26)) 0%, transparent 72%),
+    radial-gradient(ellipse 110% 42% at 50% var(--mat-near),
+      rgb(var(--mat-1-rgb) / var(--mat-1-a, 0.40)) 0%, transparent 72%),
+    linear-gradient(to var(--mat-dir),
+      rgb(var(--mat-1-rgb) / 0.16) 0%, rgb(var(--mat-1-rgb) / 0.03) 100%);
 }
 
+/* A seat is its own stacking context (`isolation: isolate`, BRD-34), so the mat
+   sits behind that seat's cards and nowhere near the rest of the board. */
+.zone-playmat {
+  z-index: -1;
+}
+
+/* An opponent's board is read from the other side of the table, so its near
+   edge is the top one. */
+.board-zone.zone-top > .zone-playmat {
+  --mat-near: 0%;
+  --mat-far: 100%;
+  --mat-dir: bottom;
+}
+
+/* The own board keeps its hand over the bottom of the seat, so the glow stops
+   where the hand starts instead of being hidden under it. */
+.board-zone.arena-own > .zone-playmat {
+  --mat-near: calc(100% - var(--hand-reserve, 0px));
+}
+
+/* ── The nine mats: colour and texture only ───────────────────────────────── */
+
 .playmat-layer[data-playmat='classic'] {
-  --mat-bg:
-    radial-gradient(ellipse 130% 95% at 50% 112%, rgb(var(--brand-rgb) / 0.30) 0%, rgb(var(--brand-rgb) / 0) 55%),
-    radial-gradient(ellipse 130% 95% at 50% -12%, rgb(var(--ink-2-rgb) / 0.55) 0%, rgb(var(--ink-2-rgb) / 0) 60%),
-    radial-gradient(circle at 50% 50%, var(--ink-2) 0%, var(--ink-1) 55%, var(--ink-0) 100%);
+  --mat-1-rgb: var(--brand-rgb);
+  --mat-2-rgb: var(--ink-2-rgb);
+  --mat-2-a: 0.45;
 }
 
 .playmat-layer[data-playmat='arcane'] {
-  --mat-bg:
-    radial-gradient(ellipse 60% 45% at 22% 30%, rgb(var(--purple-rgb) / 0.32) 0%, transparent 70%),
-    radial-gradient(ellipse 55% 50% at 80% 72%, rgb(var(--brand-rgb) / 0.28) 0%, transparent 70%),
-    radial-gradient(circle at 50% 50%, rgb(var(--gold-rgb) / 0.08) 0%, transparent 35%),
-    radial-gradient(circle at 50% 50%, var(--ink-2) 0%, var(--ink-0) 100%);
+  --mat-1-rgb: var(--purple-rgb);
+  --mat-2-rgb: var(--brand-rgb);
 }
 
 .playmat-layer[data-playmat='verdant'] {
-  --mat-bg:
-    radial-gradient(ellipse 80% 55% at 50% 110%, rgb(var(--mana-g-rgb) / 0.38) 0%, transparent 70%),
-    radial-gradient(ellipse 45% 35% at 78% 18%, rgb(var(--gold-rgb) / 0.14) 0%, transparent 70%),
-    radial-gradient(ellipse 70% 60% at 15% 35%, rgb(var(--mana-g-rgb) / 0.16) 0%, transparent 70%),
-    linear-gradient(180deg, var(--ink-1) 0%, var(--ink-0) 100%);
+  --mat-1-rgb: var(--mana-g-rgb);
+  --mat-2-rgb: var(--gold-rgb);
+  --mat-2-a: 0.18;
 }
 
 .playmat-layer[data-playmat='tides'] {
-  --mat-bg:
-    radial-gradient(ellipse 90% 50% at 50% -5%, rgb(var(--mana-u-rgb) / 0.30) 0%, transparent 70%),
-    radial-gradient(ellipse 90% 60% at 50% 105%, rgb(var(--mana-u-rgb) / 0.34) 0%, transparent 70%),
-    repeating-radial-gradient(circle at 30% 60%, rgb(var(--mana-u-rgb) / 0.05) 0 2px, transparent 2px 38px),
-    linear-gradient(180deg, var(--ink-1) 0%, var(--ink-0) 100%);
+  --mat-1-rgb: var(--mana-u-rgb);
+  --mat-2-rgb: var(--mana-u-rgb);
+  --mat-2-a: 0.18;
+  --mat-texture: repeating-radial-gradient(circle at 50% var(--mat-near),
+    rgb(var(--mana-u-rgb) / 0.05) 0 2px, transparent 2px 34px);
 }
 
 .playmat-layer[data-playmat='ember'] {
-  --mat-bg:
-    radial-gradient(ellipse 85% 45% at 50% 108%, rgb(var(--ember-rgb) / 0.34) 0%, rgb(var(--mana-r-rgb) / 0.18) 40%, transparent 75%),
-    radial-gradient(ellipse 50% 40% at 85% 20%, rgb(var(--blood-rgb) / 0.3) 0%, transparent 70%),
-    radial-gradient(ellipse 50% 40% at 12% 25%, rgb(var(--mana-r-rgb) / 0.14) 0%, transparent 70%),
-    linear-gradient(180deg, var(--ink-0) 0%, var(--ink-1) 100%);
+  --mat-1-rgb: var(--ember-rgb);
+  --mat-2-rgb: var(--blood-rgb);
 }
 
 .playmat-layer[data-playmat='dawn'] {
-  --mat-bg:
-    radial-gradient(ellipse 70% 55% at 50% -10%, rgb(var(--mana-w-rgb) / 0.30) 0%, transparent 70%),
-    radial-gradient(ellipse 90% 50% at 50% 110%, rgb(var(--gold-rgb) / 0.22) 0%, transparent 70%),
-    conic-gradient(from 180deg at 50% -10%, transparent 0deg, rgb(var(--mana-w-rgb) / 0.06) 20deg, transparent 40deg, rgb(var(--mana-w-rgb) / 0.05) 60deg, transparent 80deg, rgb(var(--mana-w-rgb) / 0.06) 100deg, transparent 120deg),
-    linear-gradient(180deg, var(--ink-2) 0%, var(--ink-0) 100%);
+  --mat-1-rgb: var(--mana-w-rgb);
+  --mat-1-a: 0.30;
+  --mat-2-rgb: var(--gold-rgb);
+  --mat-texture: conic-gradient(from 150deg at 50% var(--mat-near),
+    transparent 0deg, rgb(var(--mana-w-rgb) / 0.05) 18deg, transparent 36deg,
+    rgb(var(--mana-w-rgb) / 0.04) 54deg, transparent 72deg);
 }
 
 .playmat-layer[data-playmat='abyss'] {
-  --mat-bg:
-    radial-gradient(ellipse 60% 50% at 50% 50%, rgb(var(--mana-b-rgb) / 0.26) 0%, transparent 70%),
-    radial-gradient(ellipse 40% 30% at 20% 80%, rgb(var(--blood-rgb) / 0.16) 0%, transparent 70%),
-    radial-gradient(circle at 50% 50%, var(--ink-1) 0%, var(--ink-0) 70%);
+  --mat-1-rgb: var(--mana-b-rgb);
+  --mat-1-a: 0.44;
+  --mat-2-rgb: var(--blood-rgb);
+  --mat-2-a: 0.18;
 }
 
 .playmat-layer[data-playmat='aurora'] {
-  --mat-bg:
-    radial-gradient(ellipse 70% 30% at 30% 20%, rgb(var(--mana-g-rgb) / 0.30) 0%, transparent 70%),
-    radial-gradient(ellipse 60% 28% at 70% 35%, rgb(var(--purple-rgb) / 0.30) 0%, transparent 70%),
-    radial-gradient(ellipse 80% 35% at 50% 85%, rgb(var(--brand-rgb) / 0.26) 0%, transparent 70%),
-    linear-gradient(180deg, var(--ink-1) 0%, var(--ink-0) 100%);
+  --mat-1-rgb: var(--brand-rgb);
+  --mat-2-rgb: var(--mana-g-rgb);
+  --mat-acc-x: 24%;
+  --mat-texture: radial-gradient(ellipse 50% 34% at 76% var(--mat-far),
+    rgb(var(--purple-rgb) / 0.24) 0%, transparent 70%);
 }
 
 .playmat-layer[data-playmat='identity'] {
-  --mat-bg:
-    radial-gradient(ellipse 65% 45% at 22% 28%, rgb(var(--mat-a-rgb, var(--brand-rgb)) / 0.30) 0%, transparent 70%),
-    radial-gradient(ellipse 60% 45% at 78% 70%, rgb(var(--mat-b-rgb, var(--purple-rgb)) / 0.28) 0%, transparent 70%),
-    radial-gradient(ellipse 80% 40% at 50% 110%, rgb(var(--mat-c-rgb, var(--gold-rgb)) / 0.22) 0%, transparent 70%),
-    radial-gradient(circle at 50% 50%, var(--ink-2) 0%, var(--ink-0) 100%);
+  --mat-1-rgb: var(--mat-a-rgb, var(--brand-rgb));
+  --mat-2-rgb: var(--mat-b-rgb, var(--purple-rgb));
+  --mat-texture: radial-gradient(ellipse 60% 44% at 20% 50%,
+    rgb(var(--mat-c-rgb, var(--gold-rgb)) / 0.16) 0%, transparent 72%);
 }
 
 .playmat-layer[data-playmat='custom']::before {
-  inset: 0;
   background: var(--mat-img, none) center / cover no-repeat;
 }
 
@@ -99,17 +131,43 @@
   background: var(--shade-1);
 }
 
+/* BRD-72: a seat whose mat this client cannot draw carries no `data-playmat`
+   at all, and is drawn in that seat's own colour, at the weight of a felt. It
+   is quieter than any declared mat, because "I do not know their mat" must not
+   read louder than "this is their mat", and it is never a gap or a wait. */
+.zone-playmat:not([data-playmat])::before {
+  background:
+    radial-gradient(ellipse 110% 42% at 50% var(--mat-near),
+      color-mix(in srgb, var(--seat) 22%, transparent) 0%, transparent 72%),
+    linear-gradient(to var(--mat-dir),
+      color-mix(in srgb, var(--seat) 10%, transparent) 0%,
+      color-mix(in srgb, var(--seat) 2%, transparent) 100%);
+}
+
+/* Only the mats that moved before keep moving, and by a fraction of the seat,
+   not of the screen: a seat is a tenth of the area the table layer had. */
 .playmat-layer[data-playmat='aurora']::before,
 .playmat-layer[data-playmat='identity']::before {
-  animation: playmatDrift calc(38s / var(--fx-speed, 1)) ease-in-out infinite alternate;
+  animation: playmatDrift calc(46s / var(--fx-speed, 1)) ease-in-out infinite alternate;
   will-change: transform;
 }
 
 @keyframes playmatDrift {
-  0% { transform: translate3d(-5%, -3%, 0) rotate(-3deg) scale(1.02); }
-  50% { transform: translate3d(3%, 2%, 0) rotate(2deg) scale(1.08); }
-  100% { transform: translate3d(5%, -2%, 0) rotate(4deg) scale(1.04); }
+  0% { transform: translate3d(-2%, -1%, 0) scale(1.03); }
+  100% { transform: translate3d(2%, 1%, 0) scale(1.06); }
 }
+
+html.fx-off .playmat-layer::before {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playmat-layer::before {
+    animation: none;
+  }
+}
+
+/* ── Settings: the swatch is the same surface, at tile size ───────────────── */
 
 .playmat-swatch {
   position: relative;
@@ -119,6 +177,9 @@
   border-radius: var(--r-md);
   border: 1px solid var(--line-2);
   overflow: hidden;
+  /* A tile stands on its own, not inside a seat, so it is not pushed behind
+     the cards staged on it. */
+  z-index: auto;
 }
 
 /* Picker tiles stage two or three real card arts along the bottom edge, small
@@ -147,14 +208,4 @@
 .playmat-table-card.pos-2 {
   right: 18%;
   rotate: -3deg;
-}
-
-html.fx-off .playmat-layer::before {
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .playmat-layer::before {
-    animation: none;
-  }
 }

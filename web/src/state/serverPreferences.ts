@@ -10,8 +10,9 @@ export function serverPreferences(settings: AppState['settings']): ServerPrefere
   return {
     phases: serverPhaseStops(settings.smartStops, settings.phaseStops),
     confirmEmptyManaPool: settings.manaPayment.confirmEmptyPool,
-    // The same object carries what the table is told about this player's own look (APR-6).
-    appearance: buildAppearanceToken({ sleeveId: settings.sleeveId }),
+    // The same object carries what the table is told about this player's own look: the sleeve
+    // on their cards (APR-6) and the mat under their board (BRD-72).
+    appearance: buildAppearanceToken({ sleeveId: settings.sleeveId, playmatId: settings.playmatId }),
   }
 }
 

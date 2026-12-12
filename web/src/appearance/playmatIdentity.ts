@@ -18,6 +18,10 @@ function playerFor(game: GameView | null | undefined, playerId?: string): Player
   return players.find((p) => p.controlled) ?? players[0]
 }
 
+/**
+ * The colours of one seat's own commanders, or of what it has on the battlefield (BRD-72).
+ * With no `playerId` it answers for the player at the keyboard, which is what a preview wants.
+ */
 export function identityColorsFor(game: GameView | null | undefined, playerId?: string): ManaColor[] {
   const player = playerFor(game, playerId)
   if (!player) return []
@@ -48,8 +52,4 @@ export function playmatVars(colors: ManaColor[]): Record<string, string> {
     '--mat-b-rgb': rgb(colors[1] ?? colors[0], 'var(--purple-rgb)'),
     '--mat-c-rgb': rgb(colors[2] ?? colors[1] ?? colors[0], 'var(--gold-rgb)'),
   }
-}
-
-export function identityColors(game: GameView | null | undefined): ManaColor[] {
-  return identityColorsFor(game)
 }
