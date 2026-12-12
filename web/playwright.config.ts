@@ -36,10 +36,20 @@ function parseViewport(): { width: number; height: number } {
 // 8, so the shard holding both carried 50.3 min against 20-23 for the other five and took 17.6
 // minutes of wall clock against 7.4-9.1. Both files already split their sweeps into blocks at
 // describe level; the problem is which shard they land in, not their size.
+// gallery joins them for the same reason, one lane later. Over runs 48755802410, 48772186114 and
+// 48973037042 shard 2 took 545, 568 and 743 seconds against 287-522 for the other five, so it set
+// the wall clock of the whole stage every time; shard 1, which looks slow in any single run,
+// averages 407 and its one 956-second outlier was 593 seconds of installing Playwright system
+// dependencies on a cache miss, not tests. Shard 2 is where the alphabetical block
+// deck-editor-piles, decks-gallery, draft and gallery lands, 51 of its 95 tests, and gallery is
+// the heaviest of the four: it mounts every entry of the state gallery, 160+ today. Its sweep is
+// already split into GALLERY_MOUNT_CHUNKS blocks so it spreads over the workers of its shard, but
+// all twelve blocks land in that one shard, which is exactly what the heavy lane is for. The
+// heavy lane had the room: its two shards ran 240-277 and 140-187 seconds over the same runs.
 // E2E_LANE=light ignores them, E2E_LANE=heavy runs only them, and the two lanes together are the
 // whole suite (scripts/workflows.test.mjs checks that). Unset, which is every local run and the
 // default, means the whole suite exactly as before.
-const HEAVY_SPECS = ['**/board-settle.spec.ts', '**/band-fit-classic.spec.ts']
+const HEAVY_SPECS = ['**/board-settle.spec.ts', '**/band-fit-classic.spec.ts', '**/gallery.spec.ts']
 const LANE = process.env.E2E_LANE
 
 export default defineConfig({
