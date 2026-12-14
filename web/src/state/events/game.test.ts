@@ -192,7 +192,38 @@ describe('game end and new game clear the pending prompt', () => {
     expect(getState().combat).toBeNull()
   })
 
-  it('GME-1: END_GAME_INFO ends the match when every other player has already left', () => {
+  it('GME-1: END_GAME_INFO of a won game keeps a match that goes on, though XMage marks the loser as left', () => {
+    const me = makePlayer({ playerId: 'p-me', name: 'Me', controlled: true })
+    const rival = makePlayer({ playerId: 'p-rival', name: 'Rival', hasLeft: true })
+    setState({
+      phase: 'game',
+      gameId: 'g-won',
+      game: makeGameView({ players: [me, rival], myPlayerId: 'p-me' }),
+    })
+
+    handleMessage({
+      type: 'event',
+      method: 'END_GAME_INFO',
+      messageId: 2,
+      objectId: 'g-won',
+      data: {
+        won: true,
+        gameInfo: 'You won the game on turn 12.',
+        matchInfo: 'You need one more win to win the match.',
+        wins: 1,
+        winsNeeded: 2,
+        matchView: { endTime: null },
+        players: [me, rival],
+      },
+    } as never)
+
+    expect(getState().phase).toBe('game')
+    expect(getState().gameId).toBe('g-won')
+    expect(getState().game).not.toBeNull()
+    expect(getState().gameEnd?.matchInfo).toMatch(/one more win/)
+  })
+
+  it('GME-1: END_GAME_INFO ends the match when the server closed it because the rival quit', () => {
     const me = makePlayer({ playerId: 'p-me', name: 'Me', controlled: true })
     const rival = makePlayer({ playerId: 'p-rival', name: 'Rival', hasLeft: true })
     setState({
@@ -209,7 +240,9 @@ describe('game end and new game clear the pending prompt', () => {
       data: {
         won: true,
         gameInfo: 'You won the game on turn 5.',
-        matchInfo: 'You need one more win to win the match.',
+        matchInfo: 'You won the match!',
+        additionalInfo: 'Rival has quit the match. ',
+        matchView: { endTime: '2026-12-12T10:23:08Z' },
         players: [me, rival],
       },
     } as never)

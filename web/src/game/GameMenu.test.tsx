@@ -127,4 +127,30 @@ describe('GameMenu', () => {
     expect(quitMatch).toHaveBeenCalledWith('g-alone')
     expect(sendPlayerAction).not.toHaveBeenCalledWith('CONCEDE', 'g-alone')
   })
+
+  it('GME-1: leaving after winning a game of a match that goes on asks before giving the match up', async () => {
+    const { confirmDialog } = await import('../ui/confirmDialog')
+    vi.mocked(confirmDialog).mockClear()
+    vi.mocked(confirmDialog).mockResolvedValueOnce(false)
+    setState({
+      phase: 'game',
+      gameId: 'g-won',
+      game: makeGameView({
+        players: [
+          makePlayer({ playerId: 'p1', name: 'Alice', controlled: true }),
+          makePlayer({ playerId: 'p2', name: 'Bob', hasLeft: true }),
+        ],
+      }),
+      sideboardScreen: {
+        deckName: 'Bolt', maindeck: [], sideboard: [], tableId: 't-1', parentTableId: null, timeLeft: 180, limited: false,
+      },
+    })
+
+    const { container } = render(<GameMenu />)
+    const menu = openMenu(container)
+    fireEvent.click(menu!.querySelector('.leave-match-btn')!)
+
+    await vi.waitFor(() => expect(confirmDialog).toHaveBeenCalled())
+    expect(getState().phase).toBe('game')
+  })
 })

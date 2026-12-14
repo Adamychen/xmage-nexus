@@ -1,4 +1,4 @@
-import type { GameView, PlayerView } from '../net/types'
+import type { GameEndInfo, GameView, PlayerView } from '../net/types'
 import type { FeedbackPrompt } from '../game/feedback'
 import { playableObjectIds } from '../board/playableUtils'
 import type { CombatState } from './state'
@@ -32,6 +32,11 @@ export function isCombatStep(game: GameView): boolean {
 export function everyoneElseLeft(players: readonly PlayerView[] | null | undefined): boolean {
   const others = (players ?? []).filter((p) => !p.controlled)
   return others.length > 0 && others.every((p) => p.hasLeft === true)
+}
+
+export function matchIsOver(end: Pick<GameEndInfo, 'matchView' | 'matchInfo'> | null | undefined): boolean {
+  if (!end) return false
+  return end.matchView?.endTime != null || /won the match/i.test(end.matchInfo ?? '')
 }
 
 export function stringList(value: unknown): string[] {

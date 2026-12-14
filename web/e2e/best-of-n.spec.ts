@@ -100,3 +100,42 @@ test('match best-of-N: END_GAME_INFO + SIDEBOARD + submitDeck + siguiente partid
     expect(pageErrors, `pageerrors: ${pageErrors.map(String).join(' | ')}`).toEqual([])
   })
 })
+
+test('GME-1: after winning game 1 the dialog keeps Close and Close opens the sideboard', { tag: '@fullflow' }, async ({ page }) => {
+  await withFakeServer(() => bestOfNScenario(), async () => {
+    const { helper, pageErrors } = await startGame(page, {
+      prefix: 'bonsb',
+      tableName: TABLE.bestOfN,
+      deck: DECK.bolt,
+      simDeck: DECK.aiLands,
+      winsNeeded: 2,
+    })
+    await page.evaluate(() => {
+      const store = (globalThis as unknown as { __mageStore?: { setSetting?: (k: string, v: unknown) => void } }).__mageStore
+      store?.setSetting?.('autoSubmitSideboard', false)
+    })
+
+    const game1Id = currentGameId(page)
+    expect(game1Id, 'gameId de la partida 1').toBeTruthy()
+    try {
+      await winGameWithBolts(page, helper, game1Id!)
+    } catch (e) {
+      dumpE2E(page, 'bestofn-sb-game1')
+      throw e
+    }
+
+    const endFrame = await waitFrame(page, (f) => f.method === 'END_GAME_INFO', 'END_GAME_INFO de la partida 1', 20_000)
+    const players = ((endFrame.data as { players?: { controlled?: boolean; hasLeft?: boolean }[] } | null)?.players ?? [])
+    expect(players.find((p) => !p.controlled)?.hasLeft, 'el perdedor llega con hasLeft, como en XMage').toBe(true)
+    await waitFrame(page, (f) => f.method === 'SIDEBOARD', 'SIDEBOARD tras la partida 1', 20_000)
+
+    const dialog = page.locator('.end-dialog')
+    await expect(dialog).toContainText(/El match continúa|Match continues/i, { timeout: 20_000 })
+    await dialog.getByRole('button', { name: /^(Cerrar|Close)$/ }).click()
+
+    await expect(page.locator('.sideboard-header')).toBeVisible({ timeout: 10_000 })
+    expect(await page.evaluate(() => (globalThis as unknown as { __mageStore?: { getState?: () => { phase?: string } } }).__mageStore?.getState?.()?.phase)).toBe('game')
+    expect(parseSent(sentOf(page)).some((s) => s.action === 'submitDeck'), 'nada envía el mazo por el jugador').toBe(false)
+    expect(pageErrors, `pageerrors: ${pageErrors.map(String).join(' | ')}`).toEqual([])
+  })
+})

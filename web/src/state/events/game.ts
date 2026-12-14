@@ -11,7 +11,7 @@ import { t as tStatic } from '../../i18n'
 import { saveActiveGame, clearActiveGame, loadActiveGame } from '../persistence'
 import {
   consolidatePlayables, combatFromSelect,
-  isCombatStep, combatChosenFrom, emptyCombat, everyoneElseLeft,
+  isCombatStep, combatChosenFrom, emptyCombat, matchIsOver,
 } from '../gameUtils'
 import { soundManager } from '../../audio/soundManager'
 import { notifyFeedbackOpened } from '../../audio/promptSound'
@@ -297,8 +297,7 @@ export function handleEndGameInfo(data: unknown, objectId?: string | null): void
   // llega tarde y no debe tumbar la partida nueva en curso.
   if (objectId && objectId !== getState().gameId) return
   const end = (data ?? {}) as GameEndInfo
-  const matchOver = end.matchView?.endTime != null || /won the match/i.test(end.matchInfo ?? '')
-    || everyoneElseLeft(end.players)
+  const matchOver = matchIsOver(end)
   addLog('partida', matchOver ? (end.matchInfo ?? 'Fin del match') : (end.matchInfo ?? 'Fin de la partida'))
   if (matchOver) {
     autosaveGameLog(getState().gameId, end.matchInfo ?? end.gameInfo ?? 'Fin del match')
