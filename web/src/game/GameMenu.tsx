@@ -19,7 +19,7 @@ import { useTranslation } from '../i18n'
 import { soundManager } from '../audio/soundManager'
 import Icon from '../ui/Icon'
 import { sendTriggerAutoOrder, sendManaPaymentMode } from '../net/commands'
-import { everyoneElseLeft } from '../state/gameUtils'
+import { everyoneElseLeft, matchIsOver } from '../state/gameUtils'
 import type { ManaPaymentAction } from '../net/commands'
 import type { ManaPaymentStored } from '../state/persistence'
 import { clearAutoAnswers, removeAutoAnswer } from './autoAnswers'
@@ -39,7 +39,9 @@ export default function GameMenu() {
   const [isFullscreenActive, toggleFullscreen] = useFullscreen()
 
   const me = game?.players?.find((p) => p.controlled)
-  const alone = everyoneElseLeft(game?.players)
+  const matchGoesOn = useStore((s) =>
+    (s.gameEnd != null && !matchIsOver(s.gameEnd)) || s.sideboardScreen != null || s.pendingSideboardScreen != null)
+  const alone = everyoneElseLeft(game?.players) && !matchGoesOn
 
   const toggleManaPayment = (key: keyof ManaPaymentStored) => {
     const next = { ...settings.manaPayment, [key]: !settings.manaPayment[key] }

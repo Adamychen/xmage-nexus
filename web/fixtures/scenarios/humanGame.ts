@@ -546,7 +546,12 @@ export class HumanGame {
       gameId: this.gameId,
       message: simWins ? `${this.simName} won the game` : `${HUMAN_NAME} won the game`,
     })
+    const players = (this.view().players ?? []).map((p) => ({
+      ...p,
+      hasLeft: p.hasLeft || (p.controlled ? simWins : !simWins),
+    }))
     this.emit('END_GAME_INFO', {
+      players,
       gameInfo: simWins ? `You lost the game on turn ${this.turn}.` : `You won the game on turn ${this.turn}.`,
       matchInfo: matchOver
         ? (simWins ? `${this.simName} won the match!` : 'You won the match!')

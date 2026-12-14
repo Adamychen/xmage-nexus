@@ -19,6 +19,10 @@
   </tr>
 </table>
 
+## What's new in 0.10.1
+
+- **Best-of-three matches go on after a win**: winning a game of a longer match no longer closes the match. The end-of-game dialog keeps Close again, Close opens the sideboard, and the next game starts when both players submit their decks. Leaving the board while the match goes on asks before giving it up.
+
 ## What's new in 0.10.0
 
 - **One board for every game**: the Arena board replaces the 2x2 pod layout and the table layout — your board at the bottom, opponents in columns, a turn strip on top. A seat is sized by what it holds, a player who is out of the game folds away and says why, and the players panel moved to the left edge, where the stack is not.
