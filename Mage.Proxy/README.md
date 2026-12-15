@@ -26,6 +26,37 @@ forwards state and actions. All rules engine logic lives in the XMage server.
 - No state transformation (JSON mirrors Java fields 1:1)
 - No event filtering (forwards everything, except outdated events on reconnect)
 
+## Using the proxy on its own
+
+The proxy does not need the Nexus web client. Any program that speaks JSON over a WebSocket can use it.
+
+**Run it.** Build the jar once (`node scripts/build.mjs proxy`, which needs the XMage fork checkout described in
+`CONTRIBUTING.md`), or build the image from the repository `Dockerfile` (`docker build -t mage-proxy .`; it also
+bundles the web client, which you can ignore). There is no published image or jar download yet. The container
+starts with the settings in `docker/entrypoint.sh`:
+
+```bash
+docker run --rm -p 8787:8787 -p 8788:8788 \
+  -e XMAGE_HOST=beta.xmage.today -e XMAGE_PORT=17171 mage-proxy
+```
+
+The proxy listens on `ws://<host>:8787` and answers `GET /ready` on port 8788 once its card database is built.
+Wait for `/ready` before logging in, or retry on `errorCode: "WARMING_UP"`.
+
+**Talk to it.** Send `{requestId, action, args}`; the answer carries the same `requestId` with `type: "result"`,
+`ok` and `data` (or `errorCode` and `error`). Everything else (`event`, `lobby`, `serverLink`) arrives unsolicited.
+`Mage.Proxy/examples/headless-client.mjs` is a dependency-free Node client that logs in, reads `getServerInfo`,
+lists the lobby tables and prints the events it receives. The frame shapes are described by
+`web/schema/contract.schema.json`, which a test keeps in step with the `mage.view.*` classes (see "TypeScript Types").
+
+**Compatibility.**
+- The XMage server only accepts a client of exactly its own release. A mismatch fails the login with
+  `errorCode: "VERSION_MISMATCH"`, and the proxy has to be rebuilt against the server's release.
+- `getServerInfo` returns `protocolVersion` (`Config.PROTOCOL_VERSION`, currently `"1"`). It is raised on an
+  incompatible change to the JSON contract. There is no wider compatibility policy: additions do not raise it.
+- The proxy bridges to one real XMage server. It has no matchmaking of its own and does not translate between
+  rules engines.
+
 ## How Serialization Works
 
 The proxy uses `JsonUtil.java` — a reflection-based serializer. Rules:
