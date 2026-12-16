@@ -105,10 +105,15 @@ test('LEARN real: Eyetwitch muere → learn → elegir Lesson del sideboard en e
     await page.waitForTimeout(800)
   }
 
-  // 3) GAME_ASK del learn → SÍ en la AskBar (flujo del tester: "while learning")
-  const askBar = page.locator('.ask-prompt-bar').filter({ hasText: /Lesson/i })
-  await expect(askBar, 'AskBar del learn visible').toBeVisible({ timeout: 20_000 })
-  await askBar.getByRole('button', { name: /sí|yes/i }).click()
+  // 3) GAME_ASK del learn → SÍ (flujo del tester: "while learning"). La pregunta
+  //    se lee en el tablero y no en la barra del dock (PRM-18), que se queda con
+  //    las teclas y guarda el texto solo en su aria-label; el SÍ es la tecla
+  //    grande de la esquina (PRM-19). Mismo camino que el gemelo fake, learn.spec.ts.
+  await expect(page.getByTestId('board-order'), 'orden del learn en el tablero')
+    .toContainText(/Lesson/i, { timeout: 20_000 })
+  const learnYes = page.getByTestId('prompt-action')
+  await expect(learnYes, 'SÍ del learn en la tecla grande').toHaveText(/sí|yes/i)
+  await learnYes.click()
 
   // 4) CardGrid "Select a Lesson card": la Lesson del sideboard debe ser
   //    visible y clicable, y el clic debe enviar su UUID.
