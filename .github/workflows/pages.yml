@@ -18,6 +18,10 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  # Read-only, for the dashboard's fake-e2e layer: it asks for the Web client CI run of this very
+  # commit and takes its verdict when that run is green, instead of running the same suite again
+  # (50.5 min of the nightly's 70 on 2026-12-17). See scripts/dashboard-ci.mjs.
+  actions: read
 
 concurrency:
   group: pages-${{ github.ref }}
@@ -111,6 +115,9 @@ jobs:
           E2E_WORKERS: "2"
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # Reads the Web client CI run of this commit (actions: read above). Without it the suite
+          # simply runs here, as it did before.
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/dashboard-ci.mjs
 
       - name: Build stack (nightly only)

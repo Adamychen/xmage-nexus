@@ -4,13 +4,15 @@
 // Layers: unit+coverage (vitest), typecheck, build, fake-e2e, mcp, proxy java.
 // Raw results are left in web/ so gen-dashboard.mjs can consume them.
 // DASHBOARD_SKIP_E2E=1 skips the fake e2e (set by pages.yml on push: web-ci.yml runs the suite
-// sharded on master, and the nightly/dispatch Pages run executes it here).
+// sharded on master, and the nightly/dispatch Pages run executes it here) -- unless that same
+// workflow already ran green on this commit, in which case the layer takes its verdict and the
+// suite is not run again (webCiVerdict below; DASHBOARD_REUSE_E2E=0 forces the local run).
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { run, binName, repoRoot, ensureMageArtifacts } from "./lib.mjs";
-import { build } from "./gen-dashboard.mjs";
+import { build, greenPushRunFor } from "./gen-dashboard.mjs";
 import { enforceCoverageGate } from "./coverage-gate.mjs";
 
 const webDir = path.join(repoRoot, "web");
@@ -23,6 +25,34 @@ function writeMarker(name, status, extra) {
 
 function clearReports(...files) {
   for (const f of files) fs.rmSync(path.join(webDir, f), { force: true });
+}
+
+// Web client CI runs the same fake suite on every push to master, sharded over nine jobs, and the
+// nightly runs on that same commit: re-running it here took 50.5 min of the nightly's 70 (run
+// 50028937613, 17-dec) to prove again what was already proven on that tree. A GREEN push run of
+// that workflow on this exact SHA is taken as the layer's verdict; anything else (red, missing,
+// still running, no token) falls through to running the suite, which is where a second run pays
+// for itself. DASHBOARD_REUSE_E2E=0 forces the local run.
+async function webCiVerdict() {
+  const repo = process.env.GITHUB_REPOSITORY;
+  const sha = process.env.GITHUB_SHA;
+  const token = process.env.GITHUB_TOKEN;
+  if (!repo || !sha || !token || process.env.DASHBOARD_REUSE_E2E === "0") return null;
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${repo}/actions/workflows/web-ci.yml/runs?head_sha=${sha}&per_page=20`,
+      { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" } },
+    );
+    if (!res.ok) {
+      console.log(`[dashboard-ci] Web client CI runs for ${sha}: HTTP ${res.status}`);
+      return null;
+    }
+    const body = await res.json();
+    return greenPushRunFor(sha, body.workflow_runs);
+  } catch (e) {
+    console.log("[dashboard-ci] could not read Web client CI runs:", String(e));
+    return null;
+  }
 }
 
 async function main() {
@@ -55,8 +85,13 @@ async function main() {
 
   // 4. Fake E2E (no XMage stack needed; vite starts on its own).
   // The JSON reporter writes its file via env (there is no --output-file flag).
+  const reused = process.env.DASHBOARD_SKIP_E2E === "1" ? null : await webCiVerdict();
   if (process.env.DASHBOARD_SKIP_E2E === "1") {
     console.log("[dashboard-ci] fake e2e skipped (DASHBOARD_SKIP_E2E=1): runs in Web client CI and nightly");
+  } else if (reused) {
+    console.log(`[dashboard-ci] fake e2e taken from Web client CI (green on this commit): ${reused.url}`);
+    clearReports("e2e-results.json");
+    writeMarker(".e2e.json", "pass", { reusedFrom: reused.url });
   } else {
     clearReports("e2e-results.json");
     // The suite is ~750 tests at 2 workers (the timing-sensitive specs cannot take more on a

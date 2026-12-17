@@ -69,6 +69,23 @@ test("Pages uploads in the build job and deploys from a separate job that waits 
   assert.match(deploy, /id-token: write/);
 });
 
+// The nightly asks the API for the Web client CI run of its own commit and takes its verdict when
+// it is green (scripts/dashboard-ci.mjs). Without the read-only actions scope and the token on the
+// step, that call just fails and the suite runs here, so the wiring is pinned instead of silently
+// falling back to the 50 min it was meant to save.
+test("the dashboard step can read the Web client CI run of this commit", () => {
+  const pages = fs.readFileSync(path.join(repoRoot, ".github", "workflows", "pages.yml"), "utf8");
+  const on = pages.slice(0, pages.indexOf("\nconcurrency:"));
+  assert.match(on, /^ {2}actions: read$/m, "the workflow token may list runs of other workflows");
+  const build = jobBlock(pages, "build");
+  const lines = build.split(/\r?\n/);
+  const idx = lines.findIndex((l) => l.includes("- name: Generate dashboard (lightweight layers)"));
+  assert.ok(idx !== -1, "the dashboard step exists");
+  const end = lines.findIndex((l, i) => i > idx && /\s*- name: /.test(l));
+  const step = lines.slice(idx, end === -1 ? lines.length : end).join("\n");
+  assert.match(step, /GITHUB_TOKEN: \$\{\{ github\.token \}\}/, "the step gets the token to ask with");
+});
+
 test("TST-4: the nightly integration steps run without continue-on-error", () => {
   const pages = fs.readFileSync(path.join(repoRoot, ".github", "workflows", "pages.yml"), "utf8");
   const build = jobBlock(pages, "build");
