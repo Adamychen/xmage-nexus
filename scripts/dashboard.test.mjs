@@ -10,6 +10,7 @@ import {
   coverageVerdict,
   parsePlaywright,
   fakeE2eLayer,
+  greenPushRunFor,
   proxyVerdict,
   readSurefire,
 } from "./gen-dashboard.mjs";
@@ -138,6 +139,38 @@ test("flaky tests keep the fake e2e layer green and are named in the note", () =
 test("the fake e2e layer is pending only when skipped", () => {
   const e2e = fakeE2eLayer({ skipped: true, pw: null, marker: { status: "fail", code: 1 } });
   assert.equal(e2e.status, "pending");
+});
+
+// The nightly takes the layer from the Web client CI run of its own commit when that run is green,
+// instead of running the same suite a second time (scripts/dashboard-ci.mjs, webCiVerdict).
+const SHA = "c13d477da92015517f0904134978be1194b9cd21";
+const greenPush = {
+  id: 49863330245,
+  event: "push",
+  conclusion: "success",
+  head_sha: SHA,
+  html_url: "https://github.com/o/r/actions/runs/49863330245",
+};
+
+test("the green push run of this commit is the one the layer can be taken from", () => {
+  const picked = greenPushRunFor(SHA, [greenPush]);
+  assert.deepEqual(picked, { id: greenPush.id, url: greenPush.html_url });
+});
+
+test("a red, a pull_request or another commit's run is never taken", () => {
+  assert.equal(greenPushRunFor(SHA, [{ ...greenPush, conclusion: "failure" }]), null);
+  assert.equal(greenPushRunFor(SHA, [{ ...greenPush, event: "pull_request" }]), null);
+  assert.equal(greenPushRunFor(SHA, [{ ...greenPush, head_sha: "0".repeat(40) }]), null);
+  assert.equal(greenPushRunFor(SHA, []), null);
+  assert.equal(greenPushRunFor(SHA, undefined), null);
+  assert.equal(greenPushRunFor(undefined, [greenPush]), null);
+});
+
+test("a reused layer passes with no local report and names the run it came from", () => {
+  const e2e = fakeE2eLayer({ skipped: false, pw: null, marker: { status: "pass", reusedFrom: greenPush.html_url } });
+  assert.equal(e2e.status, "pass");
+  assert.match(e2e.note, /Web client CI/);
+  assert.match(e2e.note, new RegExp(String(greenPush.id)));
 });
 
 const proxyGreen = { total: 40, passed: 40, failed: 0, durationMs: null };
