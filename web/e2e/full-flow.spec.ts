@@ -15,14 +15,37 @@ interface SceneState {
   cards: Record<string, { x: number; y: number }>
 }
 
-/** Live scenario state, published on __mageScene by web/src/board/sceneBridge.ts. */
-async function sceneOf(page: Page): Promise<SceneState | null> {
+/** Estado de la partida dentro del escenario que publica web/src/board/sceneBridge.ts
+ *  en __mageScene. Solo ese trozo: __mageScene lleva también el GameView entero, y
+ *  traérselo en cada vuelta del bucle de abajo cuesta segundos en el runner. */
+async function gameOf(page: Page): Promise<SceneState['game']> {
   try {
-    return (await page.evaluate(() => {
+    return await page.evaluate(() => {
       const s = (globalThis as unknown as { __mageScene?: SceneState }).__mageScene
-      return s ?? null
-    })) as SceneState | null
+      return s?.game ?? null
+    })
   } catch {
+    return null
+  }
+}
+
+/** Firma de lo que la mesa dibuja ahora mismo: dónde ha quedado cada carta y qué
+ *  se lee sobre el tablero. Leerla dentro de la página cuesta milisegundos, que
+ *  es lo que permite muestrearla varias veces dentro de la ventana de abajo. */
+async function boardSignature(page: Page): Promise<string | null> {
+  try {
+    return await page.evaluate(() => {
+      // la mesa cuando está montada; si no, lo que el byte-diff capturaba antes
+      const wrap = document.querySelector('.board-wrap') ?? document.querySelector('.game')
+      if (!wrap) return null
+      const cards = (globalThis as unknown as { __mageScene?: SceneState }).__mageScene?.cards ?? {}
+      const places = Object.keys(cards)
+        .sort()
+        .map((id) => `${id}@${Math.round(cards[id].x)},${Math.round(cards[id].y)}`)
+      return `${places.join(' ')}|${(wrap as HTMLElement).innerText.replace(/\s+/g, ' ')}`
+    })
+  } catch {
+    // el tablero puede estar desmontándose a mitad de lectura; reintenta
     return null
   }
 }
@@ -79,10 +102,16 @@ test('flujo completo: login -> lobby -> demo IA vs IA (espectador) -> tablero av
     timeout: 15_000,
   })
 
-  // (h) verificación de avance: el estado del escenario (__mageScene) avanza y el
-  // canvas se redibuja (bytes distintos). __mageScene es el check determinista;
-  // el byte-diff queda como humo de que el render real cambia.
-  let baseline: Buffer | null = null
+  // (h) verificación de avance: el estado del escenario (__mageScene) avanza y la
+  // mesa se redibuja (firma distinta). __mageScene es el check determinista; la
+  // firma queda como humo de que el render real cambia.
+  //
+  // Esto era un byte-diff de capturas de `.game`. Una sola de esas capturas cuesta
+  // 17-22 s en el runner de la nocturna (trazas de los runs 45621208918 del 25-nov
+  // y 49822459141 del 16-dic), más de lo que dura la ventana entera, así que nunca
+  // llegaba a haber una segunda con la que comparar y `redrew` se quedaba en falso
+  // por construcción: el test caía todas las noches con la partida avanzando.
+  let baseline: string | null = null
   let redrew = false
   let sceneAdvanced = false
   let lastGame: SceneState['game'] | null = null
@@ -94,29 +123,21 @@ test('flujo completo: login -> lobby -> demo IA vs IA (espectador) -> tablero av
       sceneAdvanced = true
       break
     }
-    const scene = await sceneOf(page)
-    if (scene?.game) {
-      if (!lastGame) lastGame = scene.game
+    const game = await gameOf(page)
+    if (game) {
+      if (!lastGame) lastGame = game
       else if (
-        scene.game.turn !== lastGame.turn ||
-        scene.game.phase !== lastGame.phase ||
-        scene.game.step !== lastGame.step
+        game.turn !== lastGame.turn ||
+        game.phase !== lastGame.phase ||
+        game.step !== lastGame.step
       ) {
         sceneAdvanced = true
       }
     }
-    let shot: Buffer | null = null
-    try {
-      shot = await board.screenshot()
-    } catch {
-      // el canvas puede estar desmontándose a mitad de captura; reintenta
-    }
-    if (shot) {
-      if (!baseline) {
-        baseline = shot
-      } else if (Buffer.compare(baseline, shot) !== 0) {
-        redrew = true
-      }
+    const signature = await boardSignature(page)
+    if (signature) {
+      if (!baseline) baseline = signature
+      else if (signature !== baseline) redrew = true
     }
     const currentGameStatus = await gameStatus.textContent().catch(() => null)
     if (currentGameStatus && currentGameStatus !== initialGameStatus) sceneAdvanced = true

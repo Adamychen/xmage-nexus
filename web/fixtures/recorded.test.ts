@@ -976,10 +976,18 @@ function runAssert(kind: AssertKind, gv: GameView): boolean {
       const lands = Object.values(me2?.battlefield ?? {}).filter((c) =>
         ((c as { cardTypes?: unknown })?.cardTypes as unknown[])?.includes?.('LAND'),
       ).length
+      // La biblioteca sigue entera: la busqueda fallo y de ella no salio ninguna
+      // tierra. Cuantas quedan depende de quien saliera primero, que se sortea en
+      // cada grabacion: saliendo nosotros son 53 (60 menos la mano de 7, y el que
+      // empieza no roba en su primer turno) y saliendo el SIM son 52, porque
+      // nuestra fase principal llega con el robo del turno ya hecho. El grabador
+      // lo mide contra el valor que leyo justo antes de declinar (captureWhen en
+      // scripts/drivers/fail-to-find.mjs); aqui, sin ese valor, valen las dos.
+      const library = Number((me2 as { libraryCount?: unknown })?.libraryCount)
       return (
         ew &&
         lands === 1 &&
-        Number((me2 as { libraryCount?: unknown })?.libraryCount) === 53 &&
+        [52, 53].includes(library) &&
         Object.keys(gv.stack ?? {}).length === 0
       )
     }

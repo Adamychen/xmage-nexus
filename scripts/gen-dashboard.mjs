@@ -114,8 +114,25 @@ function readPlaywright() {
   return parsePlaywright(readJson(path.join(webDir, "e2e-results.json")));
 }
 
+/** The Web client CI run that already proved this exact tree: its push run on this SHA, green.
+ *  Only a push run (a pull_request one tests the merge commit, not this one) and only a green one:
+ *  a red run is where running the suite again earns its keep, and inheriting a flaky red would
+ *  paint the dashboard red until the next night. */
+export function greenPushRunFor(sha, runs) {
+  if (!sha) return null;
+  const run = (runs ?? []).find(
+    (r) => r && r.event === "push" && r.conclusion === "success" && r.head_sha === sha,
+  );
+  return run ? { id: run.id, url: run.html_url } : null;
+}
+
 export function fakeE2eLayer({ skipped, pw, marker }) {
   if (skipped) return { status: "pending", note: E2E_SKIPPED_NOTE };
+  // Not run here because Web client CI already ran it on this commit (greenPushRunFor): the verdict
+  // is that run's, and there is no local Playwright report to read, which is not a problem.
+  if (marker && marker.reusedFrom) {
+    return { status: marker.status === "fail" ? "fail" : "pass", note: `${E2E_REUSED_NOTE} ${marker.reusedFrom}` };
+  }
   const problems = [];
   if (marker && marker.status === "fail") {
     problems.push(`playwright exited with code ${marker.code} (crash, timeout or failed run)`);
@@ -338,6 +355,8 @@ function build() {
 
 const E2E_SKIPPED_NOTE =
   "not run on push: the same suite runs sharded in Web client CI, and nightly on this dashboard";
+
+const E2E_REUSED_NOTE = "not re-run here: Web client CI ran the same suite on this commit,";
 
 function integNote(integ) {
   const parts = [];

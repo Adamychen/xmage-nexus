@@ -2,6 +2,8 @@ import { test, expect } from './fixtures'
 import { FAKE_MODE } from './dual'
 import { startGame } from './support/start-game'
 import { DECK } from '../fixtures/deck-names'
+import { LADDER } from '../src/game/ladderSteps'
+import { PHASE_TURNS, type PhaseTurn } from '../src/game/phaseStops'
 
 /**
  * "Nunca se pasa una ventana que el jugador marcó" (docs/history/plan4.md §3.5): el grid de
@@ -30,6 +32,10 @@ test.setTimeout(240_000)
 const YOUR_TURN_OFF = ['DRAW', 'PRECOMBAT_MAIN', 'BEGIN_COMBAT', 'END_COMBAT', 'POSTCOMBAT_MAIN', 'END_TURN']
 const ALL_STOP_STEPS = ['UPKEEP', ...YOUR_TURN_OFF]
 const CONFIGURABLE_STEPS = new Set(ALL_STOP_STEPS)
+/** Paso de la escalera -> clave de phaseStops, la misma pareja que usa `PhaseLadder`. */
+const STOP_KEY: Record<string, string> = Object.fromEntries(
+  LADDER.filter((s) => s.stopKey).map((s) => [s.key, s.stopKey as string]),
+)
 
 /** Estado en vivo del store real de la página (no frames WS crudos): `game.step`/
  *  `hasPriority` los puebla directamente el `GameView` del servidor (GAME_SELECT/
@@ -72,20 +78,46 @@ test(
     // --- Configurar phaseStops por la UI REAL de la fila de fases (BRD-62) ------
     // Deja SOLO "mi upkeep" marcado para detenerse; apaga todo lo demás (mi
     // turno y el del rival) para que el engine autopase en silencio el resto.
-    const mine = (await page.getByTestId('phase-ladder').getAttribute('data-shown-turn')) === 'yourTurn'
-    const yourButton = mine ? 'left' : 'right'
-    const oppButton = mine ? 'right' : 'left'
-    const clickStep = async (step: string, button: 'left' | 'right') => {
-      await page.getByTestId(`phase-ladder-step-${step}`).click({ button })
+    //
+    // Qué turno toca cada botón lo decide el turno que la escalera está mostrando
+    // (BRD-62: el clic normal es el del turno que se juega, el derecho el del otro,
+    // y `PhaseLadder` lo resuelve con `shownTurn(game)` en el momento del clic).
+    // Contra el stack real los turnos siguen pasando mientras el test clica, así
+    // que leer `data-shown-turn` UNA vez y usarlo para los trece clics invierte el
+    // mapeo a media secuencia: en la nocturna del 17-dic (run 50028937613) la
+    // escalera pasó de `opponentTurn` a `yourTurn` entre las dos tandas y la
+    // segunda deshizo la primera, dejando los stops como de fábrica. Se lee antes
+    // de cada clic, y lo que manda es el estado real del store: se repasa hasta
+    // que coincide, clicando solo lo que esté mal.
+    const WANTED: Record<PhaseTurn, Record<string, boolean>> = {
+      yourTurn: { upkeep: true, draw: false, main1: false, beginCombat: false, endCombat: false, main2: false, endStep: false },
+      opponentTurn: { upkeep: false, draw: false, main1: false, beginCombat: false, endCombat: false, main2: false, endStep: false },
     }
-    for (const step of YOUR_TURN_OFF) await clickStep(step, yourButton)
-    for (const step of ALL_STOP_STEPS) await clickStep(step, oppButton)
-    await expect
-      .poll(() => page.evaluate(() => (globalThis as any).__mageStore?.getState?.()?.settings?.phaseStops))
-      .toMatchObject({
-        yourTurn: { upkeep: true, draw: false, main1: false, beginCombat: false, endCombat: false, main2: false, endStep: false },
-        opponentTurn: { upkeep: false, draw: false, main1: false, beginCombat: false, endCombat: false, main2: false, endStep: false },
-      })
+    const stopsNow = () =>
+      page.evaluate(
+        () =>
+          ((globalThis as any).__mageStore?.getState?.()?.settings?.phaseStops ?? null) as Record<
+            string,
+            Record<string, boolean>
+          > | null,
+      )
+    const clickFor = async (turn: PhaseTurn, step: string) => {
+      const shown = await page.getByTestId('phase-ladder').getAttribute('data-shown-turn')
+      await page.getByTestId(`phase-ladder-step-${step}`).click({ button: shown === turn ? 'left' : 'right' })
+    }
+    for (let pass = 0; pass < 4; pass++) {
+      const stops = await stopsNow()
+      const wrong: Array<[PhaseTurn, string]> = []
+      for (const turn of PHASE_TURNS) {
+        for (const step of ALL_STOP_STEPS) {
+          const key = STOP_KEY[step]
+          if (!!stops?.[turn]?.[key] !== WANTED[turn][key]) wrong.push([turn, step])
+        }
+      }
+      if (wrong.length === 0) break
+      for (const [turn, step] of wrong) await clickFor(turn, step)
+    }
+    await expect.poll(stopsNow).toMatchObject(WANTED)
 
     // --- Monitor único, basado en el estado en vivo del store (no en el buffer de
     // frames: la transición de turno que abre "mi upkeep" y el propio GAME_SELECT
