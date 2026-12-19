@@ -1,0 +1,13 @@
+FROM eclipse-temurin:17-jre
+RUN useradd -r -m -d /data nexus
+WORKDIR /data
+COPY Mage.Proxy/target/mage-proxy-*.jar /app/mage-proxy.jar
+COPY docker/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh && chown nexus /data
+USER nexus
+ENV XMAGE_HOST=beta.xmage.today XMAGE_PORT=17171 \
+    WS_PORT=8787 HTTP_PORT=8788 BIND=0.0.0.0 \
+    ALLOWED_ORIGINS="" ADMIN_TOKEN="" JAVA_OPTS="-XX:MaxRAMPercentage=60 -XX:+UseSerialGC"
+VOLUME /data
+EXPOSE 8787 8788
+ENTRYPOINT ["/app/entrypoint.sh"]

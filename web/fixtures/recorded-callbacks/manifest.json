@@ -1,0 +1,69 @@
+[
+  {
+    "name": "priority",
+    "driver": "creature",
+    "file": "priority.json",
+    "mustContain": [
+      "GAME_SELECT"
+    ]
+  },
+  {
+    "name": "ask-mulligan",
+    "driver": "creature",
+    "file": "ask-mulligan.json",
+    "mustContain": [
+      "GAME_ASK"
+    ],
+    "messageMatches": "mulligan|keep"
+  },
+  {
+    "name": "target",
+    "driver": "target-loop",
+    "file": "target.json",
+    "mustContain": [
+      "GAME_TARGET"
+    ]
+  },
+  {
+    "name": "mana-payment",
+    "driver": "mana-payment",
+    "file": "mana-payment.json",
+    "mustContain": [
+      "GAME_PLAY_MANA"
+    ]
+  },
+  {
+    "name": "choose-number",
+    "driver": "xcosts",
+    "file": "choose-number.json",
+    "mustContain": [
+      "GAME_GET_AMOUNT"
+    ]
+  },
+  {
+    "name": "choose-mode",
+    "driver": "modal",
+    "file": "choose-mode.json",
+    "mustContain": [
+      "GAME_CHOOSE_ABILITY"
+    ]
+  },
+  {
+    "name": "attackers",
+    "driver": "combat",
+    "file": "attackers.json",
+    "mustContain": [
+      "GAME_SELECT"
+    ],
+    "messageMatches": "attack"
+  },
+  {
+    "name": "blockers",
+    "driver": "blockers",
+    "file": "blockers.json",
+    "mustContain": [
+      "GAME_SELECT"
+    ],
+    "messageMatches": "block"
+  }
+]

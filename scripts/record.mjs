@@ -4251,6 +4251,11 @@ async function runOne(name) {
     process.exit(2)
   }
   const driver = make()
+  const cb = process.argv.find((a) => a.startsWith('--callbacks='))
+  if (cb) {
+    driver.callbacksOutFile = `${cb.slice('--callbacks='.length)}.json`
+    driver.outFile = false
+  }
   if (driver.kind === 'tournament') await runTournamentRecorder(driver)
   else await runRecorder(driver)
 }
@@ -4295,6 +4300,21 @@ function makeTournamentEndDriver() {
 
 async function main() {
   const arg = process.argv[2]
+  if (arg === 'callbacks') {
+    const manifestUrl = new URL('../web/fixtures/recorded-callbacks/manifest.json', import.meta.url)
+    const entries = JSON.parse(fs.readFileSync(manifestUrl, 'utf8'))
+    const only = process.argv[3]
+    let failed = 0
+    for (const entry of entries.filter((e) => !only || e.name === only)) {
+      console.log(`\n=== grabando callbacks ${entry.name} (driver ${entry.driver}) ===`)
+      const code = await new Promise((resolve) => {
+        const child = spawn(process.execPath, [import.meta.url.replace('file://', ''), entry.driver, `--callbacks=${entry.name}`], { stdio: 'inherit' })
+        child.on('exit', (c) => resolve(c ?? 0))
+      })
+      if (code !== 0) failed += 1
+    }
+    process.exit(failed ? 1 : 0)
+  }
   if (!arg || arg === 'all') {
     for (const name of NAMES) {
       console.log(`\n=== grabando ${name} ===`)

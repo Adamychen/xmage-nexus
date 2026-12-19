@@ -12,6 +12,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const OUT_DIR = new URL('../web/fixtures/recorded/', import.meta.url).pathname
+const CALLBACKS_DIR = new URL('../web/fixtures/recorded-callbacks/', import.meta.url).pathname
+
+const CALLBACK_PROMPTS = new Set([
+  'GAME_SELECT', 'GAME_ASK', 'GAME_TARGET', 'GAME_TARGET_PLAYER', 'GAME_TARGET_AMOUNT', 'GAME_PLAY_MANA',
+  'GAME_PLAY_XMANA', 'GAME_GET_AMOUNT', 'GAME_GET_MULTI_AMOUNT', 'GAME_SELECT_AMOUNT', 'GAME_CHOOSE_ABILITY',
+  'GAME_CHOOSE_ONE', 'GAME_CHOOSE_MODE', 'GAME_CHOOSE_COLOR', 'GAME_CHOOSE_NUMBER', 'GAME_CHOOSE_STRING',
+  'GAME_CHOOSE_BETWEEN', 'GAME_CHOOSE_PILE', 'GAME_CHOOSE_CARDS', 'GAME_CHOOSE_CARDS_ORDER', 'GAME_SELECT_CARDS',
+  'GAME_SELECT_TARGETS', 'GAME_SELECT_PLAYER', 'GAME_CHOOSE_CHOICE',
+])
+const CALLBACK_OPENING = 6
+const CALLBACK_TAIL = 10
+const CALLBACK_TAIL_WITH_VIEW = 3
+const CALLBACK_PINNED_MAX = 6
+const CALLBACK_PINNED_MESSAGE = /select (attackers|blockers)|declare (attackers|blockers)/i
 
 const WS_URL = 'ws://127.0.0.1:8787'
 const SERVER_HOST = process.env.E2E_SERVER_HOST || 'localhost'
@@ -422,6 +436,12 @@ export async function runRecorder(driver) {
   // de quemar los 300 s de maxMs.
   let lastGameEventAt = 0
   let cheatArmedAt = 0
+  const CB_OUT = driver.callbacksOutFile ? `${CALLBACKS_DIR}/${driver.callbacksOutFile}` : null
+  const cbEvents = []
+  const cbResponses = []
+  const cbPinned = []
+  let cbSeq = 0
+  let xmageRelease = null
   const PROMPTS_OUT = driver.promptsOutFile ? `${OUT_DIR}/prompts/${driver.promptsOutFile}` : null
   const prompts = []
   function recordPrompt(m) {
@@ -483,6 +503,42 @@ export async function runRecorder(driver) {
         finish({ ok: false, error: 'send-fail' })
       }
     })
+
+  if (CB_OUT) {
+    const rawSend = ws.send.bind(ws)
+    ws.send = (data) => {
+      try {
+        const frame = JSON.parse(data)
+        if (/^sendPlayer/.test(frame.action)) cbResponses.push({ afterSeq: cbSeq, action: frame.action, args: frame.args })
+      } catch {}
+      return rawSend(data)
+    }
+  }
+
+  function writeCallbacks() {
+    const opening = cbEvents.slice(0, CALLBACK_OPENING)
+    const tail = [...cbPinned, ...cbEvents.slice(CALLBACK_OPENING).slice(-CALLBACK_TAIL)]
+      .filter((e, i, all) => all.findIndex((o) => o.seq === e.seq) === i)
+      .sort((a, b) => a.seq - b.seq)
+    const keepView = new Set([...tail.slice(-CALLBACK_TAIL_WITH_VIEW), ...tail.filter((e) => cbPinned.includes(e))].map((e) => e.seq))
+    const slim = (e) => {
+      const data = { ...e.data }
+      if (!keepView.has(e.seq)) delete data.gameView
+      return { ...e, data }
+    }
+    const minSeq = Math.min(...opening.map((e) => e.seq))
+    const events = tail.filter((e) => !opening.includes(e)).map(slim)
+    const out = {
+      recordedAt: new Date().toISOString(),
+      xmageRelease,
+      opening: opening.map((e) => ({ ...e, data: { ...e.data, gameView: opening.indexOf(e) === opening.length - 1 ? e.data.gameView : undefined } })),
+      events,
+      responses: cbResponses.filter((r) => r.afterSeq >= minSeq),
+    }
+    fs.mkdirSync(path.dirname(CB_OUT), { recursive: true })
+    fs.writeFileSync(CB_OUT, JSON.stringify(out, null, 2))
+    log('escrito', CB_OUT)
+  }
 
   const opened = new Promise((resolve, reject) => {
     ws.onopen = () => resolve()
@@ -782,6 +838,11 @@ export async function runRecorder(driver) {
     finished = true
     clearInterval(stallTimer)
     try {
+      if (CB_OUT && cbEvents.length) writeCallbacks()
+    } catch (e) {
+      log('error escribiendo callbacks', String(e))
+    }
+    try {
       if (recorded && driver.outFile === false) {
         log('captured', driver.name, '(prompts only)')
       } else if (recorded) {
@@ -903,6 +964,14 @@ export async function runRecorder(driver) {
       }
       if (m.data?.gameView) lastGV = m.data.gameView
       recordPrompt(m)
+      if (CB_OUT && CALLBACK_PROMPTS.has(m.method)) {
+        cbSeq += 1
+        const cbEvent = { seq: cbSeq, method: m.method, objectId: m.objectId ?? null, data: m.data ?? {} }
+        cbEvents.push(cbEvent)
+        if (CALLBACK_PINNED_MESSAGE.test(String(m.data?.message ?? '')) && cbPinned.length < CALLBACK_PINNED_MAX) cbPinned.push(cbEvent)
+        if (cbEvents.length > CALLBACK_OPENING + CALLBACK_TAIL) cbEvents.splice(CALLBACK_OPENING, 1)
+        if (cbResponses.length > 80) cbResponses.splice(0, cbResponses.length - 80)
+      }
       handleEvent(m)
       // P4 (2026-09-17): la captura se evalúa DESPUÉS de handleEvent y sobre
       // cualquier evento con gameView (no solo GAME_UPDATE): hay estados que
@@ -942,6 +1011,10 @@ export async function runRecorder(driver) {
       return
     }
     log('conectado a', host)
+    if (CB_OUT) {
+      const info = await send('getServerInfo', {}, 10000)
+      xmageRelease = info?.data?.version ?? null
+    }
 
     let res = await send('createTable', {
       name: `rec-${driver.name}-${Date.now()}`,

@@ -348,3 +348,14 @@ test("deploy-dev records the commit it built, not the branch the dispatch came f
   assert.doesNotMatch(job, /\$\{\{\s*github\.sha\s*\}\}/,
     "github.sha is the dispatching ref, which is master when previewing another branch");
 });
+
+test("proxy-image workflow publishes ghcr.io/adamychen/mage-proxy tagged with the XMage release and latest", () => {
+  const file = path.join(repoRoot, ".github", "workflows", "proxy-image.yml");
+  assert.ok(fs.existsSync(file), "proxy-image.yml exists");
+  const yml = fs.readFileSync(file, "utf8");
+  assert.match(yml, /ghcr\.io\/adamychen\/mage-proxy/);
+  assert.match(yml, /Mage\.Proxy\/pom\.xml/, "the tag is derived from the proxy pom");
+  assert.match(yml, /:latest/);
+  assert.match(yml, /Dockerfile\.proxy/);
+  assert.doesNotMatch(yml, /pull_request:/, "an image is never pushed from a pull request");
+});
