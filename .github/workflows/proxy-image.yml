@@ -1,0 +1,56 @@
+name: Proxy image
+
+on:
+  workflow_dispatch:
+    inputs:
+      fork_ref:
+        description: XMage fork ref to build the proxy against
+        default: nexus
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NEXUS_FORK_DIR: ${{ github.workspace }}/xmage-fork
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.fork_ref || 'nexus' }}
+          path: xmage-fork
+          fetch-depth: 1
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - name: Build proxy jar
+        run: node scripts/build.mjs proxy
+      - name: Read the XMage release the proxy speaks
+        id: release
+        run: |
+          v="$(mvn -q -f Mage.Proxy/pom.xml help:evaluate -Dexpression=project.version -DforceStdout)"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.proxy
+          push: true
+          tags: |
+            ghcr.io/adamychen/mage-proxy:${{ steps.release.outputs.version }}
+            ghcr.io/adamychen/mage-proxy:latest

@@ -57,6 +57,33 @@ lists the lobby tables and prints the events it receives. The frame shapes are d
 - The proxy bridges to one real XMage server. It has no matchmaking of its own and does not translate between
   rules engines.
 
+### Operating a hosted proxy
+
+A published image without the web client is built from `Dockerfile.proxy` by the `Proxy image` workflow:
+`ghcr.io/adamychen/mage-proxy:<xmage-release>` (the tag is the XMage release the jar speaks, read from
+`Mage.Proxy/pom.xml`) and `:latest`. Run the tag that matches the XMage server you point it at.
+
+```bash
+docker run -d -p 8787:8787 -p 8788:8788 \
+  -e XMAGE_HOST=beta.xmage.today -e XMAGE_PORT=17171 \
+  -e ALLOWED_ORIGINS=https://play.example.org \
+  -e ADMIN_TOKEN=change-me \
+  ghcr.io/adamychen/mage-proxy:1.4.63
+```
+
+- **TLS.** The proxy speaks plain `ws://`. A page served over HTTPS can only open `wss://`, so terminate TLS in a
+  reverse proxy in front of 8787 and forward `X-Forwarded-For` so the activity log keeps the real client IP.
+- **Origins.** An empty `ALLOWED_ORIGINS` accepts only localhost origins. Set it to the comma-separated origins
+  of the page that connects, or browsers are refused.
+- **Gate traffic on `/ready`** (port 8788), not on the port being open: the card database builds first.
+- **Watch** `clientsAlive` in the watchdog line and `/admin/status` (needs `ADMIN_TOKEN`); see "Health and readiness"
+  and "Watchdog" below. One live session accounts for one client, and a climb with flat `openConns` is a leak.
+- **Capacity.** One XMage session per player, each with its own threads. `JAVA_OPTS` defaults to
+  `-XX:MaxRAMPercentage=60 -XX:+UseSerialGC`. There is no measured sessions-per-GB figure yet; size from
+  `threads` and `clientsAlive` on your own load.
+- **Releases.** The XMage server accepts only its own release. When it moves, pull the tag for the new release;
+  a client on the old one gets `VERSION_MISMATCH`.
+
 ## How Serialization Works
 
 The proxy uses `JsonUtil.java` — a reflection-based serializer. Rules:
