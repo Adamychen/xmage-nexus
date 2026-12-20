@@ -30,10 +30,11 @@ forwards state and actions. All rules engine logic lives in the XMage server.
 
 The proxy does not need the Nexus web client. Any program that speaks JSON over a WebSocket can use it.
 
-**Run it.** Build the jar once (`node scripts/build.mjs proxy`, which needs the XMage fork checkout described in
-`CONTRIBUTING.md`), or build the image from the repository `Dockerfile` (`docker build -t mage-proxy .`; it also
-bundles the web client, which you can ignore). There is no published image or jar download yet. The container
-starts with the settings in `docker/entrypoint.sh`:
+**Run it.** Pull the published image `ghcr.io/adamychen/mage-proxy:<xmage-release>` (see
+"Operating a hosted proxy" below; there is no standalone jar download), build the jar once
+(`node scripts/build.mjs proxy`, which needs the XMage fork checkout described in `CONTRIBUTING.md`), or build
+the image from the repository `Dockerfile` (`docker build -t mage-proxy .`; it also bundles the web client,
+which you can ignore). The container starts with the settings in `docker/entrypoint.sh`:
 
 ```bash
 docker run --rm -p 8787:8787 -p 8788:8788 \
