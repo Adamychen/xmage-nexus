@@ -118,4 +118,43 @@ class GatewaySecurityTest {
         assertFalse(log.contains("\r"));
         assertTrue(log.contains("ws rejected origin=https://attacker.example[proxy] ws close: forged"), log);
     }
+
+    private static boolean admitted(Gateway gateway, WebSocket conn, Map<String, String> headers) {
+        gateway.onOpen(conn, handshake(headers));
+        return !gateway.ipOf(conn).isEmpty();
+    }
+
+    @Test
+    void anAddressHoldsOnlySoManyConnectionsUntilOneCloses() {
+        Gateway gateway = new Gateway(Config.parse(new String[]{"--maxConnectionsPerIp", "2"}), 0);
+        WebSocket first = connectionFrom("198.51.100.9");
+
+        assertTrue(admitted(gateway, first, Map.of()));
+        assertTrue(admitted(gateway, connectionFrom("198.51.100.9"), Map.of()));
+        assertFalse(admitted(gateway, connectionFrom("198.51.100.9"), Map.of()));
+        assertTrue(admitted(gateway, connectionFrom("198.51.100.10"), Map.of()), "another address has its own count");
+
+        gateway.onClose(first, 1000, "", true);
+        assertTrue(admitted(gateway, connectionFrom("198.51.100.9"), Map.of()));
+    }
+
+    @Test
+    void behindCloudflareAForgedForwardedAddressDoesNotResetTheCount() {
+        Gateway gateway = new Gateway(Config.parse(new String[]{"--maxConnectionsPerIp", "1"}), 0);
+
+        assertTrue(admitted(gateway, connectionFrom("127.0.0.1"),
+                Map.of("CF-Connecting-IP", "203.0.113.7", "X-Forwarded-For", "1.1.1.1, 203.0.113.7")));
+        assertFalse(admitted(gateway, connectionFrom("127.0.0.1"),
+                Map.of("CF-Connecting-IP", "203.0.113.7", "X-Forwarded-For", "2.2.2.2, 203.0.113.7")));
+    }
+
+    @Test
+    void aProcessOnTheSameMachineIsNotCounted() {
+        Gateway gateway = new Gateway(Config.parse(new String[]{"--maxConnectionsPerIp", "1"}), 0);
+
+        assertTrue(admitted(gateway, connectionFrom("127.0.0.1"), Map.of()));
+        assertTrue(admitted(gateway, connectionFrom("127.0.0.1"), Map.of()));
+        assertFalse(admitted(gateway, connectionFrom("127.0.0.1"), Map.of("X-Forwarded-For", "127.0.0.1")),
+                "a forwarded client cannot pass for a local process");
+    }
 }

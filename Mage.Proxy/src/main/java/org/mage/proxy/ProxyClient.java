@@ -1009,9 +1009,15 @@ public class ProxyClient implements MageClient, CommandContext {
                     int port = JsonArgs.getInt(args, "port", config.getServerPort());
                     String username = JsonArgs.str(args, "username", config.getUsername());
                     String password = JsonArgs.str(args, "password", config.getPassword());
+                    // a second connect on an open socket reaches this client without the Gateway's checks
+                    if (!config.isServerAllowed(host, port)) {
+                        gateway.send(conn, ProxyProtocol.resultJson(action, requestId, false, ProxyProtocol.ERR_SERVER_NOT_ALLOWED,
+                                "This proxy does not connect to " + Gateway.forLog(host) + ":" + port));
+                        break;
+                    }
                     String flagName = JsonArgs.str(args, "flagName", "world.png");
                     int avatarId = JsonArgs.getInt(args, "avatarId", 51);
-                    connect(conn, requestId, host, port, username, password, flagName, avatarId,
+                    connect(conn, requestId, host, port, username, password, credential(password, args), flagName, avatarId,
                             resumeStream(args), resumeSeq(args));
                     break;
                 }
@@ -1201,17 +1207,17 @@ public class ProxyClient implements MageClient, CommandContext {
     }
 
     private synchronized void connect(WebSocket conn, String requestId, String host, int port, String username, String password,
-                                      String flagName, int avatarId, String resumeStreamId, long resumeSeq) {
+                                      String credential, String flagName, int avatarId, String resumeStreamId, long resumeSeq) {
         loggingIn = true;
         try {
-            connectSession(conn, requestId, host, port, username, password, flagName, avatarId, resumeStreamId, resumeSeq);
+            connectSession(conn, requestId, host, port, username, password, credential, flagName, avatarId, resumeStreamId, resumeSeq);
         } finally {
             loggingIn = false;
         }
     }
 
     private void connectSession(WebSocket conn, String requestId, String host, int port, String username, String password,
-                                String flagName, int avatarId, String resumeStreamId, long resumeSeq) {
+                                String credential, String flagName, int avatarId, String resumeStreamId, long resumeSeq) {
         // mage.remote.Connection.getURI() sustituye "localhost" por la primera IP
         // no-loopback que encuentra enumerando interfaces (Connection.getLocalAddress).
         // Con interfaces bridge/túnel de VMs activas (p.ej. 192.168.97.0) construye un
@@ -1226,7 +1232,7 @@ public class ProxyClient implements MageClient, CommandContext {
         // server session and start a reconnect loop (test mode kicks duplicate users on the
         // same host), leaving the WebSocket registry empty and broadcasts at 0 connections.
         if ((connected || relinking) && isSameSession(host, port, username)) {
-            if (!sameAccountPassword(password) && !resumesStream(resumeStreamId)) {
+            if (!sameAccountPassword(credential) && !resumesStream(resumeStreamId)) {
                 logger.info("connect: refused a second window of " + username + " at " + host + ":" + port + " with another password");
                 Activity.login(username, gateway.ipOf(conn), host, port, false, "wrong password", false);
                 gateway.send(conn, ProxyProtocol.resultJson("connect", requestId, false, ProxyProtocol.ERR_PASSWORD, "wrong password"));
@@ -1294,7 +1300,7 @@ public class ProxyClient implements MageClient, CommandContext {
         }
         if (ok) {
             sessionPort = port;
-            passwordHash = passwordDigest(password);
+            passwordHash = passwordDigest(credential);
         }
         connected = ok;
         logger.info("connectStart=" + ok + " lastError='" + session.getLastError() + "'");
@@ -1360,7 +1366,7 @@ public class ProxyClient implements MageClient, CommandContext {
 
     /** Logs the statistics session in anonymously, with no WebSocket to answer. */
     synchronized void connectService(String host, int port, String username) {
-        connect(null, "", host, port, username, "", "world.png", 51, null, 0L);
+        connect(null, "", host, port, username, "", "", "world.png", 51, null, 0L);
     }
 
     /** Logs the statistics session out on the proxy's own initiative (proxy shutdown). */
@@ -1399,6 +1405,16 @@ public class ProxyClient implements MageClient, CommandContext {
         } catch (Exception ex) {
             return false;
         }
+    }
+
+    /**
+     * What a second connection has to repeat to share this session: the account password plus the
+     * optional {@code sessionSecret}. The secret never reaches the XMage server; it is what keeps a
+     * passwordless session from anyone who knows the player's name.
+     */
+    static String credential(String password, JsonObject args) {
+        String secret = JsonArgs.str(args, "sessionSecret", "");
+        return secret.isEmpty() ? password : password + '\0' + secret;
     }
 
     boolean hasPassword() {

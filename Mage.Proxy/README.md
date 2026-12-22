@@ -75,6 +75,21 @@ docker run -d -p 8787:8787 -p 8788:8788 \
   reverse proxy in front of 8787 and forward `X-Forwarded-For` so the activity log keeps the real client IP.
 - **Origins.** An empty `ALLOWED_ORIGINS` accepts only localhost origins. Set it to the comma-separated origins
   of the page that connects, or browsers are refused.
+- **Servers.** Without `ALLOWED_SERVERS` (`--allowedServers`) a client can make the proxy open a connection to any
+  host and port it can reach, your own network included. On a public proxy list the XMage servers it serves:
+  `ALLOWED_SERVERS=beta.xmage.today,mage.example:13370` (port 17171 when omitted). Any other one is answered with
+  `errorCode: "SERVER_NOT_ALLOWED"`.
+- **What a server may send.** The remoting protocol is Java serialization and the player picks the server, so the proxy
+  only deserializes XMage, JBoss Remoting and basic `java.*` classes (`DeserializationFilter`), whatever the server is.
+  It is always on. A refused class is logged once as `[proxy] deserialization refused: <class>`; if an XMage release
+  starts sending a new legitimate type, add it there. `--deserializationFilter log` only reports, as a temporary way out.
+- **Limits.** `MAX_SESSIONS` (`--maxSessions`) bounds the XMage sessions held at once, the ones in their grace period
+  included; past it a new login gets `errorCode: "PROXY_FULL"` and the existing players keep playing.
+  `MAX_CONNECTIONS_PER_IP` (`--maxConnectionsPerIp`) bounds the open sockets of one address (close code 1008). The
+  address comes from `CF-Connecting-IP`, then `X-Forwarded-For`, and only when the reverse proxy connects over
+  loopback: elsewhere (a container behind a proxy on another address) every player counts as that proxy, so leave the
+  per-address limit off. A process on the same machine that forwards no header is not counted. Both default to 0, no limit.
+- **Origins are not authentication.** `ALLOWED_ORIGINS` stops other web pages; a script sends no `Origin` and connects.
 - **Gate traffic on `/ready`** (port 8788), not on the port being open: the card database builds first.
 - **Watch** `clientsAlive` in the watchdog line and `/admin/status` (needs `ADMIN_TOKEN`); see "Health and readiness"
   and "Watchdog" below. One live session accounts for one client, and a climb with flat `openConns` is a leak.
@@ -120,7 +135,15 @@ that sends `connect` with the **same account** (same server host and port, usern
 ignoring case) attaches to the existing session (several tabs/windows = one session)
 instead of opening a new one. The attach needs the **same password** as the login that
 opened the session: a different or missing one is answered with `errorCode: "PASSWORD"`
-and attaches nothing (the proxy keeps only a salted SHA-256 of the password). Different
+and attaches nothing (the proxy keeps only a salted SHA-256 of the password).
+
+A passwordless session is open to anyone who logs in with the same name, who then sees that player's hand. A client
+that plays without a password can close it with `sessionSecret`, a random string of its own in the `connect` arguments:
+the proxy asks for it together with the password on every later attach, answers `PASSWORD` when it differs, and never
+sends it to the XMage server. Keep it for as long as the player may reconnect. The bundled web client does not send
+one, so its passwordless sessions can still be shared by name.
+
+Different
 accounts are isolated sessions: server→client events of a session
 only reach that session's connections.
 
@@ -237,7 +260,7 @@ per-connection lock (`Gateway.send`).
 
 | Action | Args | Description |
 |---|---|---|
-| `connect` | `{host, port, username, password, resume?: {streamId, seq}}` | Connect to XMage server. While the proxy builds its card DB on first boot it answers `ok:false, errorCode:"WARMING_UP"` — retry in a few seconds. A server running another XMage release refuses the login with `errorCode:"VERSION_MISMATCH"` (the detail keeps the server's `Your version` / `Server version` text): the proxy has to be rebuilt against that release, no retry helps. Result data: `{attached: boolean, streamId: string, resumed?: boolean}` |
+| `connect` | `{host, port, username, password, sessionSecret?, resume?: {streamId, seq}}` | Connect to XMage server. While the proxy builds its card DB on first boot it answers `ok:false, errorCode:"WARMING_UP"` — retry in a few seconds. A server running another XMage release refuses the login with `errorCode:"VERSION_MISMATCH"` (the detail keeps the server's `Your version` / `Server version` text): the proxy has to be rebuilt against that release, no retry helps. Result data: `{attached: boolean, streamId: string, resumed?: boolean}` |
 | `disconnect` | `{}` | Disconnect from server |
 | `leaving` | `{}` | The page is closing; no answer. The session then gets the short grace period (`--leaveGraceSecs`) when this was its last connection, unless it is in a draft or deck construction (then the full grace period) |
 | `ping` | `{}` | Keepalive and web heartbeat; answered at once on the WebSocket thread (before or after `connect`), never queued behind the session's commands |
