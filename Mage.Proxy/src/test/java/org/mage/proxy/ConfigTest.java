@@ -94,4 +94,24 @@ class ConfigTest {
 
         assertEquals(9001, config.getWsPort());
     }
+
+    @Test
+    void withoutAListEveryServerIsAllowed() {
+        assertTrue(Config.parse(new String[0]).isServerAllowed("192.168.1.10", 22));
+        assertTrue(Config.parse(new String[]{"--allowedServers", ""}).isServerAllowed("any.example", 17171));
+    }
+
+    @Test
+    void onlyTheListedServersAreAllowed() {
+        Config config = Config.parse(new String[]{"--allowedServers", "beta.xmage.today, mage.example:13370,localhost"});
+
+        assertTrue(config.isServerAllowed("beta.xmage.today", 17171));
+        assertTrue(config.isServerAllowed("BETA.xmage.today", 17171));
+        assertTrue(config.isServerAllowed("mage.example", 13370));
+        assertTrue(config.isServerAllowed("127.0.0.1", 17171), "localhost and its literal are the same server");
+        assertFalse(config.isServerAllowed("beta.xmage.today", 22), "the port is part of the server");
+        assertFalse(config.isServerAllowed("mage.example", 17171));
+        assertFalse(config.isServerAllowed("192.168.1.10", 17171));
+        assertFalse(config.isServerAllowed("beta.xmage.today.attacker.example", 17171));
+    }
 }

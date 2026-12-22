@@ -15,6 +15,7 @@
 #   PROXY_LINK=~/xmage-proxy-xdhs.jar
 #   WS_PORT=8797  HTTP_PORT=8798  BIND=127.0.0.1  READY_TIMEOUT=60
 #   ALLOWED_ORIGINS=https://<web-origin>  (required: exact origin of the web page)
+#   MAX_CONNECTIONS_PER_IP=20  MAX_SESSIONS=150
 #   JAVA_HOME=/path/to/jdk  MVN_BIN_DIR=/path/to/maven/bin  NVM_DIR=~/.nvm
 set -euo pipefail
 
@@ -30,6 +31,8 @@ HTTP_PORT="${HTTP_PORT:-8798}"
 READY_TIMEOUT="${READY_TIMEOUT:-60}"
 BIND="${BIND:-127.0.0.1}"
 ALLOWED_ORIGINS="${ALLOWED_ORIGINS:?set ALLOWED_ORIGINS to the exact web origin the proxy serves, e.g. https://example.trycloudflare.com}"
+MAX_CONNECTIONS_PER_IP="${MAX_CONNECTIONS_PER_IP:-20}"
+MAX_SESSIONS="${MAX_SESSIONS:-150}"
 RUN_USER="$(id -un)"
 
 if [[ -z "${JAVA_HOME:-}" ]]; then
@@ -89,7 +92,7 @@ After=network-online.target
 Type=simple
 User=$RUN_USER
 WorkingDirectory=$RUN_DIR
-ExecStart=$JAVA_HOME/bin/java --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED -cp $PROXY_LINK org.mage.proxy.Main --host mage.xdhs.net --port 17171 --wsPort $WS_PORT --httpPort $HTTP_PORT --bind $BIND --webDir $REPO/web/dist --allowedOrigins $ALLOWED_ORIGINS
+ExecStart=$JAVA_HOME/bin/java --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED -cp $PROXY_LINK org.mage.proxy.Main --host mage.xdhs.net --port 17171 --wsPort $WS_PORT --httpPort $HTTP_PORT --bind $BIND --webDir $REPO/web/dist --allowedOrigins $ALLOWED_ORIGINS --allowedServers mage.xdhs.net --maxConnectionsPerIp $MAX_CONNECTIONS_PER_IP --maxSessions $MAX_SESSIONS
 Restart=always
 RestartSec=5
 

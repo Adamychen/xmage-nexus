@@ -10,4 +10,7 @@ exec java $JAVA_OPTS \
   --wsPort "$WS_PORT" --httpPort "$HTTP_PORT" \
   --bind "$BIND" --webDir /app/web \
   --allowedOrigins "$ALLOWED_ORIGINS" \
+  --allowedServers "$ALLOWED_SERVERS" \
+  --maxConnectionsPerIp "${MAX_CONNECTIONS_PER_IP:-0}" \
+  --maxSessions "${MAX_SESSIONS:-0}" \
   --adminToken "$ADMIN_TOKEN"

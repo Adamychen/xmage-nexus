@@ -126,6 +126,43 @@ public class Config {
         return out;
     }
 
+    /**
+     * XMage servers a client may log in to, as comma-separated {@code host[:port]} entries (the
+     * port defaults to {@link #DEFAULT_SERVER_PORT}). Empty = any server, which only suits a proxy
+     * its own user runs: a public one would open connections into the host's network on request.
+     */
+    public boolean isServerAllowed(String host, int port) {
+        String raw = get("allowedServers", "");
+        if (raw.trim().isEmpty()) {
+            return true;
+        }
+        for (String part : raw.split(",")) {
+            String entry = part.trim();
+            int colon = entry.lastIndexOf(':');
+            String allowedHost = colon < 0 ? entry : entry.substring(0, colon);
+            String allowedPort = colon < 0 ? String.valueOf(DEFAULT_SERVER_PORT) : entry.substring(colon + 1);
+            if (!allowedHost.isEmpty()
+                    && ProxyClient.normalizeHost(allowedHost).equalsIgnoreCase(ProxyClient.normalizeHost(host))
+                    && allowedPort.equals(String.valueOf(port))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Open WebSockets one client address may hold; 0 = no limit. */
+    public int getMaxConnectionsPerIp() {
+        return getInt("maxConnectionsPerIp", 0);
+    }
+
+    /**
+     * XMage sessions the proxy holds at once, counting the ones in their grace period; 0 = no
+     * limit. Separate from the connection limit because a session outlives its socket.
+     */
+    public int getMaxSessions() {
+        return getInt("maxSessions", 0);
+    }
+
     public String getAdminToken() {
         return get("adminToken", "");
     }

@@ -25,6 +25,8 @@ final class ProxyProtocol {
     static final String ERR_PASSWORD = "PASSWORD";
     static final String ERR_SEAT = "SEAT";
     static final String ERR_WARMING_UP = "WARMING_UP";
+    static final String ERR_SERVER_NOT_ALLOWED = "SERVER_NOT_ALLOWED";
+    static final String ERR_PROXY_FULL = "PROXY_FULL";
     static final String ERR_VERSION_MISMATCH = "VERSION_MISMATCH";
 
     private ProxyProtocol() {

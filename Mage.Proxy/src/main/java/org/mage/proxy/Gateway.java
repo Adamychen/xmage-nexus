@@ -53,9 +53,26 @@ public class Gateway extends WebSocketServer {
         return ip == null ? "" : ip;
     }
 
+    private static boolean isLoopback(WebSocket conn) {
+        InetSocketAddress a = conn.getRemoteSocketAddress();
+        return a != null && a.getAddress() != null && a.getAddress().isLoopbackAddress();
+    }
+
+    private static boolean isForwarded(ClientHandshake handshake) {
+        return handshake.hasFieldValue("CF-Connecting-IP") || handshake.hasFieldValue("X-Forwarded-For");
+    }
+
     private static String clientIp(WebSocket conn, ClientHandshake handshake) {
         InetSocketAddress a = conn.getRemoteSocketAddress();
-        boolean local = a != null && a.getAddress() != null && a.getAddress().isLoopbackAddress();
+        boolean local = isLoopback(conn);
+        // Cloudflare appends to an X-Forwarded-For the client sent, so its first entry can be
+        // forged; CF-Connecting-IP is always overwritten with the real address
+        if (local && handshake.hasFieldValue("CF-Connecting-IP")) {
+            String cf = handshake.getFieldValue("CF-Connecting-IP").trim();
+            if (!cf.isEmpty()) {
+                return forLog(cf);
+            }
+        }
         String fwd = local && handshake.hasFieldValue("X-Forwarded-For") ? handshake.getFieldValue("X-Forwarded-For") : "";
         String first = fwd.split(",", -1)[0].trim();
         if (!first.isEmpty()) {
@@ -241,12 +258,30 @@ public class Gateway extends WebSocketServer {
             conn.close(1008, "origin not allowed");
             return;
         }
-        connIp.put(conn, ip);
+        // a process on this machine (the Manabrew bridge, the test scripts) speaks for many players
+        boolean limited = !isLoopback(conn) || isForwarded(handshake);
+        if (!admit(conn, ip, limited ? config.getMaxConnectionsPerIp() : 0)) {
+            Activity.wsRejected(ip, forLog(origin));
+            System.err.println("[proxy] ws rejected: too many connections from " + ip);
+            conn.close(1008, "too many connections");
+            return;
+        }
         conn.setAttachment(new Object());
         Activity.wsOpen(ip, origin);
         // Lazy: la sesión se crea en handleConnect (al recibir `connect`), para poder
         // re-adjuntar la conexión a una sesión existente de la misma cuenta.
         sendReady(conn);
+    }
+
+    /** Registers the connection unless its address already holds {@code max} of them (0 = no limit). */
+    private boolean admit(WebSocket conn, String ip, int max) {
+        synchronized (connIp) {
+            if (max > 0 && Collections.frequency(connIp.values(), ip) >= max) {
+                return false;
+            }
+            connIp.put(conn, ip);
+            return true;
+        }
     }
 
     @Override
@@ -392,11 +427,16 @@ public class Gateway extends WebSocketServer {
             host = args.has("host") ? args.get("host").getAsString() : config.getServerHost();
             port = args.has("port") ? args.get("port").getAsInt() : config.getServerPort();
             username = args.has("username") ? args.get("username").getAsString() : config.getUsername();
-            password = JsonArgs.str(args, "password", config.getPassword());
+            password = ProxyClient.credential(JsonArgs.str(args, "password", config.getPassword()), args);
             resumeStream = ProxyClient.resumeStream(args);
             resumeSeq = ProxyClient.resumeSeq(args);
         } catch (Exception ex) {
             send(conn, ProxyProtocol.resultJson("connect", requestId, false, ProxyProtocol.ERR_BAD_JSON, "Bad JSON: " + ex.getMessage()));
+            return;
+        }
+        if (!config.isServerAllowed(host, port)) {
+            send(conn, ProxyProtocol.resultJson("connect", requestId, false, ProxyProtocol.ERR_SERVER_NOT_ALLOWED,
+                    "This proxy does not connect to " + forLog(host) + ":" + port));
             return;
         }
         DeckValidation.State dbState = DeckValidation.getState();
@@ -413,6 +453,12 @@ public class Gateway extends WebSocketServer {
         synchronized (accountLock) {
             previous = byAccount.get(key);
             existing = previous;
+            if (existing == null && config.getMaxSessions() > 0 && byAccount.size() >= config.getMaxSessions()) {
+                logger.warning("connect: refused, the proxy already holds " + byAccount.size() + " sessions");
+                send(conn, ProxyProtocol.resultJson("connect", requestId, false, ProxyProtocol.ERR_PROXY_FULL,
+                        "This proxy is full, try again later"));
+                return;
+            }
             if (existing == null || !joinable(existing, host, port, username)) {
                 ProxyClient fresh = newClient();
                 boolean swapped = previous != null && byAccount.replace(key, previous, fresh);
