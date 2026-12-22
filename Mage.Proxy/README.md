@@ -79,6 +79,10 @@ docker run -d -p 8787:8787 -p 8788:8788 \
   host and port it can reach, your own network included. On a public proxy list the XMage servers it serves:
   `ALLOWED_SERVERS=beta.xmage.today,mage.example:13370` (port 17171 when omitted). Any other one is answered with
   `errorCode: "SERVER_NOT_ALLOWED"`.
+- **What a server may send.** The remoting protocol is Java serialization and the player picks the server, so the proxy
+  only deserializes XMage, JBoss Remoting and basic `java.*` classes (`DeserializationFilter`), whatever the server is.
+  It is always on. A refused class is logged once as `[proxy] deserialization refused: <class>`; if an XMage release
+  starts sending a new legitimate type, add it there. `--deserializationFilter log` only reports, as a temporary way out.
 - **Limits.** `MAX_SESSIONS` (`--maxSessions`) bounds the XMage sessions held at once, the ones in their grace period
   included; past it a new login gets `errorCode: "PROXY_FULL"` and the existing players keep playing.
   `MAX_CONNECTIONS_PER_IP` (`--maxConnectionsPerIp`) bounds the open sockets of one address (close code 1008). The

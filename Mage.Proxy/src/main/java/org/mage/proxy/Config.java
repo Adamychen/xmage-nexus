@@ -150,6 +150,11 @@ public class Config {
         return false;
     }
 
+    /** {@code --deserializationFilter log} only reports what {@link DeserializationFilter} would refuse. */
+    public boolean isDeserializationFilterEnforced() {
+        return !"log".equalsIgnoreCase(get("deserializationFilter", "on"));
+    }
+
     /** Open WebSockets one client address may hold; 0 = no limit. */
     public int getMaxConnectionsPerIp() {
         return getInt("maxConnectionsPerIp", 0);

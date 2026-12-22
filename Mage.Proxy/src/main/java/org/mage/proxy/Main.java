@@ -24,6 +24,7 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
         Config config = Config.parse(args);
+        DeserializationFilter.install(config.isDeserializationFilterEnforced());
 
         Gateway gateway = new Gateway(config);
         gateway.start();
