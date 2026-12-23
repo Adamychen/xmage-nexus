@@ -261,3 +261,12 @@ jobs:
           if [ "$EXISTED" = 1 ]; then
             gh release edit "$TAG" --notes-file release-body.md --prerelease=false
           fi
+          # Clearing the prerelease flag does not move releases/latest, which the download page
+          # and the updater read, so it is moved here. A draft is still waiting for a human, and
+          # rebuilding an older tag must not take the place of a newer version.
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false ]; then
+            LATEST=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name || true)
+            if [ "$(printf '%s\n' "$LATEST" "$TAG" | sort -V | tail -n 1)" = "$TAG" ]; then
+              gh release edit "$TAG" --latest
+            fi
+          fi
