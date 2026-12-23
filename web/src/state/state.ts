@@ -14,7 +14,7 @@ import { initialSettings } from './slices/settings'
 export type {
   SessionSlice,
   LogChannel, LogEntry, LobbySlice,
-  CombatState, SideboardCard, SideboardScreenState, UserRequestButton,
+  CombatState, SideboardCard, SideboardDraft, SideboardScreenState, UserRequestButton,
   UserRequestView, CardViewerState, GameSlice, MatchEntry,
   DraftState, TournamentState, ConstructState, LimitedSlice,
   SettingsState, SettingsSlice,

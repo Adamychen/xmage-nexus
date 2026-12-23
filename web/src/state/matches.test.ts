@@ -5,8 +5,8 @@ import type { GameView } from '../net/types'
 import { soundManager } from '../audio/soundManager'
 import { getState, setState } from './state'
 import { loadActiveGame } from './persistence'
-import { noteSideboardSubmitted } from './events/sideboard'
-import { parkGame, switchToGame } from './matches'
+import { noteSideboardDraft, noteSideboardSubmitted } from './events/sideboard'
+import { parkGame, switchToGame, upsertMatch } from './matches'
 import { handleMessage, reset, returnToLobby } from './store'
 import { addLog } from './state'
 
@@ -278,12 +278,30 @@ describe('switching games', () => {
   })
 
   it('GME-3: a game the server no longer has goes away', async () => {
-    vi.mocked(cmds.joinGame).mockResolvedValue({ ok: false } as never)
-    await switchToGame('B')
+    vi.mocked(cmds.gamePresence).mockResolvedValueOnce('gone')
+    expect(await switchToGame('B')).toBe(false)
     expect(getState().matches.B).toBeUndefined()
     expect(getState().matches.A).toBeDefined()
     expect(getState().phase).toBe('lobby')
     expect(getState().error).toBeTruthy()
+  })
+
+  it('GME-3: a link failure keeps the game to try again', async () => {
+    event('GAME_ASK', 'B', { gameView: view(), message: 'Draw a card?' })
+    vi.mocked(cmds.joinGame).mockRejectedValueOnce(new Error('socket closed'))
+    expect(await switchToGame('B')).toBe(false)
+    expect(getState().phase).toBe('lobby')
+    expect(getState().error).toBeTruthy()
+    expect(getState().matches.B.waiting).toBe('prompt')
+    expect(getState().leftGames.B).toBeUndefined()
+  })
+
+  it('GME-3: a match between games is not taken for gone', async () => {
+    event('END_GAME_INFO', 'B', { won: false, matchView: {}, wins: 0, winsNeeded: 2 })
+    vi.mocked(cmds.gamePresence).mockResolvedValue('gone')
+    expect(await switchToGame('B')).toBe(true)
+    expect(getState().gameId).toBe('B')
+    vi.mocked(cmds.gamePresence).mockResolvedValue('here')
   })
 
   it('GME-3: late replies of a game already left are ignored', async () => {
@@ -473,5 +491,99 @@ describe('the lobby list', () => {
     event('GAME_UPDATE', 'B', { gameView: view({ players: [out, ...others] }) })
     event('GAME_UPDATE', 'D', { gameView: view({ players: [out, others[0]] }) })
     expect(Object.keys(getState().matches).sort()).toEqual(['A', 'D'])
+  })
+})
+
+describe('leaving one game never gives up another', () => {
+  it('GME-7: returning to the lobby from a game keeps the seat at a waiting table', () => {
+    setState({ stagingTableId: 't-b' })
+    returnToLobby()
+    expect(sent('leaveTable')).toEqual([])
+    expect(getState().stagingTableId).toBe('t-b')
+  })
+
+  it('GME-7: a waiting table whose game starts off screen is no longer a waiting table', () => {
+    setState({ stagingTableId: 't-b', stagingIsTournament: false })
+    start('B', 't-b')
+    expect(getState().gameId).toBe('A')
+    expect(getState().stagingTableId).toBeNull()
+    returnToLobby()
+    expect(sent('leaveTable')).toEqual([])
+    expect(getState().matches.B).toBeDefined()
+  })
+})
+
+describe('which game opens', () => {
+  it('GME-4: the game of the waiting room opens although an old game is still being reopened', () => {
+    reset()
+    setState({ phase: 'staging', stagingTableId: 't-n', resumingGameId: 'old' })
+    open('N', 't-n')
+    expect(getState().phase).toBe('game')
+    expect(getState().gameId).toBe('N')
+    expect(getState().resumingGameId).toBeNull()
+  })
+
+  it('GME-4: a game the lobby list named first still opens from its waiting room', () => {
+    reset()
+    setState({ phase: 'staging', stagingTableId: 't-n' })
+    upsertMatch('N', { tableId: 't-n', inLobby: true })
+    open('N', 't-n')
+    expect(getState().gameId).toBe('N')
+  })
+
+  it('GME-4: the next game of the match on screen opens although the lobby list named it first', () => {
+    upsertMatch('A2', { tableId: 't-a', inLobby: true })
+    open('A2', 't-a')
+    expect(getState().gameId).toBe('A2')
+    expect(Object.keys(getState().matches)).toEqual(['A2'])
+  })
+
+  it('GME-4: a finished match on screen does not hold a new game back', () => {
+    upsertMatch('A', { ended: { won: true } as never })
+    open('C', 't-c')
+    expect(getState().gameId).toBe('C')
+  })
+})
+
+describe('a request off screen', () => {
+  const rollback = { gameId: 'B', title: 'Rollback', message: 'Rollback 1 turn?', relatedUserName: 'Ana', button1Text: 'Accept', button1Action: 'ADD_PERMISSION_TO_ROLLBACK_TURN', button2Text: 'Deny', button2Action: 'DENY_PERMISSION_TO_ROLLBACK_TURN' }
+  beforeEach(() => open('B', 't-b'))
+
+  it('GME-5: an open vote stops the automatic pass, as on screen', () => {
+    event('USER_REQUEST_DIALOG', 'B', rollback)
+    event('GAME_SELECT', 'B', { gameView: view(), message: 'Upkeep', options: {} })
+    expect(sent('sendPlayerBoolean')).toEqual([])
+    expect(getState().matches.B.waiting).toBe('prompt')
+  })
+
+  it('GME-5: a vote left open on screen stops the automatic pass too', async () => {
+    await switchToGame('B')
+    event('USER_REQUEST_DIALOG', 'B', rollback)
+    await switchToGame('A')
+    vi.clearAllMocks()
+    event('GAME_SELECT', 'B', { gameView: view(), message: 'Upkeep', options: {} })
+    expect(sent('sendPlayerBoolean')).toEqual([])
+    expect(getState().matches.B.waiting).toBe('prompt')
+  })
+
+  it('GME-5: an answered prompt or a new turn does not clear the mark of a request', () => {
+    event('USER_REQUEST_DIALOG', 'B', { title: 'Hand', message: 'Show your hand?', button1Text: 'Yes', button1Action: 'X' })
+    event('GAME_SELECT', 'B', { gameView: view(), message: 'Upkeep', options: {} })
+    expect(sent('sendPlayerBoolean')).toHaveLength(1)
+    event('GAME_UPDATE', 'B', { gameView: view({ turn: 4 }, { hasPriority: false }) })
+    expect(getState().matches.B.waiting).toBe('prompt')
+  })
+})
+
+describe('sideboarding and going to another game', () => {
+  it('GME-3: the changes made to the deck are still there on the way back', async () => {
+    open('B', 't-b')
+    const screen = { deckName: 'D', maindeck: [], sideboard: [], tableId: 't-a', parentTableId: null, timeLeft: 100, receivedAt: Date.now(), limited: false }
+    setState({ sideboardScreen: screen })
+    const draft = { main: [{ cardName: 'Island', setCode: 'IKO', cardNumber: '263', amount: 3 }], side: [] }
+    noteSideboardDraft(screen, draft)
+    await switchToGame('B')
+    await switchToGame('A')
+    expect(getState().sideboardScreen?.draft).toEqual(draft)
   })
 })

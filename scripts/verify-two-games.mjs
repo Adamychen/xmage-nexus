@@ -134,6 +134,22 @@ async function attempt(n) {
       const me = g.view?.players?.find((p) => p.controlled)
       check(`still a player in ${label}`, me && me.hasLeft !== true, `hasLeft=${me?.hasLeft}`)
     }
+
+    // The client tells a game that is over from a live one by its chat: joinGame answers ok for both.
+    const chatOf = async (g) => (await conn.call('getGameChatId', { gameId: g.id })).data
+    check('a live game has a chat', !!(await chatOf(a)))
+    answering.delete(b.id)
+    await conn.call('quitMatch', { gameId: b.id })
+    let gone = false
+    for (let i = 0; i < 40 && !gone; i++) {
+      gone = !(await chatOf(b))
+      if (!gone) await sleep(500)
+    }
+    check('a finished game has none', gone)
+    b.view = null
+    res = await conn.call('joinGame', { gameId: b.id })
+    await sleep(500)
+    check('joinGame answers ok for a finished game', res.ok, `view=${!!b.view}`)
     return checks.every(Boolean)
   } finally {
     answering.clear()

@@ -26,6 +26,11 @@ export interface SideboardCard {
 }
 
 /** State for the sideboard screen (between games in Bo3). */
+export interface SideboardDraft {
+  main: DeckCardEntry[]
+  side: DeckCardEntry[]
+}
+
 export interface SideboardScreenState {
   deckName: string
   maindeck: SideboardCard[]
@@ -34,6 +39,8 @@ export interface SideboardScreenState {
   parentTableId: string | null
   timeLeft: number
   receivedAt?: number
+  /** The deck as the player left it when they went to another game. */
+  draft?: SideboardDraft
   limited: boolean
 }
 
@@ -92,8 +99,12 @@ export interface MatchEntry {
   request: unknown | null
   held: HeldScreen | null
   ended: GameEndInfo | null
+  /** The game is over; its match may go on with another one. */
+  over: boolean
   log: LogEntry[]
   inLobby: boolean
+  /** Known only from the lobby list: no START_GAME has come and the player has not opened it. */
+  listedOnly: boolean
 }
 
 export interface GameSlice {

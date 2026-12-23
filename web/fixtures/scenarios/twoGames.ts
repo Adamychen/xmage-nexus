@@ -84,6 +84,14 @@ export class TwoGames {
     this.conn?.event(g.prompt.method, g.prompt.data, key)
   }
 
+  sideboard(key: GameKey): void {
+    const g = this.games[key]
+    const cards = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`${key}-${i}`, { expansionSetCode: 'IKO', cardNumber: '263' }]))
+    g.prompt = null
+    this.conn?.event('END_GAME_INFO', { won: true, gameInfo: 'You won the game', matchView: {}, wins: 1, loses: 0, winsNeeded: 2 }, key)
+    this.conn?.event('SIDEBOARD', { deck: { name: `Deck ${key}`, cards, sideboard: {} }, currentTableId: g.tableId, parentTableId: null, time: 180, flag: false }, g.tableId)
+  }
+
   scenario(): Scenario {
     return makeBaseScenario({
       tableId: 'table-unused',

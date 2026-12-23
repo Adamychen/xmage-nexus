@@ -18,7 +18,9 @@ import DeckHoverPreview, { hoverPreviewPosition, type HoverPreview } from '../de
 import { useTranslation } from '../i18n'
 import { t as tStatic } from '../i18n'
 import Modal from '../ui/Modal'
-import { noteSideboardSubmitted } from '../state/events/sideboard'
+import { parkGame } from '../state/matches'
+import MatchSwitcher from './MatchSwitcher'
+import { noteSideboardDraft, noteSideboardSubmitted } from '../state/events/sideboard'
 import './SideboardScreen.css'
 import Button from '../ui/Button'
 
@@ -50,6 +52,21 @@ function categorizeCard(typeLine?: string): string {
   return tStatic('game', 'category_other')
 }
 
+/** The window covers the turn strip, so the ways to another game are repeated in it (GME-3). */
+function SideboardExits() {
+  const { t } = useTranslation()
+  const playing = useStore((s) => !!s.gameId && !!s.matches[s.gameId])
+  if (!playing) return null
+  return (
+    <div className="sideboard-exits">
+      <MatchSwitcher />
+      <Button variant="subtle" size="sm" icon="home" data-testid="sideboard-lobby" onClick={parkGame}>
+        {t('game', 'go_to_lobby_keep_playing')}
+      </Button>
+    </div>
+  )
+}
+
 export default function SideboardScreen() {
   const { t } = useTranslation()
   const screen = useStore((s) => s.sideboardScreen)
@@ -77,8 +94,8 @@ export default function SideboardScreen() {
     const gSide = groupInstances(screen.sideboard)
     initialMainRef.current = gMain
     initialSideRef.current = gSide
-    setMain(gMain)
-    setSide(gSide)
+    setMain(screen.draft?.main ?? gMain)
+    setSide(screen.draft?.side ?? gSide)
     setMainFilter('')
     setSideFilter('')
     setSubmitted(false)
@@ -87,6 +104,10 @@ export default function SideboardScreen() {
     // the SAME tableId, and since we no longer null `sideboardScreen` right after
     // submit (see submitDeck), keying on tableId alone would miss that reinit.
   }, [screen])
+
+  useEffect(() => {
+    if (screen && main.length + side.length > 0) noteSideboardDraft(screen, { main, side })
+  }, [main, side])
 
   const handleReset = useCallback(() => {
     setMain(initialMainRef.current)
@@ -288,6 +309,7 @@ export default function SideboardScreen() {
   useEffect(() => { submitRef.current = submitDeck }, [submitDeck])
 
   useEffect(() => {
+    if (!screen) autoSubmitArmRef.current = null
     if (!screen || submitted) return
     if (timeLeft > 0) {
       autoSubmitArmRef.current = screen.tableId
@@ -353,6 +375,7 @@ export default function SideboardScreen() {
       <Modal backdropClassName="sideboard-backdrop" dialogClassName="sideboard-screen sideboard-waiting chrome-surface" label={t('game', 'sideboard_title')}>
         <span className="sideboard-waiting-dot" aria-hidden="true" />
         <p className="sideboard-waiting-text">{t('game', 'sideboard_waiting_opponent')}</p>
+        <SideboardExits />
       </Modal>
     )
   }
@@ -536,6 +559,7 @@ export default function SideboardScreen() {
             <span className={mainValid ? 'valid' : 'invalid'}>{t('game', 'sideboard_main_count', { count: String(mainTotal), min: String(minMain) })}</span>
             <span className={sideValid ? 'valid' : 'invalid'}>{t('game', 'sideboard_side_count', { count: String(sideTotal), max: '15' })}</span>
           </div>
+          <SideboardExits />
           <div className="sideboard-footer-actions">
             <Button variant="subtle" size="sm"
               onClick={handleReset}

@@ -23,6 +23,7 @@ import LobbyHeader from './LobbyHeader'
 import { LobbyMobileNav } from './LobbySidebar'
 import FloatingChat from './FloatingChat'
 import TableCard from './TableCard'
+import EndedMatchesBar from './EndedMatchesBar'
 import ActiveTablesBar from './ActiveTablesBar'
 import './FloatingChat.css'
 import TournamentBracketModal from './TournamentBracketModal'
@@ -263,6 +264,7 @@ export default function LobbyScreen() {
                     }
                   />
 
+                  <EndedMatchesBar />
                   {myActiveTables.length > 0 && (
                     <ActiveTablesBar
                       tables={myActiveTables}

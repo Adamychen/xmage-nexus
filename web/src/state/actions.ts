@@ -398,7 +398,8 @@ export function returnToLobby() {
   if (s.watchingTable) {
     void cmds.leaveTable(s.watchingTable.tableId)
   }
-  if (s.stagingTableId) {
+  const leavingStaging = s.phase === 'staging'
+  if (leavingStaging && s.stagingTableId) {
     void cmds.leaveTable(s.stagingTableId)
   }
   exitTableChat()
@@ -406,8 +407,7 @@ export function returnToLobby() {
   setState({
     ...emptyScreen(s),
     phase: 'lobby',
-    stagingTableId: null,
-    stagingIsTournament: false,
+    ...(leavingStaging ? { stagingTableId: null, stagingIsTournament: false } : null),
     tableChatId: null,
     tableChatTableId: null,
     tournamentChatId: null,

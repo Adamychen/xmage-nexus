@@ -1,6 +1,6 @@
 import * as cmds from '../../net/commands'
 import { getState, setState, addLog } from '../state'
-import type { SideboardCard, SideboardScreenState } from '../state'
+import type { SideboardCard, SideboardDraft, SideboardScreenState } from '../state'
 import { t as tStatic, translateError } from '../../i18n'
 import { awaitCardMeta } from '../../cards/cardImages'
 import { holdSideboardOffScreen } from '../matches'
@@ -58,6 +58,17 @@ function groupCards(cards: SideboardCard[]) {
 }
 
 const submittedScreens = new WeakSet<SideboardScreenState>()
+
+const drafts = new WeakMap<SideboardScreenState, SideboardDraft>()
+
+export function noteSideboardDraft(screen: SideboardScreenState, draft: SideboardDraft): void {
+  drafts.set(screen, draft)
+}
+
+export function withSideboardDraft(screen: SideboardScreenState): SideboardScreenState {
+  const draft = drafts.get(screen)
+  return draft ? { ...screen, draft } : screen
+}
 
 export function noteSideboardSubmitted(screen: SideboardScreenState): void {
   submittedScreens.add(screen)

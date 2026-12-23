@@ -15,6 +15,7 @@ vi.mock('../net/commands', async (importOriginal) => {
     joinGame: vi.fn(),
     watchGame: vi.fn(),
     getGameChatId: vi.fn(),
+    gamePresence: vi.fn(),
   }
 })
 
@@ -27,6 +28,7 @@ describe('attachGateway — re-unión al reconectar', () => {
     vi.mocked(cmds.joinGame).mockReset().mockResolvedValue({ ok: true } as never)
     vi.mocked(cmds.watchGame).mockReset().mockResolvedValue({ ok: true } as never)
     vi.mocked(cmds.getGameChatId).mockReset().mockResolvedValue(null as never)
+    vi.mocked(cmds.gamePresence).mockReset().mockResolvedValue('here')
   })
 
   async function attachStub() {
@@ -183,5 +185,37 @@ describe('attachGateway — re-unión al reconectar', () => {
     expect(getState().phase).toBe('lobby')
     expect(loadActiveGame()).toBeNull()
     clearActiveGame()
+  })
+
+  describe('a saved game the server no longer has', () => {
+    const reopen = async (lobby: unknown = null) => {
+      const events = await attachStub()
+      saveActiveGame('g-gone')
+      setState({ conn: { serverHost: 'h', port: 1, username: 'u', password: 'x' }, phase: 'lobby', link: 'ok', lobby } as never)
+      await events.onOpen?.()
+      await vi.waitFor(() => expect(cmds.gamePresence).toHaveBeenCalledWith('g-gone'))
+      await Promise.resolve()
+    }
+
+    it('GME-4: is not waited for, so the next game opens', async () => {
+      vi.mocked(cmds.gamePresence).mockResolvedValue('gone')
+      await reopen()
+      await vi.waitFor(() => expect(getState().resumingGameId).toBeNull())
+      expect(loadActiveGame()).toBeNull()
+      expect(getState().error).toBeTruthy()
+    })
+
+    it('GME-7: says nothing while its match goes on', async () => {
+      vi.mocked(cmds.gamePresence).mockResolvedValue('gone')
+      await reopen({ tables: [{ tableId: 't', tableState: 'SIDEBOARDING', games: ['g-gone'] }] })
+      await vi.waitFor(() => expect(getState().resumingGameId).toBeNull())
+      expect(getState().error).toBeNull()
+    })
+
+    it('GME-7: keeps waiting when the server still has it', async () => {
+      vi.mocked(cmds.gamePresence).mockResolvedValue('here')
+      await reopen()
+      expect(getState().resumingGameId).toBe('g-gone')
+    })
   })
 })

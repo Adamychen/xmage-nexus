@@ -228,15 +228,19 @@ export function useTableActions(conn: ConnectionInfo | null) {
     setBusyTable(t.tableId)
     setState({ error: null })
     setNotice(null)
-    if (getState().matches[gameId]) {
-      await switchToGame(gameId)
+    const { matches } = getState()
+    const playing = matches[gameId] ?? Object.values(matches).find((m) => m.tableId === t.tableId && !m.ended)
+    if (playing) {
+      await switchToGame(playing.gameId)
       setBusyTable(null)
       return
     }
     setState({ resumingGameId: gameId })
     try {
       const res = await withTimeout(cmds.joinGame(gameId), 15000, 'joinGame')
-      if (res.ok) {
+      if (res.ok && await cmds.gamePresence(gameId).catch(() => 'unknown') === 'gone') {
+        if (getState().resumingGameId === gameId) setState({ resumingGameId: null, error: tStatic('common', 'resume_game_gone') })
+      } else if (res.ok) {
         setNotice(tStatic('lobby','active_table_resume'))
       } else {
         setState({ resumingGameId: null })

@@ -84,6 +84,29 @@ test('GME-7: a reload brings back the board and the mark of the other game', asy
   })
 })
 
+test('GME-3: another game that asks is reachable from the sideboard and while waiting for the rival', async ({ page }, info) => {
+  await playTwo(page, undefined, async (two) => {
+    two.sideboard('A')
+    await page.locator('.end-dialog').getByRole('button', { name: /Cerrar|Close/i }).last().click()
+    const board = page.locator('.sideboard-screen')
+    await expect(board).toBeVisible()
+    two.ask('B', 'Draw from B?')
+    await expect(board.getByTestId('match-tab-B')).toContainText(YOUR_TURN)
+    await page.screenshot({ path: info.outputPath('sideboard.png') })
+    await board.getByTestId('match-tab-B').click()
+    await expect(page.getByText('Draw from B?').first()).toBeVisible()
+    await expect(board).toHaveCount(0)
+
+    await tab(page, 'A').click()
+    await expect(board).toBeVisible()
+    await board.locator('.sideboard-footer .ui-btn--primary').click()
+    await expect(page.locator('.sideboard-waiting')).toBeVisible()
+    await page.screenshot({ path: info.outputPath('waiting.png') })
+    await board.getByTestId('match-tab-B').click()
+    await expect(page.getByText('Draw from B?').first()).toBeVisible()
+  })
+})
+
 for (const [name, viewport] of [
   ['laptop', { width: 1280, height: 720 }],
   ['phone', { width: 390, height: 844 }],

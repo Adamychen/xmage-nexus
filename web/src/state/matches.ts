@@ -2,7 +2,7 @@ import * as cmds from '../net/commands'
 import type { GameEndInfo, GameView, TableView } from '../net/types'
 import { raiseAttention } from '../game/attentionAlerts'
 import { soundManager } from '../audio/soundManager'
-import { t as tStatic } from '../i18n'
+import { t as tStatic, translateError } from '../i18n'
 import { automaticReply, sendAutomaticReply } from './automaticReply'
 import { getState, setState } from './state'
 import type { AppState, MatchEntry, SideboardScreenState } from './state'
@@ -12,7 +12,9 @@ import { handleUserRequestDialog } from './events/prompts'
 import { clearActiveGame, saveActiveGame } from './persistence'
 import { clearFlights } from '../board/flightManager'
 import { endLibraryPlan } from './libraryPlanRunner'
-import { buildSideboardScreen, submitSideboard, wasSideboardSubmitted } from './events/sideboard'
+import { exitTableChat } from './actions'
+import { ROLLBACK_ACCEPT_ACTION, ROLLBACK_PENDING_TTL_MS, isRollbackVoting } from './rollbackVote'
+import { buildSideboardScreen, submitSideboard, wasSideboardSubmitted, withSideboardDraft } from './events/sideboard'
 
 const PROMPT_METHOD = /^GAME_(SELECT|ASK|TARGET|CHOOSE_|PLAY_|GET_)/
 
@@ -28,8 +30,10 @@ const NEW_ENTRY: Omit<MatchEntry, 'gameId'> = {
   request: null,
   held: null,
   ended: null,
+  over: false,
   log: [],
   inLobby: false,
+  listedOnly: false,
 }
 
 const NOT_WAITING = { waiting: null, waitingMethod: null, waitingTurn: null } as const
@@ -45,6 +49,20 @@ export function removeMatch(gameId: string): void {
   if (gone) setState({ matches: rest, leftGames: { ...leftGames, [gameId]: true } })
 }
 
+function voteOpen(entry: MatchEntry): boolean {
+  const buttons = (entry.request ?? {}) as Record<string, unknown>
+  if ([buttons.button1Action, buttons.button2Action, buttons.button3Action].includes(ROLLBACK_ACCEPT_ACTION)) return true
+  const vote = entry.held?.rollbackVote ?? null
+  return isRollbackVoting(vote, entry.gameId) && Date.now() - vote!.startedAt < ROLLBACK_PENDING_TTL_MS
+}
+
+/** What is left to answer once a prompt is settled: a request of another player outlives it. */
+function settled(entry: MatchEntry): Pick<MatchEntry, 'waiting' | 'waitingMethod' | 'waitingTurn'> {
+  const requested = !!entry.request || !!entry.held?.userRequest
+    || (voteOpen(entry) && entry.held?.rollbackVote?.myVote === 'pending')
+  return requested ? { waiting: 'prompt', waitingMethod: 'USER_REQUEST_DIALOG', waitingTurn: null } : NOT_WAITING
+}
+
 export function isOnScreen(s: AppState, gameId: string): boolean {
   return (s.phase === 'game' && s.gameId === gameId) || s.resumingGameId === gameId
 }
@@ -55,27 +73,27 @@ function entryOfTable(s: AppState, tableId: string | null): MatchEntry | undefin
 
 export function opensInBackground(s: AppState, gameId: string, tableId: string | null): boolean {
   if (isOnScreen(s, gameId)) return false
-  if (s.resumingGameId) return true
-  const known = s.matches[gameId] ?? entryOfTable(s, tableId)
-  if (known) return !isOnScreen(s, known.gameId)
-  const current = s.phase === 'game' && s.gameId ? s.matches[s.gameId] : undefined
-  return !!current?.tableId && !!tableId && current.tableId !== tableId
+  if (tableId && s.phase === 'staging' && s.stagingTableId === tableId) return false
+  const shown = s.phase === 'game' && s.gameId ? s.matches[s.gameId] : undefined
+  const current = shown?.ended ? undefined : shown
+  if (tableId && current?.tableId === tableId) return false
+  const known = Object.values(s.matches).some((m) => (m.gameId === gameId || (!!tableId && m.tableId === tableId))
+    && !m.ended && !m.listedOnly && !isOnScreen(s, m.gameId))
+  if (known || s.resumingGameId) return true
+  return !!current?.tableId && !!tableId
+}
+
+function alertPlayer(gameId: string, title: string, body: string): void {
+  soundManager.play('prompt_open', 'ui')
+  if (typeof document === 'undefined' || !document.hidden) return
+  raiseAttention({ label: title, title, body, tag: `mage-${gameId}`, notify: getState().settings.browserNotifications })
 }
 
 export function markWaiting(gameId: string, waiting: 'prompt' | 'sideboard', method: string, turn: number | null): void {
   const wasWaiting = getState().matches[gameId]?.waiting
   upsertMatch(gameId, { waiting, waitingMethod: method, waitingTurn: turn })
   if (wasWaiting) return
-  soundManager.play('prompt_open', 'ui')
-  if (typeof document === 'undefined' || !document.hidden) return
-  const title = tStatic('game', 'notify_response')
-  raiseAttention({
-    label: title,
-    title,
-    body: tStatic('game', 'notify_response_body'),
-    tag: `mage-${gameId}`,
-    notify: getState().settings.browserNotifications,
-  })
+  alertPlayer(gameId, tStatic('game', 'notify_response'), tStatic('game', 'notify_response_body'))
 }
 
 function startGame(data: unknown): boolean {
@@ -85,16 +103,23 @@ function startGame(data: unknown): boolean {
   const s = getState()
   const tableId = d.currentTableId ?? null
   const background = opensInBackground(s, gameId, tableId)
-  const sameTable = entryOfTable(s, tableId)
-  if (sameTable && sameTable.gameId !== gameId) removeMatch(sameTable.gameId)
+  const sameTable = tableId ? Object.values(s.matches).filter((m) => m.tableId === tableId) : []
+  for (const m of sameTable) if (m.gameId !== gameId) removeMatch(m.gameId)
   if (!background && s.phase === 'game' && s.gameId && s.gameId !== gameId) removeMatch(s.gameId)
   const table = s.lobby?.tables.find((t) => t.tableId === tableId)
   upsertMatch(gameId, {
     tableId: tableId ?? s.matches[gameId]?.tableId ?? null,
     parentTableId: d.parentTableId ?? null,
-    tableName: table?.tableName ?? d.tableName ?? s.matches[gameId]?.tableName ?? sameTable?.tableName ?? null,
+    tableName: table?.tableName ?? d.tableName ?? s.matches[gameId]?.tableName ?? sameTable[0]?.tableName ?? null,
+    listedOnly: false,
   })
-  if (background) void cmds.joinGame(gameId)
+  if (background) {
+    if (tableId && s.stagingTableId === tableId) {
+      exitTableChat()
+      setState({ stagingTableId: null, stagingIsTournament: false })
+    }
+    void cmds.joinGame(gameId)
+  }
   return background
 }
 
@@ -136,7 +161,7 @@ function updateView(entry: MatchEntry, method: string, view: GameView, messageId
     || (entry.waitingTurn != null && view.turn > entry.waitingTurn)
     || (entry.waitingMethod === 'GAME_SELECT' && !me?.hasPriority)
   )
-  upsertMatch(entry.gameId, answered ? { ...patch, ...NOT_WAITING } : patch)
+  upsertMatch(entry.gameId, answered ? { ...patch, ...settled(entry) } : patch)
 }
 
 function gameEvent(entry: MatchEntry, method: string, data: unknown, messageId?: number): void {
@@ -147,11 +172,13 @@ function gameEvent(entry: MatchEntry, method: string, data: unknown, messageId?:
   if (method === 'GAME_INIT') pushGameSettings(gameId)
   if (method === 'GAME_OVER') {
     recordMatch((data as { winnerName?: string } | null)?.winnerName, gameId, entry.view)
-    upsertMatch(gameId, NOT_WAITING)
+    upsertMatch(gameId, { ...NOT_WAITING, request: null, held: null })
   }
   if (method === 'END_GAME_INFO') {
     const end = (data ?? {}) as GameEndInfo
-    upsertMatch(gameId, { ...NOT_WAITING, request: null, ended: matchIsOver(end) ? end : null })
+    const ended = matchIsOver(end) ? end : null
+    upsertMatch(gameId, { ...NOT_WAITING, request: null, held: null, ended })
+    if (ended) alertPlayer(gameId, tStatic('game', 'match_finished'), end.matchInfo ?? '')
   }
   if (method === 'USER_REQUEST_DIALOG') {
     upsertMatch(gameId, { request: data })
@@ -159,9 +186,11 @@ function gameEvent(entry: MatchEntry, method: string, data: unknown, messageId?:
   }
   if (PROMPT_METHOD.test(method)) {
     const current = view ?? entry.view
-    const reply = automaticReply(method, gameId, data, current, getState().settings)
+    const now = getState().matches[gameId]
+    const voting = method === 'GAME_SELECT' && voteOpen(now)
+    const reply = voting ? null : automaticReply(method, gameId, data, current, getState().settings)
     if (reply) {
-      upsertMatch(gameId, NOT_WAITING)
+      upsertMatch(gameId, settled(now))
       sendAutomaticReply(reply, gameId)
     } else {
       markWaiting(gameId, 'prompt', method, current?.turn ?? null)
@@ -182,7 +211,9 @@ export function routeBackgroundEvent(method: string, objectId: string | null, da
   if (!method.startsWith('GAME_') && method !== 'END_GAME_INFO' && method !== 'USER_REQUEST_DIALOG') return false
   const gameId = objectId ?? (data as { gameId?: string } | null)?.gameId
   const entry = gameId ? s.matches[gameId] : undefined
-  if (!entry || isOnScreen(s, entry.gameId)) return false
+  if (!entry) return false
+  if (method === 'GAME_OVER' || method === 'END_GAME_INFO') upsertMatch(entry.gameId, { over: true })
+  if (isOnScreen(s, entry.gameId)) return false
   gameEvent(entry, method, data, messageId)
   return true
 }
@@ -212,7 +243,12 @@ export function syncMatches(tables: TableView[], username?: string): void {
     if (entry?.inLobby) continue
     const seated = table.seats?.some((seat) => seat.playerName?.toLowerCase() === name)
     if (!entry && (!seated || table.tableState !== 'DUELING' || s.leftGames[gameId])) continue
-    upsertMatch(gameId, { tableId: table.tableId, tableName: table.tableName, inLobby: true })
+    if (!entry) {
+      const previous = entryOfTable(s, table.tableId)
+      if (previous && isOnScreen(s, previous.gameId)) continue
+      if (previous) removeMatch(previous.gameId)
+    }
+    upsertMatch(gameId, { tableId: table.tableId, tableName: table.tableName, inLobby: true, ...(entry ? null : { listedOnly: true }) })
     if (!entry && !isOnScreen(s, gameId)) void cmds.joinGame(gameId)
   }
 }
@@ -260,7 +296,7 @@ export function emptyScreen(s: AppState): Partial<AppState> {
 function holdScreen(s: AppState, gameId: string): void {
   const me = s.game?.players?.find((p) => p.controlled)
   const left = s.sideboardScreen ?? s.pendingSideboardScreen
-  const sideboard = left && !wasSideboardSubmitted(left) ? left : null
+  const sideboard = left && !wasSideboardSubmitted(left) ? withSideboardDraft(left) : null
   const voting = s.rollbackVote?.outcome === 'voting' && s.rollbackVote.myVote === 'pending'
   const deciding = !!s.feedback || !!s.userRequest || voting
     || (!!s.priorityRequest && s.priorityRequest === s.game && !!me?.hasPriority)
@@ -332,7 +368,7 @@ export async function switchToGame(gameId: string): Promise<boolean> {
       ? { ...sideboard, timeLeft: Math.max(0, sideboard.timeLeft - elapsed), receivedAt: Date.now() }
       : null,
   })
-  upsertMatch(gameId, { ...NOT_WAITING, sideboard: null, request: null, held: null, log: [] })
+  upsertMatch(gameId, { ...NOT_WAITING, sideboard: null, request: null, held: null, log: [], listedOnly: false })
   if (entry.ended) {
     clearActiveGame()
     return true
@@ -341,10 +377,15 @@ export async function switchToGame(gameId: string): Promise<boolean> {
   if (entry.request) handleUserRequestDialog(entry.request, gameId, getState())
   void joinChatOf(gameId).catch(() => {})
   const reply = await cmds.joinGame(gameId).catch((e: Error) => ({ ok: false, error: e.message }))
-  if (reply?.ok) return true
-  removeMatch(gameId)
-  if (!isOnScreen(getState(), gameId)) return false
+  const presence = reply?.ok && !entry.over ? await cmds.gamePresence(gameId).catch(() => 'unknown' as const) : 'unknown'
+  const after = getState()
+  if (!isOnScreen(after, gameId)) return !!reply?.ok
+  const gone = presence === 'gone' && after.link === 'ok' && !!after.matches[gameId] && !after.matches[gameId].over
+  if (reply?.ok && !gone) return true
+  if (gone) removeMatch(gameId)
+  else if (after.matches[gameId]) upsertMatch(gameId, entry)
   clearActiveGame()
-  setState({ ...emptyScreen(getState()), phase: 'lobby', error: tStatic('common', 'resume_game_gone') })
+  const error = gone ? tStatic('common', 'resume_game_gone') : translateError((reply as { error?: string }).error ?? 'FAILED', 'joinGame')
+  setState({ ...emptyScreen(getState()), phase: 'lobby', error })
   return false
 }
