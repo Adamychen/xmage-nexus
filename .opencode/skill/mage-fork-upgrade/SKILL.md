@@ -102,14 +102,18 @@ requests*; si falta, abre un issue con el enlace para crearlo.
 
 ## Trampas
 
-- **Compilación incremental de Maven tras el merge**: `build.mjs`/`ensureMageArtifacts` solo
-  recompilan los ficheros cuyo *source* cambió; los que dependen de una API que cambió en otro
-  módulo quedan con bytecode viejo (1.4.62: `FilterPermanent.add(ObjectSourcePlayerPredicate)`
-  pasó de `void` a `FilterPermanent`, y `FilterControlledPermanent`/`FilterArtifactPermanent`
-  seguían llamando a la firma `void`) → el server arranca con `NoSuchMethodError` al escanear
-  cartas. Tras cada merge: `mvn -q -pl Mage.Common,Mage,Mage.Sets,Mage.Server -am clean install
-  -DskipTests` + `mvn -q -f Mage.Server.Plugins/pom.xml clean install -DskipTests` (o borrar
-  `target/classes`) antes de `node scripts/build.mjs`.
+- **Maven's incremental build after a merge**: Maven only recompiles the files whose *source*
+  changed; the ones calling an API that changed in another file keep their old bytecode and fail
+  with `NoSuchMethodError` when the card loads (1.4.62: `FilterPermanent.add`; 1.4.63: Soul Separator,
+  Croaking Counterpart, Urza Prince of Kroog and Nimble Obstructionist in production).
+  `build.mjs`, `install.mjs` and `ensureMageArtifacts` now run `clean install` whenever the stamp
+  `~/.m2/repository/org/mage/.nexus-fork-commit` is not the fork's HEAD, and stay incremental
+  otherwise. What they do not cover, and still needs a `clean install` by hand:
+  - Signature changes not committed in the fork yet: HEAD did not move.
+  - Artifacts that were already stale when the stamp was written. Deleting the stamp and running
+    `node scripts/build.mjs` forces the clean build.
+  - Plugins outside `PLUGIN_MODULES` (`scripts/lib.mjs`):
+    `mvn -q -f Mage.Server.Plugins/pom.xml clean install -DskipTests`.
 - **`local-server/config/config.xml` es runtime y fija los jar de plugins por versión**: al
   limpiar `local-server/plugins/` de versiones viejas, las 143 referencias del config
   (`jar="mage-game-...-1.4.6x.jar"`) apuntan a jars inexistentes y `createTable` falla con

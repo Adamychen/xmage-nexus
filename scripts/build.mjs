@@ -4,7 +4,7 @@
 //   (no arguments: builds server + plugins and packages the proxy)
 //   (arg "proxy": only packages the proxy, assuming the rest is already built)
 
-import { copyPluginJars, ensureMageArtifacts, stampMageArtifacts, forkDir, lastLines, log, logError, mvn, PLUGIN_MODULES, stopPid } from './lib.mjs'
+import { copyPluginJars, engineInstallGoals, ensureMageArtifacts, stampMageArtifacts, forkDir, lastLines, log, logError, mvn, PLUGIN_MODULES, stopPid } from './lib.mjs'
 
 function fail(step, res) {
   logError(`FAILED at: ${step}`)
@@ -21,12 +21,12 @@ async function main() {
 
   if (!onlyProxy) {
     log('== step 1/4: build base modules (Mage.Common, Mage, Mage.Sets, Mage.Server) ==')
-    let res = mvn(['-q', '-pl', 'Mage.Common,Mage,Mage.Sets,Mage.Server', '-am', 'install', '-DskipTests'], { cwd: forkDir() })
+    let res = mvn(['-q', '-pl', 'Mage.Common,Mage,Mage.Sets,Mage.Server', '-am', ...engineInstallGoals(), '-DskipTests'], { cwd: forkDir() })
     if (res.code !== 0) fail('base module build', res)
     log('  OK')
 
     log('== step 2/4: build plugin modules ==')
-    res = mvn(['-q', '-pl', PLUGIN_MODULES.join(','), 'install', '-DskipTests'], { cwd: forkDir() })
+    res = mvn(['-q', '-pl', PLUGIN_MODULES.join(','), ...engineInstallGoals(), '-DskipTests'], { cwd: forkDir() })
     if (res.code !== 0) fail('plugin build', res)
     // the stamp goes last: a failed plugin build must not leave a stamp that makes the next run skip the install
     stampMageArtifacts()

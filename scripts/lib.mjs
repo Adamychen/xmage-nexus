@@ -45,7 +45,6 @@ export function forkPath(rel) {
 
 /** org.mage artifacts the proxy build needs in ~/.m2 (deck-constructed is a proxy dependency). */
 export const MAGE_ARTIFACT_IDS = ['mage', 'mage-common', 'mage-sets', 'mage-deck-constructed']
-const DECK_MODULE = 'Mage.Server.Plugins/Mage.Deck.Constructed'
 
 /** ¿Están los artefactos org.mage instalados en ~/.m2? */
 export function mageArtifactsPresent(home = os.homedir()) {
@@ -62,21 +61,35 @@ export function forkCommit() {
   return res.status === 0 ? res.stdout.trim() : null
 }
 
+/** Fork commit the org.mage artifacts in ~/.m2 were built from (null without a stamp). */
+function stampedCommit() {
+  try { return fs.readFileSync(mageStampFile(), 'utf8').trim() } catch { return null }
+}
+
 /**
- * Garantiza mage/mage-common/mage-sets en ~/.m2 (dependencias del build del
- * proxy) y que correspondan al commit actual del fork: si faltan o el sello
- * `.nexus-fork-commit` no coincide (p. ej. caché de Maven de CI), reinstala.
+ * Maven goals that install the engine. Maven only recompiles the sources that changed, so a class
+ * calling a signature that changed in another file keeps its old bytecode and fails at run time
+ * with NoSuchMethodError: once the fork commit moves, everything is compiled from scratch.
+ */
+export function engineInstallGoals() {
+  const commit = forkCommit()
+  return commit && stampedCommit() !== commit ? ['clean', 'install'] : ['install']
+}
+
+/**
+ * Installs the engine and its plugins in ~/.m2 (the proxy build depends on them) when they are
+ * missing or the `.nexus-fork-commit` stamp is not the fork's current commit (e.g. CI's Maven
+ * cache). Every plugin is built because the stamp vouches for all of them.
  */
 export function ensureMageArtifacts() {
   copyBundledRepository()
   const commit = forkCommit()
-  let stamped = null
-  try { stamped = fs.readFileSync(mageStampFile(), 'utf8').trim() } catch {}
+  const stamped = stampedCommit()
   if (mageArtifactsPresent() && (!commit || stamped === commit)) return
   log(mageArtifactsPresent()
     ? `org.mage artifacts from another fork commit (${stamped ?? 'no stamp'} ≠ ${commit}) — reinstalling…`
     : 'org.mage artifacts missing from ~/.m2 — installing from the fork…')
-  const res = mvn(['-q', '-pl', `Mage.Common,Mage,Mage.Sets,Mage.Server,${DECK_MODULE}`, '-am', 'install', '-DskipTests'], {
+  const res = mvn(['-q', '-pl', ['Mage.Common,Mage,Mage.Sets,Mage.Server', ...PLUGIN_MODULES].join(','), '-am', ...engineInstallGoals(), '-DskipTests'], {
     cwd: forkDir(),
     timeoutMs: 1_800_000,
     quiet: true,
