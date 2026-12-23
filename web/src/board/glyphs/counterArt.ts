@@ -1,3 +1,5 @@
+import { symbolUrl } from './symbolUrl'
+
 /**
  * BRD-53: the counters a player or a card can hold, and the symbol each one is drawn with. The files live in
  * `public/symbols/counters` and are painted through a mask, so the symbol takes the colour of the
@@ -29,6 +31,5 @@ export function counterArtId(name: string): string | undefined {
 export function counterArtUrl(name: string): string | null {
   const id = counterArtId(name)
   if (!id) return null
-  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/'
-  return `${base.endsWith('/') ? base : `${base}/`}symbols/counters/${id}.svg`
+  return symbolUrl(`counters/${id}.svg`)
 }

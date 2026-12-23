@@ -1,3 +1,5 @@
+import { symbolUrl } from './symbolUrl'
+
 /**
  * BRD-47: the keywords whose symbol ships as a vector in `public/symbols/abilities`
  * (the Mana icon set: https://github.com/andrewgioia/mana, font under SIL OFL 1.1
@@ -77,6 +79,5 @@ export const ABILITY_ART = new Set<string>([
 
 export function abilityArtUrl(id: string): string | null {
   if (!ABILITY_ART.has(id)) return null
-  const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/'
-  return `${base.endsWith('/') ? base : `${base}/`}symbols/abilities/${id}.svg`
+  return symbolUrl(`abilities/${id}.svg`)
 }
