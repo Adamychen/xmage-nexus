@@ -19,6 +19,16 @@
   </tr>
 </table>
 
+## What's new in 0.11.0
+
+- **Hits with weight**: a combat hit looks as strong as the damage it deals. A small creature taps, a big one slams, shakes the board and leaves a mark.
+- **Every colour has its own magic**: red burns, blue flows, black withers, green grows and white shines. Each two-colour pair and the larger combinations have a look of their own.
+- **Cards die in their own picture**: a creature that dies comes apart in pieces of its own art, in a way that fits how it died.
+- **Mythics and legends make an entrance**: the card comes off the stack to the middle of the board, in the light of its colours and with its name if it is legendary, and lands in its place. The full entrance plays once per card in each game, and it is cut short as soon as the game asks you something.
+- **Your settings still rule**: animation speed, reduced motion and the effects switch apply to all of it.
+- **Floating mana stays in view**: your mana sits above the action button, and no pool covers the cards or gets covered by them.
+- **Cards land where they should**: a card flying to the board arrives in the right place at any interface size, and its landing light follows it when the row moves.
+
 ## What's new in 0.10.2
 
 - **Keyword and counter symbols in the desktop app**: flying, haste, hexproof and the other keyword badges show their icon again instead of a plain coloured square, and counters on cards and players have their symbol back.
