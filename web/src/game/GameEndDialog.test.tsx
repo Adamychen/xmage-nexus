@@ -4,6 +4,7 @@ import GameEndDialog from './GameEndDialog'
 import { watchGame } from '../net/commands'
 import { setState, getState } from '../state/state'
 import { reset } from '../state/store'
+import { upsertMatch } from '../state/matches'
 import { makeGameView, makePlayer } from '../__fixtures__/gameViews'
 
 vi.mock('../net/commands', async (importOriginal) => {
@@ -13,6 +14,8 @@ vi.mock('../net/commands', async (importOriginal) => {
     watchGame: vi.fn().mockResolvedValue({ ok: true }),
     sendPlayerAction: vi.fn().mockResolvedValue({ ok: true }),
     quitMatch: vi.fn().mockResolvedValue({ ok: true }),
+    joinGame: vi.fn().mockResolvedValue({ ok: true }),
+    getGameChatId: vi.fn().mockResolvedValue(undefined),
   }
 })
 
@@ -309,5 +312,34 @@ describe('GameEndDialog', () => {
     render(<GameEndDialog />)
     expect(screen.queryByRole('button', { name: /Seguir partida/i })).toBeNull()
     expect(screen.getByRole('button', { name: /Volver al lobby/i })).toBeDefined()
+  })
+
+  describe('with another game in progress', () => {
+    const over = { won: true, matchInfo: 'Hero won the match!', matchView: { endTime: '2026-08-29T23:50:00Z' } }
+    const game = makeGameView({ players: [makePlayer({ playerId: 'p-hero', name: 'Hero', controlled: true })] })
+
+    it('GME-6: the end dialog offers the other game, the one that waits first', () => {
+      upsertMatch('B', { tableName: 'Table B' })
+      upsertMatch('C', { tableName: 'Table C', waiting: 'prompt' })
+      setState({ game, gameEnd: over as never })
+      render(<GameEndDialog />)
+      const go = screen.getByTestId('end-go-to-game')
+      expect(go.textContent).toContain('Table C')
+      fireEvent.click(go)
+      expect(getState().gameId).toBe('C')
+      expect(getState().gameEnd).toBeNull()
+    })
+
+    it('GME-6: it offers no finished game, and nothing while the match goes on', () => {
+      upsertMatch('B', { tableName: 'Table B', ended: over as never })
+      setState({ game, gameEnd: over as never })
+      const first = render(<GameEndDialog />)
+      expect(screen.queryByTestId('end-go-to-game')).toBeNull()
+      first.unmount()
+      upsertMatch('B', { ended: null })
+      setState({ gameEnd: { won: true, matchView: {}, wins: 1, winsNeeded: 2 } as never })
+      render(<GameEndDialog />)
+      expect(screen.queryByTestId('end-go-to-game')).toBeNull()
+    })
   })
 })

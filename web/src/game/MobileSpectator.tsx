@@ -8,6 +8,7 @@ import { useTranslation } from '../i18n'
 import type { PlayerView } from '../net/types'
 import ActionFeed from './ActionFeed'
 import GameChat from './GameChat'
+import MatchSwitcher from './MatchSwitcher'
 import GameMenu from './GameMenu'
 import { PhaseName } from './PhaseName'
 import './MobileSpectator.css'
@@ -64,6 +65,7 @@ export default function MobileSpectator({ onFullBoard }: { onFullBoard: () => vo
           <PhaseName step={game?.step ?? ''} />
         </div>
         <div className="mspec-head-actions">
+          <MatchSwitcher />
           <Button size="sm" variant="ghost" data-testid="mspec-full" onClick={onFullBoard}>
             <Icon name="maximize" size={12} /> {t('game', 'spectator_full_board')}
           </Button>

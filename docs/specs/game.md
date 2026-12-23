@@ -67,18 +67,23 @@ elsewhere, for example in another window.
 
 - Why: with smart stops on, the server opens every priority window and the client passes the empty
   ones. Without the same answers off screen, each of them would raise an alert and hold up the table.
-- Guard: `src/state/matches.test.ts` · `src/state/automaticReply.test.ts`
+- Guard: `src/state/matches.test.ts` · `src/state/automaticReply.test.ts` · `src/game/MatchSwitcher.test.tsx`
 
 ### GME-6 · A match that ends off screen is kept until it is looked at
 Its place in the list says it is finished, and opening it shows the usual end-of-game dialog. Losing
-or winning one game of a longer match does not count as finished (GME-1).
+or winning one game of a longer match does not count as finished (GME-1). When a match
+is over and another game is in progress, the dialog's main button goes to that game, first to one
+that waits for its player.
 
 - Why: a match can end on time while its player is in another game; dropping it silently would leave
   them without the result.
-- Guard: `src/state/matches.test.ts`
+- Guard: `src/state/matches.test.ts` · `src/game/MatchSwitcher.test.tsx` · `src/game/GameEndDialog.test.tsx`
 
 ### GME-3 · A player with several games in progress moves between them without conceding
-Going to another game takes one click and no confirmation. The game that is left goes on, and coming
+The turn strip lists the games in progress when there is another one to go to: a duel under the
+opponent's name, a bigger game under its table's. When the list would take too much of the strip, or
+the screen is narrow, it is one button with a menu. Going to another game takes one click and no
+confirmation. The game that is left goes on, and coming
 back shows its board, the decision that was pending, the sideboard with the time that remains and
 the log up to the moment of leaving. What happened while it was off screen is not in the log. If the
 server no longer has the game, the player lands in the lobby and is told so. Leaving a watched game
@@ -87,7 +92,7 @@ this way stops watching it.
 - Why: report of 2026-12-21 (app 0.10.1): a player in several games at once asked how to switch
   between them. The only way out of a game was Leave, which concedes. The server and the proxy
   already keep every game alive and answer `joinGame` with its board and prompt.
-- Guard: `src/state/matches.test.ts`
+- Guard: `src/state/matches.test.ts` · `src/game/MatchSwitcher.test.tsx`
 
 ### GME-7 · Going to the lobby is not leaving the game
 The game menu goes to the lobby while the game goes on, separately from Leave, which gives the match
@@ -101,4 +106,4 @@ not.
   way to the lobby.
 - Why: resuming used the first game of the table's list, and the server lists the games of a match in
   order, so in the second game of a best-of-three it reopened the first.
-- Guard: `src/state/matches.test.ts` · `src/lobby/ActiveTablesBar.test.tsx` · `src/lobby/useTableActions.test.tsx`
+- Guard: `src/state/matches.test.ts` · `src/lobby/ActiveTablesBar.test.tsx` · `src/lobby/useTableActions.test.tsx` · `src/game/GameMenu.test.tsx`

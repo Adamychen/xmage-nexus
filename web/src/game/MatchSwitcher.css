@@ -1,0 +1,39 @@
+.match-switcher {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.match-tabs,
+.match-switcher-measure {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.match-switcher-measure {
+  position: absolute;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.match-tab {
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+}
+
+.match-tab-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-0h);
+  margin-left: var(--sp-1);
+  font-size: var(--fs-2xs);
+  color: var(--fg-3);
+}
+
+.match-tab-status.is-waiting,
+.match-switcher-bell {
+  color: var(--gold-300);
+}
