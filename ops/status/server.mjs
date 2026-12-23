@@ -259,7 +259,7 @@ function messageOf(e) {
   return null;
 }
 
-const ingest = { head: null, lastProblemId: null, lastTs: 0, entries: 0, catchingUp: true, startedAt: Date.now() };
+const ingest = { head: null, lastProblemId: null, exception: null, lastTs: 0, entries: 0, catchingUp: true, startedAt: Date.now() };
 
 function handleEntry(e) {
   const msg = messageOf(e);
@@ -268,6 +268,7 @@ function handleEntry(e) {
   ingest.lastTs = ts;
   ingest.entries++;
   if (e.SYSLOG_IDENTIFIER === 'systemd' || e._PID === '1') {
+    ingest.lastProblemId = null;
     handleSystemd(ts, msg);
     return;
   }
@@ -308,12 +309,19 @@ function handleEntry(e) {
       if ((c.level === 'error' || c.level === 'warn') && !KNOWN_SYMPTOMS.some(re => re.test(c.text))) {
         const r = q.insProblem.run(ts, 'proxy', c.level, origin, c.text.slice(0, 2000), null);
         ingest.lastProblemId = Number(r.lastInsertRowid);
+        ingest.exception = null;
       }
       break;
     }
     case 'exception':
-      if (ingest.lastProblemId) {
-        q.setProblemDetail.run(msg.slice(0, 2000), ingest.lastProblemId);
+      // The first line is often a bare wrapper (InvocationTargetException); the last cause of the trace is the root one.
+      if (!ingest.lastProblemId) break;
+      if (!ingest.exception) {
+        ingest.exception = msg.slice(0, 2000);
+        q.setProblemDetail.run(ingest.exception, ingest.lastProblemId);
+      } else if (msg.startsWith('Caused by: ')) {
+        q.setProblemDetail.run(`${ingest.exception}\n${msg.slice(0, 2000)}`, ingest.lastProblemId);
+      } else {
         ingest.lastProblemId = null;
       }
       break;
