@@ -37,3 +37,22 @@
 .match-switcher-bell {
   color: var(--gold-300);
 }
+
+.match-switcher-menu .ui-btn {
+  border-radius: var(--r-pill);
+}
+
+/* On a phone the walkway and the ladder overflow the strip: the switcher keeps the room next to
+   the turn counter and stays above whatever runs under it. */
+@media (max-width: 600px) {
+  .game-strip-left > .game-state {
+    order: -2;
+  }
+
+  .game-strip-left > .match-switcher {
+    order: -1;
+    z-index: 1;
+    border-radius: var(--r-pill);
+    background: rgb(var(--ink-2-rgb));
+  }
+}

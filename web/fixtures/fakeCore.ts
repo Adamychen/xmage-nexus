@@ -275,7 +275,7 @@ export function makeBaseScenario(opts: BaseScenarioOptions): Scenario {
         case 'startMatch':
         case 'startTournament': {
           conn.ok(requestId, action, {})
-          conn.broadcast('START_GAME', { gameId: opts.gameId, tableName: table.tableName }, opts.gameId)
+          conn.broadcast('START_GAME', { gameId: opts.gameId, currentTableId: table.tableId, parentTableId: null, tableName: table.tableName }, opts.gameId)
           conn.broadcast('GAME_INIT', { gameView: gv() }, opts.gameId)
           if (opts.onStartMatch) {
             // El escenario controla por completo el primer prompt (GAME_ASK,
