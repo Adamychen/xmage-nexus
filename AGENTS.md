@@ -173,9 +173,9 @@ Orchestrator: `node scripts/test.mjs [layer...] [--skip=unit,e2e]` — layers:
 `build` (tsc -b && vite build) · `java` (mvn -f Mage.Proxy/pom.xml test) ·
 `self-test` (headless E2E against the proxy; requires stack) ·
 `human-test` (E2E human player vs AI; requires stack) ·
-`verify` (10 anti-drift scripts, listed in `VERIFY_SCRIPTS` in `scripts/test.mjs`: player leave (first),
+`verify` (11 anti-drift scripts, listed in `VERIFY_SCRIPTS` in `scripts/test.mjs`: player leave (first),
 multi-tenant isolation, create-table matrix, hand permissions, spectator end, range attack, rollback vote,
-swiss, tournament watch, verify-report (last); opt-in per-script fresh proxy via `--isolate-verify`
+swiss, tournament watch, two games on one account, verify-report (last); opt-in per-script fresh proxy via `--isolate-verify`
 (`VERIFY_ISOLATE=1`), which refuses to mix with layers holding live sessions — `docs/specs/testing.md` TST-7) ·
 `verify-restart` (`verify-reconnect.mjs`; restarts the proxy, so it runs alone) ·
 `fuzz` (`fuzz.mjs` self-play soak; nightly, not per push) ·
