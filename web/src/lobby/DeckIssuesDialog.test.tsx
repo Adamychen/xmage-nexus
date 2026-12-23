@@ -93,6 +93,38 @@ describe('DeckIssuesDialog saves the repair to the deck', () => {
     await expect(result).resolves.toMatchObject({ cards: [{ setCode: 'LTR', cardNumber: '7', amount: 1 }] })
   })
 
+  it('DCK-30: hands the deck over only once a slow save has finished', async () => {
+    vi.mocked(fetchDeckIssues).mockResolvedValueOnce(outdatedPrinting).mockResolvedValueOnce(null)
+    let finishSave!: () => void
+    vi.mocked(persistDeckRepair).mockImplementationOnce(() => new Promise((resolve) => { finishSave = () => resolve(null) }))
+    const { findByTestId } = render(<DeckIssuesDialog />)
+    const handedOver = vi.fn()
+    const result = requestDeckValidation(STORED_DECK).then(handedOver)
+
+    fireEvent.click(await findByTestId('deck-issues-auto-resolve'))
+    await waitFor(() => expect(fetchDeckIssues).toHaveBeenCalledTimes(2))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(handedOver).not.toHaveBeenCalled()
+
+    finishSave()
+    await result
+    expect(handedOver).toHaveBeenCalledWith(expect.objectContaining({ cards: [{ cardName: 'Andúril', setCode: 'LTR', cardNumber: '7', amount: 1 }] }))
+  })
+
+  it('DCK-30: a failed save still lets the player join with the repaired deck', async () => {
+    vi.mocked(fetchDeckIssues).mockResolvedValueOnce(outdatedPrinting).mockResolvedValueOnce(null)
+    vi.mocked(persistDeckRepair).mockRejectedValueOnce(new Error('quota'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { findByTestId } = render(<DeckIssuesDialog />)
+    const result = requestDeckValidation(STORED_DECK)
+
+    fireEvent.click(await findByTestId('deck-issues-auto-resolve'))
+
+    await expect(result).resolves.toMatchObject({ cards: [{ setCode: 'LTR', cardNumber: '7', amount: 1 }] })
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
+
   it('DCK-30: a row suggestion saves its own fix', async () => {
     vi.mocked(fetchDeckIssues).mockResolvedValueOnce(outdatedPrinting).mockResolvedValueOnce(null)
     const { findByTestId } = render(<DeckIssuesDialog />)

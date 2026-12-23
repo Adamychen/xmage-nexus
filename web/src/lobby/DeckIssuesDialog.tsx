@@ -86,8 +86,10 @@ export default function DeckIssuesDialog() {
   const autoFixable = [...missing, ...mismatches].filter((c) => (c.suggestions?.length ?? 0) > 0).length
 
   /**
-   * Repara el mazo con `fixes`: lo guarda (si es del jugador) y revalida el
-   * resultado, resolviendo la petición original con el mazo ya corregido.
+   * Repairs the deck with `fixes`: saves it (when it is the player's own) and
+   * revalidates the result, resolving the original request with the repaired
+   * deck. It resolves only once the save has settled: the join goes out right
+   * after, and a page that goes away then would lose an unfinished write.
    */
   const repairWith = (fixes: DeckFix[]) => {
     const next = applySuggestions(deck, fixes)
@@ -95,10 +97,11 @@ export default function DeckIssuesDialog() {
     const originalResolve = active?.resolve
     active = null
     notify()
-    void persistDeckRepair(deck.id, fixes).catch((e) => {
+    const saved = persistDeckRepair(deck.id, fixes).catch((e) => {
       console.warn('[deckIssues] no se pudo guardar la reparación:', e instanceof Error ? e.message : e)
     })
-    void requestDeckValidation(next).then((result) => {
+    void requestDeckValidation(next).then(async (result) => {
+      await saved
       originalResolve?.(result)
     })
   }
