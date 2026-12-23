@@ -8,9 +8,10 @@ import { localizeServerMessage } from '../serverMessageTranslation'
 import type { UseFeedbackForm } from '../useFeedbackForm'
 import type { FeedbackPrompt } from '../feedback'
 import { nextSmartManaAction, parseRemainingManaCost } from '../smartManaPayment'
-import { DockPrompt, OrderPrompt, PromptAction } from '../GameDock'
+import { DockPrompt, OrderPrompt, PoolPrompt, PromptAction } from '../GameDock'
 import { PromptActionKey, PromptSecondKey } from './PromptKeys'
 import { usePromptCancelKey } from '../usePromptCancelKey'
+import { useNarrowScreen } from '../useNarrowScreen'
 import './promptBars.css'
 
 const POOL_COLORS: ManaPoolKey[] = ['white', 'blue', 'black', 'red', 'green', 'colorless']
@@ -29,6 +30,8 @@ export default function ManaBar({ form }: { form: UseFeedbackForm }) {
   const { t } = useTranslation()
   const game = useStore((s) => s.game)
   const { prompt, busy, send, cancel } = form
+  /** MNA-12: a phone pays from the pool of its status row; a second one here would float over the cards. */
+  const narrow = useNarrowScreen()
   const smart = useSettings().manaPayment.smart
   const lastHandledRef = useRef<FeedbackPrompt | null>(null)
   const expectedUnitsRef = useRef<number | null>(null)
@@ -108,13 +111,16 @@ export default function ManaBar({ form }: { form: UseFeedbackForm }) {
         <div className="action-prompt-actions">
           {/* PRM-19: la reserva solo aparece cuando hay maná flotante que gastar; vacía era un
               guion suelto encima de los botones. */}
-          {prompt.playerId && hasFloating && (
-            <ManaPoolView
-              pool={poolOf(game)}
-              size={18}
-              canPay={!busy}
-              onPay={(key) => void send(() => cmds.sendPlayerManaType(prompt.gameId, prompt.playerId as string, key.toUpperCase()), t('errors', 'send_failed_mana'))}
-            />
+          {!narrow && prompt.playerId && hasFloating && (
+            <PoolPrompt>
+              <ManaPoolView
+                pool={poolOf(game)}
+                size={16}
+                showAll
+                canPay={!busy}
+                onPay={(key) => void send(() => cmds.sendPlayerManaType(prompt.gameId, prompt.playerId as string, key.toUpperCase()), t('errors', 'send_failed_mana'))}
+              />
+            </PoolPrompt>
           )}
           <PromptSecondKey
             label={t('game', 'mana_special')}

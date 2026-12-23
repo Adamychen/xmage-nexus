@@ -54,12 +54,15 @@ describe('BoardZone on the own Arena board', () => {
     expect(container.querySelector('.library-chip, .graveyard-chip, .exile-chip')).toBeNull()
   })
 
-  it('BRD-32: the floating mana sits in the bottom row, not on the chip', () => {
+  it('MNA-12: the own board leaves its floating mana to the dock', () => {
     const { container } = renderOwn(own({ manaPool: { red: 0, green: 2, blue: 1, white: 0, black: 0, colorless: 0 } }))
-    const pool = container.querySelector('[data-testid="arena-own-pool"] .mana-inline')!
-    expect(pool).not.toBeNull()
-    expect(pool.classList.contains('is-empty')).toBe(false)
-    expect(container.querySelector('[data-testid="arena-own-chip"] .mana-inline')).toBeNull()
+    expect(container.querySelector('.mana-inline')).toBeNull()
+  })
+
+  it('MNA-12: a board that is not the player\'s own hangs its floating mana under the chip', () => {
+    const { container } = renderOwn(own({ controlled: false, manaPool: { red: 0, green: 2, blue: 1, white: 0, black: 0, colorless: 0 } }), { isControlled: false })
+    expect(container.querySelectorAll('.mana-inline')).toHaveLength(1)
+    expect(container.querySelectorAll('[data-testid="arena-own-chip"] > [data-testid="arena-own-pool"] .mana-inline-pip')).toHaveLength(2)
   })
 
   it('BRD-32: the chip keeps its counters in a column beside the life and the clock on its own line', () => {
@@ -88,6 +91,18 @@ describe('BoardZone on the own Arena board', () => {
     expect(piles.querySelectorAll('[data-testid="pile-caption"]')).toHaveLength(3)
     expect(piles.querySelector('[data-testid="pile-card-library"]')?.getAttribute('data-count')).toBe('64')
     expect(container.querySelector('.library-chip, .graveyard-chip, .exile-chip')).toBeNull()
+  })
+
+  it("MNA-12: an Arena opponent's floating mana hangs under its piles, and only while there is any", () => {
+    const opp = (green: number) =>
+      makePlayer({ playerId: 'p2', name: 'Kiko', manaPool: { red: 0, green, blue: 0, white: 0, black: 0, colorless: 0 } })
+    const zone = (green: number) => <BoardZone player={opp(green)} position="top" isControlled={false} kindColumns compactPod bareChip />
+    setState({ game: makeGameView({ players: [opp(2)] }) as never })
+    const { container, rerender } = render(zone(2))
+    expect(container.querySelectorAll('.mana-inline')).toHaveLength(1)
+    expect(container.querySelector('[data-testid="arena-opp-piles"] > [data-testid="arena-opp-pool"] .mana-inline-pip')).not.toBeNull()
+    rerender(zone(0))
+    expect(container.querySelector('.mana-inline')).toBeNull()
   })
 
   it('BRD-40: an Arena opponent draws its uncast commander beside its hand, not in the creatures row', () => {

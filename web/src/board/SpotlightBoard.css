@@ -247,18 +247,24 @@
   font-weight: 700;
 }
 
-/* MNA-12: the floating mana of a seat in the panel is drawn over its copy, at its own size: the
-   copy is scaled to fit its slot and the pool inside it comes out a few pixels tall. It sits in
-   the corner of the copy, over the seat's own chip, and only while the pool holds something. */
+/* MNA-12: the floating mana of a seat in the panel is drawn at its own size, because the copy is
+   scaled to fit its slot and the pool inside it comes out a few pixels tall. It has a strip at the
+   foot of the slot, only while the pool holds something: the copy is measured from what the padding
+   leaves, so it gives up that height and nothing of it lies under the symbols, while the slot keeps
+   its size and the other seats do not move. */
+.spotlight-copy-slot.has-pool {
+  --copy-pool-h: 20px;
+  padding-bottom: var(--copy-pool-h);
+}
+
 .spotlight-copy-pool {
   position: absolute;
   left: var(--sp-2);
-  bottom: var(--sp-2);
-  z-index: 3;
+  bottom: 0;
+  height: var(--copy-pool-h);
+  display: flex;
+  align-items: center;
   pointer-events: none;
-  padding: var(--sp-0h) var(--sp-1h);
-  border-radius: var(--r-sm);
-  background: rgb(var(--ink-0-rgb, var(--ink-2-rgb)) / 0.72);
 }
 
 .spotlight-copy-pool .mana-inline {
@@ -272,6 +278,27 @@
 
 .spotlight-copy-pool .mana-inline-pip {
   gap: var(--sp-0h);
+}
+
+/* MNA-12: a panel too narrow for six colours in a line breaks them in two, in a taller strip. */
+.spotlight-copy-item {
+  container-type: inline-size;
+}
+
+@container (max-width: 240px) {
+  .spotlight-copy-slot.has-pool:has(.spotlight-copy-pool .mana-inline-pip:nth-child(4)) {
+    --copy-pool-h: 36px;
+  }
+
+  .spotlight-copy-pool .mana-inline {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+  }
+}
+
+/* The dock stands over the main area, not over a copy. */
+.spotlight-copy-slot {
+  --pool-reserve: 0px;
 }
 
 /* The same pool inside the scaled copy is a few pixels tall; the head is where it is read. */
