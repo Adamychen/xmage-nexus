@@ -2,6 +2,8 @@ import { fxEnabled, fxMotionAllowed, getFxPrefs } from '../board/fx'
 import { onFxReset } from './fxEngine'
 import { resolveVfxRgb, rgba, type RgbTriplet, type VfxColorKey } from './vfxPalette'
 import { getSprite, type SpriteKind } from './vfxSprites'
+import { castSpell, type SpellFlight } from './spellEffects'
+import { SpellLayer } from './spellLayer'
 
 export interface Point {
   x: number
@@ -67,20 +69,6 @@ interface CrackEffect {
   width: number
 }
 
-interface ProjectileEffect {
-  from: Point
-  ctrl: Point
-  to: Point
-  life: number
-  maxLife: number
-  rgb: RgbTriplet
-  color: VfxColorKey
-  radius: number
-  trailAccum: number
-  onImpact?: () => void
-  impacted: boolean
-}
-
 /** A textured particle: unlike `Particle`, it is drawn from a pre-rendered sprite. */
 interface SpriteEffect {
   kind: SpriteKind
@@ -99,22 +87,33 @@ interface SpriteEffect {
   maxLife: number
   rot: number
   vRot: number
+  /** Adds light instead of covering what is behind. Each texture has its own default. */
+  additive: boolean
+  /** Colours it burns through over its life. */
+  ramp: readonly VfxColorKey[] | null
+  /** Length of a still streak, in times its width; a moving one stretches with its speed. */
+  stretch: number
 }
+
+export type SpriteMotion = Partial<Omit<SpriteEffect, 'kind' | 'color' | 'x' | 'y' | 'startSize' | 'endSize' | 'life' | 'maxLife'>>
+
+const COVERING: ReadonlySet<SpriteKind> = new Set(['puff', 'leaf', 'shard', 'petal', 'drop'])
 
 const MAX_PARTICLES = 600
 const MAX_SPRITES = 500
 const PUFF_VARIANTS = 4
+/** Beyond this many spells in the air, each one throws fewer particles. */
+const FULL_DENSITY_SPELLS = 2
 const RING_MIN_WEIGHT = 0.3
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)
 const WHITE_CORE: RgbTriplet = [255, 255, 255]
 
-function quadBezier(p0: Point, p1: Point, p2: Point, t: number): Point {
-  const u = 1 - t
-  return {
-    x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
-    y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
-  }
+function spriteFade(kind: SpriteKind, t: number): number {
+  if (kind === 'puff') return Math.min(1, t * 6) * (1 - t)
+  if (kind === 'streak') return 1 - t * t
+  if (kind === 'glow' || kind === 'ring') return (1 - t) ** 1.6
+  return 1 - t ** 4
 }
 
 export class VfxEngine {
@@ -130,8 +129,9 @@ export class VfxEngine {
   private rings: RingEffect[] = []
   private slashes: SlashEffect[] = []
   private cracks: CrackEffect[] = []
-  private projectiles: ProjectileEffect[] = []
-  private sprites: SpriteEffect[] = []
+  readonly sprites: SpriteEffect[] = []
+  readonly spells = new SpellLayer()
+  private flying = 0
 
   attach(canvas: HTMLCanvasElement): void {
     this.canvas = canvas
@@ -165,13 +165,13 @@ export class VfxEngine {
       this.rings.length > 0 ||
       this.slashes.length > 0 ||
       this.cracks.length > 0 ||
-      this.projectiles.length > 0 ||
+      this.spells.size > 0 ||
       this.sprites.length > 0
     )
   }
 
   activeCount(): number {
-    return this.particles.length + this.rings.length + this.slashes.length + this.cracks.length + this.projectiles.length + this.sprites.length
+    return this.particles.length + this.rings.length + this.slashes.length + this.cracks.length + this.spells.size + this.sprites.length
   }
 
   clear(): void {
@@ -179,7 +179,8 @@ export class VfxEngine {
     this.rings.length = 0
     this.slashes.length = 0
     this.cracks.length = 0
-    this.projectiles.length = 0
+    this.spells.clear()
+    this.flying = 0
     this.sprites.length = 0
     this.stopLoop()
     if (this.ctx) {
@@ -261,42 +262,24 @@ export class VfxEngine {
     this.ensureLoop()
   }
 
-  /** Curved mana projectile with additive particle trail and arrival impact. */
-  projectile(
-    from: Point,
-    to: Point,
-    color: VfxColorKey = 'R',
-    durationSec = 0.34,
-    onImpact?: () => void,
-  ): void {
-    if (!fxMotionAllowed()) {
-      onImpact?.()
-      return
-    }
-    const dx = to.x - from.x
-    const dy = to.y - from.y
-    const dist = Math.hypot(dx, dy) || 1
-    const perpX = -dy / dist
-    const perpY = dx / dist
-    const bend = Math.min(110, dist * 0.22) * (dx >= 0 ? -1 : 1)
-    const ctrl: Point = {
-      x: (from.x + to.x) / 2 + perpX * bend,
-      y: (from.y + to.y) / 2 + perpY * bend,
-    }
-    this.projectiles.push({
-      from,
-      ctrl,
-      to,
-      life: 0,
-      maxLife: Math.max(0.12, durationSec),
-      rgb: resolveVfxRgb(color),
-      color,
-      radius: 9,
-      trailAccum: 0,
-      onImpact,
-      impacted: false,
-    })
+  /**
+   * A spell on its way to its target, drawn by its colour identity. It flies for `durationSec` and
+   * then waits: the impact starts when the caller lands it, which is when the hit shows (FX-6).
+   */
+  spell(from: Point, target: RectLike, identity: string, durationSec: number): SpellFlight {
+    if (!fxMotionAllowed()) return { land: () => {} }
+    const density = Math.min(1, FULL_DENSITY_SPELLS / ++this.flying)
+    let flying = true
+    const flight = castSpell(this.spells, (...sprite) => this.pushSprite(...sprite), from, target, identity, durationSec, density)
     this.ensureLoop()
+    return {
+      land: (now) => {
+        if (flying) this.flying = Math.max(0, this.flying - 1)
+        flying = false
+        flight.land(now)
+        if (this.hasActiveEffects()) this.ensureLoop()
+      },
+    }
   }
 
   /** Destroy shatter: tumbling ember/ash shards bursting from a card rectangle. */
@@ -497,12 +480,13 @@ export class VfxEngine {
     startSize: number,
     endSize: number,
     maxLife: number,
-    motion: Partial<SpriteEffect> = {},
+    motion: SpriteMotion = {},
   ): void {
     if (this.sprites.length >= MAX_SPRITES) this.sprites.shift()
     this.sprites.push({
       kind, color, x, y, startSize, endSize, maxLife,
       variant: 0, vx: 0, vy: 0, drag: 1, gravity: 0, alpha: 1, life: 0, rot: 0, vRot: 0,
+      additive: !COVERING.has(kind), ramp: null, stretch: 1,
       ...motion,
     })
   }
@@ -545,23 +529,28 @@ export class VfxEngine {
     this.ensureLoop()
   }
 
-  private drawSprites(ctx: CanvasRenderingContext2D, dust: boolean): void {
+  private drawSprites(ctx: CanvasRenderingContext2D, additive: boolean): void {
     ctx.save()
-    ctx.globalCompositeOperation = dust ? 'source-over' : 'lighter'
+    ctx.globalCompositeOperation = additive ? 'lighter' : 'source-over'
     for (const s of this.sprites) {
-      if ((s.kind === 'puff') !== dust) continue
-      const image = getSprite(s.kind, s.color, s.variant)
-      if (!image) continue
+      if (s.additive !== additive) continue
       const t = Math.min(1, s.life / s.maxLife)
-      const grown = s.kind === 'streak' ? t : 1 - (1 - t) ** 3
+      const streak = s.kind === 'streak'
+      const grown = streak ? t : 1 - (1 - t) ** 3
       const size = s.startSize + (s.endSize - s.startSize) * grown
-      const fade = dust ? Math.min(1, t * 6) * (1 - t) : s.kind === 'streak' ? 1 - t * t : (1 - t) ** 1.6
-      const length = s.kind === 'streak' ? size * (1 + Math.hypot(s.vx, s.vy) / 170) : size
+      const speed = Math.hypot(s.vx, s.vy)
+      const length = streak ? size * (s.stretch + speed / 170) : size
       ctx.save()
       ctx.translate(s.x, s.y)
-      ctx.rotate(s.kind === 'streak' ? Math.atan2(s.vy, s.vx) : s.rot)
-      ctx.globalAlpha = s.alpha * fade
-      ctx.drawImage(image, -length / 2, -size / 2, length, size)
+      ctx.rotate(streak && speed > 0 ? Math.atan2(s.vy, s.vx) : s.rot)
+      const draw = (color: VfxColorKey, alpha: number) => {
+        const image = alpha > 0 ? getSprite(s.kind, color, s.variant) : null
+        if (!image) return
+        ctx.globalAlpha = Math.min(1, s.alpha * alpha)
+        ctx.drawImage(image, -length / 2, -size / 2, length, size)
+      }
+      if (s.ramp) s.ramp.forEach((color, i) => draw(color, Math.max(0, 1 - Math.abs(t * 2.4 - i)) * (1 - t * 0.6)))
+      else draw(s.color, spriteFade(s.kind, t))
       ctx.restore()
     }
     ctx.restore()
@@ -598,41 +587,7 @@ export class VfxEngine {
 
   /** Advances simulation by `dt` seconds (exposed for deterministic unit tests). */
   step(dt: number): void {
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const pr = this.projectiles[i]!
-      pr.life += dt
-      const t = Math.min(1, pr.life / pr.maxLife)
-      const pos = quadBezier(pr.from, pr.ctrl, pr.to, t)
-
-      pr.trailAccum += dt
-      while (pr.trailAccum >= 0.012) {
-        pr.trailAccum -= 0.012
-        this.pushParticle({
-          x: pos.x + (Math.random() - 0.5) * 6,
-          y: pos.y + (Math.random() - 0.5) * 6,
-          vx: (Math.random() - 0.5) * 45,
-          vy: (Math.random() - 0.5) * 45,
-          size: pr.radius * (0.45 + Math.random() * 0.35),
-          endSize: 0.5,
-          life: 0,
-          maxLife: 0.22 + Math.random() * 0.12,
-          rgb: pr.rgb,
-          drag: 0.9,
-          gravity: 0,
-          additive: true,
-        })
-      }
-
-      if (t >= 1) {
-        this.projectiles.splice(i, 1)
-        if (!pr.impacted) {
-          pr.impacted = true
-          this.sparkBurst(pr.to.x, pr.to.y, pr.color, { count: 24, speed: 290, size: 4.5, life: 0.4 })
-          this.shockwave(pr.to.x, pr.to.y, pr.color, { startR: 10, endR: 88, lineWidth: 4, duration: 0.32 })
-          pr.onImpact?.()
-        }
-      }
-    }
+    this.spells.step(dt)
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]!
@@ -699,8 +654,10 @@ export class VfxEngine {
     const ctx = this.ctx
     if (!ctx) return
     ctx.clearRect(0, 0, this.width, this.height)
-    this.drawSprites(ctx, true)
     this.drawSprites(ctx, false)
+    this.spells.drawBody(ctx)
+    this.drawSprites(ctx, true)
+    this.spells.drawLight(ctx)
 
     // Rings
     ctx.save()
@@ -760,20 +717,6 @@ export class VfxEngine {
       ctx.stroke()
     }
 
-    // Projectiles
-    for (const pr of this.projectiles) {
-      const t = Math.min(1, pr.life / pr.maxLife)
-      const pos = quadBezier(pr.from, pr.ctrl, pr.to, t)
-      const grad = ctx.createRadialGradient(pos.x, pos.y, 1, pos.x, pos.y, pr.radius * 2.4)
-      grad.addColorStop(0, rgba(WHITE_CORE, 0.95))
-      grad.addColorStop(0.35, rgba(pr.rgb, 0.85))
-      grad.addColorStop(1, rgba(pr.rgb, 0))
-      ctx.fillStyle = grad
-      ctx.beginPath()
-      ctx.arc(pos.x, pos.y, pr.radius * 2.4, 0, Math.PI * 2)
-      ctx.fill()
-    }
-
     // Particles
     for (const p of this.particles) {
       const t = Math.min(1, p.life / p.maxLife)
@@ -795,6 +738,7 @@ export class VfxEngine {
       }
     }
     ctx.restore()
+    this.spells.drawCover(ctx)
   }
 }
 

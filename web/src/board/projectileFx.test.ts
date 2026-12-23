@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearProjectiles, getProjectiles, projectileFlightMs, spawnProjectile } from './projectileFx'
 import { soundManager } from '../audio/soundManager'
+import { vfx } from '../fx/vfxEngine'
+import { setState } from '../state/state'
 
 const rect = (left: number, top: number, width = 80, height = 112): DOMRect =>
   ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => {} } as DOMRect)
@@ -61,6 +63,38 @@ describe('spawnProjectile', () => {
     vi.advanceTimersByTime(ms)
     expect(play.mock.calls).toEqual([['projectile_launch', 'game'], ['projectile_impact', 'game']])
     play.mockRestore()
+  })
+
+  it('FX-18: throws the whole colour identity, not only the first colour', () => {
+    const spell = vi.spyOn(vfx, 'spell')
+    spawnProjectile(rect(0, 0), () => rect(300, 0), ['g', 'w'])
+    expect(spell.mock.calls[0]![2]).toBe('WG')
+    spawnProjectile(rect(0, 200), () => rect(300, 0), [])
+    expect(spell.mock.calls[1]![2]).toBe('C')
+    spell.mockRestore()
+  })
+
+  it('FX-3: the animation speed is applied once: the engine is given the time at normal speed', () => {
+    setState({ settings: { effects: true, animationSpeed: 0.5 } as never })
+    const spell = vi.spyOn(vfx, 'spell')
+    const ms = spawnProjectile(rect(0, 0), () => rect(300, 0), ['r'])
+    expect(ms).toBe(2 * projectileFlightMs(300))
+    expect(spell.mock.calls[0]![3]).toBeCloseTo(projectileFlightMs(300) / 1000)
+    spell.mockRestore()
+    setState({ settings: { effects: true, animationSpeed: 1 } as never })
+  })
+
+  it('FX-6: the impact is drawn on landing, where the target is by then', () => {
+    const land = vi.fn()
+    const spell = vi.spyOn(vfx, 'spell').mockReturnValue({ land })
+    let at: DOMRect | null = rect(300, 0)
+    const ms = spawnProjectile(rect(0, 0), () => at, ['r'])
+    at = rect(700, 40)
+    vi.advanceTimersByTime(ms - 1)
+    expect(land).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(land).toHaveBeenCalledExactlyOnceWith(at)
+    spell.mockRestore()
   })
 
   it('removes the projectile once it has landed', () => {

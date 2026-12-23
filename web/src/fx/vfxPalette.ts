@@ -15,6 +15,28 @@ export type VfxColorKey =
   | 'volt'
   | 'brand'
   | 'arena'
+  | 'fireCore'
+  | 'fire'
+  | 'fireDeep'
+  | 'smoke'
+  | 'water'
+  | 'waterCore'
+  | 'ice'
+  | 'steam'
+  | 'light'
+  | 'halo'
+  | 'shade'
+  | 'curse'
+  | 'ink'
+  | 'leaf'
+  | 'vine'
+  | 'vineDark'
+  | 'bark'
+  | 'rot'
+  | 'spore'
+  | 'tide'
+  | 'bloom'
+  | 'steel'
 
 export type RgbTriplet = readonly [number, number, number]
 
@@ -33,6 +55,28 @@ const TOKEN_VAR: Record<VfxColorKey, string> = {
   volt: '--volt-rgb',
   brand: '--brand-rgb',
   arena: '--arena-glow-rgb',
+  fireCore: '--spell-fire-core-rgb',
+  fire: '--spell-fire-rgb',
+  fireDeep: '--spell-fire-deep-rgb',
+  smoke: '--spell-smoke-rgb',
+  water: '--spell-water-rgb',
+  waterCore: '--spell-water-core-rgb',
+  ice: '--spell-ice-rgb',
+  steam: '--spell-steam-rgb',
+  light: '--spell-light-rgb',
+  halo: '--spell-halo-rgb',
+  shade: '--spell-shade-rgb',
+  curse: '--spell-curse-rgb',
+  ink: '--spell-ink-rgb',
+  leaf: '--spell-leaf-rgb',
+  vine: '--spell-vine-rgb',
+  vineDark: '--spell-vine-dark-rgb',
+  bark: '--spell-bark-rgb',
+  rot: '--spell-rot-rgb',
+  spore: '--spell-spore-rgb',
+  tide: '--spell-tide-rgb',
+  bloom: '--spell-bloom-rgb',
+  steel: '--spell-steel-rgb',
 }
 
 /** Fallback neutral triplet used only in headless/jsdom environments where stylesheets are absent. */
