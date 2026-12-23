@@ -4,7 +4,11 @@ import { makeGameView, makePlayer } from '../__fixtures__/gameViews'
 import type { GameView } from '../net/types'
 import { soundManager } from '../audio/soundManager'
 import { getState, setState } from './state'
-import { handleMessage, reset } from './store'
+import { loadActiveGame } from './persistence'
+import { noteSideboardSubmitted } from './events/sideboard'
+import { parkGame, switchToGame } from './matches'
+import { handleMessage, reset, returnToLobby } from './store'
+import { addLog } from './state'
 
 vi.mock('../net/commands', async (importOriginal) => {
   const real = await importOriginal<Record<string, unknown>>()
@@ -194,5 +198,200 @@ describe('a game off screen', () => {
   it('GME-6: a game that ends off screen while its match goes on is not finished', () => {
     event('END_GAME_INFO', 'B', { won: false, matchView: {}, wins: 0, winsNeeded: 2 })
     expect(getState().matches.B.ended).toBeNull()
+  })
+})
+
+describe('switching games', () => {
+  const never = () => new Promise<never>(() => {})
+
+  beforeEach(() => {
+    open('B', 't-b', view({ turn: 7 }))
+    vi.clearAllMocks()
+    vi.mocked(cmds.joinGame).mockResolvedValue({ ok: true } as never)
+    vi.mocked(cmds.getGameChatId).mockImplementation(async (gameId) => `chat-${gameId}`)
+  })
+
+  it('GME-3: switching never concedes', async () => {
+    await switchToGame('B')
+    await switchToGame('A')
+    expect(sent('quitMatch')).toEqual([])
+    expect(sent('sendPlayerAction').filter(([action]) => action === 'CONCEDE')).toEqual([])
+    expect(Object.keys(getState().matches).sort()).toEqual(['A', 'B'])
+  })
+
+  it('GME-3: switching shows the other board at once and joins its game', () => {
+    vi.mocked(cmds.joinGame).mockImplementation(never)
+    const board = getState().matches.B.view
+    void switchToGame('B')
+    expect(getState().gameId).toBe('B')
+    expect(getState().phase).toBe('game')
+    expect(getState().game).toBe(board)
+    expect(getState().game?.turn).toBe(7)
+    expect(sent('joinGame')).toEqual([['B']])
+    expect(loadActiveGame()?.gameId).toBe('B')
+  })
+
+  it('GME-3: leaving a pending decision marks the game that is left', async () => {
+    event('GAME_TARGET', 'A', { message: 'Choose a target', targets: ['opp'], gameView: view() })
+    expect(getState().feedback).not.toBeNull()
+    await switchToGame('B')
+    expect(getState().matches.A.waiting).toBe('prompt')
+    expect(getState().matches.B.waiting).toBeNull()
+  })
+
+  it('GME-3: leaving a game with nothing pending does not mark it', async () => {
+    event('GAME_UPDATE', 'A', { gameView: view({}, { hasPriority: false }) })
+    await switchToGame('B')
+    expect(getState().matches.A.waiting).toBeNull()
+  })
+
+  it("GME-3: coming back restores that game's log", async () => {
+    addLog('partida', 'Alice plays Forest', 'A')
+    await switchToGame('B')
+    expect(getState().log.some((e) => e.text === 'Alice plays Forest')).toBe(false)
+    await switchToGame('A')
+    expect(getState().log.some((e) => e.text === 'Alice plays Forest')).toBe(true)
+  })
+
+  it('GME-3: nothing of the previous board stays open', async () => {
+    event('GAME_TARGET', 'A', { message: 'Choose a target', targets: ['opp'], gameView: view() })
+    setState({
+      userRequest: { title: 'x', message: '', buttons: [] }, viewer: { title: 'x', cards: [] },
+      playerMenu: { playerId: 'opp', x: 0, y: 0 }, waitingFor: 'Ana', playableIds: ['c'], rollbackDialogOpen: true,
+    })
+    await switchToGame('B')
+    const s = getState()
+    for (const key of ['feedback', 'combat', 'userRequest', 'viewer', 'playerMenu', 'rollbackVote', 'libraryPlan', 'waitingFor', 'gameEnd'] as const) {
+      expect(s[key], key).toBeNull()
+    }
+    expect(s.playableIds).toEqual([])
+    expect(s.rollbackDialogOpen).toBe(false)
+  })
+
+  it('GME-3: a request left open is still there on the way back', async () => {
+    const userRequest = { title: 'Show hand', message: '', gameId: 'A', buttons: [] }
+    setState({ userRequest })
+    await switchToGame('B')
+    expect(getState().matches.A.waiting).toBe('prompt')
+    await switchToGame('A')
+    expect(getState().userRequest).toEqual(userRequest)
+  })
+
+  it('GME-3: a game the server no longer has goes away', async () => {
+    vi.mocked(cmds.joinGame).mockResolvedValue({ ok: false } as never)
+    await switchToGame('B')
+    expect(getState().matches.B).toBeUndefined()
+    expect(getState().matches.A).toBeDefined()
+    expect(getState().phase).toBe('lobby')
+    expect(getState().error).toBeTruthy()
+  })
+
+  it('GME-3: late replies of a game already left are ignored', async () => {
+    let refuseB: (reply: unknown) => void = () => {}
+    let chatB: (id: string) => void = () => {}
+    vi.mocked(cmds.joinGame).mockImplementation((id) => (id === 'B' ? new Promise((r) => { refuseB = r }) : Promise.resolve({ ok: true })) as never)
+    vi.mocked(cmds.getGameChatId).mockImplementation((id) => (id === 'B' ? new Promise((r) => { chatB = r }) : Promise.resolve('chat-A')))
+    const toB = switchToGame('B')
+    await switchToGame('A')
+    refuseB({ ok: false })
+    chatB('chat-B')
+    await toB
+    await vi.waitFor(() => expect(getState().gameChatId).toBe('chat-A'))
+    expect(getState().gameId).toBe('A')
+    expect(getState().phase).toBe('game')
+    expect(sent('joinChat')).not.toContainEqual(['chat-B'])
+  })
+
+  it('GME-3: switching to a game in sideboarding opens it with the time left', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      event('SIDEBOARD', 't-b', { currentTableId: 't-b', time: 180, deck: { name: 'D', cards: {}, sideboard: {} } })
+      await vi.waitFor(() => expect(getState().matches.B.sideboard).not.toBeNull())
+      vi.setSystemTime(Date.now() + 30_000)
+      await switchToGame('B')
+      expect(getState().sideboardScreen?.tableId).toBe('t-b')
+      expect(getState().sideboardScreen?.timeLeft).toBe(150)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('GME-3: a sideboard left open waits for the player to come back', async () => {
+    event('SIDEBOARD', 't-a', { currentTableId: 't-a', time: 180, deck: { name: 'D', cards: {}, sideboard: {} } })
+    await vi.waitFor(() => expect(getState().sideboardScreen).not.toBeNull())
+    await switchToGame('B')
+    expect(getState().sideboardScreen).toBeNull()
+    expect(getState().matches.A.waiting).toBe('sideboard')
+    await switchToGame('A')
+    expect(getState().sideboardScreen?.tableId).toBe('t-a')
+  })
+
+  it('GME-3: a sideboard already sent is not asked for again', async () => {
+    event('SIDEBOARD', 't-a', { currentTableId: 't-a', time: 180, deck: { name: 'D', cards: {}, sideboard: {} } })
+    await vi.waitFor(() => expect(getState().sideboardScreen).not.toBeNull())
+    noteSideboardSubmitted(getState().sideboardScreen!)
+    await switchToGame('B')
+    expect(getState().matches.A.waiting).toBeNull()
+    expect(getState().matches.A.sideboard).toBeNull()
+  })
+
+  it('GME-5: a sideboard that resolves after switching away does not open over the other game', async () => {
+    event('SIDEBOARD', 't-a', { currentTableId: 't-a', time: 180, deck: { name: 'D', cards: {}, sideboard: {} } })
+    await switchToGame('B')
+    await vi.waitFor(() => expect(getState().matches.A.sideboard).not.toBeNull())
+    expect(getState().sideboardScreen).toBeNull()
+    expect(getState().matches.A.waiting).toBe('sideboard')
+  })
+
+  it('GME-3: a request that waited opens with its game', async () => {
+    event('USER_REQUEST_DIALOG', 'B', { title: 'Show hand', message: 'Allow?', gameId: 'B', button1Text: 'Yes', button1Action: 'X' })
+    await switchToGame('B')
+    expect(getState().userRequest?.title).toBe('Show hand')
+    expect(getState().matches.B.request).toBeNull()
+  })
+
+  it('GME-6: opening a finished game shows its end dialog without joining', async () => {
+    const end = { won: false, matchInfo: 'Ana won the match', matchView: { endTime: 1 } }
+    event('END_GAME_INFO', 'B', end)
+    vi.clearAllMocks()
+    await switchToGame('B')
+    expect(getState().gameEnd).toEqual(end)
+    expect(getState().game?.turn).toBe(7)
+    expect(sent('joinGame')).toEqual([])
+    await switchToGame('A')
+    expect(getState().matches.B).toBeUndefined()
+  })
+
+  it('GME-3: switching away from a watched game stops watching it', async () => {
+    parkGame()
+    event('WATCHGAME', 'W', { currentTableId: 't-w' })
+    event('GAME_UPDATE', 'W', { gameView: view({}, { controlled: false }) })
+    await switchToGame('B')
+    expect(sent('stopWatching')).toEqual([['W']])
+    expect(getState().gameId).toBe('B')
+  })
+
+  it('GME-7: going to the lobby keeps the game', () => {
+    parkGame()
+    expect(getState().phase).toBe('lobby')
+    expect(getState().gameId).toBeNull()
+    expect(getState().matches.A).toBeDefined()
+    expect(sent('quitMatch')).toEqual([])
+    expect(sent('sendPlayerAction')).toEqual([])
+    expect(loadActiveGame()).toBeNull()
+  })
+
+  it('GME-7: a parked game does not pull the player back', () => {
+    parkGame()
+    event('GAME_UPDATE', 'A', { gameView: view() })
+    event('GAME_INIT', 'A', { gameView: view() })
+    start('A', 't-a')
+    expect(getState().phase).toBe('lobby')
+  })
+
+  it('GME-3: leaving a match removes it', () => {
+    returnToLobby()
+    expect(getState().matches.A).toBeUndefined()
+    expect(getState().matches.B).toBeDefined()
   })
 })

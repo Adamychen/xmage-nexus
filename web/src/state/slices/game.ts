@@ -33,6 +33,7 @@ export interface SideboardScreenState {
   tableId: string
   parentTableId: string | null
   timeLeft: number
+  receivedAt?: number
   limited: boolean
 }
 
@@ -72,6 +73,10 @@ export interface EliminationState {
   dismissed: boolean
 }
 
+/** What a game had open that the server does not send again when its player comes back. */
+export type HeldScreen = Pick<GameSlice,
+  'userRequest' | 'rollbackVote' | 'rollbackPendingFor' | 'rollbackPendingAt' | 'elimination' | 'switchedHandKey'>
+
 /** A game this account is playing, on screen or not (GME-3). The screen fields of the store belong
  *  to the game on screen; `view`, `log` and `waiting` here are what the others need. */
 export interface MatchEntry {
@@ -83,8 +88,9 @@ export interface MatchEntry {
   waiting: 'prompt' | 'sideboard' | null
   waitingMethod: string | null
   waitingTurn: number | null
-  sideboard: { data: unknown; receivedAt: number } | null
+  sideboard: SideboardScreenState | null
   request: unknown | null
+  held: HeldScreen | null
   ended: GameEndInfo | null
   log: LogEntry[]
   inLobby: boolean

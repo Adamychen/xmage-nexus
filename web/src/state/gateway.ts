@@ -1,3 +1,4 @@
+import { removeMatch } from './matches'
 import { Gateway } from '../net/Gateway'
 import * as cmds from '../net/commands'
 import { getState, setState, addLog, initialState } from './state'
@@ -30,6 +31,7 @@ const ALREADY_CONNECTED_BASE_DELAY_MS = 2000
  *  proxy get blamed. The same text goes to the connection log for bug reports. */
 function abandonResume(gameId: string, watching: boolean): void {
   clearActiveGame()
+  removeMatch(gameId)
   const why = t('common', watching ? 'resume_watch_gone' : 'resume_game_gone')
   addLog('conexión', why)
   const s = getState()

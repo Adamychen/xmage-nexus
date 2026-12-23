@@ -76,3 +76,23 @@ or winning one game of a longer match does not count as finished (GME-1).
 - Why: a match can end on time while its player is in another game; dropping it silently would leave
   them without the result.
 - Guard: `src/state/matches.test.ts`
+
+### GME-3 · A player with several games in progress moves between them without conceding
+Going to another game takes one click and no confirmation. The game that is left goes on, and coming
+back shows its board, the decision that was pending, the sideboard with the time that remains and
+the log up to the moment of leaving. What happened while it was off screen is not in the log. If the
+server no longer has the game, the player lands in the lobby and is told so. Leaving a watched game
+this way stops watching it.
+
+- Why: report of 2026-12-21 (app 0.10.1): a player in several games at once asked how to switch
+  between them. The only way out of a game was Leave, which concedes. The server and the proxy
+  already keep every game alive and answer `joinGame` with its board and prompt.
+- Guard: `src/state/matches.test.ts`
+
+### GME-7 · Going to the lobby is not leaving the game
+The game menu goes to the lobby while the game goes on, separately from Leave, which gives the match
+up. A game left this way does not pull its player back on its next update.
+
+- Why: during a slow four-player game a player may want to look for another table; Leave was the only
+  way to the lobby.
+- Guard: `src/state/matches.test.ts`

@@ -11,6 +11,7 @@ import { priorityWindowStop } from './automaticReply'
 import { manaPaymentActions } from '../game/manaPayment'
 import { serverAutoAnswerActions } from '../game/autoAnswers'
 import { gameplayPreset, PRESET_OWNED_KEYS, type GameplayPresetId } from '../settings/gameplayPresets'
+import { emptyScreen, removeMatch } from './matches'
 import { clearActiveGame, saveSmartStops, saveDeckStacksScale, loadDeckStacksScale, DECK_STACKS_SCALE_KEY, saveDeckEditorView, loadDeckEditorView, DECK_EDITOR_VIEW_KEY, saveDeckStacksGroup, loadDeckStacksGroup, DECK_STACKS_GROUP_KEY, saveDeckStacksSort, loadDeckStacksSort, DECK_STACKS_SORT_KEY, saveDeckStacksCopies, loadDeckStacksCopies, DECK_STACKS_COPIES_KEY, saveDeckEditorDrawer, loadDeckEditorDrawer, DECK_EDITOR_DRAWER_KEY, saveDeckStacksSeparateCreatures, loadDeckStacksSeparateCreatures, DECK_STACKS_SEPARATE_CREATURES_KEY, saveActiveDeck, saveFxSettings, saveAudioSettings, saveMusicSettings, saveAppearanceSettings, saveAutoAnswers, saveChoiceMemory, saveManaPayment, savePhaseStops, saveGameplayPreset, applyAppearanceToDocument, APPEARANCE_KEY, FX_SETTINGS_KEY, AUDIO_SETTINGS_KEY, MUSIC_SETTINGS_KEY, AUTO_ANSWERS_KEY, CHOICE_MEMORY_KEY, MANA_PAYMENT_KEY, PHASE_STOPS_KEY, SMART_STOPS_KEY, loadFxSettings, loadAudioSettings, loadMusicSettings, loadAutoAnswers, loadChoiceMemory, loadManaPayment, loadPhaseStops, loadSmartStops } from './persistence'
 import { loadAppearanceSlice } from './slices/settings'
 import { getLanguage } from '../i18n'
@@ -389,6 +390,7 @@ export function returnToLobby() {
     } else {
       void cmds.quitMatch(gameId)
     }
+    removeMatch(gameId)
   }
   if (s.gameChatId) {
     void cmds.leaveChat(s.gameChatId)
@@ -401,34 +403,15 @@ export function returnToLobby() {
   }
   exitTableChat()
   exitTournamentChat()
-  // Filter out match-specific chat messages, preserving only lobby room chat
-  const preservedChat = s.roomChatId
-    ? s.chatMessages.filter((m) => !m.chatId || m.chatId === s.roomChatId)
-    : s.chatMessages
   setState({
+    ...emptyScreen(s),
     phase: 'lobby',
-    watchingTable: null,
     stagingTableId: null,
     stagingIsTournament: false,
     tableChatId: null,
     tableChatTableId: null,
     tournamentChatId: null,
     tournamentChatTournamentId: null,
-    game: null,
-    gameId: null,
-    gameChatId: null,
-    chatMessages: preservedChat,
-    playableIds: [],
-    playableWindow: null,
-    combat: null,
-    feedback: null,
-    gameEnd: null,
-    turnRecap: null,
-    enteredThisTurn: {},
-    sideboardScreen: null,
-    pendingSideboardScreen: null,
-    elimination: null,
-    error: null,
   })
 }
 

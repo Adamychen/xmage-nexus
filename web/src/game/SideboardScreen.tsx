@@ -18,6 +18,7 @@ import DeckHoverPreview, { hoverPreviewPosition, type HoverPreview } from '../de
 import { useTranslation } from '../i18n'
 import { t as tStatic } from '../i18n'
 import Modal from '../ui/Modal'
+import { noteSideboardSubmitted } from '../state/events/sideboard'
 import './SideboardScreen.css'
 import Button from '../ui/Button'
 
@@ -272,6 +273,7 @@ export default function SideboardScreen() {
         // "waiting for the opponent" until the next GAME_INIT (new game of the match)
         // or a new SIDEBOARD event, which clear/reinitialise it (see events/game.ts and the effect above).
         setSubmitted(true)
+        noteSideboardSubmitted(screen)
         addLog('partida', t('game', 'sideboard_submit'))
       } else {
         const message = `${t('errors', 'send_failed')}: ${result.error ?? t('errors', 'generic_error')}`

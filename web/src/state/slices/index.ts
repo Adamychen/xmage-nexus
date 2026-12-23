@@ -4,7 +4,7 @@ export type { LogChannel, LogEntry, LobbySlice } from './lobby'
 export { initialLobby } from './lobby'
 export type {
   CombatState, SideboardCard, SideboardScreenState, UserRequestButton,
-  UserRequestView, CardViewerState, PlayerMenuState, GameSlice, MatchEntry,
+  UserRequestView, CardViewerState, PlayerMenuState, GameSlice, MatchEntry, HeldScreen,
 } from './game'
 export { initialGame } from './game'
 export type { DraftState, TournamentState, ConstructState, LimitedSlice } from './limited'

@@ -5,10 +5,14 @@ import { soundManager } from '../audio/soundManager'
 import { t as tStatic } from '../i18n'
 import { automaticReply, sendAutomaticReply } from './automaticReply'
 import { getState, setState } from './state'
-import type { AppState, MatchEntry } from './state'
+import type { AppState, MatchEntry, SideboardScreenState } from './state'
 import { gameEventOrder, gameViewFrom, matchIsOver, noteGameEvent } from './gameUtils'
 import { pushGameSettings, recordMatch } from './events/game'
-import { buildSideboardScreen, submitSideboard } from './events/sideboard'
+import { handleUserRequestDialog } from './events/prompts'
+import { clearActiveGame, saveActiveGame } from './persistence'
+import { clearFlights } from '../board/flightManager'
+import { endLibraryPlan } from './libraryPlanRunner'
+import { buildSideboardScreen, submitSideboard, wasSideboardSubmitted } from './events/sideboard'
 
 const PROMPT_METHOD = /^GAME_(SELECT|ASK|TARGET|CHOOSE_|PLAY_|GET_)/
 
@@ -22,6 +26,7 @@ const NEW_ENTRY: Omit<MatchEntry, 'gameId'> = {
   waitingTurn: null,
   sideboard: null,
   request: null,
+  held: null,
   ended: null,
   log: [],
   inLobby: false,
@@ -93,14 +98,27 @@ function startGame(data: unknown): boolean {
 }
 
 function sideboardOffScreen(entry: MatchEntry, data: unknown): void {
-  if (!getState().settings.autoSubmitSideboard) {
-    upsertMatch(entry.gameId, { sideboard: { data, receivedAt: Date.now() } })
-    markWaiting(entry.gameId, 'sideboard', 'SIDEBOARD', null)
-    return
-  }
+  const auto = getState().settings.autoSubmitSideboard
+  if (!auto) markWaiting(entry.gameId, 'sideboard', 'SIDEBOARD', null)
   void buildSideboardScreen(data).then((screen) => {
-    if (screen) submitSideboard(screen)
+    if (!screen) return
+    if (auto) submitSideboard(screen)
+    else if (!holdSideboardOffScreen(screen)) setState({ sideboardScreen: screen })
   })
+}
+
+/** Keeps the sideboard of a game its player has switched away from. True when it was kept. */
+export function holdSideboardOffScreen(screen: SideboardScreenState): boolean {
+  const s = getState()
+  const entry = entryOfTable(s, screen.tableId)
+  if (!entry || isOnScreen(s, entry.gameId)) return false
+  if (s.settings.autoSubmitSideboard) {
+    submitSideboard(screen)
+    return true
+  }
+  upsertMatch(entry.gameId, { sideboard: screen })
+  if (entry.waiting !== 'sideboard') markWaiting(entry.gameId, 'sideboard', 'SIDEBOARD', null)
+  return true
 }
 
 function updateView(entry: MatchEntry, method: string, view: GameView, messageId?: number): void {
@@ -161,4 +179,136 @@ export function routeBackgroundEvent(method: string, objectId: string | null, da
   if (!entry || isOnScreen(s, entry.gameId)) return false
   gameEvent(entry, method, data, messageId)
   return true
+}
+
+const isGameLog = (entry: { channel?: string }) => (entry.channel ?? 'system') === 'game'
+
+/** Everything the store holds about the game on screen, empty. */
+export function emptyScreen(s: AppState): Partial<AppState> {
+  return {
+    watchingTable: null,
+    game: null,
+    gameId: null,
+    gameChatId: null,
+    chatMessages: s.roomChatId ? s.chatMessages.filter((m) => !m.chatId || m.chatId === s.roomChatId) : s.chatMessages,
+    switchedHandKey: null,
+    seatFocus: null,
+    seatPeek: null,
+    spotlight: null,
+    playableIds: [],
+    playableWindow: null,
+    combat: null,
+    feedback: null,
+    gameEnd: null,
+    turnRecap: null,
+    enteredThisTurn: {},
+    sideboardScreen: null,
+    pendingSideboardScreen: null,
+    userRequest: null,
+    rollbackDialogOpen: false,
+    rollbackPendingFor: null,
+    rollbackPendingAt: null,
+    rollbackVote: null,
+    viewer: null,
+    playerMenu: null,
+    inspectedCard: null,
+    gameModal: null,
+    priorityRequest: null,
+    waitingFor: null,
+    elimination: null,
+    resumingGameId: null,
+    error: null,
+  }
+}
+
+function holdScreen(s: AppState, gameId: string): void {
+  const me = s.game?.players?.find((p) => p.controlled)
+  const left = s.sideboardScreen ?? s.pendingSideboardScreen
+  const sideboard = left && !wasSideboardSubmitted(left) ? left : null
+  const voting = s.rollbackVote?.outcome === 'voting' && s.rollbackVote.myVote === 'pending'
+  const deciding = !!s.feedback || !!s.userRequest || voting
+    || (!!s.priorityRequest && s.priorityRequest === s.game && !!me?.hasPriority)
+  const waiting = sideboard ? 'sideboard' : deciding ? 'prompt' : null
+  upsertMatch(gameId, {
+    view: s.game,
+    log: s.log.filter(isGameLog),
+    sideboard,
+    held: {
+      userRequest: s.userRequest,
+      rollbackVote: s.rollbackVote,
+      rollbackPendingFor: s.rollbackPendingFor,
+      rollbackPendingAt: s.rollbackPendingAt,
+      elimination: s.elimination,
+      switchedHandKey: s.switchedHandKey,
+    },
+    waiting,
+    waitingMethod: waiting ? s.feedback?.method ?? (s.userRequest || voting ? 'USER_REQUEST_DIALOG' : 'GAME_SELECT') : null,
+    waitingTurn: waiting ? s.game?.turn ?? null : null,
+  })
+}
+
+function leaveScreen(): void {
+  endLibraryPlan()
+  clearFlights()
+  const s = getState()
+  const { gameId } = s
+  const entry = gameId ? s.matches[gameId] : undefined
+  if (gameId && entry?.ended) removeMatch(gameId)
+  else if (gameId && entry) holdScreen(s, gameId)
+  else if (gameId) void cmds.stopWatching(gameId)
+  if (s.gameChatId) void cmds.leaveChat(s.gameChatId)
+  setState({ ...emptyScreen(s), log: s.log.filter((e) => !isGameLog(e)) })
+}
+
+/** The lobby, with the game on screen still being played (GME-7). */
+export function parkGame(): void {
+  leaveScreen()
+  clearActiveGame()
+  setState({ phase: 'lobby' })
+}
+
+async function joinChatOf(gameId: string): Promise<void> {
+  const chatId = await cmds.getGameChatId(gameId)
+  if (!chatId || !isOnScreen(getState(), gameId)) return
+  setState({ gameChatId: chatId })
+  void cmds.joinChat(chatId)
+}
+
+/** Shows another game being played; the one on screen goes on without conceding (GME-3). */
+export async function switchToGame(gameId: string): Promise<boolean> {
+  const before = getState()
+  if (!before.matches[gameId]) return false
+  if (before.phase === 'game' && before.gameId === gameId) return true
+  leaveScreen()
+  const s = getState()
+  const entry = s.matches[gameId]
+  if (!entry) return false
+  const { sideboard } = entry
+  const elapsed = Math.floor((Date.now() - (sideboard?.receivedAt ?? Date.now())) / 1000)
+  setState({
+    phase: 'game',
+    gameId,
+    game: entry.view,
+    gameEnd: entry.ended,
+    log: [...s.log, ...entry.log].sort((a, b) => a.id - b.id),
+    ...entry.held,
+    sideboardScreen: sideboard
+      ? { ...sideboard, timeLeft: Math.max(0, sideboard.timeLeft - elapsed), receivedAt: Date.now() }
+      : null,
+  })
+  upsertMatch(gameId, { ...NOT_WAITING, sideboard: null, request: null, held: null, log: [] })
+  if (entry.ended) {
+    clearActiveGame()
+    return true
+  }
+  saveActiveGame(gameId)
+  if (entry.request) handleUserRequestDialog(entry.request, gameId, getState())
+  void joinChatOf(gameId).catch(() => {})
+  const reply = await cmds.joinGame(gameId).catch((e: Error) => ({ ok: false, error: e.message }))
+  if (reply?.ok) return true
+  removeMatch(gameId)
+  if (!isOnScreen(getState(), gameId)) return false
+  clearActiveGame()
+  setState({ ...emptyScreen(getState()), phase: 'lobby', error: tStatic('common', 'resume_game_gone') })
+  return false
 }

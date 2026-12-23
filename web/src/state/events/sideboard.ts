@@ -3,6 +3,7 @@ import { getState, setState, addLog } from '../state'
 import type { SideboardCard, SideboardScreenState } from '../state'
 import { t as tStatic, translateError } from '../../i18n'
 import { awaitCardMeta } from '../../cards/cardImages'
+import { holdSideboardOffScreen } from '../matches'
 import type { Snapshot } from './context'
 
 type RawCards = Record<string, Record<string, unknown>>
@@ -31,6 +32,7 @@ export async function buildSideboardScreen(data: unknown): Promise<SideboardScre
   }
   const tableId = d.currentTableId
   if (!tableId) return null
+  const receivedAt = Date.now()
   const [maindeck, sideboard] = await Promise.all([resolveCards(d.deck?.cards ?? {}), resolveCards(d.deck?.sideboard ?? {})])
   return {
     deckName: d.deck?.name ?? tStatic('decks', 'import_placeholder'),
@@ -39,6 +41,7 @@ export async function buildSideboardScreen(data: unknown): Promise<SideboardScre
     tableId,
     parentTableId: d.parentTableId ?? null,
     timeLeft: d.time ?? 180,
+    receivedAt,
     limited: d.flag === true,
   }
 }
@@ -54,10 +57,22 @@ function groupCards(cards: SideboardCard[]) {
   return Array.from(map.values())
 }
 
+const submittedScreens = new WeakSet<SideboardScreenState>()
+
+export function noteSideboardSubmitted(screen: SideboardScreenState): void {
+  submittedScreens.add(screen)
+}
+
+export function wasSideboardSubmitted(screen: SideboardScreenState): boolean {
+  return submittedScreens.has(screen)
+}
+
 export function submitSideboard(screen: SideboardScreenState): void {
   const deck = { name: screen.deckName, cards: groupCards(screen.maindeck), sideboard: groupCards(screen.sideboard) }
   void cmds.submitDeck(screen.tableId, deck).then((res) => {
-    if (!res.ok) {
+    if (res.ok) {
+      noteSideboardSubmitted(screen)
+    } else {
       const detail = typeof res.error === 'string' ? res.error : 'submitDeck'
       addLog('error', `Auto-submit de sideboard falló: ${detail}`)
       setState({ error: translateError(detail, 'submitDeck') })
@@ -68,6 +83,7 @@ export function submitSideboard(screen: SideboardScreenState): void {
 export function handleSideboard(data: unknown, s: Snapshot): void {
   void buildSideboardScreen(data).then((screen) => {
     if (!screen) return
+    if (holdSideboardOffScreen(screen)) return
     // Si el diálogo "partida perdida, el match continúa" sigue en pantalla sin
     // cerrar (el jugador aún no le dio a "Cerrar"), no lo tapemos con el
     // sideboard de golpe: se retiene y `clearGameEnd` lo promueve al cerrarlo.
