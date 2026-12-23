@@ -295,7 +295,8 @@ is played only the first time a card of that name enters in the game, for either
 the most important card of an update: mythic before legendary, then by mana value. Lands, tokens and
 face-down cards never make one, and neither does a countered spell. Entering from elsewhere (a
 reanimated legend) is the same entrance from where the card was. While such a spell waits on the
-stack a soft light glows behind it. A prompt that needs an answer cuts the entrance short.
+stack a soft light glows behind it. Anything the player has to answer, declaring blockers
+and choosing a target included, cuts the entrance short.
 
 - Why: the cards a deck is built around entered like any other; repeating the moment, or playing it
   for four cards at once, would turn it into a wait.
