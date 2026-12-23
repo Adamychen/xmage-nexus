@@ -107,7 +107,7 @@ export default function SideboardScreen() {
 
   useEffect(() => {
     if (screen && main.length + side.length > 0) noteSideboardDraft(screen, { main, side })
-  }, [main, side])
+  }, [screen, main, side])
 
   const handleReset = useCallback(() => {
     setMain(initialMainRef.current)
