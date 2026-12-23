@@ -1,10 +1,10 @@
-// @vitest-environment node
 import { readdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { ABILITY_ART, abilityArtUrl } from './abilityArt'
 
-const dir = fileURLToPath(new URL('../../../public/symbols/abilities', import.meta.url))
+const dir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'public', 'symbols', 'abilities')
 const files = readdirSync(dir).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4))
 
 describe('the official symbol of a keyword', () => {

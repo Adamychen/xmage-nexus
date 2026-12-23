@@ -973,8 +973,9 @@ fixes it: it first widens a file's viewBox to hold its whole drawing, so a symbo
 outside it is not measured on the part that happened to fit, then centres the frame on the ink's
 own box and leaves a sliver of air, so a sharp tip never lands on the edge and reads as cut). The symbol is the published vector of the game wherever there is
 one (`public/symbols/abilities`, the ids listed in `glyphs/abilityArt.ts`), painted through a mask
-so the colour comes from the badge; a keyword with no published symbol keeps the glyph drawn in
-`glyphs/`, and none is ever an emoji. The same badge is used everywhere a keyword is named: on the
+so the colour comes from the badge, and is requested by its absolute URL, resolved against the page
+(`glyphs/symbolUrl.ts`), so the browser and the desktop app load the same file; a keyword with no
+published symbol keeps the glyph drawn in `glyphs/`, and none is ever an emoji. The same badge is used everywhere a keyword is named: on the
 board, in the preview under the pointer, in the card inspector and in the wiki's glossary. There is
 no setting to pick between sets: a stored choice from the versions that had one (coins, outline,
 emoji) is ignored, and the rest of the appearance blob is read as before.
@@ -986,8 +987,10 @@ emoji) is ignored, and the rest of the appearance blob is read as before.
   knows from the cards. They arrived with the framing of the set, each with its own margin, so one
   symbol filled its square while another floated in it; the script above measures both the centre
   and the weight from a real render, because a path's bounding box counts geometry the fill rule
-  leaves invisible (13-nov-2026).
-- Guard: `src/board/CardSlot.test.tsx` · `src/board/KeywordGlyph.test.tsx` · `src/state/persistence.test.ts` · `src/settings/BoardDemo.test.tsx` · `src/board/glyphs/abilityArt.test.ts`
+  leaves invisible (13-nov-2026). The desktop build is served from a relative base, and a relative
+  `url()` read from a custom property resolves against the stylesheet, in `assets/`: every symbol
+  missed its file there and the badge was a square of plain colour (issue 145, 23-dec-2026).
+- Guard: `src/board/CardSlot.test.tsx` · `src/board/KeywordGlyph.test.tsx` · `src/state/persistence.test.ts` · `src/settings/BoardDemo.test.tsx` · `src/board/glyphs/abilityArt.test.ts` · `src/board/maskSymbolUrls.test.tsx`
 
 ### BRD-48 · The width a row has to spare buys fewer lines, not empty space
 When the row's card size is settled (BRD-25) and the bands still leave width unused, a band takes
@@ -1081,7 +1084,8 @@ A counter is drawn with the symbol the game prints for it, on a player and on a 
 energy, experience, radiation, ticket and acorn on the player chip; charge, time, stun, shield,
 flame, gold, ki, verse and the rest of the published ones on a card. The symbol is painted through
 a mask so it takes the colour of the badge it sits in (`public/symbols/counters`, listed in
-`glyphs/counterArt.ts`), and the name is matched exactly, so a counter the game spells differently
+`glyphs/counterArt.ts`), requested by its absolute URL like the keyword symbols (BRD-47), and the
+name is matched exactly, so a counter the game spells differently
 is left alone rather than drawn as something else. A counter with no published symbol shows a plain
 mark and its count, and every badge, symbol or not, names the counter and its count under the
 pointer. On a card the chip is of the same family as the rest of the card's badges: a dark plate
@@ -1101,8 +1105,9 @@ viewBox to hold its whole drawing and then centres it on the ink it paints.
   loyalty, defense and +1/+1 badges now, with the colour moved to the rim and the symbol. Poison, energy,
   the ticket and the acorn come from the Mana icon set; experience and radiation have no vector in
   it and come from mtg.wiki (`Exp.svg`, `Rad.svg`), whose radiation file carries its own yellow
-  disc, dropped here so the trefoil can take the badge's colour.
-- Guard: `src/game/PlayerInfoBar.counters.test.tsx` · `src/board/CardSlot.test.tsx`
+  disc, dropped here so the trefoil can take the badge's colour. The absolute URL is there because the
+  desktop build missed these files the same way it missed the keyword symbols (23-dec-2026).
+- Guard: `src/game/PlayerInfoBar.counters.test.tsx` · `src/board/CardSlot.test.tsx` · `src/board/maskSymbolUrls.test.tsx`
 
 ### BRD-54 · A player's counters hang under the chip, with no box around them
 The counters of a player are drawn beside the photo, the name and the life as their symbol and
