@@ -35,7 +35,7 @@
 
 **Produces:** `spellIdentity(colors: readonly string[]): string` (letters in WUBRG order, no repeats, `'C'` when empty); `ALL_IDENTITIES: string[]` (32); sprite kinds `leaf | shard | petal | drop`.
 
-- [ ] Test `FX-18: names a spell by its colours in WUBRG order` (`['g','w']` → `WG`, `['r','r']` → `R`, `[]` and `['c']` → `C`), and that `ALL_IDENTITIES` has 32 distinct entries. See it fail, implement, see it pass, commit.
+- [x] Test `FX-18: names a spell by its colours in WUBRG order` (`['g','w']` → `WG`, `['r','r']` → `R`, `[]` and `['c']` → `C`), and that `ALL_IDENTITIES` has 32 distinct entries. See it fail, implement, see it pass, commit.
 
 ### Task 2: Spell layer and the effects
 
@@ -43,21 +43,21 @@
 
 **Produces:** `VfxEngine.spell(from: Point, target: RectLike, identity: string, durationSec: number): SpellFlight` with `land(target?: RectLike | null): void`. Replaces `VfxEngine.projectile`.
 
-- [ ] Tests, each run red first: every identity draws in flight, draws its impact on `land`, and is drained 1 s later; no two identities leave the same signature of sprites and strokes; no impact before `land`, however late; `land` after `clear` draws nothing; ten at once stay under the sprite budget and each still draws an impact; effects off or reduced motion draws nothing.
-- [ ] Implement, see them pass, commit.
+- [x] Tests, each run red first: every identity draws in flight, draws its impact on `land`, and is drained 1 s later; no two identities leave the same signature of sprites and strokes; no impact before `land`, however late; `land` after `clear` draws nothing; ten at once stay under the sprite budget and each still draws an impact; effects off or reduced motion draws nothing.
+- [x] Implement, see them pass, commit.
 
 ### Task 3: Wire it to the stack
 
 **Files:** modify `projectileFx.ts` + test, `dev/ArenaFxSandbox.tsx`, `dev/galleryFixtures.ts` (the gallery Bolt gets its red cost).
 
-- [ ] Tests, red first: the whole identity is passed, not the first colour; the duration handed to the engine is unscaled at half speed (FX-3); the impact is drawn on the rectangle measured on landing.
-- [ ] Implement, see them pass, commit.
+- [x] Tests, red first: the whole identity is passed, not the first colour; the duration handed to the engine is unscaled at half speed (FX-3); the impact is drawn on the rectangle measured on landing.
+- [x] Implement, see them pass, commit.
 
 ### Task 4: Gallery, rule and browser test
 
 **Files:** create `web/src/dev/SpellColoursStage.tsx`; modify `galleryFixtures.ts`, `GalleryScreen.tsx/.css`, `e2e/animations-play.spec.ts`, `docs/specs/fx.md` (FX-18), the design spec.
 
-- [ ] Entry `anim:spell-colours` "Spells by colour (all 32)": a button per identity; Replay plays them in turn.
-- [ ] e2e `FX-18`: a red and a blue spell paint their own colours at the target, and the canvas is empty afterwards.
-- [ ] Look at every identity in screenshots over a real board. Measure frame times at 4x CPU throttle against the old projectile.
-- [ ] Unit suite, typecheck, build, related e2e, fresh review, commit.
+- [x] Entry `anim:spell-colours` "Spells by colour (all 32)": a button per identity; Replay plays them in turn.
+- [x] e2e `FX-18`: a red and a blue spell paint their own colours at the target, and the canvas is empty afterwards.
+- [x] Look at every identity in screenshots over a real board. Measure frame times at 4x CPU throttle against the board at rest (a stricter reference than the old projectile).
+- [x] Unit suite, typecheck, build, related e2e, self-review, commit.

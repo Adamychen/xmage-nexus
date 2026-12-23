@@ -100,7 +100,7 @@ export type SpriteMotion = Partial<Omit<SpriteEffect, 'kind' | 'color' | 'x' | '
 const COVERING: ReadonlySet<SpriteKind> = new Set(['puff', 'leaf', 'shard', 'petal', 'drop'])
 
 const MAX_PARTICLES = 600
-const MAX_SPRITES = 500
+const MAX_SPRITES = 800
 const PUFF_VARIANTS = 4
 /** Beyond this many spells in the air, each one throws fewer particles. */
 const FULL_DENSITY_SPELLS = 2
@@ -265,9 +265,10 @@ export class VfxEngine {
   /**
    * A spell on its way to its target, drawn by its colour identity. It flies for `durationSec` and
    * then waits: the impact starts when the caller lands it, which is when the hit shows (FX-6).
+   * A hidden tab runs timers but no frames, so nothing is drawn there: it would all play on return.
    */
   spell(from: Point, target: RectLike, identity: string, durationSec: number): SpellFlight {
-    if (!fxMotionAllowed()) return { land: () => {} }
+    if (!fxMotionAllowed() || document.hidden) return { land: () => {} }
     const density = Math.min(1, FULL_DENSITY_SPELLS / ++this.flying)
     let flying = true
     const flight = castSpell(this.spells, (...sprite) => this.pushSprite(...sprite), from, target, identity, durationSec, density)
@@ -276,7 +277,7 @@ export class VfxEngine {
       land: (now) => {
         if (flying) this.flying = Math.max(0, this.flying - 1)
         flying = false
-        flight.land(now)
+        flight.land(now, !document.hidden)
         if (this.hasActiveEffects()) this.ensureLoop()
       },
     }

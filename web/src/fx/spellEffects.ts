@@ -15,8 +15,8 @@ export type EmitSprite = (
 ) => void
 
 export interface SpellFlight {
-  /** The hit shows now: the impact starts on `target`, or where it was last seen. */
-  land: (target?: RectLike | null) => void
+  /** The hit shows now: the impact starts on `target`, or where it was last seen. Unseen, it only ends the flight. */
+  land: (target?: RectLike | null, seen?: boolean) => void
 }
 
 /** Nothing a spell draws outlives its landing by more than this, so the target is readable again (FX-18). */
@@ -236,8 +236,13 @@ function lob({ from, to }: Path, height: number): Point {
   return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - height }
 }
 
+/** Enough steps to leave a trail whatever the distance, one every `spacing` px. */
+function stepsFor(length: number, spacing: number): number {
+  return Math.min(220, Math.max(50, length / spacing))
+}
+
 /** One head per strand, twisting around the way; a single head flies straight along it. */
-function braid(heads: readonly Head[], o: { height?: number; twist?: number; steps?: number } = {}): Recipe['travel'] {
+function braid(heads: readonly Head[], o: { height?: number; twist?: number } = {}): Recipe['travel'] {
   return (b, path) => {
     const { from, to } = path
     const ctrl = lob(path, o.height ?? 70)
@@ -245,7 +250,7 @@ function braid(heads: readonly Head[], o: { height?: number; twist?: number; ste
     const across = { x: -(to.y - from.y) / length, y: (to.x - from.x) / length }
     let done = 0
     return (u) => {
-      const steps = Math.ceil((u - done) * b.count(o.steps ?? 60))
+      const steps = Math.ceil((u - done) * b.count(stepsFor(length, 3 + heads.length)))
       for (let i = 0; i < steps; i++) {
         const v = done + ((u - done) * (i + 1)) / steps
         const at = curve(from, ctrl, to, v * v * (2.2 - 1.2 * v))
@@ -268,10 +273,11 @@ function lance(trail: Head): Recipe['travel'] {
       const a = between(0, TAU)
       b.sprite('streak', 'halo', from.x + Math.cos(a) * 50, from.y + Math.sin(a) * 50, 7, 3, 0.14, { vx: -Math.cos(a) * 320, vy: -Math.sin(a) * 320 })
     }
+    const length = Math.hypot(to.x - from.x, to.y - from.y)
     let done = 0
     return (u) => {
       const reach = clamp01((u - LANCE_CHARGE) / (1 - LANCE_CHARGE))
-      const steps = Math.ceil((reach - done) * b.count(40))
+      const steps = Math.ceil((reach - done) * b.count(stepsFor(length, 9)))
       for (let i = 0; i < steps; i++) {
         const v = done + ((reach - done) * (i + 1)) / steps
         const x = from.x + (to.x - from.x) * v
@@ -320,10 +326,11 @@ const HEADS: Record<string, Head> = {
   },
   B: (b, x, y) => {
     b.puff('shade', x + between(-6, 6), y + between(-6, 6), 32, 56, between(0.28, 0.5))
-    if (b.chance(0.6)) b.puff('curse', x, y, 24, 42, 0.32, { additive: true, alpha: 0.55 })
+    if (b.chance(0.6)) b.puff('curse', x, y, 30, 50, 0.34, { additive: true })
   },
   R: (b, x, y) => {
-    b.flame(x, y, between(18, 30), { end: 9, life: between(0.14, 0.28) })
+    b.flame(x, y, between(24, 40), { end: 12, life: between(0.16, 0.32) })
+    b.sprite('glow', 'fire', x, y, 26, 8, 0.16, { alpha: 0.45 })
     if (b.chance(0.25)) b.sprite('streak', 'fire', x, y, 6, 2, 0.32, { vx: between(-110, 110), vy: between(-110, 110), gravity: 260 })
   },
   G: (b, x, y) => {
@@ -332,11 +339,11 @@ const HEADS: Record<string, Head> = {
   },
 }
 
-function explode(b: Brush, p: Point, n: number, speed: number, alpha = 0.6): void {
+function explode(b: Brush, p: Point, n: number, speed: number, alpha = 0.9): void {
   for (let i = b.count(n); i > 0; i--) {
     const a = between(0, TAU)
     const v = between(speed * 0.3, speed)
-    b.flame(p.x, p.y, between(24, 46), { vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.88, alpha, life: between(0.26, 0.5) })
+    b.flame(p.x, p.y, between(36, 66), { vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.88, alpha, life: between(0.26, 0.5) })
   }
 }
 
@@ -412,8 +419,9 @@ const RECIPES: Record<string, Recipe> = {
     travel: (b, path) => {
       let done = 0
       const ctrl = lob(path, -25)
+      const length = Math.hypot(path.to.x - path.from.x, path.to.y - path.from.y)
       return (u) => {
-        const steps = Math.ceil((u - done) * b.count(40))
+        const steps = Math.ceil((u - done) * b.count(stepsFor(length, 8)))
         for (let i = 0; i < steps; i++) {
           const v = done + ((u - done) * (i + 1)) / steps
           const at = curve(path.from, ctrl, path.to, v)
@@ -441,7 +449,7 @@ const RECIPES: Record<string, Recipe> = {
   R: {
     travel: braid([(b, x, y) => {
       HEADS.R!(b, x, y)
-      b.sprite('glow', 'fire', x, y, 60, 30, 0.06, { alpha: 0.35 })
+      b.sprite('glow', 'fire', x, y, 78, 40, 0.05, { alpha: 0.3 })
       if (b.chance(0.3)) b.puff('smoke', x, y, 18, 50, between(0.35, 0.65), { alpha: 0.6, vy: -25 })
     }]),
     impact: (b, p, rect) => {
@@ -450,7 +458,8 @@ const RECIPES: Record<string, Recipe> = {
       b.glow('fire', p, 190, 290, 0.34, 0.45)
       b.ring('fire', p, 30, 220, 0.32, 0.6)
       explode(b, p, 20, 400)
-      b.scatter(p, 'streak', 'fire', 28, 620, { life: 0.32, gravity: 640 })
+      b.scatter(p, 'streak', 'fire', 28, 620, { life: 0.4, gravity: 640 })
+      b.motes(p, 'fire', 12)
       b.cloud(p, 'smoke', 9, { speed: 60, size: 40, up: 50, alpha: 0.7 })
     },
   },
@@ -511,7 +520,7 @@ const RECIPES: Record<string, Recipe> = {
   BR: {
     travel: braid([(b, x, y) => {
       b.puff('shade', x + between(-8, 8), y + between(-8, 8), 42, 70, between(0.32, 0.6))
-      b.flame(x, y, between(16, 26), { end: 8, life: between(0.14, 0.26), alpha: 0.7 })
+      b.flame(x, y, between(22, 36), { end: 10, life: between(0.16, 0.3) })
       if (b.chance(0.7)) b.sprite('streak', pick(['curse', 'fire']), x, y, 7, 2, between(0.3, 0.55), { vx: between(-150, 150), vy: between(-150, 150), gravity: -120 })
     }]),
     impact: (b, p, rect) => {
@@ -526,8 +535,8 @@ const RECIPES: Record<string, Recipe> = {
   },
   RG: {
     travel: roots(3, BURNT, (b, x, y) => {
-      b.flame(x, y, between(20, 32), { alpha: 0.7 })
-      b.flame(x + between(-12, 12), y + between(-6, 14), between(12, 22), { alpha: 0.6 })
+      for (let i = 0; i < 3; i++) b.flame(x + between(-16, 16), y + between(-8, 16), between(20, 38))
+      b.sprite('glow', 'fire', x, y, 60, 24, 0.14, { alpha: 0.5 })
     }),
     impact: (b, p, rect) => {
       b.wash(rect, 'fire', 0.4, false)
@@ -535,7 +544,7 @@ const RECIPES: Record<string, Recipe> = {
       b.over(0.45, () => {
         for (let i = b.count(3); i > 0; i--) {
           const at = pick(pick(wraps).points)
-          b.flame(at.x, at.y, between(16, 30), { life: between(0.22, 0.42), alpha: 0.75 })
+          b.flame(at.x, at.y, between(22, 38), { life: between(0.22, 0.42) })
         }
       })
       b.glow('fire', p, 130, 270, 0.45, 0.5)
@@ -632,7 +641,7 @@ const RECIPES: Record<string, Recipe> = {
   },
   WR: {
     travel: lance((b, x, y) => {
-      b.flame(x + between(-8, 8), y + between(-8, 8), between(16, 30), { life: between(0.18, 0.4), alpha: 0.55 })
+      b.flame(x + between(-8, 8), y + between(-8, 8), between(24, 42), { life: between(0.2, 0.42), alpha: 0.85 })
     }),
     impact: (b, p, rect) => {
       b.wash(rect, 'fireCore', 0.5, false)
@@ -662,7 +671,7 @@ const RECIPES: Record<string, Recipe> = {
     },
   },
   WUBRG: {
-    travel: braid([...'WUBRG'].map((c) => HEADS[c]!), { height: 80, twist: 24, steps: 45 }),
+    travel: braid([...'WUBRG'].map((c) => HEADS[c]!), { height: 80, twist: 24 }),
     impact: (b, p, rect) => {
       b.wash(rect, 'light', 0.55, false)
       b.glow('light', p, 120, 310, 0.28, 0.9)
@@ -688,7 +697,7 @@ const WASH_OF: Record<string, VfxColorKey> = { W: 'light', U: 'water', B: 'curse
 function braided(identity: string): Recipe {
   const letters = [...identity]
   return {
-    travel: braid(letters.map((c) => HEADS[c]!), { steps: 50 }),
+    travel: braid(letters.map((c) => HEADS[c]!)),
     impact: (b, p, rect, from) => {
       b.wash(rect, WASH_OF[letters[0]!]!, 0.35, false)
       letters.forEach((c, i) => b.after(i * MARK_GAP, () => MARKS[c]!(b, p, rect, from)))
@@ -721,10 +730,11 @@ export function castSpell(
   })
 
   return {
-    land: (now) => {
+    land: (now, seen = true) => {
       if (landed || layer.generation !== generation) return
       landed = true
       travel(1)
+      if (!seen) return
       const rect = now ?? target
       brush.landed = 0
       brush.scale = Math.min(150, Math.max(78, Math.min(rect.width, rect.height * 1.4))) / CARD_PX

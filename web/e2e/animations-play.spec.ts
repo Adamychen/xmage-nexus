@@ -342,4 +342,50 @@ test.describe('animations really play @board', { tag: '@timing' }, () => {
     await page.waitForTimeout(600)
     expect(await watchDamageNumber(page)).toEqual({ text: '-12', above: true, inside: true, offCentre: 0 })
   })
+
+  /** The strongest colour the canvas shows over the target, watched frame by frame while the spell plays. */
+  async function castAndWatch(page: Page, identity: string) {
+    await page.evaluate(() => {
+      const w = window as unknown as { __light: number[]; __ink: number }
+      w.__light = [0, 0, 0]
+      const canvas = document.querySelector<HTMLCanvasElement>('.vfx-canvas')!
+      const r = document.querySelector('[data-fx-to]')!.getBoundingClientRect()
+      const k = canvas.width / window.innerWidth
+      const sample = () => {
+        const { data } = canvas.getContext('2d')!.getImageData(r.left * k, r.top * k, r.width * k, r.height * k)
+        const sum = [0, 0, 0]
+        w.__ink = 0
+        for (let i = 0; i < data.length; i += 4) {
+          const alpha = data[i + 3]!
+          w.__ink += alpha
+          for (let c = 0; c < 3; c++) sum[c]! += (data[i + c]! * alpha) / 255
+        }
+        if (sum[0]! + sum[1]! + sum[2]! > w.__light[0]! + w.__light[1]! + w.__light[2]!) w.__light = sum
+        requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    })
+    await page.locator(`[data-identity="${identity}"]`).click()
+    const read = () => page.evaluate(() => {
+      const { __light, __ink } = window as unknown as { __light: number[]; __ink: number }
+      return { light: __light, ink: __ink }
+    })
+    await expect.poll(async () => (await read()).ink, { timeout: 5000 }).toBeGreaterThan(0)
+    await expect.poll(async () => (await read()).ink, { timeout: 5000 }).toBe(0)
+    return (await read()).light
+  }
+
+  test('FX-12, FX-18: a red and a blue spell paint their own colour on the target and leave it clear', async ({ page }) => {
+    const pageErrors = trackPageErrors(page)
+    await openGallery(page)
+    await showEntry(page, 'anim:spell-colours')
+    await expect(page.locator('[data-identity]')).toHaveCount(32)
+    const red = await castAndWatch(page, 'R')
+    expect(red[0]).toBeGreaterThan(1.3 * red[2]!)
+    await showEntry(page, 'anim:projectile')
+    await showEntry(page, 'anim:spell-colours')
+    const blue = await castAndWatch(page, 'U')
+    expect(blue[2]).toBeGreaterThan(1.3 * blue[0]!)
+    expect(pageErrors).toEqual([])
+  })
 })

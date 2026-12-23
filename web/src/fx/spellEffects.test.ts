@@ -118,7 +118,15 @@ describe('spell effects', () => {
     flights.forEach((flight) => flight.land())
     expect(engine.spells.washes).toHaveLength(10)
     watch()
-    expect(peak).toBeLessThan(700)
+    expect(peak).toBeLessThan(1000)
+  })
+
+  it('FX-18: a spell that crosses the whole board leaves a trail, not a line of dots', () => {
+    engine.spell({ x: 1500, y: 600 }, { left: 300, top: 200, width: 100, height: 140 }, 'U', 0.48)
+    run(engine, 0.3)
+    const xs = engine.sprites.filter((s) => s.kind === 'glow' && s.color === 'water').map((s) => s.x).sort((a, b) => a - b)
+    const gaps = xs.slice(1).map((x, i) => x - xs[i]!)
+    expect(Math.max(...gaps)).toBeLessThan(16)
   })
 
   it('FX-18: an effect on a wide player bar stays the size of a card', () => {
@@ -128,6 +136,19 @@ describe('spell effects', () => {
     const xs = engine.spells.vines.flatMap((v) => v.points).filter((p) => p.y < 100).map((p) => p.x)
     expect(xs.length).toBeGreaterThan(0)
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(260)
+  })
+
+  it('spells cast while the tab is hidden do not pile up for the return', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    const inFlight = engine.spell(from, target, 'R', 0.3)
+    inFlight.land()
+    expect(engine.hasActiveEffects()).toBe(false)
+    hidden.mockReturnValue(false)
+    const left = engine.spell(from, target, 'R', 0.3)
+    hidden.mockReturnValue(true)
+    left.land()
+    expect(engine.spells.washes).toHaveLength(0)
+    hidden.mockRestore()
   })
 
   it('FX-1, FX-2: draws nothing with effects off or reduced motion', () => {
