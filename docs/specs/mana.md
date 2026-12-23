@@ -154,37 +154,60 @@ desktop's shape, although the 1.4.62 engine never sends it (nothing calls `fireP
 - Guard: `src/game/feedbackModes/GenericDialog.test.tsx` · `src/game/feedback.test.ts`
 
 ### MNA-11 · In the v2 table, an opponent's floating mana shows in their panel
-Retired 2026-11-23: the Table (v2) interface was removed when every game moved to the one Arena layout; every player's pool shows in their resource bar, and over a copy in the side panel (MNA-12).
+Retired 2026-11-23: the Table (v2) interface was removed when every game moved to the one Arena layout; every player's pool shows on their board, and at the foot of their copy in the side panel (MNA-12).
 
 - Guard: none yet (retired)
 
-### MNA-12 · In the Arena panel, an opponent's floating mana is drawn over its copy
-With the side panel open, each seat's copy is scaled to fit its slot, which leaves the pool inside
-it a few pixels tall. The mana of that seat is therefore drawn over the copy, in its bottom corner
-and at the size the panel reads at, while the pool inside the scaled copy is not drawn at all. A
-seat with an empty pool shows nothing. The count of a colour sits against its own symbol, with more
-air between one colour and the next than inside the pair, so a number is never read as belonging to
-the symbol beside it.
+### MNA-12 · Floating mana covers nothing and nothing covers it
+Every pool on screen has room of its own, only while there is mana in it and with no box around it:
+no card, pile, hand, name or button shares the place of a symbol, over it or under it. What makes
+that room is the layout, never a layer: the pool is not floated over the board. The count of a
+colour sits against its own symbol, with more air between one colour and the next than inside the
+pair, so a number is never read as belonging to the symbol beside it.
 
-The own board draws its own pool in the strip it leaves between the lands and the piles: a line of
-its own right above the pile captions, which it never covers at any size. The line is laid out
-rather than floated over them, and both it and the piles hug the bottom of the status row, so the
-pips take the room the board already left empty and the row grows only where there is none.
+- The player's own pool sits right above the action button, flush with its right edge. It is the top
+  of the dock's own column, so it moves up when the dock grows (a second button, a prompt), and the
+  stack and its bubble keep clear of it as they do of the dock. The board's cards stop above it even
+  when the hand is too short to keep them that high. During a payment the prompt's pool
+  takes that same place, so there is one pool and it does not move. The mana orbs land there and
+  leave from there, also when the pool is empty.
+- In an opponent's column (BRD-36) the pool is a line under the piles, flush with their right end.
+  The status row grows by that line and the piles keep their size and their captions whatever mana
+  that opponent floats. A very narrow column breaks it in lines of three colours.
+- A board drawn whole that is not the player's own (a watched one, or an opponent's in the main area)
+  has the pool under its chip, three colours a line, so whose mana it is reads from the name and the
+  life over it. The creatures keep clear of it as they do of the chip (BRD-21).
+- In the side panel each seat's copy is scaled to fit its slot, which leaves the pool inside it a few
+  pixels tall, so that one is not drawn. The mana of the seat has a strip at the foot of the slot, at
+  the size the panel reads at. The copy shrinks to leave it, and the slot and the other seats stay
+  where they are.
+- At phone width the pool is a strip of the status row: under it for an opponent, over it for the
+  player, to the left of the action button. A payment is made from that same pool.
+
+What passes over the whole board for a moment (an arrow, a card being hovered or dragged) still
+passes over the mana too.
 
 - Why: measured on the four-player board at 1920 and 1366 with the panel open, an opponent's pips
   came out 6 px wide inside the copy, against 22 px for the player's own pool on the board
   (17-nov-2026). It went in the head of the copy first, which the user did not want, so it moved
-  over the copy itself. The own pool needed nothing to be visible: the Arena board took it out of
-  the hand's way when its chip was rebuilt (BRD-32), and at 1920 and 1366, with and without the
-  panel, the topmost element over it is the pool itself; it was 362 px wide across the bottom of the board,
-  between the piles and the hand, and the user asked whether it fitted between the lands and the
-  piles: it does, in a line 292 px wide and 24 px tall, with the gap measuring 32 px at 1920 and
-  51 px at 1366. Floating it over that gap only held while a hand bar reserved the row's height:
-  watching a board (no hand bar, so the row is as tall as its piles) left 5 px of clearance at
-  1600×900 and none on the user's board, where the pips landed on "LIBRARY 84" (report of
-  25-nov-2026). Laid out as its own line the clearance is 12 px at every reserve measured (194 px
-  with a hand, 120 px watched, 90 px tight).
-- Guard: `src/board/SpotlightBoard.test.tsx` · `src/board/ArenaBoard.css.test.ts`
+  over the copy itself. The own pool had a line of its own in the bottom row too, centred on it, and
+  a player reported not seeing their floating mana any more (issue 145): at 1280×800 the line ran
+  under the fan and every symbol had a hand card on top, with 5 or 7 cards, with and without the
+  panel. Aligning it to the left was not enough, because seven cards start around x 140, and beside
+  the life total it ran into the creatures of a crowded board. Above the button it is clear of the
+  cards in every scene measured, and it is where a payment already showed the pool (23-dic-2026).
+  In an opponent's column the pool was one more item of the status row and the piles were what gave
+  way: with three opponents at 1280×800 one colour already narrowed a column's piles and six left
+  them 3 px wide or off the column (user, on a screenshot, 23-dic-2026).
+  A watched board had the pool in its bottom row, where it landed on "LIBRARY 84" first (report of
+  25-nov-2026) and under the hands of a narrow window later. With an opponent in the main area that
+  row is under the player's own hand, and a line laid out over the hand read as the player's own
+  mana (user, on a screenshot, 23-dic-2026), so it went to the chip.
+  The pools that were floated instead were still wrong on a full board: under the piles the symbols
+  landed on up to four cards of a column at 1366×768, over a copy in the panel they covered its piles,
+  and with an opponent in the main area the own hand covered five of six symbols at 1280×800. On a
+  phone six colours ran over the next seat. The user asked for the rule as it is now (23-dic-2026).
+- Guard: `e2e/mana-payment.spec.ts` · `e2e/arena-board.spec.ts` · `src/game/GameDock.test.tsx` · `src/game/feedbackModes/ManaBar.smart.test.tsx` · `src/board/BoardZone.arenaOwn.test.tsx` · `src/board/manaParticle.test.ts` · `src/board/SpotlightBoard.test.tsx` · `src/board/ArenaBoard.css.test.ts`
 
 ### MNA-13 · Smart payment taps what it can read and hands the rest over
 Smart payment pays as far as it can instead of all or nothing: it taps the sources that cover the

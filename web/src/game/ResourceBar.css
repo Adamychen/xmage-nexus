@@ -41,6 +41,109 @@
   align-items: flex-start;
 }
 
+/* MNA-12: at phone width a pool with mana leaves the line of the chip, where six colours ran over the
+   next seat, for a strip of its own: the row grows by that strip alone and the rest of it stays put.
+   An opponent's strip is under the row. The own one is over it, away from the hand, and keeps to the
+   left of the action button, which floats at that height: three colours a line, two on a narrower phone. */
+@media (max-width: 600px) {
+  .bz-status-row:has(> .resource-bar > .resource-mana-wrap .mana-inline:not(.is-empty)) {
+    --pool-strip-h: 18px;
+    position: relative;
+    box-sizing: border-box;
+    max-height: calc(92px + var(--pool-strip-h));
+    padding-bottom: var(--pool-strip-h) !important;
+  }
+
+  .bz-status-row:has(> .resource-bar.my > .resource-mana-wrap .mana-inline:not(.is-empty)) {
+    --pool-line-h: 22px;
+    --pool-strip-h: var(--pool-line-h);
+    max-height: none;
+    padding-top: var(--pool-strip-h) !important;
+    padding-bottom: 0 !important;
+  }
+
+  .bz-status-row > .resource-bar:has(> .resource-mana-wrap .mana-inline:not(.is-empty)) {
+    position: static;
+  }
+
+  .bz-status-row > .resource-bar > .resource-mana-wrap:has(.mana-inline:not(.is-empty)) {
+    position: absolute;
+    left: var(--sp-1);
+    right: 0;
+    bottom: 0;
+    height: var(--pool-strip-h);
+    align-items: center;
+  }
+
+  .bz-status-row > .resource-bar.my > .resource-mana-wrap:has(.mana-inline:not(.is-empty)) {
+    top: 0;
+    bottom: auto;
+    right: auto;
+    align-items: flex-start;
+  }
+
+  .bz-status-row:has(> .resource-bar.my > .resource-mana-wrap .mana-inline-pip:nth-child(4)) {
+    --pool-strip-h: calc(2 * var(--pool-line-h));
+  }
+
+  .bz-status-row > .resource-bar.my > .resource-mana-wrap .mana-inline:not(.is-empty) {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    grid-auto-rows: var(--pool-line-h);
+    gap: 0;
+  }
+
+  .bz-status-row > .resource-bar.my > .resource-mana-wrap button.mana-inline-pip {
+    height: 100%;
+    padding: 0 var(--sp-0h);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+  }
+
+  .bz-status-row > .resource-bar > .resource-mana-wrap .mana-inline:not(.is-empty) {
+    justify-content: flex-start;
+    gap: 0 var(--sp-1h);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .bz-status-row > .resource-bar > .resource-mana-wrap .mana-inline-pip {
+    gap: var(--sp-0h);
+  }
+}
+
+@media (max-width: 385px) {
+  .bz-status-row > .resource-bar.my > .resource-mana-wrap .mana-inline:not(.is-empty) {
+    grid-template-columns: repeat(2, auto);
+  }
+
+  .bz-status-row:has(> .resource-bar.my > .resource-mana-wrap .mana-inline-pip:nth-child(3)) {
+    --pool-strip-h: calc(2 * var(--pool-line-h));
+  }
+
+  .bz-status-row:has(> .resource-bar.my > .resource-mana-wrap .mana-inline-pip:nth-child(5)) {
+    --pool-strip-h: calc(3 * var(--pool-line-h));
+  }
+}
+
+/* Three opponents on a phone: a column holds three colours a line. */
+@container (max-width: 220px) {
+  .arena-opp-cell .bz-status-row:has(> .resource-bar > .resource-mana-wrap .mana-inline-pip:nth-child(4)) {
+    --pool-strip-h: 34px;
+  }
+
+  .arena-opp-cell .resource-mana-wrap .mana-inline:not(.is-empty) {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 0 var(--sp-1);
+  }
+
+  .arena-opp-cell .resource-mana-wrap .mana-inline-pip {
+    font-size: var(--fs-2xs);
+  }
+}
+
 .mana-w { color: var(--mana-w); }
 .mana-u { color: var(--mana-u); }
 .mana-b { color: var(--mana-b); }

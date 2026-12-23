@@ -631,9 +631,9 @@ holds, from left to right, the library, graveyard and exile and, when the player
 something from another zone, a fourth "Playable" pile. Each pile is drawn as the top half of a
 card the size of the board's cards (three quarters of it on screens up to 1500 px wide, so the
 hand keeps more room), under a caption with its name and count, and opens the same
-viewer as before. Next comes the floating mana: its symbols with their counts, no box, right
-under the lands and only while there is mana. The hand fans between them. The action button sits
-in the bottom-right corner. The chip, the piles and the button stay 20 px inside the board's gold
+viewer as before. The hand fans beside them. The action button sits in the bottom-right corner, with
+the player's floating mana right above it while there is any (MNA-12); on a board that is
+not the player's own it hangs under the chip. The chip, the piles and the button stay 20 px inside the board's gold
 edge at the sides; at the bottom the piles' row stops on the same floor as the hand bar, the
 hand's own bottom inset, so an empty graveyard and an empty exile leave no band of nothing
 between them and the edge of the window. Nothing draws a line between the creatures and the other permanents. Lands start at the
