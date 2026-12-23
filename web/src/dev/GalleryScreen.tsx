@@ -22,6 +22,7 @@ import AboutModal from '../system/AboutModal'
 import SetupWizard from '../setup/SetupWizard'
 import RenderedCardsGallery from './RenderedCardsGallery'
 import ProjectileGalleryStage from './ProjectileGalleryStage'
+import SpellColoursStage from './SpellColoursStage'
 import KeywordGlyphGallery from './KeywordGlyphGallery'
 import ArenaFxSandbox from './ArenaFxSandbox'
 import IconButton from '../ui/IconButton'
@@ -59,6 +60,7 @@ function stageOf(entry: GalleryEntry | undefined) {
   if (entry.screen === 'about') return <AboutModal onClose={() => {}} />
   if (entry.screen === 'cards') return <RenderedCardsGallery />
   if (entry.screen === 'projectile') return <ProjectileGalleryStage />
+  if (entry.screen === 'spell-colours') return <SpellColoursStage />
   if (entry.screen === 'glyphs') return <KeywordGlyphGallery />
   if (entry.screen === 'arena-fx') return <ArenaFxSandbox />
   if (entry.screen === 'help') return <HelpWikiModal onClose={() => {}} />

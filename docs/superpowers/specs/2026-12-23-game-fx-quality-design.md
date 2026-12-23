@@ -23,6 +23,7 @@ drop when they arrive.
    its own finisher.
 2. **A spell per colour**: red fire with embers and smoke, blue water or arcane, white light, black
    draining mist, green roots. Multicolour spells mix theirs.
+   Authored: five colours, ten pairs, colourless and all five; three and four colours follow a rule.
 3. **Deaths made of the card itself**: it breaks into pieces of its own art, burns, or dissolves
    into light when exiled.
 4. **Mythic and legendary entries**, more theatrical, kept to those cards so they do not tire.

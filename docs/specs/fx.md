@@ -19,7 +19,7 @@ so nothing is left to wait for.
 
 - Why: `4b3228b639` added the single global `html.fx-off` rule and moved `applyFxRoot` to `App`;
   before, it ran only inside the game screen, so the lobby ignored the setting.
-- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/coinFlipFx.test.ts` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `src/fx/fxEngine.test.ts` · `src/fx/vfxEngine.test.ts`
+- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/coinFlipFx.test.ts` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `src/fx/fxEngine.test.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/spellEffects.test.ts`
 
 ### FX-2 · Reduced motion drops the movement and keeps short fades
 When the system asks for reduced motion, nothing moves: no flight, no spin, no shake, no scale, no
@@ -30,7 +30,7 @@ in). Durations are not zeroed for those fades.
 - Why: plan §2 made this the single rule after the draft contradicted itself ("0 ms or opacity" in
   one section, zeroed duration tokens in another); `4b3228b639` split `fxMotionDuration` from
   `fxOpacityDuration` to implement it.
-- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `e2e/game-feel.spec.ts` · `src/fx/vfxEngine.test.ts`
+- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `e2e/game-feel.spec.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/spellEffects.test.ts`
 
 ### FX-3 · Animation speed is a player setting
 The player picks half, normal or 1.5x speed (`FX_SPEEDS`); every client-timed animation divides
@@ -40,7 +40,7 @@ animation off, which is the effects switch's job (FX-1).
 - Why: so that a player who finds the board slow or busy can tune it without losing the
   information the animations carry; plan §2 settled that "off" is a separate boolean, not a speed
   of 0.
-- Guard: `src/board/fx.test.ts` · `src/board/combatStrikes.test.ts`
+- Guard: `src/board/fx.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/projectileFx.test.ts`
 
 ### FX-4 · Animations never hold up play
 While any animation runs the board stays clickable: a card in flight does not delay passing
@@ -79,7 +79,7 @@ the real game.
   detected by the transition crossing them (`docs/lessons.md`, Web client). Release on the landing,
   not on a clock: under CI load the strike's timers ran ~1 s late and the life still dropped on the
   planned 280 ms (`combat-strikes.spec.ts` red as `life,hit,hit` on five branches).
-- Guard: `src/board/useCombatHeld.test.ts` · `src/board/damageHold.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/projectileFx.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/combat-strikes.spec.ts`
+- Guard: `src/board/useCombatHeld.test.ts` · `src/board/damageHold.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/projectileFx.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/combat-strikes.spec.ts` · `src/fx/spellEffects.test.ts`
 
 ### FX-7 · Spells leave the stack one at a time
 When several spells leave the stack in one update, they resolve on screen one after another: each
@@ -253,3 +253,17 @@ the same strike time, and the damage number is always drawn above the effect.
   like the smallest (user decision, 23-dec-2026). The number is drawn over the particles because the
   fire of a heavy hit hid the figure the player was waiting for.
 - Guard: `src/board/hitWeight.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/DamageNumber.test.tsx` · `src/board/useTapFlip.test.ts` · `src/fx/fxEngine.test.ts` · `src/fx/vfxEngine.test.ts` · `e2e/animations-play.spec.ts`
+
+### FX-18 · A spell looks like its colours
+A spell flying from the stack to its target is drawn by its whole colour identity, not by its first
+colour. Each single colour, each pair, colourless and all five colours have an effect of their own;
+three and four colours are a braid of theirs, and each leaves its mark in turn on arrival. The impact
+starts when the hit lands (FX-6), on the target's place at that moment, and nothing of it is left on
+the target a second later. The effect does not say whether the spell helps or harms: roots surround
+the target, they never squeeze it.
+
+- Why: every colour threw the same orb with another tint, and a multicolour spell showed one of its
+  colours only (user decision, 23-dec-2026). All 32 identities are not authored one by one because in
+  half a second most three and four colour spells would look alike. The server does not tell a
+  Giant Growth from a removal spell, so the effect must suit both.
+- Guard: `src/fx/spellIdentity.test.ts` · `src/fx/spellEffects.test.ts` · `src/board/projectileFx.test.ts` · `e2e/animations-play.spec.ts`

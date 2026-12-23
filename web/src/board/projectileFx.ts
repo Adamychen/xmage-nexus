@@ -3,7 +3,7 @@ import { fxMotionDuration } from './fx'
 import type { ManaColor } from './impactFx'
 import { soundManager } from '../audio/soundManager'
 import { vfx } from '../fx/vfxEngine'
-import { manaToVfxColor } from '../fx/vfxPalette'
+import { spellIdentity } from '../fx/spellIdentity'
 
 type Rect = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>
 export interface Point {
@@ -14,7 +14,7 @@ export interface Point {
 export interface ProjectileFx {
   id: number
   from: Point
-  /** Re-measured every frame: the board can still move while the projectile flies. */
+  /** Measured again on landing: the board can move while the projectile flies. */
   measureTo: () => Rect | null
   to0: Point
   duration: number
@@ -64,16 +64,18 @@ function centreOf(rect: Rect): Point {
 
 /**
  * Launches a projectile from the centre of `from` toward the centre of whatever `measureTo`
- * reports while it flies. Returns the flight time in ms so the caller can hold the hit, or 0
+ * reports; the impact is drawn where it reports the target on landing. Returns the flight time in ms so the caller can hold the hit, or 0
  * when nothing was launched (motion disabled, or the target is not on screen). `onLand` runs
  * on arrival.
+ * The engine keeps its own clock at the player's speed, so it is given the unscaled time.
  */
 export function spawnProjectile(from: Rect, measureTo: () => Rect | null, colors: ManaColor[] = [], onLand?: () => void): number {
   const target = measureTo()
   if (!target) return 0
   const start = centreOf(from)
   const to0 = centreOf(target)
-  const duration = fxMotionDuration(projectileFlightMs(Math.hypot(to0.x - start.x, to0.y - start.y)))
+  const flightMs = projectileFlightMs(Math.hypot(to0.x - start.x, to0.y - start.y))
+  const duration = fxMotionDuration(flightMs)
   if (!duration) return 0
   const inFlight = projectiles.find((p) => p.from.x === start.x && p.from.y === start.y && p.to0.x === to0.x && p.to0.y === to0.y)
   if (inFlight) {
@@ -84,11 +86,12 @@ export function spawnProjectile(from: Rect, measureTo: () => Rect | null, colors
   projectiles = [...projectiles, item].slice(-MAX_PROJECTILES)
   notify()
   soundManager.play('projectile_launch', 'game')
-  vfx.projectile(start, to0, manaToVfxColor(colors[0], 'gold'), duration / 1000)
+  const flight = vfx.spell(start, target, spellIdentity(colors), flightMs / 1000)
   setTimeout(() => {
     projectiles = projectiles.filter((p) => p.id !== item.id)
     notify()
     soundManager.play('projectile_impact', 'game')
+    flight.land(measureTo())
     onLand?.()
   }, duration)
   return duration

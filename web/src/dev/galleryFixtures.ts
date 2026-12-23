@@ -31,6 +31,7 @@ import type { RollbackVote } from '../state/rollbackVote'
 import { STORAGE_KEY as CREATE_TABLE_STORAGE_KEY } from '../lobby/CreateTable/constants'
 import manifest from '../../fixtures/recorded/manifest.json'
 import { replayProjectileDemo } from './projectileDemo'
+import { replaySpellColours } from './spellColoursDemo'
 import { handleChatMessage } from '../state/events/chat'
 import { STEPS } from '../game/phaseSteps'
 import { observeTurnRecap, resetTurnRecap, type TurnRecap } from '../game/turnRecap'
@@ -88,6 +89,7 @@ export type GalleryScreenName =
   | 'gameend'
   | 'cards'
   | 'projectile'
+  | 'spell-colours'
   | 'glyphs'
   | 'arena-fx'
 
@@ -996,6 +998,7 @@ function withBoltTargeting(game: GameView, targetId: string): GameView {
     cardTypes: ['INSTANT'],
     controllerId: me?.playerId,
     controllerName: me?.name,
+    manaCostLeftStr: ['{R}'],
     rules: ['Lightning Bolt deals 3 damage to any target.'],
     targets: [targetId],
   }
@@ -4016,6 +4019,14 @@ export function buildGalleryEntries(): GalleryEntry[] {
       description: 'The orb flies from the stack card box to the target box on mount and on each "Replay" press (260-480 ms by distance; nothing when effects are off).',
       screen: 'projectile',
       action: { label: 'Replay', run: replayProjectileDemo },
+    })
+    entries.push({
+      id: 'anim:spell-colours',
+      group: 'Animaciones',
+      label: 'Spells by colour (all 32)',
+      description: 'A button per colour identity casts that spell on the target; "Replay" casts the chosen one again and "Play all" runs through the 32. One colour, two colours, colourless and five colours have their own effect; three and four are a braid of their colours that leave their marks in turn.',
+      screen: 'spell-colours',
+      action: { label: 'Replay', run: replaySpellColours },
     })
     const bolted = calmGame(game)
     const opponent = opponentPlayer(bolted)
