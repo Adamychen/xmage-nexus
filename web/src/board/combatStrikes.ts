@@ -3,8 +3,9 @@ import { stringList } from '../state/gameUtils'
 import { soundManager } from '../audio/soundManager'
 import { fxMotionDuration } from './fx'
 import { spawnImpact } from './impactFx'
+import { hitWeight } from './hitWeight'
 import { getPreviousCardPosition } from './cardPositionRegistry'
-import { ARENA_EASE, fxShake, fxTimeline, resetFxContext } from '../fx/fxEngine'
+import { ARENA_EASE, fxImpactShake, fxTimeline, resetFxContext } from '../fx/fxEngine'
 import { vfx } from '../fx/vfxEngine'
 import './combatStrikes.css'
 
@@ -28,6 +29,10 @@ export function strikeHitKey(attackerId: string, hit: number): string {
 
 const STRIKE_MS = 560
 const STRIKE_GAP_MS = 240
+// GSAP's global clock already applies the animation speed, so timeline lengths stay unscaled.
+const WIND_UP_S = (STRIKE_MS / 1000) * 0.2
+const LUNGE_S = (STRIKE_MS / 1000) * 0.24
+const STRIKE_TIMELINE_S = (STRIKE_MS / 1000) * 0.94
 const IMPACT_AT = 0.5
 const MAX_STRIKES = 10
 const HOLD_SAFETY_MS = 3000
@@ -373,7 +378,14 @@ export function strikeVector(from: DOMRect, to: DOMRect): { dx: number; dy: numb
   return { dx: (dx / dist) * reach, dy: (dy / dist) * reach }
 }
 
-function impactFeedback(el: Element, angle = -0.55): void {
+const DEFAULT_HIT_ANGLE = -0.55
+const BOARD_SHAKE_SHARE = 0.7
+
+function strikeWeight(plan: StrikePlan): number {
+  return plan.lethal ? 1 : hitWeight(plan.power)
+}
+
+function impactFeedback(el: Element, angle: number, weight: number): void {
   soundManager.play('combat_hit', 'game')
   const card = el.classList.contains('combat-strike-ghost') ? el.firstElementChild ?? el : el
   const rect = card.getBoundingClientRect()
@@ -381,9 +393,9 @@ function impactFeedback(el: Element, angle = -0.55): void {
   if (rect.width > 0 && rect.height > 0) {
     vfx.slash(rect.left + rect.width / 2, rect.top + rect.height / 2, angle, 'ember')
   }
-  fxShake(card, 'medium')
+  fxImpactShake(card, weight)
   const board = document.querySelector('.board-shell')
-  if (board) fxShake(board, 'light')
+  if (board) fxImpactShake(board, weight * BOARD_SHAKE_SHARE)
   shake(card)
 }
 
@@ -405,7 +417,7 @@ function runStrike(
   if (live) live.style.visibility = 'hidden'
 
   const { dx, dy } = strikeVector(from, to)
-  const durS = Math.max(0.24, duration / 1000)
+  const weight = strikeWeight(plan)
   const slashAngle = Math.atan2(dy, dx) - 0.55
 
   let landed = false
@@ -413,7 +425,7 @@ function runStrike(
     if (landed) return
     landed = true
     clearTimeout(impactBackstop)
-    impactFeedback(strikeTargetElement(plan.targetId) ?? targetEl, slashAngle)
+    impactFeedback(strikeTargetElement(plan.targetId) ?? targetEl, slashAngle, weight)
     landImpacts([plan.targetId, plan.attackerId])
   }
 
@@ -433,12 +445,16 @@ function runStrike(
   ghost.style.scale = ''
   const tl = fxTimeline({ onComplete: finish })
   if (tl) {
+    const back = 0.06 + 0.16 * weight
+    const hitstop = 0.03 + 0.1 * weight
     tl.set(ghost, { x: 0, y: 0, scale: baseScale })
-      .to(ghost, { x: -dx * 0.13, y: -dy * 0.13, scale: baseScale * 1.07, duration: durS * 0.2, ease: 'power2.out' })
-      .to(ghost, { x: dx, y: dy, scale: baseScale * 1.12, duration: durS * 0.24, ease: ARENA_EASE.slamIn })
+      .to(ghost, { x: -dx * back, y: -dy * back, scale: baseScale * (1.04 + 0.16 * weight), rotation: -5 * weight, duration: WIND_UP_S, ease: 'power2.out' })
+      .to(ghost, { x: dx, y: dy, scale: baseScale * (1.06 + 0.12 * weight), rotation: 3 * weight, duration: LUNGE_S, ease: ARENA_EASE.slamIn })
+      .addLabel('impact')
       .call(land)
-      .to(ghost, { duration: 0.045 }) // Arena hitstop
-      .to(ghost, { x: 0, y: 0, scale: baseScale, duration: durS * 0.42, ease: ARENA_EASE.recoil })
+      .to(ghost, { duration: hitstop })
+      .addLabel('recoil')
+      .to(ghost, { x: 0, y: 0, scale: baseScale, rotation: 0, duration: STRIKE_TIMELINE_S - WIND_UP_S - LUNGE_S - hitstop, ease: ARENA_EASE.recoil })
   }
 
   // Safety backstops (also ensure deterministic completion under fake timers in tests)
@@ -476,7 +492,7 @@ export function playDamageStrikes(plans: StrikePlan[], combatants: string[]): St
     setTimeout(() => {
       if (!runStrike(plan, duration, standIns)) {
         const el = strikeTargetElement(plan.targetId) ?? standIns.get(plan.targetId)
-        if (el) impactFeedback(el)
+        if (el) impactFeedback(el, DEFAULT_HIT_ANGLE, strikeWeight(plan))
         else soundManager.play('combat_hit', 'game')
         landImpacts([plan.targetId, plan.attackerId])
       }

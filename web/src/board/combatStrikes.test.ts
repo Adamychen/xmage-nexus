@@ -20,6 +20,7 @@ import { makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameVie
 import type { GameView } from '../net/types'
 import { act, renderHook } from '@testing-library/react'
 import { useCombatHeld } from './useCombatHeld'
+import { getState, setState } from '../state/state'
 import { getFxDiagnostics, gsap, resetFxContext } from '../fx/fxEngine'
 
 const rect = (left: number, top: number, width = 80, height = 112): DOMRect =>
@@ -245,6 +246,42 @@ describe('strike sequence', () => {
     expect(document.querySelectorAll('.combat-strike-ghost')).toHaveLength(0)
     expect((document.querySelector('[data-card-id="a1"]') as HTMLElement).style.visibility).toBe('')
     resetFxContext()
+  })
+
+  const strikeTimeline = (power: number) => {
+    resetFxContext()
+    playDamageStrikes([{ attackerId: 'a1', targetId: 'p-opp', power }], [])
+    vi.advanceTimersByTime(0)
+    const tl = (gsap.globalTimeline.getChildren(true, false, true) as gsap.core.Timeline[]).find((t) => 'impact' in (t.labels ?? {}))
+    expect(tl, 'the strike has a timeline with an impact').toBeDefined()
+    return tl!
+  }
+
+  it('FX-17: a heavy strike takes no longer than a light one, and pauses longer on contact', () => {
+    const light = strikeTimeline(1)
+    const [total, impact, pause] = [light.duration(), light.labels.impact, light.labels.recoil - light.labels.impact]
+    clearCombatSnapshots()
+    document.querySelectorAll('.combat-strike-ghost').forEach((g) => g.remove())
+    const heavy = strikeTimeline(12)
+    expect(heavy.duration()).toBeCloseTo(total, 3)
+    expect(heavy.duration()).toBeLessThan(0.56)
+    expect(heavy.labels.impact).toBeCloseTo(impact, 3)
+    expect(heavy.labels.recoil - heavy.labels.impact).toBeGreaterThan(2 * pause)
+    resetFxContext()
+  })
+
+  it.each([0.5, 1, 1.5])('FX-3, FX-17: at %sx the lunge arrives before the hit is forced to land', (speed) => {
+    const settings = getState().settings
+    setState({ settings: { ...settings, effects: true, animationSpeed: speed } })
+    try {
+      const tl = strikeTimeline(3)
+      const arrivesAt = (tl.labels.impact * 1000) / gsap.globalTimeline.timeScale()
+      expect(arrivesAt).toBeLessThan(280 / speed)
+      expect(arrivesAt).toBeGreaterThan(200 / speed)
+    } finally {
+      setState({ settings })
+      resetFxContext()
+    }
   })
 
   it('FX-6: holds each combatant before the board re-renders, with a safety net past its own planned impact', () => {

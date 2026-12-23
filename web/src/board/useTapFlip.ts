@@ -1,32 +1,11 @@
 import { useLayoutEffect, useRef } from 'react'
 import { fxMotionAllowed } from './fx'
-import { ARENA_EASE, fxRun, gsap } from '../fx/fxEngine'
+import { ARENA_EASE, boardShakeOffset, fxRun, gsap, silenceTransition } from '../fx/fxEngine'
 
 const DURATION_S = 0.24
 const STAGGER_S = 0.024
 const MIN_MOVE_PX = 2
 const MAX_MOVE_PX = 900
-
-/**
- * The slide writes `transform` frame by frame, and the CSS transition of `.card-slot` on that
- * property interpolates towards every frame instead of towards the destination: the card landed in
- * its new pile and bounced ~50 px there (measured 2026-12-09). The transition is taken out for as
- * long as the tween runs, and the original value is kept because a second tap can start before the
- * first one ends.
- */
-const silentTransitions = new WeakMap<HTMLElement, string>()
-
-function silenceTransition(node: HTMLElement): void {
-  if (!silentTransitions.has(node)) silentTransitions.set(node, node.style.transition)
-  node.style.transition = 'none'
-}
-
-function restoreTransition(node: HTMLElement): void {
-  const original = silentTransitions.get(node)
-  if (original === undefined) return
-  silentTransitions.delete(node)
-  node.style.transition = original
-}
 
 interface Spot {
   x: number
@@ -75,6 +54,7 @@ export function useTapFlip(el: HTMLElement | null): void {
     const next = new Map<string, Spot>()
     const moves: { node: HTMLElement; dx: number; dy: number; tapChanged: boolean }[] = []
     let anyTapChanged = false
+    const shaken = boardShakeOffset()
 
     el.querySelectorAll<HTMLElement>('[data-card-id][data-tapped]').forEach((node) => {
       const id = node.dataset.cardId as string
@@ -83,7 +63,7 @@ export function useTapFlip(el: HTMLElement | null): void {
       const gx = tweening ? Number(gsap.getProperty(node, 'x')) || 0 : 0
       const gy = tweening ? Number(gsap.getProperty(node, 'y')) || 0 : 0
       const centre = settledCentre(r, getComputedStyle(node).translate, gx, gy)
-      const spot: Spot = { x: centre.x, y: centre.y, tapped: node.dataset.tapped ?? '' }
+      const spot: Spot = { x: centre.x - shaken.x, y: centre.y - shaken.y, tapped: node.dataset.tapped ?? '' }
       next.set(id, spot)
       const before = previous.current.get(id)
       if (!before) return
@@ -101,10 +81,7 @@ export function useTapFlip(el: HTMLElement | null): void {
     fxRun(() => {
       let order = 0
       for (const { node, dx, dy, tapChanged } of moves) {
-        silenceTransition(node)
-        const release = () => {
-          if (!gsap.isTweening(node)) restoreTransition(node)
-        }
+        const release = silenceTransition(node)
         gsap.fromTo(
           node,
           { x: dx, y: dy },

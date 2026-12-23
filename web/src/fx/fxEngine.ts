@@ -89,12 +89,50 @@ export function fxTimeline(vars?: gsap.TimelineVars, opts?: { allowReducedMotion
   }, opts)
 }
 
+const silenced = new WeakMap<HTMLElement, { original: string; holders: number }>()
+
+/**
+ * A tween writes `transform` frame by frame, and a CSS transition on that property interpolates
+ * towards every frame instead of towards the destination (FX-16). Takes the transition out until
+ * every holder has released it, since a shake and a tap slide can overlap on the same card.
+ */
+export function silenceTransition(node: HTMLElement): () => void {
+  const held = silenced.get(node) ?? { original: node.style.transition, holders: 0 }
+  held.holders++
+  silenced.set(node, held)
+  node.style.transition = 'none'
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    if (--held.holders > 0) return
+    silenced.delete(node)
+    node.style.transition = held.original
+  }
+}
+
+const shakes = new WeakMap<Element, gsap.core.Timeline>()
+
+/** A new shake takes over from the one still running on the element: two at once never settle at rest. */
+function shakeTimeline(target: gsap.TweenTarget, silence = false): gsap.core.Timeline | null {
+  if (!fxMotionAllowed()) return null
+  if (typeof Element === 'undefined' || !(target instanceof Element)) return fxTimeline()
+  if (!target.isConnected) return null
+  const running = shakes.get(target)
+  if (running) {
+    running.kill()
+    activeTimelines.delete(running)
+  }
+  const release = silence && target instanceof HTMLElement ? silenceTransition(target) : undefined
+  const tl = fxTimeline({ onComplete: release, onInterrupt: release })
+  if (tl) shakes.set(target, tl)
+  return tl
+}
+
 /** Arena-style damped GPU shake (pure x/y, never touches layout or tap rotation). */
 export function fxShake(target: gsap.TweenTarget, intensity: 'light' | 'medium' | 'heavy' = 'medium'): gsap.core.Timeline | null {
-  if (!fxMotionAllowed()) return null
-  if (typeof Element !== 'undefined' && target instanceof Element && !target.isConnected) return null
   const amp = intensity === 'heavy' ? 10 : intensity === 'medium' ? 5.5 : 2.5
-  const tl = fxTimeline()
+  const tl = shakeTimeline(target)
   if (!tl) return null
   tl.to(target, { x: amp, y: -amp * 0.6, duration: 0.035, ease: 'none' })
     .to(target, { x: -amp * 0.85, y: amp * 0.5, duration: 0.04, ease: 'none' })
@@ -102,6 +140,30 @@ export function fxShake(target: gsap.TweenTarget, intensity: 'light' | 'medium' 
     .to(target, { x: -amp * 0.25, y: amp * 0.15, duration: 0.045, ease: 'none' })
     .to(target, { x: 0, y: 0, duration: 0.05, ease: 'power2.out', clearProps: 'x,y' })
   return tl
+}
+
+const SWING_S = 0.036
+const SHAKE_SETTLE_S = 0.06
+
+/** Shake whose width and length follow the weight of a hit (0..1). */
+export function fxImpactShake(target: Element, weight: number): gsap.core.Timeline | null {
+  const tl = shakeTimeline(target, true)
+  if (!tl) return null
+  const amplitude = 2.5 + 15 * weight
+  const swings = 5 + Math.round(5 * weight)
+  for (let i = 0; i < swings; i++) {
+    const reach = amplitude * (1 - i / swings) ** 1.5 * (i % 2 ? -1 : 1)
+    tl.to(target, { x: reach, y: -reach * 0.6, duration: SWING_S, ease: 'none' })
+  }
+  tl.to(target, { x: 0, y: 0, duration: SHAKE_SETTLE_S, ease: 'power2.out', clearProps: 'x,y' })
+  return tl
+}
+
+/** How far a shake has the board from its resting place right now. */
+export function boardShakeOffset(): { x: number; y: number } {
+  const board = typeof document === 'undefined' ? null : document.querySelector('.board-shell')
+  if (!board) return { x: 0, y: 0 }
+  return { x: Number(gsap.getProperty(board, 'x')) || 0, y: Number(gsap.getProperty(board, 'y')) || 0 }
 }
 
 export interface FxDiagnostics {

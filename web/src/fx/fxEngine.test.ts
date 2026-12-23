@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { setState } from '../state/state'
-import { fxRun, fxShake, fxTimeline, getFxDiagnostics, gsap, onFxReset, resetFxContext, syncFxClock } from './fxEngine'
+import { boardShakeOffset, fxImpactShake, fxRun, fxShake, fxTimeline, getFxDiagnostics, gsap, onFxReset, resetFxContext, silenceTransition, syncFxClock } from './fxEngine'
 
 describe('fxEngine', () => {
   beforeEach(() => {
@@ -57,5 +57,73 @@ describe('fxEngine', () => {
     expect(shake).not.toBeNull()
     expect(getFxDiagnostics().activeTimelines()).toBe(1)
     resetFxContext()
+  })
+
+  describe('fxImpactShake', () => {
+    const mount = (className = '') => {
+      const el = document.createElement('div')
+      el.className = className
+      document.body.appendChild(el)
+      return el
+    }
+    const peak = (tl: gsap.core.Timeline, el: Element) => {
+      let max = 0
+      for (let t = 0; t <= tl.duration(); t += 0.004) {
+        tl.time(t)
+        max = Math.max(max, Math.abs(Number(gsap.getProperty(el, 'x'))))
+      }
+      return max
+    }
+
+    it('FX-17: a heavier hit shakes wider and longer, and both end at rest', () => {
+      const [a, b] = [mount(), mount()]
+      const light = fxImpactShake(a, 0.1)!
+      const heavy = fxImpactShake(b, 1)!
+      expect(heavy.duration()).toBeGreaterThan(light.duration())
+      expect(peak(heavy, b)).toBeGreaterThan(3 * peak(light, a))
+      for (const [tl, el] of [[light, a], [heavy, b]] as const) {
+        tl.progress(1)
+        expect(el.style.transform).toBe('')
+      }
+    })
+
+    it('FX-17: a new shake on the same element replaces the one running', () => {
+      const el = mount()
+      el.style.transition = 'transform 1s'
+      const first = fxImpactShake(el, 1)!
+      first.time(0.03)
+      const second = fxImpactShake(el, 1)!
+      expect(getFxDiagnostics().activeTimelines()).toBe(1)
+      second.progress(1)
+      expect(el.style.transform).toBe('')
+      expect(el.style.transition).toContain('transform')
+      expect(getFxDiagnostics().activeTimelines()).toBe(0)
+    })
+
+    it('FX-16: overlapping animations give the transition back only when the last one ends', () => {
+      const el = mount()
+      el.style.transition = 'transform 1s'
+      const releaseShake = silenceTransition(el)
+      const releaseSlide = silenceTransition(el)
+      expect(el.style.transition).toContain('none')
+      releaseShake()
+      releaseShake()
+      expect(el.style.transition).toContain('none')
+      releaseSlide()
+      expect(el.style.transition).toContain('transform')
+    })
+
+    it('FX-1: nothing shakes with effects off', () => {
+      setState({ settings: { effects: false, animationSpeed: 1 } as never })
+      expect(fxImpactShake(mount(), 1)).toBeNull()
+    })
+
+    it('FX-16: reports how far the board is from rest', () => {
+      expect(boardShakeOffset()).toEqual({ x: 0, y: 0 })
+      const board = mount('board-shell')
+      gsap.set(board, { x: 12, y: -5 })
+      expect(boardShakeOffset()).toEqual({ x: 12, y: -5 })
+      board.remove()
+    })
   })
 })
