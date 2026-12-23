@@ -11,6 +11,10 @@ import './combatStrikes.css'
 export interface StrikePlan {
   attackerId: string
   targetId: string
+  /** The attacker's power, left out when the view does not give a number. */
+  power?: number
+  /** The last strike at a player who dies of this damage. */
+  lethal?: true
 }
 
 export interface StrikeSchedule {
@@ -90,6 +94,25 @@ function crossedDamage(prevGame: GameView, nextGame: GameView): { first: boolean
   return { first: from < 3 && to >= 3, regular: from < 4 && to >= 4 }
 }
 
+function powerOf(card: unknown): number | undefined {
+  const power = parseInt(String((card as { power?: string } | null | undefined)?.power ?? ''), 10)
+  return Number.isFinite(power) ? power : undefined
+}
+
+function killedPlayers(prevGame: GameView, nextGame: GameView): Set<string> {
+  const before = new Map((prevGame.players ?? []).map((p) => [p.playerId, p]))
+  return new Set((nextGame.players ?? []).filter((p) => {
+    const prev = before.get(p.playerId)
+    if (!prev || prev.hasLeft === true) return false
+    return p.hasLeft === true || ((prev.life ?? 0) > 0 && (p.life ?? 0) <= 0)
+  }).map((p) => p.playerId))
+}
+
+function markLethal(plans: StrikePlan[], killed: Set<string>): StrikePlan[] {
+  const last = new Map(plans.map((plan, i) => [plan.targetId, i]))
+  return plans.map((plan, i) => (killed.has(plan.targetId) && last.get(plan.targetId) === i ? { ...plan, lethal: true } : plan))
+}
+
 export function planDamageStrikes(prevGame: GameView, nextGame: GameView): StrikePlan[] {
   const crossed = crossedDamage(prevGame, nextGame)
   if (!crossed.first && !crossed.regular) return []
@@ -106,11 +129,13 @@ export function planDamageStrikes(prevGame: GameView, nextGame: GameView): Strik
       const kind = strikeKind(card)
       const targetId = blockers[0] ?? (blocked ? (hasTrample(card) ? defender : null) : defender)
       if (!targetId) continue
-      if (crossed.first && kind !== null) firstStrikes.push({ attackerId, targetId })
-      if (crossed.regular && kind !== 'first') regularStrikes.push({ attackerId, targetId })
+      const power = powerOf(card)
+      const plan: StrikePlan = power === undefined ? { attackerId, targetId } : { attackerId, targetId, power }
+      if (crossed.first && kind !== null) firstStrikes.push(plan)
+      if (crossed.regular && kind !== 'first') regularStrikes.push(plan)
     }
   }
-  return [...firstStrikes, ...regularStrikes]
+  return markLethal([...firstStrikes, ...regularStrikes], killedPlayers(prevGame, nextGame))
 }
 
 export function planBlockerStrikes(prevGame: GameView, nextGame: GameView): StrikePlan[] {

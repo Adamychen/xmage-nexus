@@ -96,6 +96,39 @@ describe('planDamageStrikes', () => {
   })
 })
 
+describe('strike weight', () => {
+  const table = (life: number, extra: Record<string, unknown> = {}) => [
+    makePlayer({ playerId: 'p-opp', name: 'Opp', life, ...extra }),
+    makePlayer({ playerId: 'p-me', name: 'Me', life: 20 }),
+  ]
+  const twoAttackers = [
+    { attackers: { a1: { power: '2' } }, blockers: [], defenderId: 'p-opp' },
+    { attackers: { a2: { power: '3' } }, blockers: [], defenderId: 'p-opp' },
+  ]
+  const lethals = (groups: Array<Record<string, unknown>>, players: GameView['players']) =>
+    planDamageStrikes(view('DECLARE_BLOCKERS', groups, { players: table(5) }), view('COMBAT_DAMAGE', groups, { players })).map((p) => p.lethal)
+
+  it("FX-17: a strike carries its attacker's power, and none when it is unknown", () => {
+    const groups = [{ attackers: { big: { power: '6' }, star: { power: '*' }, plain: {} }, blockers: [], defenderId: 'p-opp' }]
+    expect(planDamageStrikes(view('DECLARE_BLOCKERS', groups), view('COMBAT_DAMAGE', groups))).toStrictEqual([
+      { attackerId: 'big', targetId: 'p-opp', power: 6 },
+      { attackerId: 'star', targetId: 'p-opp' },
+      { attackerId: 'plain', targetId: 'p-opp' },
+    ])
+  })
+
+  it('FX-17: only the last strike at a player it kills is lethal', () => {
+    expect(lethals(twoAttackers, table(0))).toEqual([undefined, true])
+    expect(lethals(twoAttackers, table(5, { hasLeft: true }))).toEqual([undefined, true])
+    expect(lethals(twoAttackers, table(1))).toEqual([undefined, undefined])
+  })
+
+  it('FX-17: a strike at a blocker is never lethal, even while its controller dies', () => {
+    const blocked = [...twoAttackers.slice(0, 1), { attackers: { a2: { power: '3' } }, blockers: ['b1'], defenderId: 'p-opp' }]
+    expect(lethals(blocked, table(0))).toEqual([true, undefined])
+  })
+})
+
 describe('planBlockerStrikes', () => {
   const knight = makePermanent({ id: 'b1', name: 'Knight', ...firstStriker })
   const bear = makePermanent({ id: 'b2', name: 'Bear' })
