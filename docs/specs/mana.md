@@ -167,16 +167,21 @@ air between one colour and the next than inside the pair, so a number is never r
 the symbol beside it.
 
 The player's own pool sits right above the action button, flush with its right edge, with no box
-around it and only while there is mana. It is the top of the dock's own column, so it moves up when the dock grows (a second
-button, a prompt), the stack and its bubble keep clear of it as they do of the dock, and it is
-drawn over the hand. During a payment the prompt's pool takes that same place, so there is one pool
+around it and only while there is mana. It is the top of the dock's own column, so it moves up when
+the dock grows (a second button, a prompt), the stack and its bubble keep clear of it as they do of
+the dock, and it is drawn over the hand. During a payment the prompt's pool takes that same place, so there is one pool
 and it does not move. The mana orbs land there and leave from there, also when the pool is empty.
 
 A watched board has no hand bar over it and keeps its pool in its bottom row: a line of its own
 right above the pile captions, starting over the piles and not in the middle, which is where the
 hand of the watched seat rises. The line is laid out rather than floated over the captions, and
 both it and the piles hug the bottom of the row, so the pips take the room the board already left
-empty and the row grows only where there is none. At phone width the pool stays in the status row
+empty and the row grows only where there is none.
+
+In an opponent's column (BRD-36) the pool hangs under the piles, flush with their right end, with no
+box and out of the row's flow: the piles keep their size and their captions whatever mana that
+opponent floats. On a full board it may brush the top edge of a card, which still takes the pointer.
+At phone width the pool stays in the status row
 (BRD-32).
 
 - Why: measured on the four-player board at 1920 and 1366 with the panel open, an opponent's pips
@@ -188,12 +193,15 @@ empty and the row grows only where there is none. At phone width the pool stays 
   panel. Aligning it to the left was not enough, because seven cards start around x 140, and beside
   the life total it ran into the creatures of a crowded board. Above the button it is clear of the
   cards in every scene measured, and it is where a payment already showed the pool (23-dic-2026).
+  In an opponent's column the pool was one more item of the status row and the piles were what gave
+  way: with three opponents at 1280×800 one colour already narrowed a column's piles and six left
+  them 3 px wide or off the column (user, on a screenshot, 23-dic-2026).
   On a watched board, floating the pool over the gap above the piles only held while a hand bar reserved the row's height:
   watching a board (no hand bar, so the row is as tall as its piles) left 5 px of clearance at
   1600×900 and none on the user's board, where the pips landed on "LIBRARY 84" (report of
   25-nov-2026). Laid out as its own line the clearance is 12 px at every reserve measured (194 px
   with a hand, 120 px watched, 90 px tight).
-- Guard: `e2e/mana-payment.spec.ts` · `src/game/GameDock.test.tsx` · `src/board/BoardZone.arenaOwn.test.tsx` · `src/board/manaParticle.test.ts` · `src/board/SpotlightBoard.test.tsx` · `src/board/ArenaBoard.css.test.ts`
+- Guard: `e2e/mana-payment.spec.ts` · `e2e/arena-board.spec.ts` · `src/game/GameDock.test.tsx` · `src/board/BoardZone.arenaOwn.test.tsx` · `src/board/manaParticle.test.ts` · `src/board/SpotlightBoard.test.tsx` · `src/board/ArenaBoard.css.test.ts`
 
 ### MNA-13 · Smart payment taps what it can read and hands the rest over
 Smart payment pays as far as it can instead of all or nothing: it taps the sources that cover the

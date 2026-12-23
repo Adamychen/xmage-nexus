@@ -5,6 +5,7 @@ import CardSlot from './CardSlot'
 import HandZone from './HandZone'
 import HandViewer from './HandViewer'
 import ResourceBar from '../game/ResourceBar'
+import { poolHasMana } from '../game/ManaPoolView'
 import PlayerInfoBar from '../game/PlayerInfoBar'
 import CommandZone, { commandSlotCounts, hasCommandObjects } from './CommandZone'
 import { useDragScroll } from './useDragScroll'
@@ -792,20 +793,22 @@ export default function BoardZone({
         (shellEl
           ? createPortal(handSwitchButton, shellEl)
           : handSwitchButton)}
-      <ResourceBar
-        player={player}
-        side={statusSide}
-        compact
-        micro={compactPod}
-        noPiles={pileCards || arenaOppPiles || statusOnly}
-        crossZonePlayables={effectiveControlled ? crossZonePlayables : undefined}
-        onPlayCrossZone={effectiveControlled ? onPlayCrossZone : undefined}
-        onCardHover={onCardHover}
-        targetIds={targetIds}
-        targetZone={targetZone}
-        targetZones={targetZones}
-        onTargetClick={onCardClick}
-      />
+      {!arenaOppPiles && (
+        <ResourceBar
+          player={player}
+          side={statusSide}
+          compact
+          micro={compactPod}
+          noPiles={pileCards || statusOnly}
+          crossZonePlayables={effectiveControlled ? crossZonePlayables : undefined}
+          onPlayCrossZone={effectiveControlled ? onPlayCrossZone : undefined}
+          onCardHover={onCardHover}
+          targetIds={targetIds}
+          targetZone={targetZone}
+          targetZones={targetZones}
+          onTargetClick={onCardClick}
+        />
+      )}
       {arenaOppPiles && (
         <div className="arena-opp-piles" data-testid="arena-opp-piles">
           <ResourceBar
@@ -819,6 +822,12 @@ export default function BoardZone({
             targetZones={targetZones}
             onTargetClick={onCardClick}
           />
+          {/* MNA-12: hung under the piles, so no amount of mana takes width from them. */}
+          {poolHasMana(player.manaPool) && (
+            <div className="arena-opp-pool" data-testid="arena-opp-pool">
+              <ResourceBar player={player} side={statusSide} poolOnly poolSize={14} />
+            </div>
+          )}
         </div>
       )}
     </div>

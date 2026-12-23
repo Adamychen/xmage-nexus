@@ -95,6 +95,18 @@ describe('BoardZone on the own Arena board', () => {
     expect(container.querySelector('.library-chip, .graveyard-chip, .exile-chip')).toBeNull()
   })
 
+  it("MNA-12: an Arena opponent's floating mana hangs under its piles, and only while there is any", () => {
+    const opp = (green: number) =>
+      makePlayer({ playerId: 'p2', name: 'Kiko', manaPool: { red: 0, green, blue: 0, white: 0, black: 0, colorless: 0 } })
+    const zone = (green: number) => <BoardZone player={opp(green)} position="top" isControlled={false} kindColumns compactPod bareChip />
+    setState({ game: makeGameView({ players: [opp(2)] }) as never })
+    const { container, rerender } = render(zone(2))
+    expect(container.querySelectorAll('.mana-inline')).toHaveLength(1)
+    expect(container.querySelector('[data-testid="arena-opp-piles"] > [data-testid="arena-opp-pool"] .mana-inline-pip')).not.toBeNull()
+    rerender(zone(0))
+    expect(container.querySelector('.mana-inline')).toBeNull()
+  })
+
   it('BRD-40: an Arena opponent draws its uncast commander beside its hand, not in the creatures row', () => {
     const opp = makePlayer({ playerId: 'p2', name: 'Kiko', libraryCount: 64, commandList: [atraxa()] })
     setState({ game: makeGameView({ players: [opp] }) as never })

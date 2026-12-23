@@ -502,6 +502,44 @@
   align-self: flex-start;
 }
 
+/* MNA-12: an opponent's floating mana hangs under its piles, out of the row's flow: inside it, a few
+   colours squeezed the piles until six of them left none on screen. No box, like the own pool. */
+.arena-opp-cell .arena-opp-piles {
+  position: relative;
+}
+
+.arena-opp-pool {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  /* On a full board it brushes the top edge of a card, which keeps its hover and its clicks. */
+  pointer-events: none;
+}
+
+.arena-opp-pool .resource-bar-pool {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.arena-opp-pool .mana-inline {
+  flex-wrap: nowrap;
+  gap: 0 var(--sp-1h);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-shadow: 0 1px 3px var(--shade-4);
+}
+
+.arena-opp-pool .mana-inline-pip {
+  gap: var(--sp-0h);
+}
+
+.arena-opp-pool .mana-inline-count {
+  min-width: 0;
+}
+
 .arena-opp-cell .arena-opp-piles .pile-card-caption {
   font-size: var(--fs-3xs);
   letter-spacing: 0.03em;
