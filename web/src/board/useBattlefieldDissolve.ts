@@ -24,15 +24,46 @@ export interface DissolveContext {
   gameCycle?: number
 }
 
+interface SnapshotCard {
+  node: HTMLElement
+  box: Box
+  isToken: boolean
+}
+
 interface Snapshot {
   gameId: string | null
   playerId: string
   host: HTMLElement | null
   gameCycle: number | undefined
-  cards: Map<string, { node: HTMLElement; box: Box }>
+  cards: Map<string, SnapshotCard>
 }
 
 type Ghosts = Map<HTMLElement, ReturnType<typeof setTimeout>>
+
+/** A held ghost whose card never breaks goes by itself: longer than any spell takes to land. */
+const HOLD_LIMIT_MS = 6000
+const byCard = new Map<string, { ghost: HTMLElement; expire: (ms: number) => void; remove: () => void }>()
+
+/** FX-19: the card is about to break: its ghost stands still, as the card did, until then. */
+export function holdGhost(id: string): void {
+  const entry = byCard.get(id)
+  if (!entry) return
+  entry.ghost.style.animation = 'none'
+  entry.expire(HOLD_LIMIT_MS)
+}
+
+/** The wait is over: the ghost gives way to the pieces, or fades as any card that leaves. */
+export function releaseGhost(id: string, how: 'gone' | 'fade'): void {
+  const entry = byCard.get(id)
+  if (!entry) return
+  if (how === 'gone') {
+    entry.remove()
+    return
+  }
+  entry.ghost.style.animation = ''
+  entry.ghost.style.animationDelay = ''
+  entry.expire(fxMotionDuration(DISSOLVE_MS) + DISSOLVE_GHOST_TAIL_MS)
+}
 
 function captureBox(node: HTMLElement): Box {
   const rect = node.getBoundingClientRect()
@@ -53,7 +84,7 @@ function hostOf(scopes: ReadonlyArray<HTMLElement | null>): HTMLElement | null {
   return null
 }
 
-function spawnGhost(node: HTMLElement, box: Box, host: HTMLElement | null, ghosts: Ghosts, delayMs = 0): void {
+function spawnGhost(id: string, node: HTMLElement, box: Box, host: HTMLElement | null, ghosts: Ghosts, delayMs = 0): void {
   const ghost = node.cloneNode(true) as HTMLElement
   for (const attr of GHOST_DROP_ATTRIBUTES) ghost.removeAttribute(attr)
   ghost.classList.remove(...GHOST_DROP_CLASSES)
@@ -87,12 +118,18 @@ function spawnGhost(node: HTMLElement, box: Box, host: HTMLElement | null, ghost
     const timer = ghosts.get(ghost)
     if (timer !== undefined) clearTimeout(timer)
     ghosts.delete(ghost)
+    if (byCard.get(id)?.ghost === ghost) byCard.delete(id)
     ghost.remove()
+  }
+  const expire = (ms: number) => {
+    clearTimeout(ghosts.get(ghost))
+    ghosts.set(ghost, setTimeout(remove, ms))
   }
   ghost.addEventListener('animationend', (event) => {
     if (event.target === ghost) remove()
   })
-  ghosts.set(ghost, setTimeout(remove, delayMs + fxMotionDuration(DISSOLVE_MS) + DISSOLVE_GHOST_TAIL_MS))
+  expire(delayMs + fxMotionDuration(DISSOLVE_MS) + DISSOLVE_GHOST_TAIL_MS)
+  byCard.set(id, { ghost, expire, remove })
 }
 
 export function useBattlefieldDissolve(
@@ -131,8 +168,9 @@ export function useBattlefieldDissolve(
     if (prev && allowed && !rolledBack && prev.gameId === gameId && prev.playerId === player.playerId) {
       const zonePlayers = players ?? [player]
       const toZone = new Set(zonePlayers.flatMap((p) => [...Object.keys(p.graveyard ?? {}), ...Object.keys(p.exile ?? {})]))
+      const elsewhere = new Set(zonePlayers.flatMap((p) => Object.keys(p.battlefield ?? {})))
       for (const [id, entry] of prev.cards) {
-        if (!onField.has(id) && toZone.has(id)) spawnGhost(entry.node, entry.box, prev.host, ghostsRef.current, boardWipeDelay(id))
+        if (!onField.has(id) && (toZone.has(id) || (entry.isToken && !elsewhere.has(id)))) spawnGhost(id, entry.node, entry.box, prev.host, ghostsRef.current, boardWipeDelay(id))
       }
     }
 
@@ -140,9 +178,9 @@ export function useBattlefieldDissolve(
       snapshotRef.current = null
       return
     }
-    const cards = new Map<string, { node: HTMLElement; box: Box }>()
+    const cards = new Map<string, SnapshotCard>()
     for (const [id, node] of cardNodesIn(scopes)) {
-      if (onField.has(id)) cards.set(id, { node, box: captureBox(node) })
+      if (onField.has(id)) cards.set(id, { node, box: captureBox(node), isToken: battlefield[id]?.isToken === true })
     }
     snapshotRef.current = { gameId, playerId: player.playerId, host: hostOf(scopes), gameCycle, cards }
   }, [player, gameId, players, gameCycle, scopes])

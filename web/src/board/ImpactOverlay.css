@@ -115,10 +115,8 @@
 }
 
 .fx-spark,
-.fx-ember,
 .fx-mote,
-.fx-sparkle,
-.fx-puff {
+.fx-sparkle {
   width: calc(10px * var(--s));
   height: calc(10px * var(--s));
   border-radius: 50%;
@@ -133,12 +131,6 @@
   box-shadow: 0 0 10px 2px rgb(var(--ember-rgb) / 0.9), 0 0 3px rgb(var(--mana-w-rgb) / 0.9);
 }
 
-.fx-ember {
-  background: radial-gradient(circle, rgb(var(--ember-rgb)) 0%, rgb(var(--err-rgb) / 0.7) 60%, transparent 100%);
-  box-shadow: 0 0 10px rgb(var(--ember-rgb) / 0.8);
-  animation-timing-function: cubic-bezier(0.3, 0.2, 0.4, 1);
-}
-
 .fx-mote {
   background: radial-gradient(circle, rgb(var(--mana-w-rgb)) 0%, rgb(var(--gold-rgb) / 0.6) 60%, transparent 100%);
   box-shadow: 0 0 12px rgb(var(--mana-w-rgb) / 0.9);
@@ -150,35 +142,11 @@
   box-shadow: 0 0 10px rgb(var(--gold-rgb) / 0.9);
 }
 
-.fx-puff {
-  width: calc(22px * var(--s));
-  height: calc(22px * var(--s));
-  background: radial-gradient(circle, rgb(var(--mana-c-rgb) / 0.55) 0%, rgb(var(--mana-c-rgb) / 0.15) 60%, transparent 100%);
-  filter: blur(2px);
-}
-
 @keyframes fxParticle {
   0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
   12% { opacity: 1; transform: translate(calc(var(--dx) * 0.25), calc(var(--dy) * 0.25)) scale(1.3); }
   70% { opacity: 0.9; }
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.5); }
-}
-
-.fx-destroy-scorch {
-  width: 100%;
-  height: 100%;
-  border-radius: var(--r-base);
-  translate: -50% -50%;
-  background:
-    radial-gradient(ellipse at 50% 60%, rgb(var(--ember-rgb) / 0.75) 0%, rgb(var(--blood-rgb) / 0.6) 35%, rgb(var(--ash-rgb) / 0.85) 70%, transparent 100%);
-  mix-blend-mode: screen;
-  animation: fxScorch var(--fx-dur) ease-out both;
-}
-
-@keyframes fxScorch {
-  0% { opacity: 0; scale: 0.9; filter: blur(0); }
-  12% { opacity: 1; scale: 1.04; }
-  100% { opacity: 0; scale: 0.7; filter: blur(6px); }
 }
 
 .fx-exile-beam {

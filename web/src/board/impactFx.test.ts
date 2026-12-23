@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cardManaColors, clearImpacts, getImpacts, particleVectors, slamSpell, spawnImpact, spellWeight } from './impactFx'
 import { clearPendingSlams, detectAndAnimateTransitions } from './gameTransitionEngine'
 import { clearFlights, getActiveFlights, ENTER_FLIGHT_MS, ENTER_LAND_AT } from './flightManager'
-import { clearCardPositionRegistry } from './cardPositionRegistry'
+import { clearCardPositionRegistry, recordCardPosition } from './cardPositionRegistry'
 import { makeCard, makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameViews'
 import type { CardView } from '../net/types'
+import { vfx } from '../fx/vfxEngine'
+import { damageNumbersFor, FALLEN } from './DamageNumber'
 
 const rect = (left: number, top: number, width = 80, height = 112): DOMRect =>
   ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => {} } as DOMRect)
@@ -84,8 +86,8 @@ describe('impact store', () => {
   })
 
   it('ignores positioned impacts without a usable rect', () => {
-    expect(spawnImpact('destroy', null)).toBeNull()
-    expect(spawnImpact('destroy', rect(0, 0, 0, 0))).toBeNull()
+    expect(spawnImpact('sacrifice', null)).toBeNull()
+    expect(spawnImpact('sacrifice', rect(0, 0, 0, 0))).toBeNull()
   })
 
   it('FX-8: slams a heavy spell after the landing delay and quakes the board', () => {
@@ -131,46 +133,112 @@ describe('transition engine impacts', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
     vi.useRealTimers()
   })
 
   const bear = makePermanent({ id: 'c-bear', name: 'Grizzly Bears', cardTypes: ['CREATURE'] })
 
-  it('burns a creature that dies and flies it to the graveyard with the destroy variant', () => {
+  it('FX-19: a creature that dies breaks where it stood, and only its light flies to the graveyard', () => {
+    const broken = vi.spyOn(vfx, 'breakCard').mockImplementation(() => {})
     const prev = makeGameView({ players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: { 'c-bear': bear } })] })
     const next = makeGameView({ players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: {}, graveyard: { 'c-bear': bear } })] })
     detectAndAnimateTransitions(prev, next)
-    expect(getImpacts().map((f) => f.kind)).toContain('destroy')
     vi.advanceTimersByTime(40)
-    expect(getActiveFlights().find((f) => f.cardId === 'c-bear')?.variant).toBe('destroy')
+    expect(broken.mock.calls.map((c) => c[2])).toEqual(['shatter'])
+    expect(getActiveFlights().find((f) => f.cardId === 'c-bear')?.broken).toBe('shatter')
   })
 
   it('sacrificed lands fly to the graveyard without the burn effect', () => {
     const land = makePermanent({ id: 'c-bear', name: 'Polluted Delta', cardTypes: ['LAND'] })
     const prev = makeGameView({ players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: { 'c-bear': land } })] })
     const next = makeGameView({ players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: {}, graveyard: { 'c-bear': land } })] })
+    const broken = vi.spyOn(vfx, 'breakCard').mockImplementation(() => {})
     detectAndAnimateTransitions(prev, next)
     expect(getImpacts()).toHaveLength(0)
+    expect(broken).not.toHaveBeenCalled()
     vi.advanceTimersByTime(40)
     expect(getActiveFlights().find((f) => f.cardId === 'c-bear')?.variant).toBeUndefined()
   })
 
-  it('beams an exiled permanent away with the exile variant', () => {
+  it('FX-19: an exiled permanent dissolves into light', () => {
+    const broken = vi.spyOn(vfx, 'breakCard').mockImplementation(() => {})
     const prev = makeGameView({ players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: { 'c-bear': bear } })] })
     const next = makeGameView({ players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: {}, exile: { 'c-bear': bear } })] })
     detectAndAnimateTransitions(prev, next)
-    expect(getImpacts().map((f) => f.kind)).toContain('exile')
     vi.advanceTimersByTime(40)
+    expect(broken.mock.calls.map((c) => c[2])).toEqual(['light'])
+    expect(getActiveFlights().find((f) => f.cardId === 'c-bear')?.broken).toBe('light')
     expect(getActiveFlights().find((f) => f.cardId === 'c-bear')?.variant).toBe('exile')
   })
 
-  it('puffs a token that stops existing', () => {
+  it('FX-19: a token breaks like any card, and nothing flies anywhere', () => {
+    const broken = vi.spyOn(vfx, 'breakCard').mockImplementation(() => {})
     const token = makePermanent({ id: 'c-bear', name: 'Soldier', isToken: true })
     const prev = makeGameView({ players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: { 'c-bear': token } })] })
     const next = makeGameView({ players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: {} })] })
     detectAndAnimateTransitions(prev, next)
-    expect(getImpacts().map((f) => f.kind)).toEqual(['token-fade'])
+    vi.advanceTimersByTime(40)
+    expect(broken.mock.calls.map((c) => c[2])).toEqual(['shatter'])
+    expect(getImpacts()).toHaveLength(0)
+    expect(getActiveFlights()).toHaveLength(0)
+  })
+
+  it.each([
+    ['{R}', 'burn'],
+    ['{1}{B}', 'wither'],
+  ])('FX-19: a creature killed by a %s spell dies of it (%s)', (cost, style) => {
+    const broken = vi.spyOn(vfx, 'breakCard').mockImplementation(() => {})
+    const spell = makeCard({ id: 's-kill', name: 'Kill', cardTypes: ['INSTANT'], manaCostLeftStr: [cost], ...{ targets: ['c-bear'] } })
+    const prev = makeGameView({ stack: { 's-kill': spell }, players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: { 'c-bear': bear } })] })
+    const next = makeGameView({ stack: {}, players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: {}, graveyard: { 'c-bear': bear, 's-kill': spell } })] })
+    detectAndAnimateTransitions(prev, next)
+    vi.advanceTimersByTime(3000)
+    expect(broken.mock.calls.map((c) => c[2])).toEqual([style])
+  })
+
+  it('FX-19: a red creature entering is not the cause of a death beside it', () => {
+    const broken = vi.spyOn(vfx, 'breakCard').mockImplementation(() => {})
+    const goblin = makeCard({ id: 's-goblin', name: 'Goblin', cardTypes: ['CREATURE'], manaCostLeftStr: ['{R}'] })
+    const prev = makeGameView({ stack: { 's-goblin': goblin }, players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: { 'c-bear': bear } })] })
+    const next = makeGameView({ stack: {}, players: [makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: { 's-goblin': makePermanent({ id: 's-goblin', name: 'Goblin' }) }, graveyard: { 'c-bear': bear } })] })
+    detectAndAnimateTransitions(prev, next)
+    vi.advanceTimersByTime(3000)
+    expect(broken.mock.calls.map((c) => c[2])).toEqual(['shatter'])
+  })
+
+  it('FX-19: the server deals the damage in one view and buries the creature in the next: the spell is still the cause, and the hit lands first', () => {
+    const broken = vi.spyOn(vfx, 'breakCard').mockImplementation(() => {})
+    const landings: Array<{ x: number; y: number } | null> = []
+    const launched = vi.spyOn(vfx, 'spell').mockImplementation(() => ({
+      land: (at) => {
+        landings.push(at ? { x: at.left + at.width / 2, y: at.top + at.height / 2 } : null)
+        expect(broken, 'the card stands until the hit lands').not.toHaveBeenCalled()
+      },
+    }) as ReturnType<typeof vfx.spell>)
+    const spell = makeCard({ id: 's-kill', name: 'Bolt', cardTypes: ['INSTANT'], manaCostLeftStr: ['{R}'], ...{ targets: ['c-bear'] } })
+    const player = (battlefield: object, graveyard: object) => makePlayer({ playerId: 'p-bob', name: 'Bob', battlefield: battlefield as never, graveyard: graveyard as never })
+    recordCardPosition('s-kill', rect(900, 100), 'stack-zone')
+    const cast = makeGameView({ stack: { 's-kill': spell }, players: [player({ 'c-bear': bear }, {})] })
+    const dealt = makeGameView({ stack: {}, players: [player({ 'c-bear': { ...bear, damage: 3 } }, { 's-kill': spell })] })
+    const buried = makeGameView({ stack: {}, players: [player({}, { 's-kill': spell, 'c-bear': bear })] })
+    document.querySelector('[data-card-id="c-bear"]')!.classList.add('card-slot')
+    detectAndAnimateTransitions(cast, dealt)
+    vi.advanceTimersByTime(5)
+    recordCardPosition('c-bear', rect(400, 300), 'player-zone')
+    const slot = document.querySelector('[data-card-id="c-bear"]')!
+    vi.spyOn(slot, 'getBoundingClientRect').mockReturnValue(rect(100, 100))
+    document.querySelector('.graveyard-stack')!.appendChild(slot)
+    detectAndAnimateTransitions(dealt, buried)
+    recordCardPosition('c-bear', rect(100, 100), 'player-zone')
+    vi.advanceTimersByTime(3000)
+    expect(launched).toHaveBeenCalledTimes(1)
+    const stood = rect(400, 300)
+    expect(landings).toEqual([{ x: stood.left + stood.width / 2, y: stood.top + stood.height / 2 }])
+    expect(broken.mock.calls.map((c) => c[2])).toEqual(['burn'])
+    expect(damageNumbersFor('card:c-bear'), 'the card on the pile shows no damage').toHaveLength(0)
+    expect(damageNumbersFor(FALLEN)).toEqual([expect.objectContaining({ amount: 3, at: expect.objectContaining({ left: 400, top: 300 }) })])
   })
 
   it('pops a token that enters the battlefield', () => {

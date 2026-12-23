@@ -18,6 +18,7 @@ import { artCropUrl } from './compactCard'
 import { restingRect } from './restingRect'
 import { ARENA_EASE, fxShake, fxTimeline, gsap } from '../fx/fxEngine'
 import { vfx } from '../fx/vfxEngine'
+import { getFxPrefs } from './fx'
 import { manaToVfxColor, type VfxColorKey } from '../fx/vfxPalette'
 import './FlyingCardOverlay.css'
 
@@ -72,7 +73,6 @@ function flightMetrics(fromRect: DOMRect, toRect: DOMRect, fromCompact: boolean,
 function shouldLandTapped(flight: FlightRecord): boolean {
   if ((flight.card as { tapped?: boolean }).tapped !== true) return false
   if (
-    flight.variant === 'destroy' ||
     flight.variant === 'exile' ||
     flight.variant === 'sacrifice' ||
     flight.variant === 'tuck' ||
@@ -154,8 +154,10 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
     }
 
     // Origin VFX for destructive / exile transitions
-    if (flight.variant === 'destroy' || flight.variant === 'sacrifice') {
-      vfx.shatter(fromRect, flight.variant === 'sacrifice' ? 'blood' : 'ember')
+    if (flight.broken) {
+      vfx.wisp({ x: m.fromCx, y: m.fromCy }, { x: m.toCx, y: m.toCy }, flight.broken, durS * getFxPrefs().speed)
+    } else if (flight.variant === 'sacrifice') {
+      vfx.shatter(fromRect, 'blood')
     } else if (flight.variant === 'exile') {
       vfx.exileVortex(fromRect, 'W')
     } else if (flight.variant === 'control') {
@@ -382,6 +384,8 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
   const dir = flight.trail || flight.variant === 'control' ? unitDirection(flight.fromRect, flight.toRect) : null
   const rank = enterRank(flight.card)
   const rankClass = rank && (flight.variant === 'enter' || flight.variant === 'land') ? ` flight-${rank}` : ''
+  if (flight.broken) return <div ref={elRef} className="flying-card-item flight-broken" data-flight-id={flight.flightId} />
+
   const flightStyle = {
     '--flight-dur': `${flight.duration}ms`,
     ...(dir ? { '--trail-ux': dir.x, '--trail-uy': dir.y } : null),

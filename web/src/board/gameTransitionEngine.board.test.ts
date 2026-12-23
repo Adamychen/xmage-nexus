@@ -6,6 +6,7 @@ import { clearFeedbackFx, getFeedbackFxState } from './feedbackFx'
 import { clearImpacts, getImpacts } from './impactFx'
 import { clearBoardWipe } from './boardWipe'
 import { makeGameView, makePlayer, makePermanent } from '../__fixtures__/gameViews'
+import { vfx } from '../fx/vfxEngine'
 import type { PermanentView } from '../net/types'
 
 const mockRect = (left: number, top: number, width = 80, height = 112): DOMRect =>
@@ -85,7 +86,7 @@ describe('gameTransitionEngine: board wipe, face up, player counters, control', 
     expect(started('Bear b')).toBe(false)
     vi.advanceTimersByTime(400)
     expect(started('Bear b') && started('Bear d')).toBe(true)
-    expect(getActiveFlights().every((f) => f.variant === 'destroy')).toBe(true)
+    expect(getActiveFlights().every((f) => f.broken === 'shatter')).toBe(true)
   })
 
   it('three deaths are no wipe and die at once', () => {
@@ -137,6 +138,7 @@ describe('gameTransitionEngine: board wipe, face up, player counters, control', 
   it('a stolen permanent is pulled across by a tether in its new controller\'s colour, not entered or faded', () => {
     const elf = bear('e', { name: 'Elvish Mystic' })
     const token = bear('t', { name: 'Soldier', isToken: true })
+    const broken = vi.spyOn(vfx, 'breakCard')
     recordCardPosition('e', mockRect(400, 120), 'opponent-zone')
     recordCardPosition('t', mockRect(520, 120), 'opponent-zone')
     const me = makePlayer({ playerId: 'me', name: 'Alice', controlled: true })
@@ -150,7 +152,7 @@ describe('gameTransitionEngine: board wipe, face up, player counters, control', 
     expect(flight).toMatchObject({ variant: 'control', tint: 'var(--seat-0)' })
     expect(getActiveFlights().some((f) => f.variant === 'enter' || f.variant === 'land')).toBe(false)
     expect(impactsOf('control')).toEqual(expect.arrayContaining([expect.objectContaining({ x: 440, y: 176, toX: 460, toY: 506, tint: 'var(--seat-0)' })]))
-    expect(impactsOf('token-fade')).toHaveLength(0)
+    expect(broken).not.toHaveBeenCalled()
   })
 
   it('control returning to its owner wears the owner\'s seat colour', () => {

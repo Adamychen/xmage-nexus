@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import type { PlayerView } from '../net/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useBattlefieldDissolve, DISSOLVE_CLASS, type DissolveContext } from './useBattlefieldDissolve'
+import { useBattlefieldDissolve, holdGhost, releaseGhost, DISSOLVE_CLASS, type DissolveContext } from './useBattlefieldDissolve'
 import { getState, setState } from '../state/state'
 import { makeCard, makePermanent, makePlayer } from '../__fixtures__/gameViews'
 
@@ -235,6 +235,62 @@ describe('useBattlefieldDissolve', () => {
     removeCard(scope, 'c1')
     rerender({ p: playerWith({ graveyard: ['c1'] }), ctx: { gameCycle: 12 } })
     expect(ghosts()).toHaveLength(0)
+  })
+
+  it('FX-19: a card about to break stands still until it does, or fades late when it does not break', () => {
+    const scope = board(['c1', 'c2'])
+    const { rerender } = renderHook(
+      ({ p }: { p: PlayerView }) => useBattlefieldDissolve([scope], 'g1', p),
+      { initialProps: { p: playerWith({ battlefield: ['c1', 'c2'] }) } },
+    )
+    removeCard(scope, 'c1')
+    removeCard(scope, 'c2')
+    rerender({ p: playerWith({ graveyard: ['c1', 'c2'] }) })
+    holdGhost('c1')
+    holdGhost('c2')
+    vi.advanceTimersByTime(1500)
+    expect(ghosts()).toHaveLength(2)
+    expect(ghosts().every((g) => g.style.animation === 'none')).toBe(true)
+    releaseGhost('c1', 'gone')
+    expect(ghosts()).toHaveLength(1)
+    releaseGhost('c2', 'fade')
+    expect(ghosts()[0]!.style.animation).toBe('')
+    vi.advanceTimersByTime(400)
+    expect(ghosts()).toHaveLength(0)
+  })
+
+  it('FX-19: a held card that is never released does not stay on the board', () => {
+    const scope = board(['c1'])
+    const { rerender } = renderHook(
+      ({ p }: { p: PlayerView }) => useBattlefieldDissolve([scope], 'g1', p),
+      { initialProps: { p: playerWith({ battlefield: ['c1'] }) } },
+    )
+    removeCard(scope, 'c1')
+    rerender({ p: playerWith({ graveyard: ['c1'] }) })
+    holdGhost('c1')
+    vi.advanceTimersByTime(6100)
+    expect(ghosts()).toHaveLength(0)
+  })
+
+  it('FX-19: a token that dies leaves its ghost too, one that changes sides does not', () => {
+    const token = makePermanent({ name: 'Spirit', id: 't1', isToken: true })
+    const mine = makePlayer({ playerId: 'p1', name: 'Alice', battlefield: { t1: token } })
+    const theirs = (battlefield: Record<string, typeof token>) => makePlayer({ playerId: 'p2', name: 'Bob', battlefield })
+    const run = (after: Record<string, typeof token>) => {
+      const scope = board(['t1'])
+      const { rerender, unmount } = renderHook(
+        ({ p, ctx }: { p: PlayerView; ctx: DissolveContext }) => useBattlefieldDissolve([scope], 'g1', p, ctx),
+        { initialProps: { p: mine, ctx: { players: [mine, theirs({})] } } },
+      )
+      removeCard(scope, 't1')
+      const gone = playerWith({})
+      rerender({ p: gone, ctx: { players: [gone, theirs(after)] } })
+      const count = ghosts().length
+      unmount()
+      return count
+    }
+    expect(run({})).toBe(1)
+    expect(run({ t1: token })).toBe(0)
   })
 
   it('removes its live ghosts on unmount', () => {

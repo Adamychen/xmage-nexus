@@ -343,6 +343,43 @@ test.describe('animations really play @board', { tag: '@timing' }, () => {
     expect(await watchDamageNumber(page)).toEqual({ text: '-12', above: true, inside: true, offCentre: 0 })
   })
 
+  for (const [entry, pile] of [['anim:destroy', '.pile-card--graveyard'], ['anim:death-burn', '.pile-card--graveyard'], ['anim:death-wither', '.pile-card--graveyard'], ['anim:exile', '.pile-card--exile']] as const) {
+    test(`FX-19: ${entry} breaks the card, leaves no copy behind and reaches the pile`, async ({ page }) => {
+      const pageErrors = trackPageErrors(page)
+      await openGallery(page)
+      await showEntry(page, entry)
+      await page.evaluate(() => {
+        const seen = { broken: 0, copies: 0, inked: 0, clear: 0 }
+        ;(window as unknown as { __seen: typeof seen }).__seen = seen
+        const canvas = document.querySelector<HTMLCanvasElement>('.vfx-canvas')!
+        const small = document.createElement('canvas')
+        small.width = 150
+        small.height = 90
+        const ctx = small.getContext('2d', { willReadFrequently: true })!
+        const watch = () => {
+          const flight = document.querySelector('.flight-broken')
+          if (flight) seen.broken++
+          if (flight?.querySelector('img, .flying-card-fallback')) seen.copies++
+          ctx.clearRect(0, 0, 150, 90)
+          ctx.drawImage(canvas, 0, 0, 150, 90)
+          const inked = ctx.getImageData(0, 0, 150, 90).data.some((v) => v > 0)
+          if (flight && inked) seen.inked++
+          seen.clear = inked || flight ? 0 : seen.clear + 1
+          requestAnimationFrame(watch)
+        }
+        requestAnimationFrame(watch)
+      })
+      const seen = () => page.evaluate(() => (window as unknown as { __seen: Record<'broken' | 'copies' | 'inked' | 'clear', number> }).__seen)
+      await page.getByRole('button', { name: 'Replay', exact: true }).click()
+      await expect.poll(async () => (await seen()).inked, { timeout: 5000 }).toBeGreaterThan(5)
+      await expect.poll(async () => (await seen()).clear, { timeout: 5000 }).toBeGreaterThan(5)
+      expect((await seen()).copies).toBe(0)
+      await expect(page.locator('.card-dissolve-ghost, .flying-card-item')).toHaveCount(0)
+      await expect(page.locator(`${pile} [data-card-id]`).first()).toBeVisible()
+      expect(pageErrors).toEqual([])
+    })
+  }
+
   /** The strongest colour the canvas shows over the target, watched frame by frame while the spell plays. */
   async function castAndWatch(page: Page, identity: string) {
     await page.evaluate(() => {

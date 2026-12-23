@@ -37,6 +37,7 @@ import StackZone from '../board/StackZone'
 import CombatArrowsOverlay from '../board/CombatArrowsOverlay'
 import FeedbackOverlay from '../board/FeedbackOverlay'
 import ImpactOverlay from '../board/ImpactOverlay'
+import { DamageNumbers, FALLEN } from '../board/DamageNumber'
 import CoinFlipOverlay from '../board/CoinFlipOverlay'
 import ShuffleOverlay from '../board/ShuffleOverlay'
 import LibraryPeekOverlay from '../board/LibraryPeekOverlay'
@@ -460,6 +461,7 @@ export default function GameScreen() {
               {settings.turnRecap && <TurnRecapStrip />}
               <FeedbackOverlay />
               <ImpactOverlay />
+              <DamageNumbers targetKey={FALLEN} />
               <CoinFlipOverlay />
               <ShuffleOverlay />
               <LibraryPeekOverlay />
