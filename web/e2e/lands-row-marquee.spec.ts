@@ -17,7 +17,7 @@ const VIEWPORTS = [
 /** The showcase with `extra` more lands and as many artifacts on the own board, none of them alike. */
 function crowdedShowcase(extra: number): GameView {
   const game = commanderShowcaseGameView()
-  const mine = game.players.find((p) => p.controlled)!
+  const mine = game.players!.find((p) => p.controlled)!
   const battlefield = mine.battlefield as Record<string, PermanentView>
   const all = Object.values(battlefield)
   const samples = [all.find((p) => p.name === 'Plains')!, all.find((p) => p.name === 'Fellwar Stone')!]
