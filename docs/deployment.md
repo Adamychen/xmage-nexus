@@ -128,6 +128,12 @@ metrics and restarts, indexed from `journalctl -u xmage-proxy` and `/var/log/pla
 It has no playit tunnel and rejects every non-LAN client, loopback included (playit visitors arrive as `127.x`).
 Deploy/update with `ops/status/deploy.sh` (never restarts the proxy). Details: `ops/status/README.md`.
 
+## Manabrew bridge
+
+`ops/bridge/` hosts the Manabrew XMage bridge (`xmage-bridge.service`), which lists `beta.xmage.today` tables in the
+Manabrew lobby through the local proxy. Install/update with `ops/bridge/deploy.sh`; the first run does not start it.
+Restarting it or the proxy ends the bridged games in progress. Details: `ops/bridge/README.md`.
+
 ## Dashboard (GitHub Pages, zero-build static `site/`)
 
 - `site/content.json` — canonical dashboard copy (project, phases, features, guards). Keep in sync with `ROADMAP.md`.
