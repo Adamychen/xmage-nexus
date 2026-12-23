@@ -20,6 +20,7 @@ import { matchHistoryStore } from '../../system/matchHistory'
 import { clearFlights } from '../../board/flightManager'
 import type { Snapshot, EmbeddedGame } from './context'
 import { waitingForName } from '../../game/waitingState'
+import { removeMatch, upsertMatch } from '../matches'
 import { sniffShuffle } from '../../board/shuffleFx'
 
 interface GameMeta {
@@ -39,9 +40,12 @@ function rememberGameStart(gameId: string, game: GameView): void {
   gameMeta = { gameId, deckName: getState().myDeck?.name ?? null, format: table?.deckType || null }
 }
 
-function recordMatch(winnerName: string | undefined, gameId: string | null): void {
+export function recordMatch(
+  winnerName: string | undefined,
+  gameId: string | null,
+  game: GameView | null = getState().game ?? lastSeenGame,
+): void {
   try {
-    const game = getState().game ?? lastSeenGame
     const me = game?.players?.find((p) => p.controlled)
     if (!game || !me || !winnerName) return
     const meta = gameMeta && (!gameId || gameMeta.gameId === gameId) ? gameMeta : null
@@ -100,6 +104,17 @@ export function handleStartGame(data: unknown, s: Snapshot): void {
   }
 }
 
+/** What the server's HumanPlayer of this game must know before its first decision. */
+export function pushGameSettings(gameId: string): void {
+  const { settings } = getState()
+  for (const action of manaPaymentActions(settings.manaPayment)) void cmds.sendManaPaymentMode(action, gameId)
+  // respuestas Sí/No recordadas: las aplica el HumanPlayer de XMage
+  for (const { action, data } of serverAutoAnswerActions(settings.autoAnswers ?? [])) {
+    void cmds.sendPlayerAction(action, gameId, data)
+  }
+  pushServerPreferences()
+}
+
 export function handleGameUpdate(method: string, objectId: string | null, data: unknown, embeddedGame: EmbeddedGame | null, s: Snapshot): void {
   if (method === 'GAME_INIT') clearFlights()
   if (objectId) saveActiveGame(objectId, undefined, savedRoleOf(objectId))
@@ -118,6 +133,10 @@ export function handleGameUpdate(method: string, objectId: string | null, data: 
   }
   if (embeddedGame) {
     if (embeddedGame.players?.some((p) => p.controlled)) lastSeenGame = embeddedGame
+    if (objectId && !getState().matches[objectId] && embeddedGame.players?.some((p) => p.controlled)) {
+      const table = getState().lobby?.tables.find((tb) => tb.games?.includes(objectId))
+      upsertMatch(objectId, { tableId: table?.tableId ?? null, tableName: table?.tableName ?? null })
+    }
     const fresh = getState()
     const { ids, window: playableWindow } = consolidatePlayables(
       embeddedGame, method, fresh.feedback, fresh.playableIds, fresh.playableWindow,
@@ -136,14 +155,7 @@ export function handleGameUpdate(method: string, objectId: string | null, data: 
         })
       }
       if (objectId && (embeddedGame.players ?? []).some((p) => p.controlled)) {
-        for (const action of manaPaymentActions(getState().settings.manaPayment)) {
-          void cmds.sendManaPaymentMode(action, objectId)
-        }
-        // respuestas Sí/No recordadas: las aplica el HumanPlayer de XMage
-        for (const { action, data } of serverAutoAnswerActions(getState().settings.autoAnswers ?? [])) {
-          void cmds.sendPlayerAction(action, objectId, data)
-        }
-        pushServerPreferences()
+        pushGameSettings(objectId)
       }
     }
     if (method === 'GAME_SELECT') {
@@ -302,6 +314,8 @@ export function handleEndGameInfo(data: unknown, objectId?: string | null): void
   if (matchOver) {
     autosaveGameLog(getState().gameId, end.matchInfo ?? end.gameInfo ?? 'Fin del match')
     clearActiveGame()
+    const ended = objectId ?? getState().gameId
+    if (ended) removeMatch(ended)
     setState({
       game: null,
       gameId: null,

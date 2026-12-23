@@ -7,7 +7,7 @@ import { advanceProgress, dungeonProgressKey, findDungeonGraph, parseDungeonEntr
 import { parseRoomDoor, roomDoorKey, mergeRoomDoor } from '../game/rooms'
 import { parseSpeedLevel, speedLevelKey } from '../game/speed'
 import { pushServerPreferences } from './serverPreferences'
-import { decideStop } from '../game/stopPolicy'
+import { priorityWindowStop } from './automaticReply'
 import { manaPaymentActions } from '../game/manaPayment'
 import { serverAutoAnswerActions } from '../game/autoAnswers'
 import { gameplayPreset, PRESET_OWNED_KEYS, type GameplayPresetId } from '../settings/gameplayPresets'
@@ -15,7 +15,6 @@ import { clearActiveGame, saveSmartStops, saveDeckStacksScale, loadDeckStacksSca
 import { loadAppearanceSlice } from './slices/settings'
 import { getLanguage } from '../i18n'
 import { translateError } from '../i18n'
-import { isControllingPriority } from './control'
 import { soundManager } from '../audio/soundManager'
 import { resetPromptSound } from '../audio/promptSound'
 import { playPriorityStopCue, type PriorityStopReason } from '../audio/prioritySound'
@@ -569,10 +568,9 @@ let lastCuedStop: GameView | null = null
 function priorityStopReason(s: AppState, game: GameView): PriorityStopReason | null {
   if (s.feedback) return 'prompt'
   if (isRollbackVoting(s.rollbackVote, s.gameId)) return 'rollback-vote'
-  if (isControllingPriority(game)) return 'controlled-priority'
-  if (s.combat && s.combat.selectable.length > 0) return 'combat'
-  if (decideStop(game, s.settings.phaseStops).action === 'stop') return 'phase-stop'
-  return null
+  const stop = priorityWindowStop(game, s.settings.phaseStops)
+  if (stop !== 'controlled-priority' && s.combat && s.combat.selectable.length > 0) return 'combat'
+  return stop
 }
 
 export function maybeAutoPass(game: GameView) {

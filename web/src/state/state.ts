@@ -15,7 +15,7 @@ export type {
   SessionSlice,
   LogChannel, LogEntry, LobbySlice,
   CombatState, SideboardCard, SideboardScreenState, UserRequestButton,
-  UserRequestView, CardViewerState, GameSlice,
+  UserRequestView, CardViewerState, GameSlice, MatchEntry,
   DraftState, TournamentState, ConstructState, LimitedSlice,
   SettingsState, SettingsSlice,
 } from './slices'

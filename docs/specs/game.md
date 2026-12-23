@@ -44,3 +44,35 @@ watch, changes the screen.
   new table's waiting room. The guard that drops trailing game events after leaving a game only knew
   the lobby, not the waiting room (`phase: 'staging'`), so the pod's updates re-entered the board.
 - Guard: `src/state/store.test.ts`
+
+### GME-4 · A game from another table waits in the background
+While a game being played is on screen, a game that starts at another table is joined without
+changing the screen, and gets the player's mana payment and remembered answers like any other. The
+next game of the match on screen takes the screen, and the next game of a match that is off screen
+stays off screen. With no live game on screen, a new game opens. Watched games are not kept: only
+games the player is seated in.
+
+- Why: `START_GAME` from any table replaced the board of the game in progress, which went on without
+  its player and could be lost on time. The server names the table in `START_GAME`
+  (`scripts/verify-two-games.mjs`), which is what tells a new match from the next game of this one.
+- Guard: `src/state/matches.test.ts`
+
+### GME-5 · A game off screen says when it needs its player
+A game off screen that waits for a decision is marked, with the prompt sound and, when the window is
+hidden, the browser alert. It never opens anything over the board on screen: prompts, rollback votes,
+permission requests and sideboarding wait until the player goes to that game. What the player's
+settings answer on screen they also answer off screen: smart stops, remembered answers and choices,
+the starting player and the automatic sideboard. The mark goes away when the decision is taken
+elsewhere, for example in another window.
+
+- Why: with smart stops on, the server opens every priority window and the client passes the empty
+  ones. Without the same answers off screen, each of them would raise an alert and hold up the table.
+- Guard: `src/state/matches.test.ts` · `src/state/automaticReply.test.ts`
+
+### GME-6 · A match that ends off screen is kept until it is looked at
+Its place in the list says it is finished, and opening it shows the usual end-of-game dialog. Losing
+or winning one game of a longer match does not count as finished (GME-1).
+
+- Why: a match can end on time while its player is in another game; dropping it silently would leave
+  them without the result.
+- Guard: `src/state/matches.test.ts`
