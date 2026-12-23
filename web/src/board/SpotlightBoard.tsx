@@ -471,7 +471,7 @@ export default function SpotlightBoard({
                     <CopyHead player={player} players={players} active={game?.activePlayerId === id} onSelect={() => pickOrSwap(id)} />
                   )}
                   <ScaledCopy
-                    className={`spotlight-copy-slot${copyTargeted(id) ? ' target-zone' : ''}`}
+                    className={`spotlight-copy-slot${copyTargeted(id) ? ' target-zone' : ''}${player && poolHasMana(player.manaPool) ? ' has-pool' : ''}`}
                     testId={`spotlight-copy-${id}`}
                     playerId={id}
                     refWidth={mainBox.w}

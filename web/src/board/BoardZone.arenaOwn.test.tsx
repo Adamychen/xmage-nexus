@@ -59,12 +59,10 @@ describe('BoardZone on the own Arena board', () => {
     expect(container.querySelector('.mana-inline')).toBeNull()
   })
 
-  it('BRD-32: a watched board keeps its floating mana in the bottom row, not on the chip', () => {
+  it('MNA-12: a board that is not the player\'s own hangs its floating mana under the chip', () => {
     const { container } = renderOwn(own({ controlled: false, manaPool: { red: 0, green: 2, blue: 1, white: 0, black: 0, colorless: 0 } }), { isControlled: false })
-    const pool = container.querySelector('[data-testid="arena-own-pool"] .mana-inline')!
-    expect(pool).not.toBeNull()
-    expect(pool.classList.contains('is-empty')).toBe(false)
-    expect(container.querySelector('[data-testid="arena-own-chip"] .mana-inline')).toBeNull()
+    expect(container.querySelectorAll('.mana-inline')).toHaveLength(1)
+    expect(container.querySelectorAll('[data-testid="arena-own-chip"] > [data-testid="arena-own-pool"] .mana-inline-pip')).toHaveLength(2)
   })
 
   it('BRD-32: the chip keeps its counters in a column beside the life and the clock on its own line', () => {

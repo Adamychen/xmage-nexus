@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { HandPromptSlotContext } from '../board/BoardShell'
@@ -7,6 +7,7 @@ import './GameDock.css'
 
 const DOCK_GAP = 8
 const DOCK_FALLBACK = 104
+const POOL_AIR = 4
 const BOTTOM_RESOURCES_SELECTOR = '.pz-bottom-row .resource-bar'
 const BOTTOM_ROW_SELECTOR = '.pz-bottom-row'
 const SEAT_COPY_SELECTOR = '.spotlight-copy'
@@ -134,6 +135,37 @@ export function useDockOffset(wrapRef: RefObject<HTMLElement | null>, deps: read
   }, deps)
 }
 
+/**
+ * MNA-12: the board leaves its cards out of the height the hand takes, which is also what keeps them
+ * clear of the dock. A short hand takes less than the dock with a pool on top, so while there is mana
+ * the board is told how high the pool reaches and its bottom row is at least that tall.
+ */
+function usePoolReserve(dockRef: RefObject<HTMLElement | null>, hasSlot: boolean) {
+  useLayoutEffect(() => {
+    const dock = dockRef.current
+    const wrap = dock?.closest<HTMLElement>('.board-wrap')
+    const slot = dock?.querySelector<HTMLElement>('.game-dock-pool')
+    if (!dock || !wrap || !slot || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const box = wrap.getBoundingClientRect()
+      const zoom = wrap.offsetHeight > 0 ? box.height / wrap.offsetHeight : 1
+      if (slot.childElementCount === 0 || !(zoom > 0)) {
+        wrap.style.removeProperty('--pool-reserve')
+        return
+      }
+      wrap.style.setProperty('--pool-reserve', `${Math.ceil((box.bottom - slot.getBoundingClientRect().top) / zoom) + POOL_AIR}px`)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(wrap)
+    observer.observe(dock)
+    observer.observe(slot)
+    return () => {
+      observer.disconnect()
+      wrap.style.removeProperty('--pool-reserve')
+    }
+  }, [dockRef, hasSlot])
+}
+
 interface GameDockProps {
   action: ReactNode
   rewind?: ReactNode
@@ -164,8 +196,10 @@ export function OrderSlot({ onSlot }: { onSlot: (el: HTMLElement | null) => void
 }
 
 export default function GameDock({ action, rewind = null, onPromptSlot, pool = null, onPoolSlot = null }: GameDockProps) {
+  const dockRef = useRef<HTMLDivElement>(null)
+  usePoolReserve(dockRef, onPoolSlot !== null)
   return (
-    <div className="game-dock" data-testid="game-dock">
+    <div className="game-dock" data-testid="game-dock" ref={dockRef}>
       {/* MNA-12: the slot stays mounted with no mana in it: it is where the mana orbs land and leave. */}
       {onPoolSlot && (
         <div className="game-dock-pool" data-testid="game-dock-pool" data-side="my" ref={onPoolSlot}>

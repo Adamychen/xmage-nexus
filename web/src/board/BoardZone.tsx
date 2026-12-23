@@ -822,7 +822,7 @@ export default function BoardZone({
             targetZones={targetZones}
             onTargetClick={onCardClick}
           />
-          {/* MNA-12: hung under the piles, so no amount of mana takes width from them. */}
+          {/* MNA-12: a line of its own under the piles: it takes no width from them and no card sits under it. */}
           {poolHasMana(player.manaPool) && (
             <div className="arena-opp-pool" data-testid="arena-opp-pool">
               <ResourceBar player={player} side={statusSide} poolOnly poolSize={14} />
@@ -847,6 +847,13 @@ export default function BoardZone({
           setState({ playerMenu: { playerId: player.playerId, x: e.clientX, y: e.clientY } })
         }}
       />
+      {/* MNA-12: whose mana it is reads from the name and the life over it. The player's own pool is
+          drawn over the action button (GameScreen). */}
+      {!effectiveControlled && poolHasMana(player.manaPool) && (
+        <div className="arena-own-pool" data-testid="arena-own-pool">
+          <ResourceBar player={player} side={statusSide} poolOnly poolSize={16} />
+        </div>
+      )}
     </div>
   ) : null
 
@@ -872,12 +879,6 @@ export default function BoardZone({
           onTargetClick={onCardClick}
         />
       </div>
-      {/* MNA-12: the player's own pool is drawn over the action button (GameScreen), clear of the hand. */}
-      {!effectiveControlled && (
-        <div className="arena-own-pool hand-side-panel" data-testid="arena-own-pool">
-          <ResourceBar player={player} side={statusSide} poolOnly poolSize={16} />
-        </div>
-      )}
       {!effectiveControlled && showHand && (
         <div className="arena-opp-hand hand-side-panel" data-testid="arena-opp-hand">
           <HandZone

@@ -1,6 +1,8 @@
 import { test, expect } from './fixtures'
 import { fakeOnly } from './support/fake-mode'
 import { dismissSetupWizard } from './support/start-game'
+import { manaPools } from './support/mana-overlap'
+import { commanderShowcaseGameView } from '../src/__fixtures__/commanderShowcase'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -157,6 +159,49 @@ for (const [width, height] of [[1280, 800], [1366, 768], [1920, 1080]] as const)
     await expect(page.locator('.arena-opp-cell .mana-inline-pip')).toHaveCount(18)
     await page.waitForTimeout(400)
     expect(await read()).toEqual(empty.map(({ piles }) => ({ piles, symbols: 6, clear: true })))
+  })
+}
+
+for (const [width, height] of [[1280, 800], [1366, 768], [1024, 768], [390, 844]] as const) {
+  test(`MNA-12: floating mana covers nothing and nothing covers it at ${width}x${height} @arena`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await dismissSetupWizard(page)
+    await page.waitForTimeout(400)
+    // Off the board, so no card under the pointer opens its preview over everything.
+    await page.mouse.move(1, 1)
+    const game = commanderShowcaseGameView('You')
+    const manaPool = { white: 1, blue: 2, black: 1, red: 3, green: 1, colorless: 12 }
+    const show = (scene: { panel?: boolean; watched?: boolean; emptyHand?: boolean }) => page.evaluate(({ game, manaPool, scene }) => {
+      const store = (globalThis as unknown as { __mageStore?: { getState: () => { settings: object }; setState: (s: unknown) => void } }).__mageStore
+      const players = (game.players ?? []).map((p) => ({ ...p, manaPool, controlled: !!p.controlled && !scene.watched }))
+      store?.setState({
+        phase: 'game',
+        // A seat is only brought to the main area of a game with an id.
+        gameId: 'game-commander-showcase',
+        settings: { ...store.getState().settings, boardSpotlight: !!scene.panel },
+        game: { ...game, players, ...(scene.watched || scene.emptyHand ? { myHand: {} } : null), ...(scene.watched ? { myPlayerId: undefined } : null) },
+      })
+    }, { game, manaPool, scene })
+    const expectClear = async (scene: string, atLeast: number) => {
+      await expect.poll(async () => (await manaPools(page)).length, { message: scene }).toBeGreaterThanOrEqual(atLeast)
+      await expect.poll(async () => (await manaPools(page)).filter((p) => p.symbols !== 6 || p.shared.length > 0), { message: scene }).toEqual([])
+    }
+
+    await show({})
+    await expectClear('the own board and three opponents', 4)
+    await show({ emptyHand: true })
+    await expectClear('an empty hand, which leaves the cards lower', 4)
+    if (width > 600) {
+      await show({ watched: true })
+      await expectClear('a watched table', 4)
+      await show({ panel: true })
+      await expectClear('the side panel', 3)
+      await page.locator('.spotlight-copy-head').first().click()
+      await expect(page.locator('.spotlight-main [data-testid="arena-own-chip"] [data-testid="arena-own-pool"]')).toBeVisible()
+      await page.mouse.move(1, 1)
+      await expectClear('an opponent in the main area', 3)
+    }
   })
 }
 

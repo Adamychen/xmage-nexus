@@ -30,7 +30,7 @@ export default function ManaBar({ form }: { form: UseFeedbackForm }) {
   const { t } = useTranslation()
   const game = useStore((s) => s.game)
   const { prompt, busy, send, cancel } = form
-  /** MNA-3: a phone already shows the six colours in its status row, which keeps the pool there. */
+  /** MNA-12: a phone pays from the pool of its status row; a second one here would float over the cards. */
   const narrow = useNarrowScreen()
   const smart = useSettings().manaPayment.smart
   const lastHandledRef = useRef<FeedbackPrompt | null>(null)
@@ -111,12 +111,12 @@ export default function ManaBar({ form }: { form: UseFeedbackForm }) {
         <div className="action-prompt-actions">
           {/* PRM-19: la reserva solo aparece cuando hay maná flotante que gastar; vacía era un
               guion suelto encima de los botones. */}
-          {prompt.playerId && hasFloating && (
+          {!narrow && prompt.playerId && hasFloating && (
             <PoolPrompt>
               <ManaPoolView
                 pool={poolOf(game)}
                 size={16}
-                showAll={!narrow}
+                showAll
                 canPay={!busy}
                 onPay={(key) => void send(() => cmds.sendPlayerManaType(prompt.gameId, prompt.playerId as string, key.toUpperCase()), t('errors', 'send_failed_mana'))}
               />
