@@ -69,6 +69,25 @@ test('BRD-27: no card of any seat is cut by a band that overflows, whatever its 
   expect(found).toEqual({})
 })
 
+test('BRD-27: a band fades a side only while cards are left there @board', async ({ page }) => {
+  await loadApp(page)
+  expect(await drawShowcase(page, { width: 1280, height: 800 })).toEqual([])
+  const bands = page.locator('.arena-board .bz-band[data-band-overflow]')
+  const count = await bands.count()
+  expect(count, 'bands that overflow').toBeGreaterThan(1)
+  const fadesAt = (left: number) =>
+    bands.evaluateAll(async (els, to) => {
+      for (const el of els) el.scrollLeft = to
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      return els.map((el) => {
+        const mask = getComputedStyle(el).maskImage
+        return [...(mask.includes(') 28px') ? ['left'] : []), ...(mask.includes('100% - 28px') ? ['right'] : [])].join('+')
+      })
+    }, left)
+  expect(await fadesAt(0)).toEqual(Array(count).fill('right'))
+  expect(await fadesAt(99_999)).toEqual(Array(count).fill('left'))
+})
+
 test('BRD-76: a band whose cards fit cuts none of their shadows @board', async ({ page }) => {
   const found: Record<string, string[]> = {}
   await loadApp(page)

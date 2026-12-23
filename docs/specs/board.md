@@ -530,7 +530,8 @@ same seat may use different sizes.
 ### BRD-27 · A band that scrolls takes no room for its scrollbar
 A band that cannot fit its cards even at the floor size scrolls sideways (wheel, drag, keyboard
 focus) without a visible scrollbar: the scrollbar never takes height from the cards, and a soft
-fade at the clipped edge shows there is more. Showing or hiding the scroll never changes any size
+fade at the clipped edge shows there is more, on each side only while cards are left there: none on
+the right once the band is scrolled to its end. Showing or hiding the scroll never changes any size
 on the board. A band that overflows in several lines keeps them, with the same count on each
 (BRD-35), and scrolls them together, on every seat: no card drops to a line the band cuts.
 
@@ -541,7 +542,8 @@ on the board. A band that overflows in several lines keeps them, with the same c
   lines did not scroll at all: its lines wrapped again at the narrower width, into one more than its
   height holds, and an opponent's lands on the four-player showcase came out cut above and below,
   five of ten at 1366 px and six at 1280 px, with no way to reach them (user report, 2026-12-23).
-- Guard: `src/board/layout/layoutEngine.test.ts` · `e2e/board-resize.spec.ts` · `e2e/band-clip.spec.ts`
+  The fade was always on the right, so the last card stayed half faded with nothing after it.
+- Guard: `src/board/layout/layoutEngine.test.ts` · `src/board/useDragScroll.test.tsx` · `e2e/board-resize.spec.ts` · `e2e/band-clip.spec.ts`
 
 ### BRD-28 · The board's size model matches what the browser draws
 `solveBoardLayout` predicts each item's width from the card size (a card, a tapped card, a pile of
