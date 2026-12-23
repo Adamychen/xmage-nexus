@@ -19,6 +19,12 @@
   </tr>
 </table>
 
+## What's new in 0.10.2
+
+- **Keyword and counter symbols in the desktop app**: flying, haste, hexproof and the other keyword badges show their icon again instead of a plain coloured square, and counters on cards and players have their symbol back.
+- **Four cards work again**: "Soul Separator", "Croaking Counterpart", "Urza, Prince of Kroog" and "Nimble Obstructionist" no longer fail with an error.
+- **Names of cards you look at**: a card the server shows only by its printing now arrives with its name.
+
 ## What's new in 0.10.1
 
 - **Best-of-three matches go on after a win**: winning a game of a longer match no longer closes the match. The end-of-game dialog keeps Close again, Close opens the sideboard, and the next game starts when both players submit their decks. Leaving the board while the match goes on asks before giving it up.
