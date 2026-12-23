@@ -674,6 +674,45 @@ html.fx-off .stack-card-face {
   box-shadow: 0 10px 26px var(--shade-3);
 }
 
+/* FX-20: a mythic or legendary spell waits on a soft light behind it. It is a layer of its own,
+   under the card: nothing hugs the edge, and the card keeps its `animation` for its effects. */
+.stack-halo {
+  position: absolute;
+  right: calc(var(--stack-x) * var(--i));
+  bottom: calc(var(--stack-y) * var(--i));
+  width: var(--card-w);
+  height: var(--card-h);
+  z-index: calc(var(--stack-n) - var(--i));
+  pointer-events: none;
+  /* It lights up once the card is in its place. */
+  animation: stackHaloIn calc(0.3s / var(--fx-speed, 1)) ease-out calc(0.6s / var(--fx-speed, 1)) both;
+}
+
+@keyframes stackHaloIn {
+  from { opacity: 0; }
+}
+
+.stack-halo::before {
+  content: '';
+  position: absolute;
+  inset: -22%;
+  background:
+    radial-gradient(closest-side at 38% 44%, rgb(var(--halo-a)), transparent),
+    radial-gradient(closest-side at 62% 56%, rgb(var(--halo-b)), transparent);
+  animation: stackHalo calc(0.9s / var(--fx-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes stackHalo {
+  from { opacity: 0.35; }
+  to { opacity: 0.8; }
+}
+
+html.fx-off .stack-halo { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stack-halo { display: none; }
+}
+
 .stack-card.targetable .stack-card-face { outline: 2px solid var(--gold-300); outline-offset: -3px; }
 
 .stack-card.clickable { cursor: pointer; }

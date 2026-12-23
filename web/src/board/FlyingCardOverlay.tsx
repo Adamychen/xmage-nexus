@@ -18,7 +18,11 @@ import { artCropUrl } from './compactCard'
 import { restingRect } from './restingRect'
 import { ARENA_EASE, fxShake, fxTimeline, gsap } from '../fx/fxEngine'
 import { vfx } from '../fx/vfxEngine'
-import { getFxPrefs } from './fx'
+import { entranceBase, entranceStage, playEntrance, type Entrance } from './entranceFlight'
+import { entranceName } from './grandEntry'
+import { getState } from '../state/state'
+import { isBlockingModal } from '../state/selectors'
+import { fxDuration, getFxPrefs } from './fx'
 import { manaToVfxColor, type VfxColorKey } from '../fx/vfxPalette'
 import './FlyingCardOverlay.css'
 
@@ -121,6 +125,7 @@ function destinationRotation(flight: FlightRecord): number {
 function FlyingCardItem({ flight }: { flight: FlightRecord }) {
   const elRef = useRef<HTMLDivElement>(null)
   const cropRef = useRef<HTMLImageElement>(null)
+  const nameRef = useRef<HTMLDivElement>(null)
   const resolvedUrl = useCardImageUrl(flight.card)
   const lastSeen = useMemo(() => getPreviousCardImage(String(flight.card.id ?? '')), [flight.card.id])
   const imgUrl = resolvedUrl ?? lastSeen ?? (flight.card.faceDown === true ? CARD_BACK_URL : null)
@@ -134,7 +139,8 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
     if (!el) return
 
     let toRect = flight.toRect
-    const { fromRect } = flight
+    const grand = flight.grand
+    const fromRect = grand ? entranceBase(flight.fromRect, entranceStage(grand).height) : flight.fromRect
     const durS = Math.max(0.14, flight.duration / 1000)
     const endRot = destinationRotation(flight)
     const startRot = flight.startRotation ?? (flight.rotated90 ? 90 : 0)
@@ -146,7 +152,7 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
     el.style.width = `${fromRect.width}px`
     el.style.height = `${fromRect.height}px`
 
-    const m = flightMetrics(fromRect, toRect, flight.fromCompact === true, flight.toCompact === true)
+    let m = flightMetrics(fromRect, toRect, flight.fromCompact === true, flight.toCompact === true)
     const tl = fxTimeline()
     if (!tl) {
       markFlightLanded(flight.flightId)
@@ -167,15 +173,22 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
     tl.set(el, {
       x: m.startX,
       y: m.startY,
-      scaleX: 1,
-      scaleY: 1,
+      scaleX: flight.fromRect.width / fromRect.width,
+      scaleY: flight.fromRect.height / fromRect.height,
       rotation: startRot,
       rotateY: 0,
       opacity: 0.92,
       transformOrigin: 'center center',
     })
 
-    if (lifted) {
+    let entrance: Entrance | null = null
+    if (grand) {
+      entrance = playEntrance({
+        tl, el, grand, name: nameRef.current, card: flight.card, from: flight.fromRect, rotation: endRot,
+        target: () => ({ ...m, toRect }),
+        lands: () => flight.grand !== undefined,
+      })
+    } else if (lifted) {
       const showH = Math.min((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.44, ENTER_SHOW_MAX_H)
       const showW = showH * FLIGHT_CARD_ASPECT
       const showScale = Math.min(showW / m.w, showH / m.h)
@@ -333,6 +346,8 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
     let disposed = false
     const retarget = () => {
       if (disposed || tl.progress() >= 1) return
+      entrance?.follow()
+      if (entrance && (!flight.grand || isBlockingModal(getState()))) entrance.hurry()
       if (flight.toSelector) {
         const target = document.querySelector<HTMLElement>(flight.toSelector)
         const r = target ? restingRect(target) : null
@@ -344,8 +359,10 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
           if (normalized.rect.width > 0 && normalized.rect.height > 0 && moved) {
             toRect = normalized.rect
             const updated = flightMetrics(fromRect, toRect, flight.fromCompact === true, flight.toCompact === true)
-            const remaining = Math.max(0.08, tl.duration() - tl.time() - 0.16)
-            gsap.to(el, {
+            if (entrance) m = updated
+            const lands = entrance ? entrance.landsAt : tl.duration() - 0.16
+            const remaining = Math.max(0.08, lands - tl.time())
+            if (!entrance || tl.time() > entrance.fallsAt) gsap.to(el, {
               x: updated.endX,
               y: updated.endY,
               scaleX: updated.endScaleX,
@@ -359,13 +376,14 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
       }
       rafId = requestAnimationFrame(retarget)
     }
-    if (flight.toSelector && typeof requestAnimationFrame === 'function') {
+    if ((flight.toSelector || entrance) && typeof requestAnimationFrame === 'function') {
       rafId = requestAnimationFrame(retarget)
     }
 
     return () => {
       disposed = true
       if (rafId) cancelAnimationFrame(rafId)
+      entrance?.dispose()
       tl.kill()
       gsap.killTweensOf(el)
     }
@@ -388,14 +406,16 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
 
   const flightStyle = {
     '--flight-dur': `${flight.duration}ms`,
+    ...(flight.grand ? { '--show-at': `${fxDuration(flight.grand.rise)}ms`, '--show-for': `${fxDuration(flight.grand.hold)}ms` } : null),
     ...(dir ? { '--trail-ux': dir.x, '--trail-uy': dir.y } : null),
     ...(flight.tint ? { '--flight-tint': flight.tint } : null),
   } as React.CSSProperties
 
-  return (
+  const legendName = flight.grand?.legendary ? entranceName(flight.card.name ?? '') : ''
+  const card = (
     <div
       ref={elRef}
-      className={`flying-card-item${flight.variant ? ` flight-${flight.variant}` : ''}${flight.trail ? ` flight-trail-${flight.trail}` : ''}${rankClass}${flight.reveal ? ' flight-reveal' : ''}${flight.conceal ? ' flight-conceal' : ''}`}
+      className={`flying-card-item${flight.variant ? ` flight-${flight.variant}` : ''}${flight.trail ? ` flight-trail-${flight.trail}` : ''}${rankClass}${flight.grand ? ' flight-grand' : ''}${flight.reveal ? ' flight-reveal' : ''}${flight.conceal ? ' flight-conceal' : ''}`}
       data-flight-id={flight.flightId}
       style={flightStyle}
     >
@@ -422,6 +442,17 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
       {turns && <img src={CARD_BACK_URL} alt="" className="flying-card-img flying-card-back-cover" draggable={false} />}
       <div className="flying-card-glow" />
     </div>
+  )
+  const stage = flight.grand && legendName ? entranceStage(flight.grand) : null
+  return (
+    <>
+      {card}
+      {stage && (
+        <div ref={nameRef} className="entrance-name" style={{ top: stage.y + stage.height / 2, ['--chars' as string]: legendName.length }}>
+          <span>{legendName}</span>
+        </div>
+      )}
+    </>
   )
 }
 

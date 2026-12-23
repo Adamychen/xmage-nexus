@@ -31,6 +31,7 @@ import { COMMAND_FLIGHT_MS, castFromCommand, clearCommandReturns, commandReturnS
 import { commandZoneCommanders } from './commanders'
 import { castCard, clearStackArrivals, departureIds, primeStackArrivals, primeStackEntries, stackDepartures, stackSpellSource, type StackDeparture } from './stackLinks'
 import { ANIMATE_FLIGHT_MS, SETTLE_FLIGHT_MS, animateColor, clearCreatureShifts, creatureShifts, primeCreatureShifts, type CreatureShift } from './creatureShiftFx'
+import { clearGrandEntries, entranceLandingMs, grandEntryOf, isGrandName, primeGrandEntries } from './grandEntry'
 import { commandArrivals } from './commandObjectsFx'
 import { handReveals, spawnHandReveal } from './handRevealFx'
 import { flySpentMana, manaSpends } from './manaSpentFx'
@@ -115,7 +116,9 @@ function slamResolvedSpells(nextGame: GameView, departures: Map<string, StackDep
     pendingSlams.delete(spellId)
     const destination = resolvedTo(spellId, departures)
     // Un permanente que entra al campo golpea al tocar el suelo, no al resolverse.
-    if (destination === 'battlefield') slamSpell(spell, ENTER_FLIGHT_MS * ENTER_LAND_AT)
+    if (destination === 'battlefield') {
+      if (!isGrandName(spell.name, nextGame)) slamSpell(spell, ENTER_FLIGHT_MS * ENTER_LAND_AT)
+    }
     else if (destination === 'graveyard' && !isPermanentSpell(spell)) slamSpell(spell, 320)
   }
 }
@@ -1469,7 +1472,11 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
 
         // B-aura) An aura (or bestow) binds itself to its host once its drop lands.
         const hostId = auraHosts.get(permId)
-        if (hostId) later(originRect && fxMotionAllowed() ? fxDuration(ENTER_FLIGHT_MS * ENTER_LAND_AT) + 40 : 0, () => linkAura(permId, hostId, perm))
+        if (hostId) {
+          const grand = grandEntryOf(permId)
+          const landsAt = grand ? entranceLandingMs(grand) : ENTER_FLIGHT_MS * ENTER_LAND_AT
+          later(originRect && fxMotionAllowed() ? fxDuration(landsAt) + 40 : 0, () => linkAura(permId, hostId, perm))
+        }
       }
     }
 
@@ -1853,6 +1860,7 @@ export function useGameTransitions(game: GameView | null, gameId: string | null)
     primeStackEntries(prevGameRef.current, game)
     primeStackArrivals(prevGameRef.current, game)
     primeCreatureShifts(prevGameRef.current, game)
+    primeGrandEntries(prevGameRef.current, game)
   }, [game])
 
   useEffect(() => {
@@ -1866,6 +1874,7 @@ export function useGameTransitions(game: GameView | null, gameId: string | null)
       clearControlChanges()
       clearCommandReturns()
       clearCreatureShifts()
+      clearGrandEntries()
       return
     }
 
@@ -1875,6 +1884,7 @@ export function useGameTransitions(game: GameView | null, gameId: string | null)
     if (prevGame) {
       const prevId = prevGameIdRef.current
       if (forgetPrevious || (gameId && prevId && gameId !== prevId)) {
+        if (gameId && prevId && gameId !== prevId) clearGrandEntries()
         forgetPrevious = false
         cancelPendingTransitions()
         clearCardPositionRegistry()

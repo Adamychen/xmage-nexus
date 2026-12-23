@@ -5,6 +5,8 @@
   z-index: 999999;
   overflow: hidden;
   perspective: 900px;
+  /* Flights are placed in screen pixels, whatever the size chosen for the interface. */
+  zoom: calc(1 / var(--ui-zoom, 1));
 }
 
 .flying-card-item {
@@ -117,6 +119,61 @@
   background: linear-gradient(115deg, transparent 35%, rgb(var(--gold-rgb) / 0.55) 50%, transparent 65%);
   background-size: 260% 100%;
   animation: flightFoilSheen var(--flight-dur, 1100ms) ease-in-out both;
+}
+
+/* The arc the card files carry: at this size any other lets their white corners show. */
+.flying-card-item.flight-grand {
+  border-radius: 6% / 4.3%;
+}
+
+.flight-grand .flying-card-glow {
+  background: linear-gradient(115deg, transparent 38%, rgb(var(--gold-rgb) / 0.35) 45%, rgb(var(--spell-light-rgb) / 0.6) 50%, rgb(var(--spell-ice-rgb) / 0.35) 55%, transparent 62%);
+  background-size: 260% 100%;
+  mix-blend-mode: screen;
+  animation: flightFoilSheen var(--show-for) ease-in-out var(--show-at) both;
+}
+
+.flight-grand.flight-legendary {
+  box-shadow: 0 30px 60px var(--shade-5), 0 0 36px rgb(var(--gold-rgb) / 0.6);
+}
+
+.entrance-name {
+  position: absolute;
+  left: 50%;
+  translate: -50% 1.2vh;
+  padding: 0.35em 2.4em;
+  font-family: 'Cinzel', 'Merriweather', Georgia, serif;
+  font-size: min(46px, 5.5vh, calc(62vw / var(--chars)));
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, transparent, rgb(var(--spell-shade-rgb) / 0.9) 25% 75%, transparent);
+  border-block: 2px solid;
+  border-image: linear-gradient(90deg, transparent, rgb(var(--spell-halo-rgb)) 20% 80%, transparent) 1;
+}
+
+.entrance-name::before,
+.entrance-name::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 0.22em;
+  aspect-ratio: 1;
+  background: rgb(var(--spell-halo-rgb));
+  translate: -50% -50%;
+  rotate: 45deg;
+}
+
+.entrance-name::before { top: -1px; }
+.entrance-name::after { top: calc(100% + 1px); }
+
+.entrance-name span {
+  color: transparent;
+  background: linear-gradient(rgb(var(--spell-light-rgb)), rgb(var(--spell-halo-rgb)) 55%, rgb(var(--spell-fire-rgb)));
+  background-clip: text;
+  filter: drop-shadow(0 0 10px rgb(var(--spell-halo-rgb) / 0.7));
+  margin-right: -0.15em;
 }
 
 @keyframes flightFoilSheen {

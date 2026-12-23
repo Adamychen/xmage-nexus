@@ -2475,6 +2475,63 @@ function resolveHeavySpell(game: GameView): GameView {
   }
 }
 
+const GRAND_ID = 'gallery-grand'
+/** The cast lands on the stack and the card waits there a moment before it resolves. */
+const GRAND_RESOLVES_MS = 60 + CAST_FLIGHT_MS + 1100
+
+const GRAND_CARDS: { id: string; label: string; description: string; card: Partial<CardView> }[] = [
+  {
+    id: 'legend-enter',
+    label: 'Legendary: rises, shows its name and lands',
+    description: '"Replay" casts Thalia: she waits on the stack over a soft gold light. When she resolves the table dims, she holds large in the centre with her name in gold and falls on your battlefield with a ring of light.',
+    card: { name: 'Thalia, Guardian of Thraben', expansionSetCode: 'DKA', cardNumber: '24', manaValue: 2, superTypes: ['Legendary'], rarity: 'RARE', color: { white: true } as CardView['color'], power: '2', toughness: '1' },
+  },
+  {
+    id: 'mythic-enter',
+    label: 'Mythic: rays of its colour, and the ground cracks',
+    description: '"Replay" casts Baneslayer Angel: she waits on the stack over a light of her colour. When she resolves the table goes dark, she turns as she rises, rays spread behind her and she falls hard enough to crack the ground.',
+    card: { name: 'Baneslayer Angel', expansionSetCode: 'M10', cardNumber: '4', manaValue: 5, rarity: 'MYTHIC', color: { white: true } as CardView['color'], power: '5', toughness: '5' },
+  },
+  {
+    id: 'mythic-legend-enter',
+    label: 'Mythic and legendary, of four colours: the whole entrance',
+    description: '"Replay" casts Omnath: everything at once, with rays, rings and cracks in its four colours and its name in gold.',
+    card: { name: 'Omnath, Locus of Creation', expansionSetCode: 'ZNR', cardNumber: '232', manaValue: 4, superTypes: ['Legendary'], rarity: 'MYTHIC', color: { red: true, green: true, white: true, blue: true } as CardView['color'], power: '4', toughness: '4' },
+  },
+]
+
+function withGrandCardInHand(game: GameView, extra: Partial<CardView>): GameView {
+  const card = { id: GRAND_ID, displayName: extra.name, cardTypes: ['Creature'], ...extra } as CardView
+  return { ...game, myHand: { ...game.myHand, [GRAND_ID]: card } }
+}
+
+function castGrandCard(game: GameView): GameView {
+  const me = controlledPlayer(game)
+  const taken = removeFromHand(game, (card) => card.id === GRAND_ID)
+  if (!me || !taken) return game
+  return { ...game, myHand: taken.hand, stack: { [GRAND_ID]: { ...taken.card, controllerId: me.playerId, controllerName: me.name } } as GameView['stack'] }
+}
+
+function resolveGrandCard(game: GameView): GameView {
+  const spell = game.stack?.[GRAND_ID]
+  if (!spell) return game
+  return {
+    ...mapControlled(game, (p) => ({ ...p, battlefield: { ...p.battlefield, [cardIdOf(GRAND_ID)]: { ...spell, id: cardIdOf(GRAND_ID), tapped: false } as PermanentView } })),
+    stack: {} as GameView['stack'],
+  }
+}
+
+function returnGrandCard(game: GameView): GameView {
+  const perm = controlledPlayer(game)?.battlefield?.[cardIdOf(GRAND_ID)]
+  if (!perm) return game
+  const left = mapControlled(game, (p) => {
+    const battlefield = { ...p.battlefield }
+    delete battlefield[cardIdOf(GRAND_ID)]
+    return { ...p, battlefield }
+  })
+  return { ...left, myHand: { ...left.myHand, [GRAND_ID]: { ...perm, id: GRAND_ID } } }
+}
+
 const WRATH_ID = 'gallery-wrath'
 const isLandPerm = (perm: CardView) => (perm.cardTypes ?? []).some((t) => String(t).toLowerCase() === 'land')
 
@@ -4778,25 +4835,39 @@ export function buildGalleryEntries(): GalleryEntry[] {
       gameId,
       action: { label: 'Resolver criatura rival', apply: resolveCreatureSpell },
     })
+    for (const { id, label, description, card } of GRAND_CARDS) {
+      const base = withMyPriority(withGrandCardInHand(animBase, card))
+      entries.push({
+        id: `anim:${id}`,
+        group: 'Animaciones',
+        label,
+        description,
+        phase: 'game',
+        game: base,
+        gameId,
+        action: { label: 'Replay', run: replayQuietThen(base, gameId, castGrandCard, resolveGrandCard, GRAND_RESOLVES_MS) },
+      })
+    }
+    const againBase = withMyPriority(withGrandCardInHand(animBase, GRAND_CARDS[0]!.card))
     entries.push({
-      id: 'anim:legend-enter',
+      id: 'anim:legend-again',
       group: 'Animaciones',
-      label: 'Legendary creature: gold foil sheen',
-      description: 'Press to resolve a legendary creature: it rises with a gold foil sheen and drops onto the battlefield. No ring, no impact.',
+      label: 'Legendary: the second time it enters',
+      description: 'Thalia resolves and makes her entrance. Then she returns to your hand and you cast her again: this time she takes the short entry every creature has, because the entrance plays once per card and game.',
       phase: 'game',
-      game: withCreatureOnStack(animBase, me, { name: 'Omnath, Locus of Creation', superTypes: ['Legendary'], rarity: 'RARE' }),
+      game: againBase,
       gameId,
-      action: { label: 'Resolver legendaria', apply: resolveCreatureSpell },
-    })
-    entries.push({
-      id: 'anim:mythic-enter',
-      group: 'Animaciones',
-      label: 'Mythic creature: ember foil, gold ring and impact',
-      description: 'Press to resolve a mythic creature: ember border and gold shadow while it rises, then on landing a gold ring spreads out and the heavy impact plays.',
-      phase: 'game',
-      game: withCreatureOnStack(animBase, me, { name: 'Omnath, Locus of Creation', superTypes: ['Legendary'], rarity: 'MYTHIC' }),
-      gameId,
-      action: { label: 'Resolver mítica', apply: resolveCreatureSpell },
+      action: {
+        label: 'Replay',
+        run: () => {
+          replayQuietThen(againBase, gameId, castGrandCard, resolveGrandCard, GRAND_RESOLVES_MS)()
+          const steps = [returnGrandCard, castGrandCard, resolveGrandCard]
+          steps.forEach((step, i) => setTimeout(() => {
+            const current = getState().game
+            if (current) setState({ game: step(current) })
+          }, GRAND_RESOLVES_MS + 2400 + i * GRAND_RESOLVES_MS))
+        },
+      },
     })
     entries.push({
       id: 'anim:creature-damage',
