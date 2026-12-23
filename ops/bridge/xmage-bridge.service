@@ -1,0 +1,21 @@
+[Unit]
+Description=Manabrew bridge (lists beta.xmage.today tables in the Manabrew lobby)
+Wants=network-online.target
+After=network-online.target xmage-proxy.service
+
+[Service]
+Type=simple
+User=adam
+WorkingDirectory=/home/adam/xmage-bridge
+EnvironmentFile=/home/adam/xmage-bridge/bridge.env
+ExecStart=/home/adam/apps/node-v24.24.0-linux-x64/bin/node /home/adam/xmage-bridge/bridge.mjs
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target
