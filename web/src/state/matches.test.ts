@@ -395,3 +395,83 @@ describe('switching games', () => {
     expect(getState().matches.B).toBeDefined()
   })
 })
+
+describe('the lobby list', () => {
+  const table = (overrides: Record<string, unknown> = {}) => ({
+    tableId: 't-b', tableName: 'Table B', tableState: 'DUELING', isTournament: false, games: ['B1', 'B'],
+    seats: [{ playerName: 'alice' }, { playerName: 'Ana' }], ...overrides,
+  })
+  const lobby = (...tables: unknown[]) => handleMessage({ type: 'lobby', roomId: 'r', tables, users: [] } as never)
+  const tableA = table({ tableId: 't-a', tableName: 'Table A', games: ['A'] })
+
+  beforeEach(() => {
+    setState({ conn: { username: 'Alice' } as never })
+    vi.clearAllMocks()
+    vi.mocked(cmds.joinGame).mockResolvedValue({ ok: true } as never)
+  })
+
+  it('GME-7: after a reload the other games come back with their alert', () => {
+    lobby(tableA, table())
+    lobby(tableA, table())
+    expect(sent('joinGame')).toEqual([['B']])
+    expect(getState().matches.B).toMatchObject({ tableId: 't-b', tableName: 'Table B', waiting: null })
+    event('GAME_ASK', 'B', { message: 'Mulligan?', gameView: view() })
+    expect(getState().matches.B.waiting).toBe('prompt')
+    expect(getState().gameId).toBe('A')
+  })
+
+  it('GME-7: the game being reopened after a reload is not joined twice', () => {
+    setState({ phase: 'lobby', gameId: null, game: null, matches: {}, resumingGameId: 'A' })
+    lobby(tableA)
+    expect(sent('joinGame')).toEqual([])
+    event('GAME_INIT', 'A', { gameView: view() })
+    expect(getState().gameId).toBe('A')
+    expect(getState().phase).toBe('game')
+  })
+
+  it('GME-7: a table I only host, a tournament and a game I left are not listed', () => {
+    lobby(
+      tableA,
+      table({ tableId: 't-h', games: ['H'], controllerName: 'Alice', seats: [{ playerName: 'Ana' }, { playerName: 'Bob' }] }),
+      table({ tableId: 't-t', games: ['T'], isTournament: true }),
+    )
+    expect(Object.keys(getState().matches)).toEqual(['A'])
+    returnToLobby()
+    lobby(tableA)
+    expect(getState().matches).toEqual({})
+  })
+
+  it('GME-7: a match that just ended does not come back from a late lobby list', () => {
+    event('END_GAME_INFO', 'A', { won: true, matchView: { endTime: 1 } })
+    lobby(tableA)
+    expect(getState().matches).toEqual({})
+  })
+
+  it('GME-7: a game whose table is gone from the lobby goes away', () => {
+    lobby(tableA, table())
+    lobby(tableA)
+    expect(Object.keys(getState().matches)).toEqual(['A'])
+  })
+
+  it('GME-7: a game that just started survives a lobby list without it', () => {
+    start('N', 't-n')
+    lobby(tableA)
+    expect(getState().matches.N).toBeDefined()
+  })
+
+  it('GME-6: a finished match stays although its table is gone', () => {
+    lobby(tableA, table())
+    event('END_GAME_INFO', 'B', { won: false, matchView: { endTime: 1 } })
+    lobby(tableA)
+    expect(getState().matches.B.ended).not.toBeNull()
+  })
+
+  it('GME-7: a multiplayer game I was eliminated from is not listed after a reload', () => {
+    const others = ['o1', 'o2', 'o3'].map((id) => makePlayer({ playerId: id, name: id, controlled: false }))
+    const out = makePlayer({ playerId: 'me', name: 'Alice', controlled: true, hasLeft: true })
+    lobby(tableA, table(), table({ tableId: 't-d', games: ['D'] }))
+    event('GAME_UPDATE', 'B', { gameView: view({ players: [out, ...others] }) })
+    event('GAME_UPDATE', 'D', { gameView: view({ players: [out, others[0]] }) })
+    expect(Object.keys(getState().matches).sort()).toEqual(['A', 'D'])
+  })
+})

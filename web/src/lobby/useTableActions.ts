@@ -1,3 +1,4 @@
+import { currentGameOf, switchToGame } from '../state/matches'
 import { useState } from 'react'
 import { exitTableChat, setWatchingTable } from '../state/store'
 import { getState, setState } from '../state/state'
@@ -219,7 +220,7 @@ export function useTableActions(conn: ConnectionInfo | null) {
 
   /** Reincorporarse como jugador a una partida en curso (recarga/staging perdido). */
   const resumeGame = async (t: TableView) => {
-    const gameId = t.games?.[0]
+    const gameId = currentGameOf(t)
     if (!gameId) {
       setState({ error: translateError(tStatic('errors','generic_error')) })
       return
@@ -227,6 +228,11 @@ export function useTableActions(conn: ConnectionInfo | null) {
     setBusyTable(t.tableId)
     setState({ error: null })
     setNotice(null)
+    if (getState().matches[gameId]) {
+      await switchToGame(gameId)
+      setBusyTable(null)
+      return
+    }
     setState({ resumingGameId: gameId })
     try {
       const res = await withTimeout(cmds.joinGame(gameId), 15000, 'joinGame')

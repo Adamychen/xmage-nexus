@@ -108,6 +108,11 @@ export default function LobbyScreen() {
     () => getMyActiveTables(tables, conn?.username, stagingTableId),
     [tables, conn?.username, stagingTableId],
   )
+  const matches = useStore((s) => s.matches)
+  const waitingTableIds = useMemo(
+    () => new Set(Object.values(matches).flatMap((m) => (m.waiting && m.tableId ? [m.tableId] : []))),
+    [matches],
+  )
   useInviteLink({
     conn,
     tables,
@@ -263,6 +268,7 @@ export default function LobbyScreen() {
                       tables={myActiveTables}
                       username={conn?.username}
                       busyTable={busyTable}
+                      waitingTableIds={waitingTableIds}
                       onOpenStaging={(tableId) => openStagingTable(tableId)}
                       onStart={tableActions.startTable}
                       onWatch={tableActions.watchTable}

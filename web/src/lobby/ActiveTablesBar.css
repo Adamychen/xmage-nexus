@@ -169,3 +169,16 @@
   }
 }
 
+
+.active-table-your-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-0h) var(--sp-2);
+  border-radius: var(--r-sm);
+  background: rgb(var(--brand-rgb) / 0.18);
+  color: var(--brand-fg);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+}

@@ -91,8 +91,14 @@ this way stops watching it.
 
 ### GME-7 · Going to the lobby is not leaving the game
 The game menu goes to the lobby while the game goes on, separately from Leave, which gives the match
-up. A game left this way does not pull its player back on its next update.
+up. A game left this way does not pull its player back on its next update. In the
+lobby the table of a game that waits for its player says "your turn", and resuming opens the current
+game of the match. After a reload the game that was on screen reopens and the player's other games
+come back, each with the decision it was waiting for; the ones they left or were eliminated from do
+not.
 
 - Why: during a slow four-player game a player may want to look for another table; Leave was the only
   way to the lobby.
-- Guard: `src/state/matches.test.ts`
+- Why: resuming used the first game of the table's list, and the server lists the games of a match in
+  order, so in the second game of a best-of-three it reopened the first.
+- Guard: `src/state/matches.test.ts` · `src/lobby/ActiveTablesBar.test.tsx` · `src/lobby/useTableActions.test.tsx`

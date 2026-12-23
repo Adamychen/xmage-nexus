@@ -192,4 +192,19 @@ describe('ActiveTablesBar', () => {
     )
     expect(container.querySelector('[data-testid="btn-remove-table"]')).toBeNull()
   })
+
+  it('GME-7: the lobby says which game waits for me', () => {
+    const playing = (tableId: string) => ({ ...MOCK_WAITING_TABLE, tableId, tableState: 'DUELING', games: [tableId] })
+    render(
+      <ActiveTablesBar
+        tables={[playing('t-1'), playing('t-2')]}
+        waitingTableIds={new Set(['t-2'])}
+        onOpenStaging={vi.fn()} onStart={vi.fn()} onWatch={vi.fn()} onResume={vi.fn()}
+      />,
+    )
+    const badges = screen.getAllByTestId('active-table-your-turn')
+    expect(badges).toHaveLength(1)
+    expect(badges[0].textContent).toContain(t('game', 'notify_your_turn'))
+    expect(badges[0].closest('[data-table-id]')?.getAttribute('data-table-id')).toBe('t-2')
+  })
 })

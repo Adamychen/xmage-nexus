@@ -1,5 +1,5 @@
 import * as cmds from '../net/commands'
-import type { GameEndInfo, GameView } from '../net/types'
+import type { GameEndInfo, GameView, TableView } from '../net/types'
 import { raiseAttention } from '../game/attentionAlerts'
 import { soundManager } from '../audio/soundManager'
 import { t as tStatic } from '../i18n'
@@ -40,8 +40,9 @@ export function upsertMatch(gameId: string, patch: Partial<MatchEntry>): void {
 }
 
 export function removeMatch(gameId: string): void {
-  const { [gameId]: gone, ...rest } = getState().matches
-  if (gone) setState({ matches: rest })
+  const { matches, leftGames } = getState()
+  const { [gameId]: gone, ...rest } = matches
+  if (gone) setState({ matches: rest, leftGames: { ...leftGames, [gameId]: true } })
 }
 
 export function isOnScreen(s: AppState, gameId: string): boolean {
@@ -126,6 +127,10 @@ function updateView(entry: MatchEntry, method: string, view: GameView, messageId
   noteGameEvent(entry.gameId, messageId, method === 'GAME_INIT')
   const patch: Partial<MatchEntry> = { view }
   const me = view.players?.find((p) => p.controlled)
+  if (!entry.view && me?.hasLeft && (view.players?.length ?? 0) > 2) {
+    removeMatch(entry.gameId)
+    return
+  }
   const answered = entry.waiting === 'prompt' && (
     method === 'GAME_INIT'
     || (entry.waitingTurn != null && view.turn > entry.waitingTurn)
@@ -138,6 +143,7 @@ function gameEvent(entry: MatchEntry, method: string, data: unknown, messageId?:
   const { gameId } = entry
   const view = gameViewFrom(data)
   if (view) updateView(entry, method, view, messageId)
+  if (!getState().matches[gameId]) return
   if (method === 'GAME_INIT') pushGameSettings(gameId)
   if (method === 'GAME_OVER') {
     recordMatch((data as { winnerName?: string } | null)?.winnerName, gameId, entry.view)
@@ -179,6 +185,36 @@ export function routeBackgroundEvent(method: string, objectId: string | null, da
   if (!entry || isOnScreen(s, entry.gameId)) return false
   gameEvent(entry, method, data, messageId)
   return true
+}
+
+/** The game of a table being played now: the server lists the games of a match in order. */
+export function currentGameOf(table: TableView): string | null {
+  return table.games?.at(-1) ?? null
+}
+
+/** Finds the games in progress the client does not know about, after a reload for example, and
+ *  drops the ones whose table is gone (GME-7). */
+export function syncMatches(tables: TableView[], username?: string): void {
+  const name = username?.trim().toLowerCase()
+  if (!name) return
+  const listed = new Map<string, TableView>()
+  for (const table of tables) {
+    const gameId = currentGameOf(table)
+    if (gameId && !table.isTournament && table.tableState !== 'FINISHED') listed.set(gameId, table)
+  }
+  for (const entry of Object.values(getState().matches)) {
+    const known = listed.has(entry.gameId) || tables.some((t) => t.tableId === entry.tableId && t.tableState !== 'FINISHED')
+    if (!known && entry.inLobby && !entry.ended && !isOnScreen(getState(), entry.gameId)) removeMatch(entry.gameId)
+  }
+  for (const [gameId, table] of listed) {
+    const s = getState()
+    const entry = s.matches[gameId]
+    if (entry?.inLobby) continue
+    const seated = table.seats?.some((seat) => seat.playerName?.toLowerCase() === name)
+    if (!entry && (!seated || table.tableState !== 'DUELING' || s.leftGames[gameId])) continue
+    upsertMatch(gameId, { tableId: table.tableId, tableName: table.tableName, inLobby: true })
+    if (!entry && !isOnScreen(s, gameId)) void cmds.joinGame(gameId)
+  }
 }
 
 const isGameLog = (entry: { channel?: string }) => (entry.channel ?? 'system') === 'game'

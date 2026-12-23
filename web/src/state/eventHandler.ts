@@ -30,7 +30,7 @@ import { notifyStagingRoster } from './stagingSounds'
 import { perfMark } from '../system/perfProbe'
 import { isRollbackPending } from './actions'
 import { applyRollbackOutcome } from './rollbackVote'
-import { routeBackgroundEvent } from './matches'
+import { routeBackgroundEvent, syncMatches } from './matches'
 import { endLibraryPlan } from './libraryPlanRunner'
 
 export function handleMessage(msg: ProxyMessage) {
@@ -46,7 +46,7 @@ export function handleMessage(msg: ProxyMessage) {
     }
     case 'disconnected':
       endLibraryPlan()
-      setState({ link: 'ok', linkAttempt: 0, phase: 'idle', connecting: false, matches: {}, game: null, gameId: null, gameChatId: null, tableChatId: null, tableChatTableId: null, tournamentChatId: null, tournamentChatTournamentId: null, playableIds: [], playableWindow: null, combat: null, feedback: null, lobby: null, roomChatId: null, sideboardScreen: null, pendingSideboardScreen: null, rollbackPendingFor: null, rollbackPendingAt: null, rollbackVote: null, resumingGameId: null, turnRecap: null, enteredThisTurn: {}, elimination: null })
+      setState({ link: 'ok', linkAttempt: 0, phase: 'idle', connecting: false, matches: {}, leftGames: {}, game: null, gameId: null, gameChatId: null, tableChatId: null, tableChatTableId: null, tournamentChatId: null, tournamentChatTournamentId: null, playableIds: [], playableWindow: null, combat: null, feedback: null, lobby: null, roomChatId: null, sideboardScreen: null, pendingSideboardScreen: null, rollbackPendingFor: null, rollbackPendingAt: null, rollbackVote: null, resumingGameId: null, turnRecap: null, enteredThisTurn: {}, elimination: null })
       break
     case 'info':
       addLog('servidor', msg.message)
@@ -70,6 +70,7 @@ export function handleMessage(msg: ProxyMessage) {
         notifyStagingRoster(prevStaged, nextStaged, s.conn?.username)
       }
       setState({ lobby: msg, watchingTable: updatedWatching })
+      syncMatches(msg.tables, s.conn?.username)
       break
     }
     case 'result': {

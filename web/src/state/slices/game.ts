@@ -98,6 +98,8 @@ export interface MatchEntry {
 
 export interface GameSlice {
   matches: Record<string, MatchEntry>
+  /** Games of this session that are over for the player: a late lobby list must not bring them back. */
+  leftGames: Record<string, true>
   game: GameView | null
   gameId: string | null
   gameChatId: string | null
@@ -155,6 +157,7 @@ export interface GameSlice {
 
 export const initialGame: GameSlice = {
   matches: {},
+  leftGames: {},
   game: null,
   gameId: null,
   gameChatId: null,

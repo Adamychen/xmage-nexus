@@ -9,6 +9,7 @@ interface Props {
   tables: TableView[]
   username?: string
   busyTable?: string | null
+  waitingTableIds?: ReadonlySet<string>
   onOpenStaging: (tableId: string) => void
   onStart: (t: TableView) => void
   onWatch: (t: TableView) => void
@@ -16,7 +17,7 @@ interface Props {
   onRemove?: (t: TableView) => void
 }
 
-export default function ActiveTablesBar({ tables, username, busyTable, onOpenStaging, onStart, onResume, onRemove }: Props) {
+export default function ActiveTablesBar({ tables, username, busyTable, waitingTableIds, onOpenStaging, onStart, onResume, onRemove }: Props) {
   const { t, lang } = useTranslation()
 
   if (!tables || tables.length === 0) return null
@@ -42,7 +43,7 @@ export default function ActiveTablesBar({ tables, username, busyTable, onOpenSta
           && !!owner && !!username && owner.toLowerCase() === username.toLowerCase()
 
         return (
-          <div key={tTable.tableId} className={`active-table-strip ${statusClass}`}>
+          <div key={tTable.tableId} data-table-id={tTable.tableId} className={`active-table-strip ${statusClass}`}>
             <div className="active-table-info">
               <div className="active-table-badge-row">
                 <span className={`active-status-badge ${statusClass}`}>
@@ -65,6 +66,11 @@ export default function ActiveTablesBar({ tables, username, busyTable, onOpenSta
                     </>
                   )}
                 </span>
+                {waitingTableIds?.has(tTable.tableId) && (
+                  <span className="active-table-your-turn" data-testid="active-table-your-turn">
+                    <Icon name="bell" size={12} /> {t('game', 'notify_your_turn')}
+                  </span>
+                )}
                 {timeAgo && (
                   <span className="active-table-time" title={tTable.createTime ? new Date(tTable.createTime).toLocaleTimeString(toBcp47Locale(lang)) : undefined}>
                     <Icon name="clock" size={11} /> {timeAgo}
