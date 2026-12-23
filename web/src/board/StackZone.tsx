@@ -6,6 +6,8 @@ import { useStore, isBlockingModal } from '../state/store'
 import { recordCardPosition } from './cardPositionRegistry'
 import { getActiveFlights, onFlightLanded, subscribeFlights, useActiveFlights } from './flightManager'
 import { stackArrivalPending } from './stackLinks'
+import { grandRank, type GrandRank } from './grandEntry'
+import { cardManaColors } from './impactFx'
 import { useTranslation } from '../i18n'
 import Icon from '../ui/Icon'
 import IconButton from '../ui/IconButton'
@@ -134,6 +136,14 @@ export function RecordedStackEntry({
       {children}
     </div>
   )
+}
+
+/** FX-20: gold for a legendary spell, its own colours for a mythic one. */
+function haloColors(card: CardView, rank: GrandRank): React.CSSProperties {
+  const colors = rank.mythic ? cardManaColors(card).map((c) => `var(--mana-${c}-rgb)`) : []
+  const first = colors[0] ?? 'var(--spell-halo-rgb)'
+  const last = colors.at(-1) ?? first
+  return { ['--halo-a' as string]: first, ['--halo-b' as string]: last }
 }
 
 export default function StackZone({
@@ -445,6 +455,7 @@ export default function StackZone({
           const isTop = gi === 0
           const isAbility = isStackAbility(card)
           const isCopy = isCopyCard(card)
+          const grand = isAbility ? null : grandRank(card)
           const isTargetable = targetIds.has(id)
           const ctrlInfo = getControllerInfo(card, id, players, myPlayerId, t)
           const ownership = ctrlInfo.isMe ? 'mine' : 'opponent'
@@ -452,6 +463,7 @@ export default function StackZone({
 
           return (
             <Fragment key={group.items[count - 1][0]}>
+            {grand && <div className={`stack-halo${grand.mythic ? ' is-mythic' : ''}`} style={{ ['--i' as string]: gi, ...haloColors(card, grand) }} aria-hidden="true" />}
             <RecordedStackEntry
               id={id}
               className={[

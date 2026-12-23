@@ -19,7 +19,7 @@ so nothing is left to wait for.
 
 - Why: `4b3228b639` added the single global `html.fx-off` rule and moved `applyFxRoot` to `App`;
   before, it ran only inside the game screen, so the lobby ignored the setting.
-- Guard: `src/board/deathFx.test.ts` · `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/coinFlipFx.test.ts` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `src/fx/fxEngine.test.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/cardBreak.test.ts` · `src/fx/spellEffects.test.ts`
+- Guard: `src/board/deathFx.test.ts` · `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/coinFlipFx.test.ts` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `src/fx/fxEngine.test.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/cardBreak.test.ts` · `src/fx/spellEffects.test.ts` · `src/fx/entryEffects.test.ts`
 
 ### FX-2 · Reduced motion drops the movement and keeps short fades
 When the system asks for reduced motion, nothing moves: no flight, no spin, no shake, no scale, no
@@ -30,7 +30,7 @@ in). Durations are not zeroed for those fades.
 - Why: plan §2 made this the single rule after the draft contradicted itself ("0 ms or opacity" in
   one section, zeroed duration tokens in another); `4b3228b639` split `fxMotionDuration` from
   `fxOpacityDuration` to implement it.
-- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `e2e/game-feel.spec.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/cardBreak.test.ts` · `src/fx/spellEffects.test.ts`
+- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `e2e/game-feel.spec.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/cardBreak.test.ts` · `src/fx/spellEffects.test.ts` · `src/fx/entryEffects.test.ts`
 
 ### FX-3 · Animation speed is a player setting
 The player picks half, normal or 1.5x speed (`FX_SPEEDS`); every client-timed animation divides
@@ -49,7 +49,7 @@ nothing hanging: no hidden slot, no half-entered card, no orphan flight.
 
 - Why: plan §1 ("never block input while an animation runs"); the e2e guards came with the game-feel
   pass (`791af62e87`).
-- Guard: `e2e/game-feel.spec.ts`
+- Guard: `e2e/game-feel.spec.ts` · `src/board/FlyingCardOverlay.test.tsx`
 
 ### FX-5 · Only a real change animates
 An animation plays when the value it shows changes between two views, never because a view
@@ -110,12 +110,12 @@ replacement (`isStackReplacement`).
 A spell of mana value 5 or more, or any mythic, is heavy; 7 or more, or a mythic of 5 or more, is
 epic, with a bigger quake. Abilities weigh nothing. The slam fires when the spell resolves: a
 permanent when it lands on the battlefield, an instant or sorcery when it reaches the graveyard or
-exile. A countered spell or a cast cancelled back to hand never slams.
+exile. A card that makes an entrance (FX-20) lands on its own and does not slam as well. A countered spell or a cast cancelled back to hand never slams.
 
 - Why: XMage puts a spell on the stack before targets and costs are chosen and auto-payment settles
   the cast within milliseconds, so neither moment reads as one to the player (`docs/lessons.md`,
   Web client); `c9ae83a3cd` moved the slam from 320 ms after resolution to the card's landing.
-- Guard: `src/board/impactFx.test.ts`
+- Guard: `src/board/impactFx.test.ts` · `src/board/grandEntry.test.ts`
 
 ### FX-9 · The starting-player coin runs once, at the real start of the game
 The coin that shows who plays first spins once per game, on the first view with turn 1 and a phase
@@ -286,3 +286,17 @@ deaths of this kind and keep their own animation.
   and buries the creature in the next one (`GameImpl.playPriority` updates the players before it
   checks state-based actions), so the cause and the wait for the hit both outlive the view.
 - Guard: `src/fx/cardBreak.test.ts` · `src/board/deathFx.test.ts` · `src/board/impactFx.test.ts` · `src/board/FlyingCardOverlay.test.tsx` · `src/board/useBattlefieldDissolve.test.tsx` · `e2e/animations-play.spec.ts`
+
+### FX-20 · A mythic or legendary permanent makes an entrance, once
+When it resolves, the table dims, the card rises to the centre, holds large enough to be read and
+falls on its place. A legendary one shows its short name in gold; a mythic one turns as it rises,
+over rays of its colours, and cracks the ground where it lands. One that is both does everything. It
+is played only the first time a card of that name enters in the game, for either player, and only by
+the most important card of an update: mythic before legendary, then by mana value. Lands, tokens and
+face-down cards never make one, and neither does a countered spell. Entering from elsewhere (a
+reanimated legend) is the same entrance from where the card was. While such a spell waits on the
+stack a soft light glows behind it. A prompt that needs an answer cuts the entrance short.
+
+- Why: the cards a deck is built around entered like any other; repeating the moment, or playing it
+  for four cards at once, would turn it into a wait.
+- Guard: `src/board/grandEntry.test.ts` · `src/fx/entryEffects.test.ts` · `src/board/FlyingCardOverlay.test.tsx` · `src/board/impactFx.test.ts` · `src/board/StackZone.test.tsx` · `e2e/animations-play.spec.ts`

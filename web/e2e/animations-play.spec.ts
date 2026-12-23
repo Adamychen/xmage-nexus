@@ -380,6 +380,92 @@ test.describe('animations really play @board', { tag: '@timing' }, () => {
     })
   }
 
+  test('FX-20: a mythic legend shows itself in the centre and lands without a gap, and only the first time', async ({ page }) => {
+    const pageErrors = trackPageErrors(page)
+    await openGallery(page)
+    await showEntry(page, 'anim:mythic-legend-enter')
+    await page.evaluate(() => {
+      const seen = { name: '', nameInside: true, tallest: 0, gap: 0, halo: false, dark: 0 }
+      ;(window as unknown as { __seen: typeof seen }).__seen = seen
+      const canvas = document.querySelector<HTMLCanvasElement>('.vfx-canvas')!
+      let landed = false
+      const watch = () => {
+        const clone = document.querySelector<HTMLElement>('.flight-grand')
+        const name = document.querySelector<HTMLElement>('.entrance-name')
+        const slot = document.querySelector<HTMLElement>('.creatures-band [data-card-id="gallery-grand-card"]')
+        if (document.querySelector('.stack-halo')) seen.halo = true
+        if (clone) seen.tallest = Math.max(seen.tallest, clone.getBoundingClientRect().height)
+        if (name) {
+          const r = name.getBoundingClientRect()
+          seen.name = name.textContent ?? ''
+          if (r.bottom > window.innerHeight || r.left < 0 || r.right > window.innerWidth) seen.nameInside = false
+          seen.dark = Math.max(seen.dark, canvas.getContext('2d')!.getImageData(4, canvas.height - 4, 1, 1).data[3]!)
+        }
+        if (slot?.classList.contains('flight-land')) landed = true
+        if (landed && slot) {
+          const shown = Math.max(Number(getComputedStyle(slot).opacity), clone ? Number(getComputedStyle(clone).opacity) : 0)
+          if (shown < 0.9) seen.gap++
+        }
+        requestAnimationFrame(watch)
+      }
+      requestAnimationFrame(watch)
+    })
+    const seen = () => page.evaluate(() => (window as unknown as { __seen: { name: string; nameInside: boolean; tallest: number; gap: number; halo: boolean; dark: number } }).__seen)
+    await page.getByRole('button', { name: 'Replay', exact: true }).click()
+    await expect.poll(async () => (await seen()).name, { timeout: 8000 }).toBe('Omnath')
+    await expect(page.locator('.flying-card-item')).toHaveCount(0, { timeout: 8000 })
+    await expect(page.locator('.creatures-band [data-card-id="gallery-grand-card"]')).toBeVisible()
+    const result = await seen()
+    expect(result).toMatchObject({ nameInside: true, gap: 0, halo: true })
+    expect(result.dark).toBeGreaterThan(90)
+    expect(result.tallest).toBeGreaterThan((page.viewportSize()?.height ?? 720) * 0.5)
+    await expect.poll(() => page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('.vfx-canvas')!
+      return canvas.getContext('2d')!.getImageData(4, canvas.height - 4, 1, 1).data[3]
+    }), { timeout: 5000 }).toBe(0)
+
+    await showEntry(page, 'anim:legend-again')
+    await page.evaluate(() => {
+      const w = window as unknown as { __grand: Set<string>; __entries: Set<string> }
+      w.__grand = new Set()
+      w.__entries = new Set()
+      const watch = () => {
+        for (const el of document.querySelectorAll<HTMLElement>('.flying-card-item.flight-enter')) {
+          w.__entries.add(el.dataset.flightId!)
+          if (el.classList.contains('flight-grand')) w.__grand.add(el.dataset.flightId!)
+        }
+        requestAnimationFrame(watch)
+      }
+      requestAnimationFrame(watch)
+    })
+    await page.getByRole('button', { name: 'Replay', exact: true }).click()
+    const entries = () => page.evaluate(() => {
+      const w = window as unknown as { __grand: Set<string>; __entries: Set<string> }
+      return [w.__entries.size, w.__grand.size]
+    })
+    await expect.poll(entries, { timeout: 15000 }).toEqual([2, 1])
+    expect(pageErrors).toEqual([])
+  })
+
+  test('FX-20: the card holds in the centre at a larger interface size too', async ({ page }) => {
+    await openGallery(page)
+    await showEntry(page, 'anim:legend-enter')
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Control+=')
+    await expect.poll(() => page.evaluate(() => Number(document.documentElement.style.getPropertyValue('zoom')))).toBeGreaterThan(1.2)
+    await page.evaluate(() => {
+      const w = window as unknown as { __off: number }
+      w.__off = Infinity
+      const watch = () => {
+        const r = document.querySelector('.flight-grand')?.getBoundingClientRect()
+        if (r && r.height > window.innerHeight * 0.5) w.__off = Math.min(w.__off, Math.abs(r.left + r.width / 2 - window.innerWidth / 2))
+        requestAnimationFrame(watch)
+      }
+      requestAnimationFrame(watch)
+    })
+    await page.getByRole('button', { name: 'Replay', exact: true }).click()
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __off: number }).__off), { timeout: 8000 }).toBeLessThan(3)
+  })
+
   /** The strongest colour the canvas shows over the target, watched frame by frame while the spell plays. */
   async function castAndWatch(page: Page, identity: string) {
     await page.evaluate(() => {

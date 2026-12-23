@@ -1,4 +1,5 @@
 import type { DeathStyle } from '../fx/cardBreak'
+import { entranceMs, grandEntryOf, type GrandEntry } from './grandEntry'
 import { useSyncExternalStore } from 'react'
 import type { CardView, PermanentView } from '../net/types'
 import { fxEnabled, fxDuration } from './fx'
@@ -38,6 +39,8 @@ export interface FlightRecord {
   static?: boolean
   /** FX-19: the card came apart where it stood, so no clone is drawn: a wisp of light makes the trip. */
   broken?: DeathStyle
+  /** FX-20: a mythic or legendary card making its entrance; the flight lasts as long as it does. */
+  grand?: GrandEntry
 }
 
 /** Arena-paced battlefield entry: crisp rise, brief beat, weighty slam and settle. */
@@ -251,7 +254,8 @@ export function startCardFlight(
   const toCompact = options?.toCompact ?? isCompactTarget(toSelector)
   const from = normalizeFlightRect(fromRect, options?.sourceSize, fromCompact)
   const to = normalizeFlightRect(toRect, null, toCompact)
-  const scaledDuration = fxDuration(duration)
+  const grand = options?.variant === 'enter' ? grandEntryOf(cardId) : null
+  const scaledDuration = fxDuration(grand ? entranceMs(grand) : duration)
 
   // Distance check sobre los rects crudos (esquinas), igual que siempre: evita
   // vuelos intra-elemento (p.ej. origen = la propia entrada del stack).
@@ -290,7 +294,11 @@ export function startCardFlight(
         if (options?.trail) existing.trail = options.trail
         if (options?.tint) existing.tint = options.tint
         if (options?.broken) existing.broken = options.broken
-        existing.duration = Math.min(age + Math.round(scaledDuration * 0.8), age + 1200)
+        if (grand && existing.grand) existing.duration = Math.max(existing.duration, scaledDuration)
+        else {
+          existing.grand = undefined
+          existing.duration = Math.min(age + Math.round(scaledDuration * 0.8), age + 1200)
+        }
         existing.timers?.forEach((t) => clearTimeout(t))
         existing.timers = scheduleFlightTimers(existing)
         activeFlights = [...activeFlights]
@@ -330,6 +338,7 @@ export function startCardFlight(
     tint: options?.tint,
     static: options?.static || undefined,
     broken: options?.broken,
+    grand: grand ?? undefined,
   }
 
   activeFlights = [...activeFlights, record]

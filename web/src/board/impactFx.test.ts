@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cardManaColors, clearImpacts, getImpacts, particleVectors, slamSpell, spawnImpact, spellWeight } from './impactFx'
 import { clearPendingSlams, detectAndAnimateTransitions } from './gameTransitionEngine'
+import { clearGrandEntries, primeGrandEntries } from './grandEntry'
 import { clearFlights, getActiveFlights, ENTER_FLIGHT_MS, ENTER_LAND_AT } from './flightManager'
 import { clearCardPositionRegistry, recordCardPosition } from './cardPositionRegistry'
 import { makeCard, makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameViews'
@@ -271,6 +272,18 @@ describe('transition engine impacts', () => {
       expect(slams()).toHaveLength(0)
       vi.advanceTimersByTime(ENTER_FLIGHT_MS * ENTER_LAND_AT)
       expect(slams()).toEqual([expect.objectContaining({ weight: 2 })])
+    })
+
+    it('FX-8, FX-20: a card that makes an entrance hits the table once, without the slam of its spell', () => {
+      const entered = view({}, { battlefield: { 's-titan': makePermanent({ id: 's-titan', name: 'Titan', cardTypes: ['CREATURE'], rarity: 'MYTHIC' }) } })
+      detectAndAnimateTransitions(view({}), view({ 's-titan': titan }))
+      primeGrandEntries(view({ 's-titan': titan }), entered)
+      detectAndAnimateTransitions(view({ 's-titan': titan }), entered)
+      vi.advanceTimersByTime(700)
+      expect(slams()).toHaveLength(0)
+      vi.advanceTimersByTime(500)
+      expect(slams()).toHaveLength(0)
+      clearGrandEntries()
     })
 
     it('FX-8: slams when an instant or sorcery resolves to the graveyard', () => {

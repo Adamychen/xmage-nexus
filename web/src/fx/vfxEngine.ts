@@ -4,6 +4,7 @@ import { resolveVfxRgb, rgba, type RgbTriplet, type VfxColorKey } from './vfxPal
 import { getSprite, type SpriteKind } from './vfxSprites'
 import { castSpell, type SpellFlight } from './spellEffects'
 import { SpellLayer } from './spellLayer'
+import { createEntrance, landEntrance, type CanvasAct, type Entrance, type EntranceLook, type EntranceStage } from './entryEffects'
 import { createCardBreak, WISP_COLOR, type BreakBox, type CardBreak, type DeathStyle } from './cardBreak'
 
 export interface Point {
@@ -139,6 +140,7 @@ export class VfxEngine {
   readonly sprites: SpriteEffect[] = []
   readonly spells = new SpellLayer()
   readonly breaks: CardBreak[] = []
+  readonly acts: CanvasAct[] = []
   private flying = 0
 
   attach(canvas: HTMLCanvasElement): void {
@@ -175,12 +177,13 @@ export class VfxEngine {
       this.cracks.length > 0 ||
       this.spells.size > 0 ||
       this.breaks.length > 0 ||
+      this.acts.length > 0 ||
       this.sprites.length > 0
     )
   }
 
   activeCount(): number {
-    return this.particles.length + this.rings.length + this.slashes.length + this.cracks.length + this.spells.size + this.breaks.length + this.sprites.length
+    return this.particles.length + this.rings.length + this.slashes.length + this.cracks.length + this.spells.size + this.breaks.length + this.acts.length + this.sprites.length
   }
 
   clear(): void {
@@ -190,6 +193,7 @@ export class VfxEngine {
     this.cracks.length = 0
     this.spells.clear()
     this.breaks.length = 0
+    this.acts.length = 0
     this.flying = 0
     this.sprites.length = 0
     this.stopLoop()
@@ -298,6 +302,22 @@ export class VfxEngine {
     if (!fxMotionAllowed() || document.hidden) return
     const density = Math.max(MIN_BREAK_DENSITY, Math.min(1, FULL_DENSITY_BREAKS / (this.breaks.length + 1)))
     this.breaks.push(createCardBreak(picture, box, style, (...sprite) => this.pushSprite(...sprite), density))
+    this.ensureLoop()
+  }
+
+  /** A mythic or legendary card shows itself in the centre: the table dims and light gathers behind it (FX-20). */
+  entrance(stage: EntranceStage): Entrance | null {
+    if (!fxMotionAllowed() || document.hidden) return null
+    const act = createEntrance(stage, (...sprite) => this.pushSprite(...sprite))
+    this.acts.push(act)
+    this.ensureLoop()
+    return act
+  }
+
+  /** That card hits the table at `rect`; what cracks stays under the cards in `avoid`. */
+  entranceLanding(rect: RectLike, look: EntranceLook, avoid: readonly RectLike[]): void {
+    if (!fxMotionAllowed() || document.hidden) return
+    this.acts.push(...landEntrance(rect, look, avoid, (...sprite) => this.pushSprite(...sprite)))
     this.ensureLoop()
   }
 
@@ -633,8 +653,10 @@ export class VfxEngine {
   /** Advances simulation by `dt` seconds (exposed for deterministic unit tests). */
   step(dt: number): void {
     this.spells.step(dt)
-    for (let i = this.breaks.length - 1; i >= 0; i--) {
-      if (!this.breaks[i]!.step(dt)) this.breaks.splice(i, 1)
+    for (const running of [this.breaks, this.acts]) {
+      for (let i = running.length - 1; i >= 0; i--) {
+        if (!running[i]!.step(dt)) running.splice(i, 1)
+      }
     }
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -702,6 +724,7 @@ export class VfxEngine {
     const ctx = this.ctx
     if (!ctx) return
     ctx.clearRect(0, 0, this.width, this.height)
+    for (let i = this.acts.length - 1; i >= 0; i--) this.acts[i]!.draw(ctx)
     this.drawSprites(ctx, false)
     for (const broken of this.breaks) broken.draw(ctx)
     this.spells.drawBody(ctx)
