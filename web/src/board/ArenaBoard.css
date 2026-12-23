@@ -468,16 +468,18 @@
 
 /* BRD-48: the lands and the other permanents are as wide as their own lines, so the row's
    slack is not shared out between the bands: the lands start at the left edge and the others
-   end at the right one, with whatever is left over between the two groups. */
-.board-zone.arena-own .bz-band.bz-lands-band[data-band-cols],
-.board-zone.arena-own .bz-band.bz-others-band[data-band-cols] {
+   end at the right one, with whatever is left over between the two groups. A band that
+   overflows keeps the width the solver gave it instead: at its own width it would run under
+   the marquee zone (BRD-33). */
+.board-zone.arena-own .bz-band.bz-lands-band[data-band-cols]:not([data-band-overflow]),
+.board-zone.arena-own .bz-band.bz-others-band[data-band-cols]:not([data-band-overflow]) {
   flex: 0 0 var(--band-line, auto) !important;
   /* The band is already its own line wide, so it keeps none of the row's slack. */
   --band-spare: 0px !important;
 }
 
-.board-zone.arena-own .bz-band.bz-lands-band:not([data-band-cols]),
-.board-zone.arena-own .bz-band.bz-others-band:not([data-band-cols]) {
+.board-zone.arena-own .bz-band.bz-lands-band:not([data-band-cols], [data-band-overflow]),
+.board-zone.arena-own .bz-band.bz-others-band:not([data-band-cols], [data-band-overflow]) {
   flex: 0 0 max-content !important;
 }
 
@@ -599,6 +601,20 @@
 .board-zone.arena-own .bz-band.bz-others-band[data-band-cols],
 .board-zone.arena-own .bz-band.creatures-band[data-band-cols] {
   justify-content: center;
+}
+
+/* BRD-33: a band that overflows scrolls from its first card. In several lines it is a grid of the
+   counted columns: a flex line would wrap again at the narrower width, into lines the row clips. */
+.board-zone.arena-own .bz-band.bz-lands-band[data-band-overflow],
+.board-zone.arena-own .bz-band.bz-others-band[data-band-overflow] {
+  justify-content: flex-start;
+}
+
+.board-zone.arena-own .bz-band.bz-lands-band[data-band-overflow][data-band-cols],
+.board-zone.arena-own .bz-band.bz-others-band[data-band-overflow][data-band-cols] {
+  display: grid;
+  grid-template-columns: repeat(var(--band-cols), max-content);
+  overflow-x: auto;
 }
 
 /* BRD-36: the opponent's pile cards are turned round, as the rest of their mirrored board would be,

@@ -668,13 +668,21 @@ six three columns of two; with the side panel's extra height four stand in one c
 cards are as large as that height allows for its lines, never larger than the creatures', and the
 creatures keep their own size.
 
+The width stays free when the lands row runs out of room too. With the cards already at the floor
+size and no height for another line, the lands and the other permanents share what is left of the
+row (BRD-26) and the band that does not fit scrolls sideways inside its share, from its first card
+(BRD-27); it never runs under the zone. A band that overflows in several lines keeps them, with the
+same count on each (BRD-35), and scrolls them together, so no card drops to a line the row clips.
+
 - Why: in the creatures row two stacked planeswalkers only had half its height, and making them
   larger shrank every creature to half (tried and dropped, 2026-11-12). The user looked up MTG Arena,
   whose screenshots show the same zone on the right of both rows growing sideways in two lines
   (three cards as 2 + 1, five as 3 + 2). With the side panel two lines left most of the height
   empty, and the user asked for the zone to use it (2026-11-12); a 2×2 square of four still left
-  a column's width unused below it (2026-11-13).
-- Guard: `src/board/layout/solveRow.test.ts` · `src/board/BoardZone.css.test.ts`
+  a column's width unused below it (2026-11-13). The bands of the lands row were always drawn as wide
+  as their own cards (BRD-48), over the share the layout had given them: on the four-player showcase
+  at 1366 px the last enchantment lay under the saga, and two cards at 1280 px (2026-12-23).
+- Guard: `src/board/layout/solveRow.test.ts` · `src/board/layout/layoutEngine.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/lands-row-marquee.spec.ts`
 
 ### BRD-34 · The uncast own commander is drawn with the hand
 On the own board of the Arena layout (BRD-32) the commander and the companion in the command zone
@@ -1001,7 +1009,8 @@ the same card size, is the answer when the row has room for the artifacts' line 
 lands'. What is still left over stays at the far side of the row: on the own board of the Arena
 layout (BRD-32) the lands and the other permanents are each as wide as their own widest line
 (BRD-35), so the two groups sit side by side and the slack ends up past them, instead of being
-shared out between the bands and opening a hole in the middle of the board.
+shared out between the bands and opening a hole in the middle of the board. A band that overflows
+has no slack to place and keeps the width its row gave it (BRD-33).
 
 - Why: on a four-player Commander board the lands and the artifacts sat in two lines each with a
   third of the row empty, because the row's height caps the card size long before its width does;
