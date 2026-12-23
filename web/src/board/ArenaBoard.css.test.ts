@@ -15,7 +15,7 @@ function blocks(selector: string): string[] {
   return out
 }
 
-describe('the own pool in the bottom row', () => {
+describe('the pool of a watched board in the bottom row', () => {
   it('MNA-12: the pool has a line of its own above everything else in the row', () => {
     const pool = blocks('.arena-own-row > .arena-own-pool').join('\n')
     expect(pool, 'the pool slot has rules of its own').not.toBe('')
@@ -24,6 +24,11 @@ describe('the own pool in the bottom row', () => {
     expect(pool).toMatch(/order:\s*-1/)
     // Floating it over the row is what put the pips on the pile captions.
     expect(pool).not.toMatch(/position:\s*absolute/)
+  })
+
+  it('MNA-12: the pips start over the piles, not in the middle, where the fan rises', () => {
+    const line = blocks('.arena-own-row > .arena-own-pool .mana-inline').join('\n')
+    expect(line).toMatch(/justify-content:\s*flex-start/)
   })
 
   it('MNA-12: both lines hug the bottom of the row, so the free strip is the one above the pips', () => {

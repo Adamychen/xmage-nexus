@@ -28,6 +28,8 @@ import ReportDialog from './ReportDialog'
 import PhaseLadder from './PhaseLadder'
 import ActionButton from './ActionButton'
 import GameDock, { OrderSlot, PromptSlotProvider, useDockOffset } from './GameDock'
+import ResourceBar from './ResourceBar'
+import { poolHasMana } from './ManaPoolView'
 import GameStrip from './GameStrip'
 import { useChangeFlag } from './useChangeFlag'
 import GameDrawer, { DrawerToggles, type DrawerTab } from './GameDrawer'
@@ -137,6 +139,7 @@ export default function GameScreen() {
   const [handPromptSlot, setHandPromptSlot] = useState<HTMLElement | null>(null)
   const [orderSlot, setOrderSlot] = useState<HTMLElement | null>(null)
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null)
+  const [poolSlot, setPoolSlot] = useState<HTMLElement | null>(null)
   const [busy, setBusy] = useState(false)
   const displayStack = useDisplayedStack(game, gameId)
   const stackCount = Object.keys(displayStack).length
@@ -419,6 +422,12 @@ export default function GameScreen() {
   const dockButton = promptOwnsAction
     ? <div className="game-dock-action-slot" data-testid="game-dock-action-slot" ref={setActionSlot} />
     : actionButton
+  // MNA-12: the own pool stands over the action button, clear of the hand. A phone keeps it in the
+  // status row (BRD-32), and during a payment the prompt draws its own in the same slot.
+  const poolSeat = narrowScreen ? undefined : displayGame?.players?.find((p) => p.controlled)
+  const dockPool = poolSeat && feedback?.mode !== 'mana' && poolHasMana(poolSeat.manaPool)
+    ? <ResourceBar player={poolSeat} side="my" poolOnly poolSize={16} />
+    : null
   if (narrowScreen && isSpectator && !fullBoardOnNarrow) {
     return (
       <div className="game board-surface game--mobile-spectator" ref={gameRootRef} style={{ zoom: inverseZoom(settings.uiScale) }}>
@@ -428,7 +437,7 @@ export default function GameScreen() {
   }
 
   return (
-    <PromptSlotProvider value={promptSlot} hand={handPromptSlot} onHandSlot={setHandPromptSlot} order={orderSlot} actionSlot={actionSlot}>
+    <PromptSlotProvider value={promptSlot} hand={handPromptSlot} onHandSlot={setHandPromptSlot} order={orderSlot} actionSlot={actionSlot} poolSlot={poolSlot}>
       <ChromeActionsContext.Provider value={chromeActions}>
       <DividerSlotContext.Provider value={setDividerSlot}>
         <div
@@ -484,6 +493,8 @@ export default function GameScreen() {
                 onPromptSlot={setPromptSlot}
                 rewind={(settings.boardRewind || rewind.replay) ? <RewindBar rewind={rewind} /> : null}
                 action={dockButton}
+                pool={dockPool}
+                onPoolSlot={poolSeat ? setPoolSlot : null}
               />
             </div>
             <CombatArrowsOverlay

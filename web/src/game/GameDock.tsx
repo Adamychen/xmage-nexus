@@ -21,6 +21,9 @@ const OrderPromptContext = createContext<HTMLElement | null>(null)
 /** PRM-19: the slot the big action button sits in, which a prompt takes over with its own action. */
 const ActionPromptContext = createContext<HTMLElement | null>(null)
 
+/** MNA-12: the slot over the action button the own floating mana is drawn in. */
+const PoolSlotContext = createContext<HTMLElement | null>(null)
+
 interface PromptSlotProviderProps {
   value: HTMLElement | null
   /** Slot above the own hand, published by the board through `onHandSlot`. */
@@ -30,18 +33,22 @@ interface PromptSlotProviderProps {
   order?: HTMLElement | null
   /** PRM-19: slot of the big action button, when a prompt owns it. */
   actionSlot?: HTMLElement | null
+  /** MNA-12: slot of the own pool, when the dock draws it. */
+  poolSlot?: HTMLElement | null
   children: ReactNode
 }
 
-export function PromptSlotProvider({ value, hand = null, onHandSlot = null, order = null, actionSlot = null, children }: PromptSlotProviderProps) {
+export function PromptSlotProvider({ value, hand = null, onHandSlot = null, order = null, actionSlot = null, poolSlot = null, children }: PromptSlotProviderProps) {
   return (
     <PromptSlotContext.Provider value={value}>
       <ActionPromptContext.Provider value={actionSlot}>
+      <PoolSlotContext.Provider value={poolSlot}>
       <OrderPromptContext.Provider value={order}>
         <HandPromptContext.Provider value={hand}>
           <HandPromptSlotContext.Provider value={onHandSlot}>{children}</HandPromptSlotContext.Provider>
         </HandPromptContext.Provider>
       </OrderPromptContext.Provider>
+      </PoolSlotContext.Provider>
       </ActionPromptContext.Provider>
     </PromptSlotContext.Provider>
   )
@@ -69,6 +76,15 @@ export function OrderPrompt({ children }: { children: ReactNode }) {
  */
 export function PromptAction({ children }: { children: ReactNode }) {
   const slot = useContext(ActionPromptContext)
+  return slot ? createPortal(children, slot) : <>{children}</>
+}
+
+/**
+ * MNA-12: during a payment the prompt's own pool stands where the floating mana already was, so it
+ * neither moves nor is drawn twice. With no slot (a phone), it stays in the bar.
+ */
+export function PoolPrompt({ children }: { children: ReactNode }) {
+  const slot = useContext(PoolSlotContext)
   return slot ? createPortal(children, slot) : <>{children}</>
 }
 
@@ -122,6 +138,10 @@ interface GameDockProps {
   action: ReactNode
   rewind?: ReactNode
   onPromptSlot: (el: HTMLElement | null) => void
+  /** MNA-12: the own floating mana, drawn on top of the dock's column. */
+  pool?: ReactNode
+  /** Publishes the pool's slot. Without it the dock draws no pool. */
+  onPoolSlot?: ((el: HTMLElement | null) => void) | null
 }
 
 /**
@@ -143,9 +163,15 @@ export function OrderSlot({ onSlot }: { onSlot: (el: HTMLElement | null) => void
   )
 }
 
-export default function GameDock({ action, rewind = null, onPromptSlot }: GameDockProps) {
+export default function GameDock({ action, rewind = null, onPromptSlot, pool = null, onPoolSlot = null }: GameDockProps) {
   return (
     <div className="game-dock" data-testid="game-dock">
+      {/* MNA-12: the slot stays mounted with no mana in it: it is where the mana orbs land and leave. */}
+      {onPoolSlot && (
+        <div className="game-dock-pool" data-testid="game-dock-pool" data-side="my" ref={onPoolSlot}>
+          {pool}
+        </div>
+      )}
       <div className="game-dock-prompt" ref={onPromptSlot} />
       <div className="game-dock-row">
         {rewind && (

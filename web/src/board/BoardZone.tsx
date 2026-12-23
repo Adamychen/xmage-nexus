@@ -863,9 +863,12 @@ export default function BoardZone({
           onTargetClick={onCardClick}
         />
       </div>
-      <div className="arena-own-pool hand-side-panel" data-testid="arena-own-pool">
-        <ResourceBar player={player} side={statusSide} poolOnly poolSize={16} />
-      </div>
+      {/* MNA-12: the player's own pool is drawn over the action button (GameScreen), clear of the hand. */}
+      {!effectiveControlled && (
+        <div className="arena-own-pool hand-side-panel" data-testid="arena-own-pool">
+          <ResourceBar player={player} side={statusSide} poolOnly poolSize={16} />
+        </div>
+      )}
       {!effectiveControlled && showHand && (
         <div className="arena-opp-hand hand-side-panel" data-testid="arena-opp-hand">
           <HandZone

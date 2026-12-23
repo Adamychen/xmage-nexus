@@ -386,8 +386,9 @@
   column-gap: var(--arena-perm-gap);
 }
 
-/* MNA-12: the floating mana of the own board rides the strip the board leaves between the lands
-   and the piles, in one line of its own right above the pile captions. The line is laid out, not
+/* MNA-12: the floating mana of a watched board rides the strip the board leaves between the lands
+   and the piles, in one line of its own right above the pile captions (the player's own pool is in
+   the dock, `.game-dock-pool`). The line is laid out, not
    floated over them: a board with no hand bar to reserve room (one being watched) was only as tall
    as its piles, and the pips landed on top of "LIBRARY n". Both lines hug the bottom, so the strip
    above the pips is the one the board already left empty. */
@@ -406,6 +407,8 @@
 
 .arena-own-row > .arena-own-pool .mana-inline {
   flex-wrap: nowrap;
+  /* Over the piles, not centred on the row: the middle is where the hand's fan rises. */
+  justify-content: flex-start;
   /* The count belongs to the symbol on its left: less air inside a pair than between pairs. */
   gap: 0 var(--sp-2);
   padding: 0;
