@@ -11,7 +11,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -34,12 +37,23 @@ public final class CardCatalog {
     private static final Logger logger = Logger.getLogger(CardCatalog.class.getName());
     /** Tope por petición: una página de búsqueda o un mazo de 250 cartas distintas caben de sobra. */
     static final int MAX_NAMES = 500;
+    private static final ConcurrentMap<String, Optional<String>> NAMES = new ConcurrentHashMap<>();
 
     private CardCatalog() {
     }
 
     static boolean isReady() {
         return DeckValidation.getState() == DeckValidation.State.READY;
+    }
+
+    static String nameOf(String setCode, String cardNumber) {
+        if (setCode == null || setCode.isEmpty() || cardNumber == null || !isReady()) {
+            return null;
+        }
+        return NAMES.computeIfAbsent(setCode + '|' + cardNumber, key -> {
+            CardInfo info = CardRepository.instance.findCard(setCode, cardNumber);
+            return Optional.ofNullable(info).map(CardInfo::getName);
+        }).orElse(null);
     }
 
     /**

@@ -1,5 +1,7 @@
 package org.mage.proxy;
 
+import mage.view.SimpleCardView;
+
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -13,6 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.BinaryOperator;
 
 /**
  * Reflection based JSON serializer for XMage view objects.
@@ -27,6 +30,7 @@ import java.util.concurrent.ConcurrentMap;
 public final class JsonUtil {
 
     private static final ConcurrentMap<Class<?>, Field[]> WRITABLE_FIELDS = new ConcurrentHashMap<>();
+    static BinaryOperator<String> cardNames = CardCatalog::nameOf;
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 
     private JsonUtil() {
@@ -208,7 +212,18 @@ public final class JsonUtil {
     private static void writeObject(StringBuilder sb, Object obj, IdentityHashMap<Object, Boolean> stack) {
         sb.append('{');
         writeFields(sb, obj, writableFields(obj.getClass()), stack);
+        if (obj.getClass() == SimpleCardView.class) {
+            writeCardName(sb, (SimpleCardView) obj);
+        }
         sb.append('}');
+    }
+
+    private static void writeCardName(StringBuilder sb, SimpleCardView card) {
+        String name = cardNames.apply(card.getExpansionSetCode(), card.getCardNumber());
+        if (name != null) {
+            sb.append(",\"name\":");
+            writeString(sb, name);
+        }
     }
 
     /** Writes the given fields as a JSON object body; returns whether anything was written. */

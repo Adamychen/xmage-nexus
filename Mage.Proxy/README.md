@@ -120,6 +120,9 @@ The proxy uses `JsonUtil.java` — a reflection-based serializer. Rules:
 Field names come from Java reflection (camelCase). The TypeScript types mirror
 these exactly — see `schema/contract.schema.json` and `types.generated.ts`.
 
+One addition: `SimpleCardView` (looked-at cards, shown hands, boosters) only carries a printing, so the proxy adds its
+`name` from the card database. It is missing while the database is still loading or when the printing is unknown.
+
 ## Protocol: Client → Proxy (Actions)
 
 Request format:
