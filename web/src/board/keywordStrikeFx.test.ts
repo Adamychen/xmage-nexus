@@ -489,7 +489,7 @@ describe('keyword strike engine integration', () => {
     ]
     const prev = makeGameView({ phase: 'COMBAT', step: 'DECLARE_BLOCKERS', players: board(20), combat: groups as GameView['combat'] })
     const next = makeGameView({ phase: 'COMBAT', step: 'COMBAT_DAMAGE', players: board(17), combat: groups as GameView['combat'] })
-    expect(planDamageStrikes(prev, next)).toEqual([{ attackerId: 'a1', targetId: 'b1' }])
+    expect(planDamageStrikes(prev, next)).toEqual([{ attackerId: 'a1', targetId: 'b1', power: 5 }])
 
     detectAndAnimateTransitions(prev, next)
     const landsAt = STRIKE_LANDS_MS + TRAMPLE_TRAVEL_MS

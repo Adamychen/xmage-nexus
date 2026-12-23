@@ -1,6 +1,7 @@
 import { fxEnabled, fxMotionAllowed, getFxPrefs } from '../board/fx'
 import { onFxReset } from './fxEngine'
 import { resolveVfxRgb, rgba, type RgbTriplet, type VfxColorKey } from './vfxPalette'
+import { getSprite, type SpriteKind } from './vfxSprites'
 
 export interface Point {
   x: number
@@ -80,7 +81,32 @@ interface ProjectileEffect {
   impacted: boolean
 }
 
+/** A textured particle: unlike `Particle`, it is drawn from a pre-rendered sprite. */
+interface SpriteEffect {
+  kind: SpriteKind
+  color: VfxColorKey
+  variant: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  drag: number
+  gravity: number
+  startSize: number
+  endSize: number
+  alpha: number
+  life: number
+  maxLife: number
+  rot: number
+  vRot: number
+}
+
 const MAX_PARTICLES = 600
+const MAX_SPRITES = 500
+const PUFF_VARIANTS = 4
+const RING_MIN_WEIGHT = 0.3
+
+const between = (min: number, max: number) => min + Math.random() * (max - min)
 const WHITE_CORE: RgbTriplet = [255, 255, 255]
 
 function quadBezier(p0: Point, p1: Point, p2: Point, t: number): Point {
@@ -105,6 +131,7 @@ export class VfxEngine {
   private slashes: SlashEffect[] = []
   private cracks: CrackEffect[] = []
   private projectiles: ProjectileEffect[] = []
+  private sprites: SpriteEffect[] = []
 
   attach(canvas: HTMLCanvasElement): void {
     this.canvas = canvas
@@ -138,12 +165,13 @@ export class VfxEngine {
       this.rings.length > 0 ||
       this.slashes.length > 0 ||
       this.cracks.length > 0 ||
-      this.projectiles.length > 0
+      this.projectiles.length > 0 ||
+      this.sprites.length > 0
     )
   }
 
   activeCount(): number {
-    return this.particles.length + this.rings.length + this.slashes.length + this.cracks.length + this.projectiles.length
+    return this.particles.length + this.rings.length + this.slashes.length + this.cracks.length + this.projectiles.length + this.sprites.length
   }
 
   clear(): void {
@@ -152,6 +180,7 @@ export class VfxEngine {
     this.slashes.length = 0
     this.cracks.length = 0
     this.projectiles.length = 0
+    this.sprites.length = 0
     this.stopLoop()
     if (this.ctx) {
       this.ctx.clearRect(0, 0, this.width, this.height)
@@ -460,6 +489,84 @@ export class VfxEngine {
     this.ensureLoop()
   }
 
+  private pushSprite(
+    kind: SpriteKind,
+    color: VfxColorKey,
+    x: number,
+    y: number,
+    startSize: number,
+    endSize: number,
+    maxLife: number,
+    motion: Partial<SpriteEffect> = {},
+  ): void {
+    if (this.sprites.length >= MAX_SPRITES) this.sprites.shift()
+    this.sprites.push({
+      kind, color, x, y, startSize, endSize, maxLife,
+      variant: 0, vx: 0, vy: 0, drag: 1, gravity: 0, alpha: 1, life: 0, rot: 0, vRot: 0,
+      ...motion,
+    })
+  }
+
+  /** Combat impact whose light, sparks and dust follow the weight (0..1) of the hit. `angle` is the strike's. */
+  combatHit(x: number, y: number, angle: number, weight: number, lethal = false): void {
+    if (!fxMotionAllowed()) return
+    const k = weight
+    this.pushSprite('glow', 'W', x, y, 80 + 200 * k, 120 + 300 * k, 0.1 + 0.1 * k)
+    this.pushSprite('glow', 'ember', x, y, 90 + 160 * k, 130 + 320 * k, 0.22 + 0.2 * k, { alpha: 0.35 + 0.4 * k })
+    if (k > RING_MIN_WEIGHT) this.pushSprite('ring', 'gold', x, y, 40, 180 + 300 * k, 0.3 + 0.12 * k, { alpha: 0.75 * k })
+
+    const streaks = Math.round(9 + 52 * k)
+    for (let i = 0; i < streaks; i++) {
+      const a = angle + between(-1, 1) * (0.7 + 0.7 * k)
+      const speed = between(180, 420 + 680 * k)
+      this.pushSprite('streak', 'gold', x, y, between(5, 8 + 6 * k), 2, between(0.18, 0.34 + 0.34 * k), {
+        vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, drag: 0.93, gravity: 520,
+      })
+    }
+
+    const puffs = Math.round(20 * k)
+    for (let i = 0; i < puffs; i++) {
+      const a = (Math.PI * 2 * i) / puffs
+      this.pushSprite('puff', 'ash', x + Math.cos(a) * 40, y + Math.sin(a) * 55, 40, 120, between(0.5, 0.95), {
+        vx: Math.cos(a) * 260 * k, vy: Math.sin(a) * 200 * k, drag: 0.89, alpha: 0.8,
+        variant: i % PUFF_VARIANTS, rot: between(0, Math.PI * 2), vRot: between(-1, 1),
+      })
+    }
+
+    if (lethal) {
+      this.pushSprite('glow', 'blood', x, y, 220, 720, 0.75)
+      this.pushSprite('ring', 'blood', x, y, 60, 620, 0.6)
+      for (let i = 0; i < 24; i++) {
+        this.pushSprite('streak', 'ember', x + between(-70, 70), y + between(-60, 60), 7, 2, between(0.7, 1.1), {
+          vx: between(-30, 30), vy: between(-150, -50), drag: 0.98,
+        })
+      }
+    }
+    this.ensureLoop()
+  }
+
+  private drawSprites(ctx: CanvasRenderingContext2D, dust: boolean): void {
+    ctx.save()
+    ctx.globalCompositeOperation = dust ? 'source-over' : 'lighter'
+    for (const s of this.sprites) {
+      if ((s.kind === 'puff') !== dust) continue
+      const image = getSprite(s.kind, s.color, s.variant)
+      if (!image) continue
+      const t = Math.min(1, s.life / s.maxLife)
+      const grown = s.kind === 'streak' ? t : 1 - (1 - t) ** 3
+      const size = s.startSize + (s.endSize - s.startSize) * grown
+      const fade = dust ? Math.min(1, t * 6) * (1 - t) : s.kind === 'streak' ? 1 - t * t : (1 - t) ** 1.6
+      const length = s.kind === 'streak' ? size * (1 + Math.hypot(s.vx, s.vy) / 170) : size
+      ctx.save()
+      ctx.translate(s.x, s.y)
+      ctx.rotate(s.kind === 'streak' ? Math.atan2(s.vy, s.vx) : s.rot)
+      ctx.globalAlpha = s.alpha * fade
+      ctx.drawImage(image, -length / 2, -size / 2, length, size)
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+
   private ensureLoop(): void {
     if (this.rafId != null || typeof requestAnimationFrame !== 'function') return
     this.lastTime = typeof performance !== 'undefined' ? performance.now() : Date.now()
@@ -554,6 +661,21 @@ export class VfxEngine {
       }
     }
 
+    for (let i = this.sprites.length - 1; i >= 0; i--) {
+      const s = this.sprites[i]!
+      s.life += dt
+      if (s.life >= s.maxLife) {
+        this.sprites.splice(i, 1)
+        continue
+      }
+      const decay = Math.pow(s.drag, dt * 60)
+      s.vx *= decay
+      s.vy = s.vy * decay + s.gravity * dt
+      s.x += s.vx * dt
+      s.y += s.vy * dt
+      s.rot += s.vRot * dt
+    }
+
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const r = this.rings[i]!
       r.life += dt
@@ -577,6 +699,8 @@ export class VfxEngine {
     const ctx = this.ctx
     if (!ctx) return
     ctx.clearRect(0, 0, this.width, this.height)
+    this.drawSprites(ctx, true)
+    this.drawSprites(ctx, false)
 
     // Rings
     ctx.save()

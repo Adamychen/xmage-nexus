@@ -1,3 +1,5 @@
+import { clearSpriteCache } from './vfxSprites'
+
 export type VfxColorKey =
   | 'W'
   | 'U'
@@ -64,6 +66,7 @@ export function resolveVfxRgb(key: VfxColorKey): RgbTriplet {
 
 export function clearVfxPaletteCache(): void {
   cache.clear()
+  clearSpriteCache()
 }
 
 export function rgba(rgb: RgbTriplet, alpha: number): string {

@@ -20,6 +20,8 @@ import { makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameVie
 import type { GameView } from '../net/types'
 import { act, renderHook } from '@testing-library/react'
 import { useCombatHeld } from './useCombatHeld'
+import { vfx } from '../fx/vfxEngine'
+import { getState, setState } from '../state/state'
 import { getFxDiagnostics, gsap, resetFxContext } from '../fx/fxEngine'
 
 const rect = (left: number, top: number, width = 80, height = 112): DOMRect =>
@@ -93,6 +95,44 @@ describe('planDamageStrikes', () => {
     expect(planDamageStrikes(view('COMBAT_DAMAGE', groups), view('COMBAT_DAMAGE', groups))).toEqual([])
     expect(planDamageStrikes(view('COMBAT_DAMAGE', groups), view('END_COMBAT', groups))).toEqual([])
     expect(planDamageStrikes(view('END_COMBAT', groups), makeGameView({ step: 'POSTCOMBAT_MAIN' }))).toEqual([])
+  })
+})
+
+describe('strike weight', () => {
+  const table = (life: number, extra: Record<string, unknown> = {}) => [
+    makePlayer({ playerId: 'p-opp', name: 'Opp', life, ...extra }),
+    makePlayer({ playerId: 'p-me', name: 'Me', life: 20 }),
+  ]
+  const twoAttackers = [
+    { attackers: { a1: { power: '2' } }, blockers: [], defenderId: 'p-opp' },
+    { attackers: { a2: { power: '3' } }, blockers: [], defenderId: 'p-opp' },
+  ]
+  const lethals = (groups: Array<Record<string, unknown>>, players: GameView['players']) =>
+    planDamageStrikes(view('DECLARE_BLOCKERS', groups, { players: table(5) }), view('COMBAT_DAMAGE', groups, { players })).map((p) => p.lethal)
+
+  it("FX-17: a strike carries its attacker's power, and none when it is unknown", () => {
+    const groups = [{ attackers: { big: { power: '6' }, star: { power: '*' }, plain: {} }, blockers: [], defenderId: 'p-opp' }]
+    expect(planDamageStrikes(view('DECLARE_BLOCKERS', groups), view('COMBAT_DAMAGE', groups))).toStrictEqual([
+      { attackerId: 'big', targetId: 'p-opp', power: 6 },
+      { attackerId: 'star', targetId: 'p-opp' },
+      { attackerId: 'plain', targetId: 'p-opp' },
+    ])
+  })
+
+  it('FX-17: only the last strike at a player it kills is lethal', () => {
+    expect(lethals(twoAttackers, table(0))).toEqual([undefined, true])
+    expect(lethals(twoAttackers, table(5, { hasLeft: true }))).toEqual([undefined, true])
+    expect(lethals(twoAttackers, table(1))).toEqual([undefined, undefined])
+  })
+
+  it('FX-17: a wide attack still plays its finisher, on the last strike shown', () => {
+    const swarm = Array.from({ length: 12 }, (_, i) => ({ attackers: { [`t${i}`]: { power: '1' } }, blockers: [], defenderId: 'p-opp' }))
+    expect(lethals(swarm, table(0)).indexOf(true)).toBe(9)
+  })
+
+  it('FX-17: a strike at a blocker is never lethal, even while its controller dies', () => {
+    const blocked = [...twoAttackers.slice(0, 1), { attackers: { a2: { power: '3' } }, blockers: ['b1'], defenderId: 'p-opp' }]
+    expect(lethals(blocked, table(0))).toEqual([true, undefined])
   })
 })
 
@@ -192,6 +232,8 @@ describe('strike sequence', () => {
   })
 
   it('strikes one attacker after another, each landing with the hit sound and sparks', () => {
+    gsap.globalTimeline.pause()
+    vi.spyOn(vfx, 'combatHit')
     const schedule = playDamageStrikes([
       { attackerId: 'a1', targetId: 'p-opp' },
       { attackerId: 'a2', targetId: 'p-opp' },
@@ -206,12 +248,59 @@ describe('strike sequence', () => {
     vi.advanceTimersByTime(290)
     expect(hits()).toBe(1)
     expect(document.querySelectorAll('.combat-strike-ghost')).toHaveLength(2)
-    expect(getImpacts().filter((f) => f.kind === 'sparks')).toHaveLength(1)
+    expect(vfx.combatHit).toHaveBeenCalledTimes(1)
     vi.advanceTimersByTime(2000)
     expect(hits()).toBe(2)
     expect(document.querySelectorAll('.combat-strike-ghost')).toHaveLength(0)
     expect((document.querySelector('[data-card-id="a1"]') as HTMLElement).style.visibility).toBe('')
+    gsap.globalTimeline.resume()
     resetFxContext()
+  })
+
+  const strikeTimeline = (power: number) => {
+    resetFxContext()
+    playDamageStrikes([{ attackerId: 'a1', targetId: 'p-opp', power }], [])
+    vi.advanceTimersByTime(0)
+    const tl = (gsap.globalTimeline.getChildren(true, false, true) as gsap.core.Timeline[]).find((t) => 'impact' in (t.labels ?? {}))
+    expect(tl, 'the strike has a timeline with an impact').toBeDefined()
+    return tl!
+  }
+
+  it('FX-17: the strike hands its weight and lethality to the impact', () => {
+    const combatHit = vi.spyOn(vfx, 'combatHit')
+    playDamageStrikes([
+      { attackerId: 'a1', targetId: 'p-opp', power: 1 },
+      { attackerId: 'a2', targetId: 'p-opp', power: 3, lethal: true },
+    ], [])
+    vi.advanceTimersByTime(700)
+    expect(combatHit.mock.calls.map(([, , , weight, lethal]) => [weight, lethal])).toEqual([[0.1, false], [1, true]])
+  })
+
+  it('FX-17: a heavy strike takes no longer than a light one, and pauses longer on contact', () => {
+    const light = strikeTimeline(1)
+    const [total, impact, pause] = [light.duration(), light.labels.impact, light.labels.recoil - light.labels.impact]
+    clearCombatSnapshots()
+    document.querySelectorAll('.combat-strike-ghost').forEach((g) => g.remove())
+    const heavy = strikeTimeline(12)
+    expect(heavy.duration()).toBeCloseTo(total, 3)
+    expect(heavy.duration()).toBeLessThan(0.56)
+    expect(heavy.labels.impact).toBeCloseTo(impact, 3)
+    expect(heavy.labels.recoil - heavy.labels.impact).toBeGreaterThan(2 * pause)
+    resetFxContext()
+  })
+
+  it.each([0.5, 1, 1.5])('FX-3, FX-17: at %sx the lunge arrives before the hit is forced to land', (speed) => {
+    const settings = getState().settings
+    setState({ settings: { ...settings, effects: true, animationSpeed: speed } })
+    try {
+      const tl = strikeTimeline(3)
+      const arrivesAt = (tl.labels.impact * 1000) / gsap.globalTimeline.timeScale()
+      expect(arrivesAt).toBeLessThan(280 / speed)
+      expect(arrivesAt).toBeGreaterThan(200 / speed)
+    } finally {
+      setState({ settings })
+      resetFxContext()
+    }
   })
 
   it('FX-6: holds each combatant before the board re-renders, with a safety net past its own planned impact', () => {

@@ -1996,6 +1996,16 @@ function withTwoAttackers(game: GameView): GameView {
   return { ...withBears, combat: [...(game.combat ?? []), unblocked] as unknown as GameView['combat'] }
 }
 
+/** FX-17: one unblocked attacker of the given power, about to hit an opponent on the given life. */
+function withSingleHit(game: GameView, power: number, life: number): GameView {
+  const table = withTwoAttackers(game)
+  const attacking = mapControlled(table, (p) => ({
+    ...p,
+    battlefield: { ...p.battlefield, [GALLERY_ATTACKER_ID]: { ...p.battlefield![GALLERY_ATTACKER_ID], power: String(power), toughness: String(power) } },
+  }))
+  return { ...mapOpponent(attacking, (p) => ({ ...p, life })), combat: (table.combat ?? []).slice(-1) }
+}
+
 /** CMB-14: the same table with one opponent only, for the duel cases of the combat states. */
 function twoSeatsOf(game: GameView): GameView {
   const me = controlledPlayer(game)
@@ -5027,6 +5037,24 @@ export function buildGalleryEntries(): GalleryEntry[] {
       gameId,
       action: { label: 'Replay', run: replayQuiet(strikesBase, gameId, dealCombatDamage) },
     })
+    const hits = [
+      { id: 'light', label: 'Combat: a light hit (1)', power: 1, life: 20, description: 'An unblocked 1/1 grazes the opponent: a short shake and a few sparks.' },
+      { id: 'heavy', label: 'Combat: a heavy hit (12)', power: 12, life: 30, description: 'An unblocked 12/12 hits the opponent, who survives: long wind-up, a pause on contact, a wide shake, dust and a large -12 above it all.' },
+      { id: 'lethal', label: 'Combat: the lethal hit', power: 3, life: 3, description: 'An unblocked 3/3 takes the opponent\'s last 3 life: the full weight of the hit plus the red ring and rising embers of the finisher.' },
+    ]
+    for (const hit of hits) {
+      const base = withSingleHit(game, hit.power, hit.life)
+      entries.push({
+        id: `anim:hit-${hit.id}`,
+        group: 'Animaciones',
+        label: hit.label,
+        description: `FX-17. ${hit.description}`,
+        phase: 'game',
+        game: base,
+        gameId,
+        action: { label: 'Replay', run: replayQuiet(base, gameId, dealCombatDamage) },
+      })
+    }
     const kwFxFirstStrikeBase = kwFxBase(game, kwFxCombat(game, [KWFX_KNIGHT_ID], []), { [KWFX_KNIGHT_ID]: kwFxPermanent(KWFX_KNIGHT_ID, KWFX_KNIGHT, true) }, {})
     entries.push({
       id: 'anim:kw-first-strike',

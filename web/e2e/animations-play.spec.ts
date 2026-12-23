@@ -264,4 +264,82 @@ test.describe('animations really play @board', { tag: '@timing' }, () => {
     await expect(page.locator('[data-testid="fx-indestructible"]')).toBeAttached({ timeout: 4000 })
     expect(pageErrors).toEqual([])
   })
+
+  async function boardShake(page: Page, id: string): Promise<{ peak: number; last: number }> {
+    await showEntry(page, id)
+    await page.waitForTimeout(600)
+    await page.evaluate(() => {
+      const w = window as unknown as { __shake: number[] }
+      w.__shake = []
+      const sample = () => {
+        const board = document.querySelector('.board-shell')
+        if (board) w.__shake.push(Math.abs(new DOMMatrix(getComputedStyle(board).transform).m41))
+        requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    })
+    await page.getByRole('button', { name: 'Replay' }).first().click()
+    const shake = () => page.evaluate(() => (window as unknown as { __shake: number[] }).__shake)
+    await expect.poll(async () => Math.max(0, ...(await shake())), { timeout: 5000 }).toBeGreaterThan(0)
+    await expect.poll(async () => Math.max(...(await shake()).slice(-20)), { timeout: 5000 }).toBe(0)
+    const samples = await shake()
+    return { peak: Math.max(...samples), last: samples.at(-1)! }
+  }
+
+  test('FX-17: a heavy hit shakes the board more than a light one, and both leave it at rest', async ({ page }) => {
+    const pageErrors = trackPageErrors(page)
+    await openGallery(page)
+    const light = await boardShake(page, 'anim:hit-light')
+    const heavy = await boardShake(page, 'anim:hit-heavy')
+    expect(heavy.peak).toBeGreaterThan(2 * light.peak)
+    expect([light.last, heavy.last]).toEqual([0, 0])
+    expect(pageErrors).toEqual([])
+  })
+
+  /** Measured as the number is mounted: it lives 0.7 s, which a loaded machine can skip between two polls. */
+  async function watchDamageNumber(page: Page) {
+    await page.evaluate(() => {
+      const w = window as unknown as { __number: unknown }
+      w.__number = null
+      new MutationObserver(() => {
+        const number = document.querySelector<HTMLElement>('.damage-number')
+        const canvas = document.querySelector<HTMLElement>('.vfx-canvas')
+        const host = document.querySelector('.player-info-bar > span[hidden]')?.parentElement
+        if (w.__number || !number || !canvas || !host) return
+        number.style.pointerEvents = 'auto'
+        canvas.style.pointerEvents = 'auto'
+        const r = number.getBoundingClientRect()
+        const h = host.getBoundingClientRect()
+        const stack = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        w.__number = {
+          text: number.textContent,
+          above: stack.includes(number) && stack.indexOf(number) < stack.indexOf(canvas),
+          inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+          offCentre: Math.round(Math.abs(r.left + r.width / 2 - (h.left + h.width / 2))),
+        }
+        canvas.style.pointerEvents = ''
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    await page.getByRole('button', { name: 'Replay' }).first().click()
+    const seen = await page.waitForFunction(() => (window as unknown as { __number: unknown }).__number, undefined, { timeout: 15_000 })
+    return seen.jsonValue()
+  }
+
+  test('FX-17: the damage number is painted above the particles, on the player it hit', async ({ page }) => {
+    const pageErrors = trackPageErrors(page)
+    await openGallery(page)
+    await showEntry(page, 'anim:hit-heavy')
+    await page.waitForTimeout(600)
+    expect(await watchDamageNumber(page)).toEqual({ text: '-12', above: true, inside: true, offCentre: 0 })
+    expect(pageErrors).toEqual([])
+  })
+
+  test('FX-17: the damage number stays on the player it hit at a larger interface size', async ({ page }) => {
+    await openGallery(page)
+    await showEntry(page, 'anim:hit-heavy')
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Control+=')
+    await expect.poll(() => page.evaluate(() => Number(document.documentElement.style.getPropertyValue('zoom')))).toBeGreaterThan(1.2)
+    await page.waitForTimeout(600)
+    expect(await watchDamageNumber(page)).toEqual({ text: '-12', above: true, inside: true, offCentre: 0 })
+  })
 })
