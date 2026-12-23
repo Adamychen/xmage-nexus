@@ -264,4 +264,54 @@ test.describe('animations really play @board', { tag: '@timing' }, () => {
     await expect(page.locator('[data-testid="fx-indestructible"]')).toBeAttached({ timeout: 4000 })
     expect(pageErrors).toEqual([])
   })
+
+  async function boardShake(page: Page, id: string): Promise<{ peak: number; last: number }> {
+    await showEntry(page, id)
+    await page.waitForTimeout(600)
+    await page.evaluate(() => {
+      const w = window as unknown as { __shake: number[] }
+      w.__shake = []
+      const sample = () => {
+        const board = document.querySelector('.board-shell')
+        if (board) w.__shake.push(Math.abs(new DOMMatrix(getComputedStyle(board).transform).m41))
+        requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    })
+    await page.getByRole('button', { name: 'Replay' }).first().click()
+    const shake = () => page.evaluate(() => (window as unknown as { __shake: number[] }).__shake)
+    await expect.poll(async () => Math.max(0, ...(await shake())), { timeout: 5000 }).toBeGreaterThan(0)
+    await expect.poll(async () => Math.max(...(await shake()).slice(-20)), { timeout: 5000 }).toBe(0)
+    const samples = await shake()
+    return { peak: Math.max(...samples), last: samples.at(-1)! }
+  }
+
+  test('FX-17: a heavy hit shakes the board more than a light one, and both leave it at rest', async ({ page }) => {
+    const pageErrors = trackPageErrors(page)
+    await openGallery(page)
+    const light = await boardShake(page, 'anim:hit-light')
+    const heavy = await boardShake(page, 'anim:hit-heavy')
+    expect(heavy.peak).toBeGreaterThan(2 * light.peak)
+    expect([light.last, heavy.last]).toEqual([0, 0])
+    expect(pageErrors).toEqual([])
+  })
+
+  test('FX-17: the damage number is painted above the particles, inside the window', async ({ page }) => {
+    const pageErrors = trackPageErrors(page)
+    await openGallery(page)
+    await replayEntry(page, 'anim:hit-heavy')
+    const seen = await page.waitForFunction(() => {
+      const number = document.querySelector<HTMLElement>('.damage-number')
+      const canvas = document.querySelector<HTMLElement>('.vfx-canvas')
+      if (!number || !canvas) return null
+      number.style.pointerEvents = 'auto'
+      canvas.style.pointerEvents = 'auto'
+      const r = number.getBoundingClientRect()
+      const stack = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      const inside = r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+      return { text: number.textContent, above: stack.indexOf(number) >= 0 && stack.indexOf(number) < stack.indexOf(canvas), inside }
+    }, undefined, { timeout: 5000 })
+    expect(await seen.jsonValue()).toEqual({ text: '-12', above: true, inside: true })
+    expect(pageErrors).toEqual([])
+  })
 })

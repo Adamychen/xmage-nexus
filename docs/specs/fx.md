@@ -19,7 +19,7 @@ so nothing is left to wait for.
 
 - Why: `4b3228b639` added the single global `html.fx-off` rule and moved `applyFxRoot` to `App`;
   before, it ran only inside the game screen, so the lobby ignored the setting.
-- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/coinFlipFx.test.ts` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts`
+- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/coinFlipFx.test.ts` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `src/fx/fxEngine.test.ts` · `src/fx/vfxEngine.test.ts`
 
 ### FX-2 · Reduced motion drops the movement and keeps short fades
 When the system asks for reduced motion, nothing moves: no flight, no spin, no shake, no scale, no
@@ -30,7 +30,7 @@ in). Durations are not zeroed for those fades.
 - Why: plan §2 made this the single rule after the draft contradicted itself ("0 ms or opacity" in
   one section, zeroed duration tokens in another); `4b3228b639` split `fxMotionDuration` from
   `fxOpacityDuration` to implement it.
-- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `e2e/game-feel.spec.ts`
+- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `e2e/game-feel.spec.ts` · `src/fx/vfxEngine.test.ts`
 
 ### FX-3 · Animation speed is a player setting
 The player picks half, normal or 1.5x speed (`FX_SPEEDS`); every client-timed animation divides
@@ -40,7 +40,7 @@ animation off, which is the effects switch's job (FX-1).
 - Why: so that a player who finds the board slow or busy can tune it without losing the
   information the animations carry; plan §2 settled that "off" is a separate boolean, not a speed
   of 0.
-- Guard: `src/board/fx.test.ts`
+- Guard: `src/board/fx.test.ts` · `src/board/combatStrikes.test.ts`
 
 ### FX-4 · Animations never hold up play
 While any animation runs the board stays clickable: a card in flight does not delay passing
@@ -241,4 +241,15 @@ property interpolates towards every frame the animation writes instead of toward
   `.card-slot` transitions `transform` and the transition chased each frame. The guard could not see
   it — it watched for a Web Animations call, which GSAP does not make — so it now samples the card's
   centre inside the page, frame by frame, and asks for a frame between the two piles.
-- Guard: `src/board/useTapFlip.test.ts` · `e2e/mana-stack.spec.ts`
+- Guard: `src/board/useTapFlip.test.ts` · `e2e/mana-stack.spec.ts` · `src/fx/fxEngine.test.ts`
+
+### FX-17 · A hit weighs what it deals
+A combat strike's shake, pause on contact, recoil, particles and damage number grow with the
+attacker's power, from a graze at 1 to the full effect at 10 or more. The last strike at a player who
+dies of it gets a finisher of its own. No hit takes longer than another: the weight is spent inside
+the same strike time, and the damage number is always drawn above the effect.
+
+- Why: a 1/1 and a 12/12 landed with the same shake and flash, so the biggest moment of a combat read
+  like the smallest (user decision, 23-dec-2026). The number is drawn over the particles because the
+  fire of a heavy hit hid the figure the player was waiting for.
+- Guard: `src/board/hitWeight.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/DamageNumber.test.tsx` · `src/board/useTapFlip.test.ts` · `src/fx/fxEngine.test.ts` · `src/fx/vfxEngine.test.ts` · `e2e/animations-play.spec.ts`

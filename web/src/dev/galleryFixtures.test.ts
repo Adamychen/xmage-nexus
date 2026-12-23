@@ -137,6 +137,9 @@ describe('galería de estados (P3)', () => {
       'anim:revealed-flip',
       'anim:attack-lunge',
       'anim:combat-strikes',
+      'anim:hit-light',
+      'anim:hit-heavy',
+      'anim:hit-lethal',
       'anim:kw-first-strike',
       'anim:kw-deathtouch',
       'anim:kw-lifelink',
@@ -256,6 +259,19 @@ describe('galería de estados (P3)', () => {
     const strikes = entry(entries, 'anim:combat-strikes').game
     expect(strikes?.step).toBe('DECLARE_BLOCKERS')
     expect(strikes?.combat ?? []).toHaveLength(2)
+
+    const hit = (id: string) => {
+      const game = entry(entries, id).game!
+      const groups = game.combat as unknown as Array<{ attackers: Record<string, unknown>; defenderId: string }>
+      expect(groups).toHaveLength(1)
+      const [attackerId] = Object.keys(groups[0].attackers)
+      const power = Number(game.players!.map((p) => p.battlefield?.[attackerId]).find(Boolean)?.power)
+      return { power, left: (game.players!.find((p) => p.playerId === groups[0].defenderId)?.life ?? 0) - power }
+    }
+    expect(hit('anim:hit-light').power).toBe(1)
+    expect(hit('anim:hit-heavy').power).toBe(12)
+    expect(hit('anim:hit-heavy').left).toBeGreaterThan(0)
+    expect(hit('anim:hit-lethal').left).toBeLessThanOrEqual(0)
 
     const lunge = entry(entries, 'anim:attack-lunge').game
     expect(lunge?.combat ?? []).toHaveLength(0)

@@ -227,6 +227,7 @@ describe('strike sequence', () => {
   })
 
   it('strikes one attacker after another, each landing with the hit sound and sparks', () => {
+    gsap.globalTimeline.pause()
     vi.spyOn(vfx, 'combatHit')
     const schedule = playDamageStrikes([
       { attackerId: 'a1', targetId: 'p-opp' },
@@ -247,6 +248,7 @@ describe('strike sequence', () => {
     expect(hits()).toBe(2)
     expect(document.querySelectorAll('.combat-strike-ghost')).toHaveLength(0)
     expect((document.querySelector('[data-card-id="a1"]') as HTMLElement).style.visibility).toBe('')
+    gsap.globalTimeline.resume()
     resetFxContext()
   })
 

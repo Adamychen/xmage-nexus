@@ -82,7 +82,7 @@ describe('DamageNumbers (store-driven)', () => {
   })
 
   it('mounts a number when damage is spawned and removes it on animationend', () => {
-    const view = render(<DamageNumbers targetKey={TARGET} />)
+    render(<DamageNumbers targetKey={TARGET} />)
     expect(document.querySelector('.damage-number')).toBeNull()
 
     act(() => {
@@ -96,7 +96,7 @@ describe('DamageNumbers (store-driven)', () => {
   })
 
   it('removes the number after the backstop timer when the animation never ends', () => {
-    const view = render(<DamageNumbers targetKey={TARGET} />)
+    render(<DamageNumbers targetKey={TARGET} />)
     act(() => {
       spawnDamageNumber(TARGET, 5)
     })
@@ -108,7 +108,7 @@ describe('DamageNumbers (store-driven)', () => {
   })
 
   it('keeps each target separate', () => {
-    const view = render(<DamageNumbers targetKey={TARGET} />)
+    render(<DamageNumbers targetKey={TARGET} />)
     act(() => {
       spawnDamageNumber('player:someone-else', 4)
     })
@@ -117,7 +117,7 @@ describe('DamageNumbers (store-driven)', () => {
 
   it('records nothing when effects are off', () => {
     setSetting('effects', false)
-    const view = render(<DamageNumbers targetKey={TARGET} />)
+    render(<DamageNumbers targetKey={TARGET} />)
     act(() => {
       spawnDamageNumber(TARGET, 3)
     })
@@ -125,7 +125,7 @@ describe('DamageNumbers (store-driven)', () => {
   })
 
   it('ignores a zero amount', () => {
-    const view = render(<DamageNumbers targetKey={TARGET} />)
+    render(<DamageNumbers targetKey={TARGET} />)
     act(() => {
       spawnDamageNumber(TARGET, 0)
     })
@@ -136,7 +136,7 @@ describe('DamageNumbers (store-driven)', () => {
     act(() => {
       spawnDamageNumber(TARGET, 1)
     })
-    const view = render(<DamageNumbers targetKey={TARGET} />)
+    render(<DamageNumbers targetKey={TARGET} />)
     expect(document.querySelectorAll('.damage-number')).toHaveLength(1)
     act(() => {
       dismissDamageNumber(TARGET, -1)

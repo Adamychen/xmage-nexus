@@ -534,6 +534,7 @@ export class VfxEngine {
     }
 
     if (lethal) {
+      this.pushSprite('glow', 'blood', x, y, 220, 720, 0.75)
       this.pushSprite('ring', 'blood', x, y, 60, 620, 0.6)
       for (let i = 0; i < 24; i++) {
         this.pushSprite('streak', 'ember', x + between(-70, 70), y + between(-60, 60), 7, 2, between(0.7, 1.1), {
