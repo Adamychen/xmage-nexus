@@ -13,7 +13,7 @@ import {
 } from './combatStrikes'
 import { detectAndAnimateTransitions } from './gameTransitionEngine'
 import { soundManager } from '../audio/soundManager'
-import { clearImpacts, getImpacts } from './impactFx'
+import { clearImpacts } from './impactFx'
 import { clearFlights } from './flightManager'
 import { clearCardPositionRegistry, recordCardPosition } from './cardPositionRegistry'
 import { makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameViews'
@@ -393,15 +393,16 @@ describe('strike sequence', () => {
     snapshotCombatants(prev)
     recordCardPosition('b1', rect(420, 200), 'opponent-zone')
     document.querySelector('[data-card-id="b1"]')!.remove()
+    const broken = vi.spyOn(vfx, 'breakCard').mockImplementation(() => {})
     detectAndAnimateTransitions(prev, next)
 
     expect(document.querySelectorAll('.combat-strike-ghost')).toHaveLength(1)
-    expect(getImpacts().filter((f) => f.kind === 'destroy')).toHaveLength(0)
+    expect(broken).not.toHaveBeenCalled()
     vi.advanceTimersByTime(290)
     expect(hits()).toBe(1)
-    expect(getImpacts().filter((f) => f.kind === 'destroy')).toHaveLength(0)
+    expect(broken).not.toHaveBeenCalled()
     vi.advanceTimersByTime(300)
-    expect(getImpacts().map((f) => f.kind)).toContain('destroy')
+    expect(broken.mock.calls.map((c) => c[2])).toEqual(['shatter'])
     vi.advanceTimersByTime(100)
     expect(document.querySelectorAll('.combat-strike-ghost')).toHaveLength(0)
   })

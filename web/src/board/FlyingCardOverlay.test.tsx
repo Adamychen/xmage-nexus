@@ -43,8 +43,20 @@ describe('FlyingCardOverlay', () => {
     expect(getFxDiagnostics().activeTimelines()).toBeGreaterThanOrEqual(1)
   })
 
-  it('triggers shatter VFX on destroy and exileVortex on exile', () => {
-    startCardFlight(dummyCard, rect(50, 600), rect(500, 250), 300, undefined, { variant: 'destroy' })
+  it('FX-19: a card that broke is not drawn again on its way: a wisp of light makes the trip', () => {
+    const wisp = vi.spyOn(vfx, 'wisp')
+    const shatter = vi.spyOn(vfx, 'shatter')
+    startCardFlight(dummyCard, rect(50, 600), rect(500, 250), 300, undefined, { broken: 'burn' })
+    render(<FlyingCardOverlay />)
+    expect(document.querySelectorAll('.flying-card-item')).toHaveLength(1)
+    expect(document.querySelector('.flying-card-item img, .flying-card-fallback')).toBeNull()
+    expect(wisp).toHaveBeenCalledWith({ x: 100, y: 670 }, { x: 550, y: 320 }, 'burn', 0.3)
+    expect(shatter).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
+
+  it('triggers shatter VFX on sacrifice and exileVortex on exile', () => {
+    startCardFlight(dummyCard, rect(50, 600), rect(500, 250), 300, undefined, { variant: 'sacrifice' })
     render(<FlyingCardOverlay />)
     expect(vfx.hasActiveEffects()).toBe(true)
 

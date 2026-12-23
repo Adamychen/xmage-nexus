@@ -19,7 +19,7 @@ so nothing is left to wait for.
 
 - Why: `4b3228b639` added the single global `html.fx-off` rule and moved `applyFxRoot` to `App`;
   before, it ran only inside the game screen, so the lobby ignored the setting.
-- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/coinFlipFx.test.ts` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `src/fx/fxEngine.test.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/spellEffects.test.ts`
+- Guard: `src/board/deathFx.test.ts` · `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/coinFlipFx.test.ts` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `src/fx/fxEngine.test.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/cardBreak.test.ts` · `src/fx/spellEffects.test.ts`
 
 ### FX-2 · Reduced motion drops the movement and keeps short fades
 When the system asks for reduced motion, nothing moves: no flight, no spin, no shake, no scale, no
@@ -30,7 +30,7 @@ in). Durations are not zeroed for those fades.
 - Why: plan §2 made this the single rule after the draft contradicted itself ("0 ms or opacity" in
   one section, zeroed duration tokens in another); `4b3228b639` split `fxMotionDuration` from
   `fxOpacityDuration` to implement it.
-- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `e2e/game-feel.spec.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/spellEffects.test.ts`
+- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `e2e/game-feel.spec.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/cardBreak.test.ts` · `src/fx/spellEffects.test.ts`
 
 ### FX-3 · Animation speed is a player setting
 The player picks half, normal or 1.5x speed (`FX_SPEEDS`); every client-timed animation divides
@@ -267,3 +267,22 @@ the target, they never squeeze it.
   half a second most three and four colour spells would look alike. The server does not tell a
   Giant Growth from a removal spell, so the effect must suit both.
 - Guard: `src/fx/spellIdentity.test.ts` · `src/fx/spellEffects.test.ts` · `src/board/projectileFx.test.ts` · `e2e/animations-play.spec.ts`
+
+### FX-19 · A card that dies comes apart in its own picture
+A permanent that leaves the battlefield for a graveyard or exile, and a token that ceases to exist,
+breaks where it stood, in the picture it was wearing (FX-13): burnt from the bottom up when a red
+spell killed it, turned to ash when a black one did, dissolved into light when it is exiled, and
+shattered in any other case. The cause is the spell that has just resolved, if it was aimed at the
+card or at nothing at all, and a permanent entering the battlefield is never one; a creature that was in combat shatters unless a spell was aimed at it. The
+card stands still until the hit that kills it lands (FX-6), with its impact and its damage number
+where it stood and never on the pile, and is gone within a second. No second
+copy of it flies: a small light goes to the pile, and nothing goes anywhere for a token. The more
+cards die at once, the fewer pieces each one breaks into. Sacrifices, lands and bounces are not
+deaths of this kind and keep their own animation.
+
+- Why: every death was the same burst of embers, drawn twice, over a darkened copy of the card (user
+  decision, 23-dec-2026). The server says that a card died, never why, so the cause is a deduction and
+  the plain shatter is the answer whenever it is in doubt. It also deals a spell's damage in one view
+  and buries the creature in the next one (`GameImpl.playPriority` updates the players before it
+  checks state-based actions), so the cause and the wait for the hit both outlive the view.
+- Guard: `src/fx/cardBreak.test.ts` · `src/board/deathFx.test.ts` · `src/board/impactFx.test.ts` · `src/board/FlyingCardOverlay.test.tsx` · `src/board/useBattlefieldDissolve.test.tsx` · `e2e/animations-play.spec.ts`

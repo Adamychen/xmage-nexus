@@ -4,6 +4,7 @@ import { resolveVfxRgb, rgba, type RgbTriplet, type VfxColorKey } from './vfxPal
 import { getSprite, type SpriteKind } from './vfxSprites'
 import { castSpell, type SpellFlight } from './spellEffects'
 import { SpellLayer } from './spellLayer'
+import { createCardBreak, WISP_COLOR, type BreakBox, type CardBreak, type DeathStyle } from './cardBreak'
 
 export interface Point {
   x: number
@@ -104,6 +105,12 @@ const MAX_SPRITES = 800
 const PUFF_VARIANTS = 4
 /** Beyond this many spells in the air, each one throws fewer particles. */
 const FULL_DENSITY_SPELLS = 2
+/** Beyond this many cards breaking at once, each one breaks into fewer pieces. */
+const FULL_DENSITY_BREAKS = 3
+const MIN_BREAK_DENSITY = 0.25
+/** Share of its trip a wisp waits for the card to come apart, and the gap between the lights of its trail, in px. */
+const WISP_WAIT = 0.45
+const WISP_SPACING = 9
 const RING_MIN_WEIGHT = 0.3
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)
@@ -131,6 +138,7 @@ export class VfxEngine {
   private cracks: CrackEffect[] = []
   readonly sprites: SpriteEffect[] = []
   readonly spells = new SpellLayer()
+  readonly breaks: CardBreak[] = []
   private flying = 0
 
   attach(canvas: HTMLCanvasElement): void {
@@ -166,12 +174,13 @@ export class VfxEngine {
       this.slashes.length > 0 ||
       this.cracks.length > 0 ||
       this.spells.size > 0 ||
+      this.breaks.length > 0 ||
       this.sprites.length > 0
     )
   }
 
   activeCount(): number {
-    return this.particles.length + this.rings.length + this.slashes.length + this.cracks.length + this.spells.size + this.sprites.length
+    return this.particles.length + this.rings.length + this.slashes.length + this.cracks.length + this.spells.size + this.breaks.length + this.sprites.length
   }
 
   clear(): void {
@@ -180,6 +189,7 @@ export class VfxEngine {
     this.slashes.length = 0
     this.cracks.length = 0
     this.spells.clear()
+    this.breaks.length = 0
     this.flying = 0
     this.sprites.length = 0
     this.stopLoop()
@@ -281,6 +291,40 @@ export class VfxEngine {
         if (this.hasActiveEffects()) this.ensureLoop()
       },
     }
+  }
+
+  /** A card comes apart in its own picture where it stood (FX-19). */
+  breakCard(picture: HTMLCanvasElement | null, box: BreakBox, style: DeathStyle): void {
+    if (!fxMotionAllowed() || document.hidden) return
+    const density = Math.max(MIN_BREAK_DENSITY, Math.min(1, FULL_DENSITY_BREAKS / (this.breaks.length + 1)))
+    this.breaks.push(createCardBreak(picture, box, style, (...sprite) => this.pushSprite(...sprite), density))
+    this.ensureLoop()
+  }
+
+  /** What is left of a dead card travels to its pile as a small light, once the card has begun to go. */
+  wisp(from: Point, to: Point, style: DeathStyle, durationSec: number): void {
+    if (!fxMotionAllowed() || document.hidden) return
+    const color = WISP_COLOR[style]
+    const distance = Math.hypot(to.x - from.x, to.y - from.y)
+    const lift = Math.min(90, distance * 0.22)
+    const travel = durationSec * (1 - WISP_WAIT)
+    let t = -durationSec * WISP_WAIT
+    this.spells.run((dt) => {
+      const before = t
+      t = Math.min(travel, t + dt)
+      if (t <= 0) return true
+      const steps = Math.max(1, Math.ceil((distance * (t - Math.max(0, before)) * 1.6) / travel / WISP_SPACING))
+      for (let i = 1; i <= steps; i++) {
+        const u = (Math.max(0, before) + ((t - Math.max(0, before)) * i) / steps) / travel
+        const eased = u * u * (3 - 2 * u)
+        const x = from.x + (to.x - from.x) * eased
+        const y = from.y + (to.y - from.y) * eased - Math.sin(Math.PI * eased) * lift
+        this.pushSprite('glow', color, x, y, 22, 4, 0.26, { alpha: 0.4 })
+        this.pushSprite('glow', 'light', x, y, 8, 2, 0.12, { alpha: 0.7 })
+      }
+      return t < travel
+    })
+    this.ensureLoop()
   }
 
   /** Destroy shatter: tumbling ember/ash shards bursting from a card rectangle. */
@@ -589,6 +633,9 @@ export class VfxEngine {
   /** Advances simulation by `dt` seconds (exposed for deterministic unit tests). */
   step(dt: number): void {
     this.spells.step(dt)
+    for (let i = this.breaks.length - 1; i >= 0; i--) {
+      if (!this.breaks[i]!.step(dt)) this.breaks.splice(i, 1)
+    }
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]!
@@ -656,6 +703,7 @@ export class VfxEngine {
     if (!ctx) return
     ctx.clearRect(0, 0, this.width, this.height)
     this.drawSprites(ctx, false)
+    for (const broken of this.breaks) broken.draw(ctx)
     this.spells.drawBody(ctx)
     this.drawSprites(ctx, true)
     this.spells.drawLight(ctx)

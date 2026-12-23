@@ -3,7 +3,7 @@ import type { CardView, GameView, PlayerView } from '../net/types'
 import { startCardFlight, clearFlights, noteFlightEvent, CAST_FLIGHT_MS, ENTER_FLIGHT_MS, ENTER_LAND_AT, type FlightTrail, type FlightVariant } from './flightManager'
 import { enqueueStackResolve, forgetStackHold } from './stackHold'
 import { releaseHeldHit } from './damageHold'
-import { blindCardPositions, getPreviousCardPosition, getPreviousCardSize, clearCardPositionRegistry, type CardSourceSize } from './cardPositionRegistry'
+import { blindCardPositions, getPreviousCardImage, getPreviousCardPosition, getPreviousCardSize, clearCardPositionRegistry, type CardSourceSize } from './cardPositionRegistry'
 import { announceBanner, spawnFloater } from './feedbackFx'
 import { t } from '../i18n'
 import { isAbilityCard } from '../cards/cardImages'
@@ -11,8 +11,11 @@ import { fxDuration, fxMotionAllowed, fxMotionDuration, fxOpacityAllowed } from 
 import { cardManaColors, slamBoardWipe, slamLethalPoison, slamSpell, slamUltimate, spawnImpact, spellWeight } from './impactFx'
 import { spawnProjectile } from './projectileFx'
 import { stackTargetIds } from './stackEntries'
-import { clearCombatSnapshots, combatantIds, planDamageStrikes, playDamageStrikes, primeCombatHolds, snapshotCombatants } from './combatStrikes'
-import { spawnDamageNumber } from './DamageNumber'
+import { breakPermanent, deathStyle } from './deathFx'
+import { holdGhost, releaseGhost } from './useBattlefieldDissolve'
+import type { DeathStyle } from '../fx/cardBreak'
+import { clearCombatSnapshots, combatantIds, isOffBattlefield, planDamageStrikes, playDamageStrikes, primeCombatHolds, snapshotCombatants } from './combatStrikes'
+import { FALLEN, spawnDamageNumber } from './DamageNumber'
 import { planKeywordStrikes, playKeywordStrikes, survivesLethal } from './keywordStrikeFx'
 import { restingRect } from './restingRect'
 import { observeCoinFlip } from './coinFlipFx'
@@ -77,7 +80,22 @@ function resolvedDamageSpell(prevStack: Record<string, CardView>, nextStack: Rec
 
 export function clearPendingSlams(): void {
   pendingSlams.clear()
+  pendingLandings.clear()
+  lastResolved = null
 }
+
+/**
+ * What waits for a spell to land on its target. It outlives the view that started it: the server
+ * deals the damage in one view and moves the dead creature in the next, milliseconds later.
+ */
+const pendingLandings = new Map<string, { count: number; at: number; queue: Array<() => void> }>()
+const LANDING_LIMIT_MS = 6000
+
+/** The spells of the last resolution, still the cause of what dies in the view after it. */
+let lastResolved: { at: number; spells: CardView[] } | null = null
+const CAUSE_MS = 1000
+/** From the first crack to the card showing on its pile. */
+const DEATH_FLIGHT_MS = 700
 
 const PERMANENT_TYPES = ['CREATURE', 'ARTIFACT', 'ENCHANTMENT', 'PLANESWALKER', 'BATTLE', 'LAND']
 
@@ -242,7 +260,8 @@ function flyAfterLayout(
   trail?: FlightTrail,
   lift?: boolean,
   reveal?: boolean,
-  conceal?: boolean
+  conceal?: boolean,
+  broken?: DeathStyle
 ): void {
   if (!fromRect) {
     noteFlightEvent({ kind: 'skip', reason: 'no-source', cardId, detail: `engine:${card.name ?? ''}` })
@@ -255,8 +274,19 @@ function flyAfterLayout(
       noteFlightEvent({ kind: 'skip', reason: 'no-dest', cardId, detail: `engine:${card.name ?? ''}:${destSelectors[0] ?? '?'}` })
       return
     }
-    startCardFlight(card, fromRect, toRect, duration, dest?.selector, { sourceSize, variant, trail, lift, reveal, conceal })
+    startCardFlight(card, fromRect, toRect, duration, dest?.selector, { sourceSize, variant, trail, lift, reveal, conceal, broken })
   })
+}
+
+/** What a permanent looked like as it left, read before anything else can take its place (FX-13). */
+function dying(id: string, card: CardView, rect: DOMRect | null) {
+  return {
+    name: card.name ?? '',
+    img: getPreviousCardImage(id) ?? (document.querySelector<HTMLImageElement>(`[data-card-id="${id}"] img`)?.currentSrc || null),
+    rect,
+    size: getPreviousCardSize(id),
+    onBreak: () => releaseGhost(id, 'gone'),
+  }
 }
 
 function replayClass(el: Element, cls: string, ms: number): void {
@@ -264,11 +294,6 @@ function replayClass(el: Element, cls: string, ms: number): void {
   void (el as HTMLElement).offsetWidth
   el.classList.add(cls)
   setTimeout(() => el.classList.remove(cls), ms)
-}
-
-function shakeElement(selector: string, ms = 420): void {
-  const el = document.querySelector(selector)
-  if (el) replayClass(el, 'took-damage', ms)
 }
 
 const COUNTERED_MS = 520
@@ -869,7 +894,15 @@ const MULLIGAN_MAX_CARDS = 8
 export const ULTIMATE_LOYALTY_DROP = 6
 
 function battlefieldSlots(permId: string): Element[] {
-  return [...document.querySelectorAll(`.card-slot[data-card-id="${permId}"]`)].filter((el) => !el.closest(STACK_SELECTOR))
+  return [...document.querySelectorAll(`.card-slot[data-card-id="${permId}"]`)].filter((el) => !isOffBattlefield(el))
+}
+
+/**
+ * Where a permanent stands, or stood until this update. Read it as the update arrives: once the card
+ * is drawn on a pile, the pile writes its own place over the one it had on the battlefield.
+ */
+function standingRect(permId: string): DOMRect | null {
+  return rectOf(battlefieldSlots(permId)[0]) ?? getPreviousCardPosition(permId)
 }
 
 /** A phased-out permanent stops being drawn: a ghost of it fades out in place, scan lines and all. */
@@ -1064,7 +1097,7 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
   keywordHits.playerHits.forEach((ms, id) => {
     if (!strikes.impactAt.has(id)) strikes.impactAt.set(id, ms)
   })
-  const pendingLandings = new Map<string, { count: number; queue: Array<() => void> }>()
+  for (const [id, pending] of pendingLandings) if (Date.now() - pending.at > LANDING_LIMIT_MS) pendingLandings.delete(id)
   const landed = (id: string) => {
     const pending = pendingLandings.get(id)
     if (!pending || --pending.count > 0) return
@@ -1104,12 +1137,17 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
   const departures = stackDepartures(prevGame, nextGame)
   const enteredFromStack = departureIds(departures, 'battlefield')
   const fellFromStack = new Set([...departureIds(departures, 'graveyard'), ...departureIds(departures, 'exile')])
+  const counteredIds = counteredSpellIds(prevGame, nextGame, departures)
+  const resolvedSpells = Object.entries(prevStack).flatMap(([id, spell]) => (id in nextStack || counteredIds.has(id) || enteredFromStack.has(id) ? [] : [spell]))
+  if (resolvedSpells.length > 0) lastResolved = { at: Date.now(), spells: resolvedSpells }
+  const causes = lastResolved && Date.now() - lastResolved.at < CAUSE_MS ? lastResolved.spells : []
   const damageSpellResolved = resolvedDamageSpell(prevStack, nextStack)
   for (const [spellId, spell] of Object.entries(prevStack)) {
     if (spellId in nextStack) continue
     for (const targetId of stackTargetIds(spell)) {
-      const pending = pendingLandings.get(targetId) ?? { count: 0, queue: [] }
+      const pending = pendingLandings.get(targetId) ?? { count: 0, at: 0, queue: [] }
       pending.count++
+      pending.at = Date.now()
       pendingLandings.set(targetId, pending)
     }
   }
@@ -1478,7 +1516,14 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
       if (!inGrave && !inExile && !bouncedToHand) {
         if ((perm as { isToken?: boolean }).isToken) {
           const fadeRect = registered ?? getRect(`[data-card-id="${permId}"]`)
-          afterLanding(permId, deathDelay(permId), () => spawnImpact(consumeSacrificed(permId) ? 'sacrifice' : 'token-fade', fadeRect))
+          const token = dying(permId, perm, fadeRect)
+          if (!combatants.has(permId)) holdGhost(permId)
+          afterLanding(permId, deathDelay(permId), () => {
+            if (consumeSacrificed(permId)) {
+              releaseGhost(permId, 'fade')
+              spawnImpact('sacrifice', fadeRect)
+            } else breakPermanent({ ...token, style: deathStyle(permId, causes, combatants.has(permId)) })
+          })
         }
         continue
       }
@@ -1488,13 +1533,15 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
         continue
       }
       const prevSize = registered ? getPreviousCardSize(permId) : null
+      const card = dying(permId, perm, prevCardRect)
+      if (!bouncedToHand && !combatants.has(permId)) holdGhost(permId)
       afterLanding(permId, deathDelay(permId), () => {
         if (inExile) {
-          spawnImpact('exile', prevCardRect)
+          breakPermanent({ ...card, style: 'light' })
           flyAfterLayout(permId, perm, prevCardRect, [
             `${pSel} ${EXILE_PILE} [data-card-id="${permId}"]`,
             `${pSel} ${EXILE_PILE}`,
-          ], exileRect, 420, prevSize, 'exile')
+          ], exileRect, DEATH_FLIGHT_MS, prevSize, 'exile', undefined, undefined, undefined, undefined, 'light')
         } else if (bouncedToHand) {
           spawnImpact('bounce', prevCardRect)
           flyAfterLayout(permId, perm, prevCardRect, [
@@ -1508,10 +1555,12 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
           const isLand = (perm.cardTypes ?? []).some((t) => String(t).toUpperCase() === 'LAND')
           const sacrificed = consumeSacrificed(permId)
           if (sacrificed) spawnImpact('sacrifice', prevCardRect)
-          else if (!isLand) spawnImpact('destroy', prevCardRect)
+          const style = sacrificed || isLand ? undefined : deathStyle(permId, causes, combatants.has(permId))
+          if (style) breakPermanent({ ...card, style })
+          else releaseGhost(permId, 'fade')
           flyAfterLayout(permId, perm, prevCardRect, [
             `${pSel} :is(.graveyard-stack, .graveyard-chip) [data-card-id="${permId}"]`,
-          ], graveRect, isLand && !sacrificed ? 350 : 420, prevSize, sacrificed ? 'sacrifice' : isLand ? undefined : 'destroy')
+          ], graveRect, isLand && !sacrificed ? 350 : style ? DEATH_FLIGHT_MS : 420, prevSize, sacrificed ? 'sacrifice' : undefined, undefined, undefined, undefined, undefined, style)
         }
       })
     }
@@ -1564,12 +1613,14 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
       if (nextDamage > prevDamage) {
         const sel = `[data-card-id="${permId}"]`
         const struckAt = strikes.impactAt.get(permId)
+        const stood = standingRect(permId)
         const hit = () => {
-          if (struckAt === undefined) shakeElement(sel)
-          const el = document.querySelector(sel) as HTMLElement | null
-          if (!el) return
-          const rect = el.getBoundingClientRect()
-          if (document.querySelector(`.card-slot${sel}`)) spawnDamageNumber(`card:${permId}`, nextDamage - prevDamage)
+          const el = [...document.querySelectorAll(sel)].find((node) => !isOffBattlefield(node))
+          if (el && struckAt === undefined) replayClass(el, 'took-damage', 420)
+          const rect = el ? el.getBoundingClientRect() : stood
+          if (!rect) return
+          if (el?.classList.contains('card-slot')) spawnDamageNumber(`card:${permId}`, nextDamage - prevDamage)
+          else if (!el) spawnDamageNumber(FALLEN, nextDamage - prevDamage, rect)
           if (survivesLethal(nextPerm)) spawnImpact('indestructible', rect)
           if (struckAt === undefined) spawnImpact('sparks', rect)
         }
@@ -1659,6 +1710,7 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
   //    now, while the spell is still on display. A countered spell fires nothing: it cracks
   //    and shatters where it stands, then falls to its graveyard.
   const countered = counteredSpellIds(prevGame, nextGame, departures)
+  const fieldBefore = new Set((prevGame.players ?? []).flatMap((p) => Object.keys(p.battlefield ?? {})))
   const merges = mutateMerges(prevGame, nextGame)
   for (const [spellId, spell] of Object.entries(prevStack)) {
     if (spellId in nextStack) continue
@@ -1667,6 +1719,7 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
     const prevSize = registered ? getPreviousCardSize(spellId) : null
     const colors = cardManaColors(spell)
     const targetIds = stackTargetIds(spell)
+    const stood = new Map(targetIds.filter((id) => fieldBefore.has(id)).map((id) => [id, standingRect(id)]))
     const departure = departures.get(spellId)
     const entersBattlefield = departure?.zone === 'battlefield' || nextPlayers.some((p) => spellId in (p.battlefield ?? {}))
     const mergeHost = merges.get(spellId)
@@ -1760,7 +1813,7 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
       let inFlight = targetIds.length
       scheduleAfterLayout(() => {
         for (const targetId of targetIds) {
-          const measure = () => getRect(`[data-card-id="${targetId}"]`) ?? getRect(`.player-info-bar[data-player-id="${targetId}"]`)
+          const measure = () => rectOf(battlefieldSlots(targetId)[0]) ?? stood.get(targetId) ?? getRect(`[data-card-id="${targetId}"]`) ?? getRect(`.player-info-bar[data-player-id="${targetId}"]`)
           const arrived = () => {
             landed(targetId)
             if (--inFlight === 0) exit()

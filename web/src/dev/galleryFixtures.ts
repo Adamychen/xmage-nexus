@@ -2528,6 +2528,19 @@ function resolveWrath(game: GameView): GameView {
   }
 }
 
+/** My Doom Blade on the stack, aimed at one creature. */
+function withDoomBladeTargeting(game: GameView, targetId: string): GameView {
+  const bolted = withBoltTargeting(game, targetId)
+  const blade = {
+    ...bolted.stack?.[BOLT_ON_STACK_ID],
+    name: 'Doom Blade',
+    cardNumber: '95',
+    manaCostLeftStr: ['{1}', '{B}'],
+    rules: ['Destroy target nonblack creature.'],
+  }
+  return { ...bolted, stack: { [BOLT_ON_STACK_ID]: blade } as unknown as GameView['stack'] }
+}
+
 type GalleryFaceDown = 'morph' | 'manifest'
 
 const FACE_DOWN_ID = 'gallery-face-down'
@@ -5227,18 +5240,54 @@ export function buildGalleryEntries(): GalleryEntry[] {
     entries.push({
       id: 'anim:destroy',
       group: 'Animaciones',
-      label: 'Destroy: ember burn on the way to the graveyard',
-      description: `"Replay" destroys ${mysticName}: embers and a scorch burst where it stood and the card flies, burning, to your graveyard (the slot itself dissolves).`,
+      label: 'Death: the card shatters',
+      description: `"Replay" destroys ${mysticName}: cracks run across the card, it bursts into pieces of its own picture, and a wisp of light goes to your graveyard. Any death without a red or black spell behind it looks like this, combat included.`,
       phase: 'game',
       game: animBase,
       gameId,
       action: { label: 'Replay', run: replayQuiet(animBase, gameId, (g) => sendToGraveyard(g, mystic)) },
     })
+    const victim = creatureIds(opponentOfBase)[0]
+    if (victim) {
+      const victimName = opponentOfBase?.battlefield?.[victim]?.name ?? 'the creature'
+      const burnBase = withBoltTargeting(animBase, victim)
+      const buryAfterDamage = replayQuiet(burnBase, gameId, resolveBoltOn(victim))
+      entries.push({
+        id: 'anim:death-burn',
+        group: 'Animaciones',
+        label: 'Death: burnt by a red spell',
+        description: `Your Lightning Bolt targets ${victimName}. "Replay" resolves it as the server does, damage in one view and the death in the next: the card stands until the fire hits it, then burns from the bottom up, and an ember goes to the graveyard.`,
+        phase: 'game',
+        game: burnBase,
+        gameId,
+        action: {
+          label: 'Replay',
+          run: () => {
+            buryAfterDamage()
+            setTimeout(() => {
+              const current = getState().game
+              if (current) setState({ game: toGraveyards(current, [victim]) })
+            }, 100)
+          },
+        },
+      })
+      const witherBase = withDoomBladeTargeting(animBase, victim)
+      entries.push({
+        id: 'anim:death-wither',
+        group: 'Animaciones',
+        label: 'Death: withered by a black spell',
+        description: `Your Doom Blade targets ${victimName}. "Replay" resolves it: the card loses its colour and turns to ash from one side to the other, with a thin violet edge, and a violet wisp goes to the graveyard.`,
+        phase: 'game',
+        game: witherBase,
+        gameId,
+        action: { label: 'Replay', run: replayQuiet(witherBase, gameId, (g) => toGraveyards(resolveBoltOn(victim)(g), [victim])) },
+      })
+    }
     entries.push({
       id: 'anim:exile',
       group: 'Animaciones',
-      label: 'Exile: white flash and flight to the exile pile (classic table)',
-      description: `Classic table. "Replay" exiles ${mysticName}: a white flash bursts where it stood and the card flies, pale, to your exile pile.`,
+      label: 'Exile: the card dissolves into light (classic table)',
+      description: `Classic table. "Replay" exiles ${mysticName}: the card lets go of itself from the top down in small squares that rise and turn to light, and a white wisp goes to your exile pile.`,
       phase: 'game',
       game: animBase,
       gameId,
@@ -5258,8 +5307,8 @@ export function buildGalleryEntries(): GalleryEntry[] {
     entries.push({
       id: 'anim:token-fade',
       group: 'Animaciones',
-      label: 'Token: fades away when it leaves the battlefield',
-      description: 'A Spirit token is on your battlefield. "Replay" removes it (a token that leaves goes to no zone): a puff fades out where it stood, with no flight to the graveyard.',
+      label: 'Token: breaks like any card, with nowhere to go',
+      description: 'A Spirit token is on your battlefield. "Replay" removes it (a token that leaves goes to no zone): it shatters where it stood like any other card, with no wisp to the graveyard.',
       phase: 'game',
       game: tokenBase,
       gameId,
@@ -5279,8 +5328,8 @@ export function buildGalleryEntries(): GalleryEntry[] {
     entries.push({
       id: 'anim:exile-v2',
       group: 'Animaciones',
-      label: 'Exile: white flash and flight to the exile chip (new table)',
-      description: `New table. "Replay" exiles ${mysticName}: a white flash bursts where it stood and the card flies, pale, to the exile chip of your portrait.`,
+      label: 'Exile: the card dissolves into light (new table)',
+      description: `New table. "Replay" exiles ${mysticName}: the card dissolves upwards into light and a white wisp goes to your exile pile.`,
       phase: 'game',
       game: animBase,
       gameId,
@@ -5400,7 +5449,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:board-wipe',
       group: 'Animaciones',
       label: 'Board wipe: Wrath of God sweeps the board',
-      description: 'Wrath of God is on the stack and both players have creatures. "Replay" resolves it: the board darkens and shakes, one wave of white-gold light sweeps it from left to right, and each creature burns and flies to its graveyard as the wave reaches it, so the whole Wrath reads as one event.',
+      description: 'Wrath of God is on the stack and both players have creatures. "Replay" resolves it: the board darkens and shakes, one wave of white-gold light sweeps it from left to right, and each creature shatters as the wave reaches it, so the whole Wrath reads as one event.',
       phase: 'game',
       game: wrathBase,
       gameId,

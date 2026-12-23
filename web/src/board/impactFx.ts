@@ -9,7 +9,7 @@ import { manaToVfxColor } from '../fx/vfxPalette'
 
 export type ManaColor = 'w' | 'u' | 'b' | 'r' | 'g'
 export type SpellWeight = 0 | 1 | 2
-export type ImpactKind = 'slam' | 'sparks' | 'destroy' | 'exile' | 'token-pop' | 'token-fade' | 'enter-ring' | 'countered' | 'transform' | 'bounce' | 'heal'
+export type ImpactKind = 'slam' | 'sparks' | 'exile' | 'token-pop' | 'enter-ring' | 'countered' | 'transform' | 'bounce' | 'heal'
   | 'flicker' | 'phase' | 'sacrifice' | 'copy' | 'ultimate' | 'eliminated' | 'wipe' | 'face-up' | 'poison' | 'poison-lethal' | 'energy' | 'control'
   | 'command' | 'tuck' | 'attach' | 'mutate' | 'animate' | 'emblem' | 'dungeon' | 'planeswalk' | 'flip' | 'conceded'
   | 'first-strike' | 'deathtouch' | 'lifelink' | 'trample' | 'indestructible'
@@ -98,10 +98,8 @@ export const WIPE_MS = 1100
 const BASE_MS: Record<ImpactKind, number> = {
   slam: 900,
   sparks: 620,
-  destroy: 900,
   exile: 1000,
   'token-pop': 650,
-  'token-fade': 700,
   'enter-ring': 900,
   countered: 760,
   transform: 820,
@@ -160,9 +158,6 @@ function emitCanvasImpact(
   switch (kind) {
     case 'sparks':
       vfx.sparkBurst(cx, cy, manaToVfxColor(colors[0], 'ember'), { count: 16, speed: 250, size: 3.8, life: 0.36 })
-      break
-    case 'destroy':
-      vfx.shatter(rect, 'ember')
       break
     case 'sacrifice':
       vfx.shatter(rect, 'blood')

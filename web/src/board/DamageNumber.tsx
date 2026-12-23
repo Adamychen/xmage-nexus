@@ -13,7 +13,12 @@ const MAX_PER_TARGET = 4
 export interface DamageNumberItem {
   id: number
   amount: number
+  /** Where the hit card stood, when it is no longer there to carry the number. */
+  at?: DOMRect
 }
+
+/** The numbers of the cards that left the board before their hit landed. */
+export const FALLEN = 'fallen'
 
 const EMPTY: DamageNumberItem[] = []
 const itemsByTarget = new Map<string, DamageNumberItem[]>()
@@ -24,9 +29,9 @@ function notify(): void {
   listeners.forEach((fn) => fn())
 }
 
-export function spawnDamageNumber(targetKey: string, amount: number): void {
+export function spawnDamageNumber(targetKey: string, amount: number, at?: DOMRect): void {
   if (amount <= 0 || !fxEnabled()) return
-  const item: DamageNumberItem = { id: ++counter, amount }
+  const item: DamageNumberItem = { id: ++counter, amount, ...(at ? { at } : null) }
   const current = itemsByTarget.get(targetKey) ?? EMPTY
   itemsByTarget.set(targetKey, [...current, item].slice(-MAX_PER_TARGET))
   notify()
@@ -59,16 +64,16 @@ export function useDamageNumbers(targetKey: string): DamageNumberItem[] {
 const TOP_SHARE = 0.34
 
 /** Portaled above the particle canvas, which would otherwise hide it, and placed once over its host. */
-export function DamageNumber({ amount, onDone }: { amount: number; onDone: () => void }) {
+export function DamageNumber({ amount, at, onDone }: { amount: number; at?: DOMRect; onDone: () => void }) {
   const doneRef = useRef(onDone)
   doneRef.current = onDone
   const markerRef = useRef<HTMLSpanElement>(null)
   const [spot, setSpot] = useState<{ left: number; top: number } | null>(null)
 
   useLayoutEffect(() => {
-    const host = markerRef.current?.parentElement?.getBoundingClientRect()
+    const host = at ?? markerRef.current?.parentElement?.getBoundingClientRect()
     if (host) setSpot({ left: host.left + host.width / 2, top: host.top + host.height * TOP_SHARE })
-  }, [])
+  }, [at])
 
   useEffect(() => {
     const timer = setTimeout(() => doneRef.current(), fxDuration(DAMAGE_NUMBER_MS))
@@ -98,6 +103,7 @@ export function DamageNumbers({ targetKey }: { targetKey: string }) {
         <DamageNumber
           key={item.id}
           amount={item.amount}
+          at={item.at}
           onDone={() => dismissDamageNumber(targetKey, item.id)}
         />
       ))}

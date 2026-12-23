@@ -149,6 +149,8 @@ describe('galería de estados (P3)', () => {
       'anim:kw-double-block-deathtouch',
       'anim:kw-trample-planeswalker',
       'anim:destroy',
+      'anim:death-burn',
+      'anim:death-wither',
       'anim:exile',
       'anim:discard',
       'anim:token-fade',
