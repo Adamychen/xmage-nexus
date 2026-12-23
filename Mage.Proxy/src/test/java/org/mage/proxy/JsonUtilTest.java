@@ -194,4 +194,24 @@ class JsonUtilTest {
         String nul = String.valueOf((char) 0);
         String tab = "tab\there";
     }
+
+    @Test
+    void aCardShownOnlyByItsPrintingIsSentWithItsName() {
+        java.util.function.BinaryOperator<String> real = JsonUtil.cardNames;
+        JsonUtil.cardNames = (setCode, cardNumber) -> "M21".equals(setCode) && "271".equals(cardNumber) ? "Mountain" : null;
+        try {
+            UUID id = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
+            JsonObject known = JsonParser.parseString(JsonUtil.toJson(
+                    new mage.view.SimpleCardView(id, "M21", "271", false))).getAsJsonObject();
+            assertEquals("Mountain", known.get("name").getAsString());
+            assertEquals("M21", known.get("expansionSetCode").getAsString());
+
+            JsonObject unknown = JsonParser.parseString(JsonUtil.toJson(
+                    new mage.view.SimpleCardView(id, "XXX", "1", false))).getAsJsonObject();
+            assertTrue(!unknown.has("name"));
+            assertEquals(id.toString(), unknown.get("id").getAsString());
+        } finally {
+            JsonUtil.cardNames = real;
+        }
+    }
 }
