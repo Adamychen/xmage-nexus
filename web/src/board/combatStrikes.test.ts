@@ -20,6 +20,7 @@ import { makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameVie
 import type { GameView } from '../net/types'
 import { act, renderHook } from '@testing-library/react'
 import { useCombatHeld } from './useCombatHeld'
+import { vfx } from '../fx/vfxEngine'
 import { getState, setState } from '../state/state'
 import { getFxDiagnostics, gsap, resetFxContext } from '../fx/fxEngine'
 
@@ -226,6 +227,7 @@ describe('strike sequence', () => {
   })
 
   it('strikes one attacker after another, each landing with the hit sound and sparks', () => {
+    vi.spyOn(vfx, 'combatHit')
     const schedule = playDamageStrikes([
       { attackerId: 'a1', targetId: 'p-opp' },
       { attackerId: 'a2', targetId: 'p-opp' },
@@ -240,7 +242,7 @@ describe('strike sequence', () => {
     vi.advanceTimersByTime(290)
     expect(hits()).toBe(1)
     expect(document.querySelectorAll('.combat-strike-ghost')).toHaveLength(2)
-    expect(getImpacts().filter((f) => f.kind === 'sparks')).toHaveLength(1)
+    expect(vfx.combatHit).toHaveBeenCalledTimes(1)
     vi.advanceTimersByTime(2000)
     expect(hits()).toBe(2)
     expect(document.querySelectorAll('.combat-strike-ghost')).toHaveLength(0)
@@ -256,6 +258,16 @@ describe('strike sequence', () => {
     expect(tl, 'the strike has a timeline with an impact').toBeDefined()
     return tl!
   }
+
+  it('FX-17: the strike hands its weight and lethality to the impact', () => {
+    const combatHit = vi.spyOn(vfx, 'combatHit')
+    playDamageStrikes([
+      { attackerId: 'a1', targetId: 'p-opp', power: 1 },
+      { attackerId: 'a2', targetId: 'p-opp', power: 3, lethal: true },
+    ], [])
+    vi.advanceTimersByTime(700)
+    expect(combatHit.mock.calls.map(([, , , weight, lethal]) => [weight, lethal])).toEqual([[0.1, false], [1, true]])
+  })
 
   it('FX-17: a heavy strike takes no longer than a light one, and pauses longer on contact', () => {
     const light = strikeTimeline(1)

@@ -59,4 +59,32 @@ describe('VfxEngine', () => {
     engine.clear()
     expect(engine.hasActiveEffects()).toBe(false)
   })
+
+  const hitCount = (weight: number, lethal = false) => {
+    const own = new VfxEngine()
+    own.combatHit(100, 100, 0, weight, lethal)
+    const count = own.activeCount()
+    for (let i = 0; i < 40; i++) own.step(0.05)
+    expect(own.hasActiveEffects(), 'the hit drains').toBe(false)
+    return count
+  }
+
+  it('FX-17: a heavier hit throws more particles', () => {
+    expect(hitCount(1)).toBeGreaterThan(3 * hitCount(0.1))
+    expect(hitCount(0)).toBeGreaterThan(0)
+  })
+
+  it('FX-17: the lethal hit adds its finisher', () => {
+    expect(hitCount(1, true)).toBeGreaterThan(hitCount(1) + 20)
+  })
+
+  it('FX-1, FX-2: a combat hit draws nothing with effects off or reduced motion', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    engine.combatHit(100, 100, 0, 1, true)
+    expect(engine.activeCount()).toBe(0)
+    vi.unstubAllGlobals()
+    setState({ settings: { effects: false, animationSpeed: 1 } as never })
+    engine.combatHit(100, 100, 0, 1, true)
+    expect(engine.activeCount()).toBe(0)
+  })
 })

@@ -2,7 +2,6 @@ import type { GameView } from '../net/types'
 import { stringList } from '../state/gameUtils'
 import { soundManager } from '../audio/soundManager'
 import { fxMotionDuration } from './fx'
-import { spawnImpact } from './impactFx'
 import { hitWeight } from './hitWeight'
 import { getPreviousCardPosition } from './cardPositionRegistry'
 import { ARENA_EASE, fxImpactShake, fxTimeline, resetFxContext } from '../fx/fxEngine'
@@ -378,20 +377,22 @@ export function strikeVector(from: DOMRect, to: DOMRect): { dx: number; dy: numb
   return { dx: (dx / dist) * reach, dy: (dy / dist) * reach }
 }
 
-const DEFAULT_HIT_ANGLE = -0.55
+const DEFAULT_HIT_ANGLE = -Math.PI / 2
+const CONTACT_EDGE = 0.3
 const BOARD_SHAKE_SHARE = 0.7
 
 function strikeWeight(plan: StrikePlan): number {
   return plan.lethal ? 1 : hitWeight(plan.power)
 }
 
-function impactFeedback(el: Element, angle: number, weight: number): void {
+function impactFeedback(el: Element, angle: number, weight: number, lethal: boolean): void {
   soundManager.play('combat_hit', 'game')
   const card = el.classList.contains('combat-strike-ghost') ? el.firstElementChild ?? el : el
   const rect = card.getBoundingClientRect()
-  spawnImpact('sparks', rect)
   if (rect.width > 0 && rect.height > 0) {
-    vfx.slash(rect.left + rect.width / 2, rect.top + rect.height / 2, angle, 'ember')
+    const x = rect.left + rect.width / 2 - Math.cos(angle) * rect.width * CONTACT_EDGE
+    const y = rect.top + rect.height / 2 - Math.sin(angle) * rect.height * CONTACT_EDGE
+    vfx.combatHit(x, y, angle, weight, lethal)
   }
   fxImpactShake(card, weight)
   const board = document.querySelector('.board-shell')
@@ -418,14 +419,14 @@ function runStrike(
 
   const { dx, dy } = strikeVector(from, to)
   const weight = strikeWeight(plan)
-  const slashAngle = Math.atan2(dy, dx) - 0.55
+  const angle = Math.atan2(dy, dx)
 
   let landed = false
   const land = () => {
     if (landed) return
     landed = true
     clearTimeout(impactBackstop)
-    impactFeedback(strikeTargetElement(plan.targetId) ?? targetEl, slashAngle, weight)
+    impactFeedback(strikeTargetElement(plan.targetId) ?? targetEl, angle, weight, plan.lethal === true)
     landImpacts([plan.targetId, plan.attackerId])
   }
 
@@ -492,7 +493,7 @@ export function playDamageStrikes(plans: StrikePlan[], combatants: string[]): St
     setTimeout(() => {
       if (!runStrike(plan, duration, standIns)) {
         const el = strikeTargetElement(plan.targetId) ?? standIns.get(plan.targetId)
-        if (el) impactFeedback(el, DEFAULT_HIT_ANGLE, strikeWeight(plan))
+        if (el) impactFeedback(el, DEFAULT_HIT_ANGLE, strikeWeight(plan), plan.lethal === true)
         else soundManager.play('combat_hit', 'game')
         landImpacts([plan.targetId, plan.attackerId])
       }
