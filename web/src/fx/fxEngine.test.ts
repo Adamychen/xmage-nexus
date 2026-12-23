@@ -100,6 +100,15 @@ describe('fxEngine', () => {
       expect(getFxDiagnostics().activeTimelines()).toBe(0)
     })
 
+    it('FX-17: leaving a game in the middle of a shake puts the board back at rest', () => {
+      const el = mount()
+      fxImpactShake(el, 1)!.time(0.03)
+      expect(el.style.transform).not.toBe('')
+      resetFxContext()
+      expect(el.style.transform).toBe('')
+      expect(el.style.transition).toBe('')
+    })
+
     it('FX-16: overlapping animations give the transition back only when the last one ends', () => {
       const el = mount()
       el.style.transition = 'transform 1s'

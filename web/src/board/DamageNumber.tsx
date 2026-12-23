@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { fxDuration, fxEnabled } from './fx'
+import { inverseZoom } from '../appearance/zoom'
+import { getState } from '../state/state'
 import { hitWeight } from './hitWeight'
 import { bodySurface } from './overlayRoot'
 import './DamageNumber.css'
@@ -73,7 +75,7 @@ export function DamageNumber({ amount, onDone }: { amount: number; onDone: () =>
     return () => clearTimeout(timer)
   }, [])
 
-  const style = spot && ({ ...spot, '--dmg-scale': 1 + 0.9 * hitWeight(amount) } as CSSProperties)
+  const style = spot && ({ ...spot, zoom: inverseZoom(getState().settings.uiScale), '--dmg-scale': 1 + 0.9 * hitWeight(amount) } as CSSProperties)
   return (
     <>
       <span ref={markerRef} hidden />

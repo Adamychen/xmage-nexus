@@ -13,7 +13,7 @@ export interface StrikePlan {
   targetId: string
   /** The attacker's power, left out when the view does not give a number. */
   power?: number
-  /** The last strike at a player who dies of this damage. */
+  /** The last strike shown at a player who dies of this damage. */
   lethal?: true
 }
 
@@ -113,7 +113,7 @@ function killedPlayers(prevGame: GameView, nextGame: GameView): Set<string> {
 }
 
 function markLethal(plans: StrikePlan[], killed: Set<string>): StrikePlan[] {
-  const last = new Map(plans.map((plan, i) => [plan.targetId, i]))
+  const last = new Map(plans.slice(0, MAX_STRIKES).map((plan, i) => [plan.targetId, i]))
   return plans.map((plan, i) => (killed.has(plan.targetId) && last.get(plan.targetId) === i ? { ...plan, lethal: true } : plan))
 }
 

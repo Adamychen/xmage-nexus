@@ -143,6 +143,7 @@ ops), `docs/testing.md`, `web/AGENTS.md`, `Mage.Proxy/README.md`.
 
 - A default setting hides the branch it is not: with the Table (v2) chrome as default, the classic Arena own board's sizing loop (`HandBar` card width → `--hand-reserve` → command zone width → hand side reserve → card width, flipping 155.38/155.12 px forever) went unseen until v2 was removed; when merging variants, re-run the settle and hover guards on the survivor, and measured feedback loops need sub-pixel hysteresis.
 - GSAP's global timeline already carries the animation speed (`syncFxClock`), so a tween length must not be divided by it again. Combat strikes were built from `fxMotionDuration`, so at half speed the lunge arrived at ~985 ms while its safety timer forced the hit at 560 ms: the life dropped with the attacker still on its way. Timers take the scaled length, tweens the plain one. Spell projectiles (`vfx.projectile`, whose step is also multiplied by the speed) still have it.
+- An element portaled out of `.game` loses the inverse `zoom` that cancels `uiScale`, so its screen coordinates get multiplied by the interface size: the damage number landed 258 px off its player at 150%. Give it `zoom: inverseZoom(uiScale)`, and test at a size other than 100%. The combat strike ghosts (`.combat-strike-layer`) still have the offset.
 
 ## Testing & tooling
 

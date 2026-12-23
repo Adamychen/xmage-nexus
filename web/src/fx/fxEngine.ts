@@ -120,11 +120,18 @@ function shakeTimeline(target: gsap.TweenTarget, silence = false): gsap.core.Tim
   if (!target.isConnected) return null
   const running = shakes.get(target)
   if (running) {
+    shakes.delete(target)
     running.kill()
     activeTimelines.delete(running)
   }
   const release = silence && target instanceof HTMLElement ? silenceTransition(target) : undefined
-  const tl = fxTimeline({ onComplete: release, onInterrupt: release })
+  const tl = fxTimeline({
+    onComplete: release,
+    onInterrupt: () => {
+      if (shakes.delete(target)) gsap.set(target, { clearProps: 'x,y' })
+      release?.()
+    },
+  })
   if (tl) shakes.set(target, tl)
   return tl
 }

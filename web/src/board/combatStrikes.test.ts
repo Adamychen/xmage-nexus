@@ -125,6 +125,11 @@ describe('strike weight', () => {
     expect(lethals(twoAttackers, table(1))).toEqual([undefined, undefined])
   })
 
+  it('FX-17: a wide attack still plays its finisher, on the last strike shown', () => {
+    const swarm = Array.from({ length: 12 }, (_, i) => ({ attackers: { [`t${i}`]: { power: '1' } }, blockers: [], defenderId: 'p-opp' }))
+    expect(lethals(swarm, table(0)).indexOf(true)).toBe(9)
+  })
+
   it('FX-17: a strike at a blocker is never lethal, even while its controller dies', () => {
     const blocked = [...twoAttackers.slice(0, 1), { attackers: { a2: { power: '3' } }, blockers: ['b1'], defenderId: 'p-opp' }]
     expect(lethals(blocked, table(0))).toEqual([true, undefined])
