@@ -188,6 +188,7 @@ function writeBand(el: HTMLElement, band: BandOut, items: ItemKind[], shape: { c
   }
   changed = setAttr(el, 'data-band-lines', band.lines > 1 ? String(band.lines) : null) || changed
   changed = setAttr(el, 'data-band-overflow', band.overflow ? '' : null) || changed
+  changed = setAttr(el, 'data-band-fits', band.fits ? '' : null) || changed
   return changed
 }
 
@@ -207,6 +208,7 @@ function clearBand(el: HTMLElement): boolean {
   changed = setAttr(el, 'data-band-lines', null) || changed
   changed = setAttr(el, 'data-band-cols', null) || changed
   changed = setAttr(el, 'data-band-overflow', null) || changed
+  changed = setAttr(el, 'data-band-fits', null) || changed
   return changed
 }
 

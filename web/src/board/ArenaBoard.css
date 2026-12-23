@@ -386,13 +386,13 @@
 }
 
 .board-zone.arena-own .bz-band.bz-others-band {
-  justify-content: flex-end;
+  justify-content: safe flex-end;
   align-content: flex-end;
   align-items: flex-end;
 }
 
 .board-zone.arena-own .bz-band.bz-marquee-band[data-band-lines] {
-  justify-content: flex-end;
+  justify-content: safe flex-end;
   align-content: flex-start;
 }
 
@@ -596,25 +596,13 @@
 }
 
 /* BRD-35: the band is as wide as its longest line, so centring the lines leaves the full ones in
-   place and puts a short last line in the middle (5 piles above, 2 centred below). */
+   place and puts a short last line in the middle (5 piles above, 2 centred below). `safe`, here
+   and in the bands that hug the right edge, because one that overflows scrolls from its first card
+   (BRD-33): what overflows to the left of a scroller cannot be reached. */
 .board-zone.arena-own .bz-band.bz-lands-band[data-band-cols],
 .board-zone.arena-own .bz-band.bz-others-band[data-band-cols],
 .board-zone.arena-own .bz-band.creatures-band[data-band-cols] {
-  justify-content: center;
-}
-
-/* BRD-33: a band that overflows scrolls from its first card. In several lines it is a grid of the
-   counted columns: a flex line would wrap again at the narrower width, into lines the row clips. */
-.board-zone.arena-own .bz-band.bz-lands-band[data-band-overflow],
-.board-zone.arena-own .bz-band.bz-others-band[data-band-overflow] {
-  justify-content: flex-start;
-}
-
-.board-zone.arena-own .bz-band.bz-lands-band[data-band-overflow][data-band-cols],
-.board-zone.arena-own .bz-band.bz-others-band[data-band-overflow][data-band-cols] {
-  display: grid;
-  grid-template-columns: repeat(var(--band-cols), max-content);
-  overflow-x: auto;
+  justify-content: safe center;
 }
 
 /* BRD-36: the opponent's pile cards are turned round, as the rest of their mirrored board would be,

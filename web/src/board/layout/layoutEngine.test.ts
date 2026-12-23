@@ -99,7 +99,7 @@ describe('BoardLayoutEngine', () => {
     expect(parseFloat(marquee.style.flexBasis)).toBe(Math.ceil(cardW + 4))
   })
 
-  it('BRD-33: a band that overflows in several lines says how many cards each line holds, so it can scroll them', () => {
+  it('BRD-27: a band that overflows in several lines says how many cards each line holds, so it can scroll them', () => {
     const { reg, permanentsBand } = seatFixture({ creatures: [card()], permanents: Array.from({ length: 60 }, card) }, 400, 420)
     const engine = new BoardLayoutEngine({ layout: 'arena', opponentsCappedByOwn: true })
     engine.register('seat', reg)

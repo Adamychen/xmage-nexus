@@ -227,8 +227,8 @@
   flex-wrap: nowrap;
   gap: var(--sp-2h);
   row-gap: var(--sp-0h);
-  /* BRD-70: the vertical padding is the room the state ring of a card needs. The band has to clip
-     (it scrolls sideways), so what must not reach the edge is the mark. */
+  /* BRD-70: the vertical padding is the room the state ring of a card needs. A band that scrolls
+     sideways has to clip, so what must not reach the edge is the mark. */
   padding: var(--sp-1h) var(--sp-2);
   overflow-x: auto;
   overflow-y: hidden;
@@ -278,6 +278,22 @@
   align-content: center;
   row-gap: var(--sp-0h);
   overflow-x: hidden;
+}
+
+/* BRD-27: a band that overflows in several lines is a grid of the columns the layout counted. A
+   flex line would wrap again at the narrower width, into lines the band clips and nothing scrolls. */
+.bz-band[data-band-overflow][data-band-cols] {
+  display: grid;
+  grid-template-columns: repeat(var(--band-cols), max-content);
+  overflow-x: auto;
+}
+
+/* BRD-76: a card's shadow is longer than the padding of its band, so a band whose cards fit does
+   not clip, and neither does its row; one they do not fit keeps them inside. */
+.bz-band[data-band-fits],
+.bz-marquee[data-band-fits],
+.bz-row:has(> [data-band-fits]) {
+  overflow: visible;
 }
 
 /* BRD-35: a band in several lines is as wide as its widest even line, so the browser breaks the

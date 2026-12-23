@@ -531,13 +531,17 @@ same seat may use different sizes.
 A band that cannot fit its cards even at the floor size scrolls sideways (wheel, drag, keyboard
 focus) without a visible scrollbar: the scrollbar never takes height from the cards, and a soft
 fade at the clipped edge shows there is more. Showing or hiding the scroll never changes any size
-on the board.
+on the board. A band that overflows in several lines keeps them, with the same count on each
+(BRD-35), and scrolls them together, on every seat: no card drops to a line the band cuts.
 
 - Why: the horizontal scrollbar took about 10 px of a band's height, so a band that overflowed
   measured less room, chose smaller wrapped cards, stopped overflowing, measured more room and
   grew back: the 2-cycle behind both the "vibrating compact board" (`docs/lessons.md`) and the
-  2026-11-01 resize loop. Headless Chromium hides scrollbars, so no spec saw it.
-- Guard: `e2e/board-resize.spec.ts`
+  2026-11-01 resize loop. Headless Chromium hides scrollbars, so no spec saw it. A band in several
+  lines did not scroll at all: its lines wrapped again at the narrower width, into one more than its
+  height holds, and an opponent's lands on the four-player showcase came out cut above and below,
+  five of ten at 1366 px and six at 1280 px, with no way to reach them (user report, 2026-12-23).
+- Guard: `src/board/layout/layoutEngine.test.ts` · `e2e/board-resize.spec.ts` · `e2e/band-clip.spec.ts`
 
 ### BRD-28 · The board's size model matches what the browser draws
 `solveBoardLayout` predicts each item's width from the card size (a card, a tapped card, a pile of
@@ -671,8 +675,7 @@ creatures keep their own size.
 The width stays free when the lands row runs out of room too. With the cards already at the floor
 size and no height for another line, the lands and the other permanents share what is left of the
 row (BRD-26) and the band that does not fit scrolls sideways inside its share, from its first card
-(BRD-27); it never runs under the zone. A band that overflows in several lines keeps them, with the
-same count on each (BRD-35), and scrolls them together, so no card drops to a line the row clips.
+(BRD-27); it never runs under the zone.
 
 - Why: in the creatures row two stacked planeswalkers only had half its height, and making them
   larger shrank every creature to half (tried and dropped, 2026-11-12). The user looked up MTG Arena,
@@ -682,7 +685,7 @@ same count on each (BRD-35), and scrolls them together, so no card drops to a li
   a column's width unused below it (2026-11-13). The bands of the lands row were always drawn as wide
   as their own cards (BRD-48), over the share the layout had given them: on the four-player showcase
   at 1366 px the last enchantment lay under the saga, and two cards at 1280 px (2026-12-23).
-- Guard: `src/board/layout/solveRow.test.ts` · `src/board/layout/layoutEngine.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/lands-row-marquee.spec.ts`
+- Guard: `src/board/layout/solveRow.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/lands-row-marquee.spec.ts`
 
 ### BRD-34 · The uncast own commander is drawn with the hand
 On the own board of the Arena layout (BRD-32) the commander and the companion in the command zone
@@ -1397,7 +1400,7 @@ server sent.
 Inside a card belongs to the card: the keyword auras draw their rings and glows inwards, in the
 colour of the ability (`KeywordAura.css`). So what the player can do with it is marked outside: the
 card's own edge ring takes the colour of its state and a short glow sits around it, close enough
-that the bands, which clip (they scroll sideways), keep it whole. Those bands reserve the room for
+that the bands that clip (the ones that scroll sideways, BRD-76) keep it whole. Those bands reserve the room for
 it in their padding.
 
 A card carries one state at a time, decided in `CardSlot` and not by the order of the stylesheet:
@@ -1517,3 +1520,17 @@ own is open (DLG-15), which rises over everything.
   once before for the combat arrows, drawn at that same 28 under the strip and lifted over the
   board's chrome (TGT-10), so the layer is not a number picked by eye.
 - Guard: `src/game/TurnRecapStrip.css.test.ts` · `e2e/game-assist.spec.ts`
+
+### BRD-76 · A band clips only the cards that do not fit it
+A card's shadow reaches further than the padding of its band, so a band whose cards fit lets it
+through, and so does its row: the shadow fades out over the mat instead of ending in a straight
+line. The band that clips is the one whose cards do not fit. If the width is short it scrolls
+sideways (BRD-27); if the row is shorter than a card at the floor size, it keeps the cards off the
+row beside it. The layout decides which is which when it sizes the row (BRD-25). A seat still clips
+at its own edge, which is where its mat ends.
+
+- Why: every band clipped, whether or not it had anything to hide, and a card's shadow (12 px to the
+  sides, 16 below) was cut by a padding of 8 and 6 px in nearly every band of every seat (user
+  report, 2026-12-23). Opening every band that does not scroll was not enough: at 1366x600 the
+  creatures do not fit the height of their row, and they would have been drawn over the lands.
+- Guard: `src/board/layout/solveRow.test.ts` · `e2e/band-clip.spec.ts`
