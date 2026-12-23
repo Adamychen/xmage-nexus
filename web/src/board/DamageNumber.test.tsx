@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { DamageNumber, DamageNumbers, dismissDamageNumber, spawnDamageNumber, useDamageNumbers } from './DamageNumber'
+import { bodySurface } from './overlayRoot'
 import { getState, setSetting } from '../state/store'
 
 describe('DamageNumber', () => {
@@ -19,10 +20,37 @@ describe('DamageNumber', () => {
     expect(screen.getByText('-3').className).toContain('damage-number')
   })
 
+  it('FX-17: the number is drawn above the particles, outside its card', () => {
+    const { container } = render(<DamageNumber amount={3} onDone={vi.fn()} />)
+    const number = document.querySelector('.damage-number')!
+    expect(container.contains(number)).toBe(false)
+    expect(number.parentElement).toBe(bodySurface())
+  })
+
+  it.each([[1, 1.09], [12, 1.9]])('FX-17: a bigger hit shows a bigger number (%s damage)', (amount, scale) => {
+    render(<DamageNumber amount={amount} onDone={vi.fn()} />)
+    const number = document.querySelector<HTMLElement>('.damage-number')!
+    expect(Number(number.style.getPropertyValue('--dmg-scale'))).toBeCloseTo(scale)
+  })
+
+  it('FX-17: the number finishes where it started when its card moves, and leaves with its card', () => {
+    let left = 100
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ left, top: 200, width: 80, height: 100 }) as DOMRect)
+    const view = render(<DamageNumber amount={3} onDone={vi.fn()} />)
+    const number = document.querySelector<HTMLElement>('.damage-number')!
+    expect([number.style.left, number.style.top]).toEqual(['140px', '234px'])
+    left = 500
+    view.rerender(<DamageNumber amount={3} onDone={vi.fn()} />)
+    expect(number.style.left).toBe('140px')
+    view.unmount()
+    expect(document.querySelector('.damage-number')).toBeNull()
+    vi.restoreAllMocks()
+  })
+
   it('calls onDone when its animation ends', () => {
     const onDone = vi.fn()
-    const { container } = render(<DamageNumber amount={3} onDone={onDone} />)
-    fireEvent.animationEnd(container.querySelector('.damage-number')!)
+    render(<DamageNumber amount={3} onDone={onDone} />)
+    fireEvent.animationEnd(document.querySelector('.damage-number')!)
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
@@ -55,16 +83,16 @@ describe('DamageNumbers (store-driven)', () => {
 
   it('mounts a number when damage is spawned and removes it on animationend', () => {
     const view = render(<DamageNumbers targetKey={TARGET} />)
-    expect(view.container.querySelector('.damage-number')).toBeNull()
+    expect(document.querySelector('.damage-number')).toBeNull()
 
     act(() => {
       spawnDamageNumber(TARGET, 3)
     })
-    const number = view.container.querySelector('.damage-number')!
+    const number = document.querySelector('.damage-number')!
     expect(number.textContent).toBe('-3')
 
     fireEvent.animationEnd(number)
-    expect(view.container.querySelector('.damage-number')).toBeNull()
+    expect(document.querySelector('.damage-number')).toBeNull()
   })
 
   it('removes the number after the backstop timer when the animation never ends', () => {
@@ -72,11 +100,11 @@ describe('DamageNumbers (store-driven)', () => {
     act(() => {
       spawnDamageNumber(TARGET, 5)
     })
-    expect(view.container.querySelector('.damage-number')).not.toBeNull()
+    expect(document.querySelector('.damage-number')).not.toBeNull()
     act(() => {
       vi.advanceTimersByTime(700)
     })
-    expect(view.container.querySelector('.damage-number')).toBeNull()
+    expect(document.querySelector('.damage-number')).toBeNull()
   })
 
   it('keeps each target separate', () => {
@@ -84,7 +112,7 @@ describe('DamageNumbers (store-driven)', () => {
     act(() => {
       spawnDamageNumber('player:someone-else', 4)
     })
-    expect(view.container.querySelector('.damage-number')).toBeNull()
+    expect(document.querySelector('.damage-number')).toBeNull()
   })
 
   it('records nothing when effects are off', () => {
@@ -93,7 +121,7 @@ describe('DamageNumbers (store-driven)', () => {
     act(() => {
       spawnDamageNumber(TARGET, 3)
     })
-    expect(view.container.querySelector('.damage-number')).toBeNull()
+    expect(document.querySelector('.damage-number')).toBeNull()
   })
 
   it('ignores a zero amount', () => {
@@ -101,7 +129,7 @@ describe('DamageNumbers (store-driven)', () => {
     act(() => {
       spawnDamageNumber(TARGET, 0)
     })
-    expect(view.container.querySelector('.damage-number')).toBeNull()
+    expect(document.querySelector('.damage-number')).toBeNull()
   })
 
   it('dismissing an unknown number is a no-op', () => {
@@ -109,11 +137,11 @@ describe('DamageNumbers (store-driven)', () => {
       spawnDamageNumber(TARGET, 1)
     })
     const view = render(<DamageNumbers targetKey={TARGET} />)
-    expect(view.container.querySelectorAll('.damage-number')).toHaveLength(1)
+    expect(document.querySelectorAll('.damage-number')).toHaveLength(1)
     act(() => {
       dismissDamageNumber(TARGET, -1)
     })
-    expect(view.container.querySelectorAll('.damage-number')).toHaveLength(1)
+    expect(document.querySelectorAll('.damage-number')).toHaveLength(1)
   })
 
   it('exposes the live list through the hook without an effects toggle', () => {
