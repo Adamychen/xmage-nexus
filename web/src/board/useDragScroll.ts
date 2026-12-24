@@ -29,6 +29,10 @@ export function useDragScroll<T extends HTMLElement = HTMLDivElement>(el: T | nu
       if (!el) return
       const hasOverflow = el.scrollWidth > el.clientWidth + 2
       el.classList.toggle('has-overflow', hasOverflow)
+      // BRD-27: the sides that still have cards out of view, for the fade of the band's mask.
+      const left = hasOverflow ? el.scrollLeft : 0
+      el.toggleAttribute('data-more-before', left > 2)
+      el.toggleAttribute('data-more-after', hasOverflow && left + el.clientWidth < el.scrollWidth - 2)
     }
 
     updateOverflow()
@@ -37,7 +41,8 @@ export function useDragScroll<T extends HTMLElement = HTMLDivElement>(el: T | nu
     if (ro) ro.observe(el)
 
     const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(updateOverflow) : null
-    if (mo) mo.observe(el, { childList: true, subtree: true })
+    // The layout engine can regroup a band's lines, and a tap widens a card, at the same band size.
+    if (mo) mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-band-overflow', 'data-band-cols', 'data-tapped'] })
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return
@@ -100,6 +105,7 @@ export function useDragScroll<T extends HTMLElement = HTMLDivElement>(el: T | nu
     window.addEventListener('pointerup', onPointerUp)
     window.addEventListener('pointercancel', onPointerCancel)
     el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('scroll', updateOverflow, { passive: true })
 
     return () => {
       releaseClickGuard()
@@ -110,6 +116,7 @@ export function useDragScroll<T extends HTMLElement = HTMLDivElement>(el: T | nu
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerCancel)
       el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('scroll', updateOverflow)
     }
   }, [el])
 }

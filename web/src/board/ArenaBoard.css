@@ -386,13 +386,13 @@
 }
 
 .board-zone.arena-own .bz-band.bz-others-band {
-  justify-content: flex-end;
+  justify-content: safe flex-end;
   align-content: flex-end;
   align-items: flex-end;
 }
 
 .board-zone.arena-own .bz-band.bz-marquee-band[data-band-lines] {
-  justify-content: flex-end;
+  justify-content: safe flex-end;
   align-content: flex-start;
 }
 
@@ -468,16 +468,18 @@
 
 /* BRD-48: the lands and the other permanents are as wide as their own lines, so the row's
    slack is not shared out between the bands: the lands start at the left edge and the others
-   end at the right one, with whatever is left over between the two groups. */
-.board-zone.arena-own .bz-band.bz-lands-band[data-band-cols],
-.board-zone.arena-own .bz-band.bz-others-band[data-band-cols] {
+   end at the right one, with whatever is left over between the two groups. A band that
+   overflows keeps the width the solver gave it instead: at its own width it would run under
+   the marquee zone (BRD-33). */
+.board-zone.arena-own .bz-band.bz-lands-band[data-band-cols]:not([data-band-overflow]),
+.board-zone.arena-own .bz-band.bz-others-band[data-band-cols]:not([data-band-overflow]) {
   flex: 0 0 var(--band-line, auto) !important;
   /* The band is already its own line wide, so it keeps none of the row's slack. */
   --band-spare: 0px !important;
 }
 
-.board-zone.arena-own .bz-band.bz-lands-band:not([data-band-cols]),
-.board-zone.arena-own .bz-band.bz-others-band:not([data-band-cols]) {
+.board-zone.arena-own .bz-band.bz-lands-band:not([data-band-cols], [data-band-overflow]),
+.board-zone.arena-own .bz-band.bz-others-band:not([data-band-cols], [data-band-overflow]) {
   flex: 0 0 max-content !important;
 }
 
@@ -594,11 +596,13 @@
 }
 
 /* BRD-35: the band is as wide as its longest line, so centring the lines leaves the full ones in
-   place and puts a short last line in the middle (5 piles above, 2 centred below). */
+   place and puts a short last line in the middle (5 piles above, 2 centred below). `safe`, here
+   and in the bands that hug the right edge, because one that overflows scrolls from its first card
+   (BRD-33): what overflows to the left of a scroller cannot be reached. */
 .board-zone.arena-own .bz-band.bz-lands-band[data-band-cols],
 .board-zone.arena-own .bz-band.bz-others-band[data-band-cols],
 .board-zone.arena-own .bz-band.creatures-band[data-band-cols] {
-  justify-content: center;
+  justify-content: safe center;
 }
 
 /* BRD-36: the opponent's pile cards are turned round, as the rest of their mirrored board would be,

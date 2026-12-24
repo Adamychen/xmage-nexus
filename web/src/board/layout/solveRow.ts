@@ -39,7 +39,10 @@ export interface BandOut {
   width: number
   cardW: number
   lines: number
+  /** Its cards need more width than the row gives it: it scrolls sideways (BRD-27). */
   overflow: boolean
+  /** BRD-76: its cards fit it in width and in height, so nothing in it needs clipping. */
+  fits: boolean
 }
 
 export interface RowOut {
@@ -365,6 +368,7 @@ function solveRowCore(row: RowInput): RowOut {
         cardW: atLo[i].cardW ?? lo,
         lines: atLo[i].lines,
         overflow: needs[i] > widths[i],
+        fits: atLo[i].fitting && needs[i] <= widths[i],
       })),
     }
   }
@@ -404,6 +408,7 @@ function solveRowCore(row: RowInput): RowOut {
       cardW: spread[i].cardW ?? cardW,
       lines: spread[i].lines,
       overflow: false,
+      fits: true,
     })),
   }
 }
