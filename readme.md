@@ -28,6 +28,8 @@
 - **Your settings still rule**: animation speed, reduced motion and the effects switch apply to all of it.
 - **Floating mana stays in view**: your mana sits above the action button, and no pool covers the cards or gets covered by them.
 - **Cards land where they should**: a card flying to the board arrives in the right place at any interface size, and its landing light follows it when the row moves.
+- **Every card on the board within reach**: lands no longer slide under planeswalkers, sagas and battles, and cards are no longer cut off on opponents' boards. When a row does not fit, drag it to see the rest.
+- **Repaired decks stay repaired**: when you fix a deck's issues while joining a table, the fix is saved before you join, so the same warning does not come back if you reload the page.
 
 ## What's new in 0.10.2
 
