@@ -44,3 +44,71 @@ watch, changes the screen.
   new table's waiting room. The guard that drops trailing game events after leaving a game only knew
   the lobby, not the waiting room (`phase: 'staging'`), so the pod's updates re-entered the board.
 - Guard: `src/state/store.test.ts`
+
+### GME-3 · A player with several games in progress moves between them without conceding
+The turn strip lists the games in progress when there is another one to go to: a duel under the
+opponent's name, a bigger game under its table's. When the list would take too much of the strip, or
+the screen is narrow, it is one button with a menu. Going to another game takes one click and no
+confirmation. The game that is left goes on, and coming
+back shows its board, the decision that was pending, the sideboard with the time that remains and
+the log up to the moment of leaving. What happened while it was off screen is not in the log. The
+sideboard window covers the strip, so it offers the other games and the lobby itself, and keeps the
+changes made to the deck. If the server no longer has the game, the player lands in the lobby and is
+told so; a failed connection keeps the game in the list to try again. Leaving a watched game
+this way stops watching it.
+
+- Why: report of 2026-12-21 (app 0.10.1): a player in several games at once asked how to switch
+  between them. The only way out of a game was Leave, which concedes. The server and the proxy
+  already keep every game alive and answer `joinGame` with its board and prompt.
+- Guard: `src/state/matches.test.ts` · `src/game/MatchSwitcher.test.tsx` · `e2e/two-games.spec.ts` · `src/game/SideboardScreen.test.tsx`
+
+### GME-4 · A game from another table waits in the background
+While a game being played is on screen, a game that starts at another table is joined without
+changing the screen, and gets the player's mana payment and remembered answers like any other. The
+next game of the match on screen takes the screen, and the next game of a match that is off screen
+stays off screen. With no live game on screen, a new game opens. Watched games are not kept: only
+games the player is seated in. A saved game that the server no longer has is not waited for, so it
+holds no new game back.
+
+- Why: `START_GAME` from any table replaced the board of the game in progress, which went on without
+  its player and could be lost on time. The server names the table in `START_GAME`
+  (`scripts/verify-two-games.mjs`), which is what tells a new match from the next game of this one.
+- Guard: `src/state/matches.test.ts` · `src/state/gateway-rejoin.test.ts`
+
+### GME-5 · A game off screen says when it needs its player
+A game off screen that waits for a decision is marked, with the prompt sound and, when the window is
+hidden, the browser alert. It never opens anything over the board on screen: prompts, rollback votes,
+permission requests and sideboarding wait until the player goes to that game. What the player's
+settings answer on screen they also answer off screen: smart stops, remembered answers and choices,
+the starting player and the automatic sideboard. The mark goes away when the decision is taken
+elsewhere, for example in another window.
+
+- Why: with smart stops on, the server opens every priority window and the client passes the empty
+  ones. Without the same answers off screen, each of them would raise an alert and hold up the table.
+- Guard: `src/state/matches.test.ts` · `src/state/automaticReply.test.ts` · `src/game/MatchSwitcher.test.tsx` · `e2e/two-games.spec.ts`
+
+### GME-6 · A match that ends off screen is kept until it is looked at
+Its place in the list says it is finished, with the alert of GME-5, and opening it shows the usual
+end-of-game dialog. The lobby lists it too, for a player who has no other game open. Losing
+or winning one game of a longer match does not count as finished (GME-1). When a match
+is over and another game is in progress, the dialog's main button goes to that game, first to one
+that waits for its player.
+
+- Why: a match can end on time while its player is in another game; dropping it silently would leave
+  them without the result.
+- Guard: `src/state/matches.test.ts` · `src/game/MatchSwitcher.test.tsx` · `src/game/GameEndDialog.test.tsx` · `src/lobby/EndedMatchesBar.test.tsx`
+
+### GME-7 · Going to the lobby is not leaving the game
+The game menu goes to the lobby while the game goes on, separately from Leave, which gives the match
+up. A game left this way does not pull its player back on its next update. Leaving or
+finishing one game never gives up a seat at another table. In the
+lobby the table of a game that waits for its player says "your turn", and resuming opens the current
+game of the match. After a reload the game that was on screen reopens and the player's other games
+come back, each with the decision it was waiting for; the ones they left or were eliminated from do
+not.
+
+- Why: during a slow four-player game a player may want to look for another table; Leave was the only
+  way to the lobby.
+- Why: resuming used the first game of the table's list, and the server lists the games of a match in
+  order, so in the second game of a best-of-three it reopened the first.
+- Guard: `src/state/matches.test.ts` · `src/lobby/ActiveTablesBar.test.tsx` · `src/lobby/useTableActions.test.tsx` · `src/game/GameMenu.test.tsx` · `e2e/two-games.spec.ts` · `src/state/gateway-rejoin.test.ts`

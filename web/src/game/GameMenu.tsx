@@ -5,6 +5,7 @@ import CloseButton from '../ui/CloseButton'
 import Checkbox from '../ui/Checkbox'
 import {
   returnToLobby,
+  parkGame,
   concedeGame,
   concedeMatch,
   openRollbackDialog,
@@ -41,6 +42,7 @@ export default function GameMenu() {
   const me = game?.players?.find((p) => p.controlled)
   const matchGoesOn = useStore((s) =>
     (s.gameEnd != null && !matchIsOver(s.gameEnd)) || s.sideboardScreen != null || s.pendingSideboardScreen != null)
+  const matchOver = useStore((s) => matchIsOver(s.gameEnd))
   const alone = everyoneElseLeft(game?.players) && !matchGoesOn
 
   const toggleManaPayment = (key: keyof ManaPaymentStored) => {
@@ -124,6 +126,17 @@ export default function GameMenu() {
             ? <div className="game-menu-overlay" onClick={close} />
             : createPortal(<div className="game-menu-overlay" data-testid="game-menu-overlay" onClick={close} />, document.body)}
           <div ref={panelRef} className="ui-popover ui-menu-panel game-menu-panel" role="menu" data-testid="game-menu" onKeyDown={(e) => menuKeyDown(e, panelRef.current, close)}>
+            {me && !matchOver && (
+              <MenuItem
+                data-testid="game-menu-lobby"
+                onClick={() => {
+                  close()
+                  parkGame()
+                }}
+              >
+                <Icon name="home" size={13} /> {t('game', 'go_to_lobby_keep_playing')}
+              </MenuItem>
+            )}
             {me && (
               <MenuItem
                 danger

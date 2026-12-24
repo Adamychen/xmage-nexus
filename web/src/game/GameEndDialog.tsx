@@ -1,4 +1,5 @@
-import { concedeMatch, returnToLobby, useStore, useGame, clearGameEnd } from '../state/store'
+import { matchLabel } from './MatchSwitcher'
+import { concedeMatch, returnToLobby, switchToGame, useStore, useGame, clearGameEnd } from '../state/store'
 import { handleWatchGame } from '../state/events/game'
 import { findFollowGameId } from './spectatorFollow'
 import DialogShell from '../ui/DialogShell'
@@ -57,6 +58,7 @@ export default function GameEndDialog() {
   const log = useStore((s) => s.log)
   const watchedGameId = useStore((s) => s.gameId)
   const lobbyTables = useStore((s) => s.lobby?.tables)
+  const matches = useStore((s) => s.matches)
   const { t } = useTranslation()
 
   if (!end || sideboardScreen) return null
@@ -67,6 +69,8 @@ export default function GameEndDialog() {
   // B.10: la mesa puede tener ya otra partida (Bo3/torneo); sin auto-follow,
   // solo aviso + botón Seguir (claves game.spectator_game_changed / game.follow_game).
   const followGameId = isSpectator ? findFollowGameId(lobbyTables, watchedGameId) : null
+  const inProgress = matchOver ? Object.values(matches).filter((m) => m.gameId !== watchedGameId && !m.ended) : []
+  const nextMatch = inProgress.find((m) => m.waiting) ?? inProgress[0]
   const duration = formatMatchDuration(end.startTime, end.endTime ?? end.matchView?.endTime ?? undefined)
 
   const handleDownloadLog = () => {
@@ -182,8 +186,13 @@ export default function GameEndDialog() {
                 </>
               )}
               {!followGameId && (
-                <Button variant="primary" onClick={returnToLobby}>
+                <Button variant={nextMatch ? 'subtle' : 'primary'} onClick={returnToLobby}>
                   {t('game', 'return_to_lobby')}
+                </Button>
+              )}
+              {!followGameId && nextMatch && (
+                <Button variant="primary" data-testid="end-go-to-game" onClick={() => void switchToGame(nextMatch.gameId)}>
+                  {t('game', 'go_to_match', { name: matchLabel(nextMatch) })}
                 </Button>
               )}
             </>

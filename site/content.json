@@ -263,6 +263,7 @@
     { "category": "In-Game Rules & Prompts", "feature": "Card Selection Lists (Tutors, Scry, Reveal)", "official": "yes", "nexus": "yes", "phase": "Completed" },
     { "category": "In-Game Rules & Prompts", "feature": "Phase Stops & Shortcuts (F4/F9/Space)", "official": "yes", "nexus": "yes", "phase": "Completed" },
     { "category": "In-Game Rules & Prompts", "feature": "Sideboarding Screen (Bo3)", "official": "yes", "nexus": "yes", "phase": "Completed" },
+    { "category": "In-Game Rules & Prompts", "feature": "Several games at once: switch between them and go to the lobby without conceding", "official": "yes", "nexus": "yes", "phase": "Completed" },
     { "category": "In-Game Rules & Prompts", "feature": "Multi-blocker Damage Assignment", "official": "yes", "nexus": "yes", "phase": "Completed" },
     { "category": "Presentation & Audio", "feature": "Sound Effects", "official": "yes", "nexus": "yes", "phase": "Completed" },
     { "category": "Presentation & Audio", "feature": "VFX & Animations", "official": "no", "nexus": "yes", "phase": "Completed" },

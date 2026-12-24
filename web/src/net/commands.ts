@@ -118,6 +118,14 @@ export async function getGameChatId(gameId: string): Promise<string | undefined>
   return res.ok ? res.data : undefined
 }
 
+/** Whether the server still has a game. `joinGame` answers ok for one that is over and sends
+ *  nothing, so the chat of the game, which goes away with it, is the only way to know. */
+export async function gamePresence(gameId: string): Promise<'here' | 'gone' | 'unknown'> {
+  const res = await getGateway().send<string>('getGameChatId', { gameId })
+  if (!res.ok) return 'unknown'
+  return res.data ? 'here' : 'gone'
+}
+
 export async function getTableChatId(tableId: string): Promise<string | undefined> {
   const res = await getGateway().send<string>('getTableChatId', { tableId })
   return res.ok ? res.data : undefined

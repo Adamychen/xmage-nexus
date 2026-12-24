@@ -23,6 +23,7 @@ import LobbyHeader from './LobbyHeader'
 import { LobbyMobileNav } from './LobbySidebar'
 import FloatingChat from './FloatingChat'
 import TableCard from './TableCard'
+import EndedMatchesBar from './EndedMatchesBar'
 import ActiveTablesBar from './ActiveTablesBar'
 import './FloatingChat.css'
 import TournamentBracketModal from './TournamentBracketModal'
@@ -107,6 +108,11 @@ export default function LobbyScreen() {
   const myActiveTables = useMemo(
     () => getMyActiveTables(tables, conn?.username, stagingTableId),
     [tables, conn?.username, stagingTableId],
+  )
+  const matches = useStore((s) => s.matches)
+  const waitingTableIds = useMemo(
+    () => new Set(Object.values(matches).flatMap((m) => (m.waiting && m.tableId ? [m.tableId] : []))),
+    [matches],
   )
   useInviteLink({
     conn,
@@ -258,11 +264,13 @@ export default function LobbyScreen() {
                     }
                   />
 
+                  <EndedMatchesBar />
                   {myActiveTables.length > 0 && (
                     <ActiveTablesBar
                       tables={myActiveTables}
                       username={conn?.username}
                       busyTable={busyTable}
+                      waitingTableIds={waitingTableIds}
                       onOpenStaging={(tableId) => openStagingTable(tableId)}
                       onStart={tableActions.startTable}
                       onWatch={tableActions.watchTable}

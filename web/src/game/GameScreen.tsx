@@ -20,6 +20,7 @@ import LimitedDeckDialog from './LimitedDeckDialog'
 import PlayerContextMenu from './PlayerContextMenu'
 import CardInspector from '../board/CardInspector'
 import InfoWindows from './InfoWindows'
+import MatchSwitcher from './MatchSwitcher'
 import SideboardScreen from './SideboardScreen'
 import GameMenu from './GameMenu'
 import SettingsModal from '../settings/SettingsModal'
@@ -377,6 +378,7 @@ export default function GameScreen() {
               </span>
             </div>
             <PhaseLadder game={game} />
+            <MatchSwitcher />
           </>
         )
       }
