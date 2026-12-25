@@ -78,7 +78,8 @@ and then restarts `xmage-proxy.service`.
 - **That release is born a prerelease.** `releases/latest`, which the download page reads (`site/app.js`), skips
   prereleases, so it keeps pointing at the last release that carries launcher installers; the releases list the bell
   reads does include it. When `release.yml` later uploads the installers for that tag it restores the body with the
-  download guide and clears the flag, and the version becomes the full release. A tag that `release.yml` opens by
+  download guide, clears the flag and marks it as the latest release (clearing the flag alone does not move
+  `releases/latest`), unless a newer version already is. A tag that `release.yml` opens by
   itself is still born as a draft, as before.
 
 ## Dev site: branch previews (`dev.xmage-nexus.com`)
