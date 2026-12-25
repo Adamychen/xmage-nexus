@@ -137,6 +137,29 @@ describe('FlyingCardOverlay retarget', () => {
   })
 })
 
+describe('FlyingCardOverlay landing', () => {
+  it('FX-20: the light of a short entry bursts where the card lands, also when its row moved meanwhile', () => {
+    clearFlights()
+    resetFxContext()
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
+    const slot = document.createElement('div')
+    slot.dataset.cardId = 'moved'
+    slot.getBoundingClientRect = () => rect(700, 250)
+    document.body.appendChild(slot)
+    const wave = vi.spyOn(vfx, 'shockwave')
+    startCardFlight({ id: 'moved', name: 'Bear' } as CardView, rect(50, 600), rect(500, 250), ENTER_FLIGHT_MS, '[data-card-id="moved"]', { variant: 'enter' })
+    render(<FlyingCardOverlay />)
+    for (const frame of frames.splice(0)) frame(16)
+    gsap.globalTimeline.progress(1)
+    expect(wave.mock.calls.at(-1)!.slice(0, 2)).toEqual([750, 320])
+    slot.remove()
+    cleanup()
+    clearFlights()
+    vi.restoreAllMocks()
+  })
+})
+
 describe('FlyingCardOverlay lift', () => {
   const card: CardView = { id: 'card-cast', name: 'Lightning Bolt', manaValue: 1, expansionSetCode: 'LEA', cardNumber: '161' }
   const fromRect = rect(50, 600)
@@ -181,7 +204,7 @@ describe('FlyingCardOverlay lift', () => {
     }
     afterEach(() => {
       clearGrandEntries()
-      setState({ userRequest: null })
+      setState({ userRequest: null, feedback: null })
     })
 
     it('FX-20: shows its short name, darkens the table and lands once', () => {
@@ -229,12 +252,16 @@ describe('FlyingCardOverlay lift', () => {
       expect(document.querySelector('.flying-card-item')).toBe(clone)
     })
 
-    it('FX-4: it gets out of the way when the game asks something', async () => {
+    it.each([
+      ['a window', { userRequest: { title: 'x' } }],
+      ['blockers to declare', { feedback: { method: 'GAME_SELECT', mode: 'combat', title: '', message: '', gameId: 'g' } }],
+      ['a target on the board', { feedback: { method: 'GAME_TARGET', mode: 'target', title: '', message: '', gameId: 'g' } }],
+    ])('FX-4: it gets out of the way when the game asks for %s', async (_what, asked) => {
       const end = vi.fn()
       const landing = vi.spyOn(vfx, 'entranceLanding')
       vi.spyOn(vfx, 'entrance').mockReturnValue({ end, follow: vi.fn(), land: vi.fn(), step: vi.fn(), draw: vi.fn() } as never)
       enter()
-      setState({ userRequest: { title: 'x' } as never })
+      setState(asked as never)
       await vi.waitFor(() => expect(end).toHaveBeenCalledTimes(1))
       gsap.globalTimeline.progress(1)
       expect(landing).not.toHaveBeenCalled()
