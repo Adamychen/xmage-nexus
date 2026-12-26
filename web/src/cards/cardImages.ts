@@ -4,7 +4,7 @@ import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { ScryfallUnavailableError, scryfallCachedJson, scryfallJson } from './scryfallClient'
 import { primeCardsByPrinting, printingUrl, type PrintingRef } from './scryfallCards'
 import { cardArtPreference } from './artPreferences'
-import { isForeignCard } from './foreignCards'
+import { isForeignCard, isInMyHand } from './foreignCards'
 import { seenPrintOf } from './seenPrints'
 import tokenImageData from '../data/tokenImages.generated.json'
 
@@ -18,6 +18,8 @@ const REQUEST_TIMEOUT_MS = 10_000
 const RETRY_DELAYS_MS = [100, 500, 1000, 2000, 4000]
 const RETRY_FOR_MS = 90_000
 let nextTurn = 0
+/** Turns of the cards in the player's hand come before any other card's, whenever they were asked for. */
+const HAND_FIRST = -1_000_000_000
 /** From this many unknown cards at once, one batch request is sooner than one lookup per card. */
 const BATCH_FROM = 6
 const BATCH_TIMEOUT_MS = 3000
@@ -487,7 +489,7 @@ export async function awaitImageUrl(card: CardView): Promise<string | null> {
   const cleanName = name && !/^ability$/i.test(name) && !/^habilidad$/i.test(name) ? name.trim() : null
 
   const p = (async () => {
-    const turn = nextTurn++
+    const turn = nextTurn++ + (isInMyHand(card) ? HAND_FIRST : 0)
     const giveUpAt = Date.now() + RETRY_FOR_MS
     let url: string | null = null
     for (let attempt = 0; ; attempt++) {

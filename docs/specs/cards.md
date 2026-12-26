@@ -135,13 +135,14 @@ it.
 
 ### CRD-11 · The art of a card on screen goes before every other lookup
 A card the player is looking at asks Scryfall for its art ahead of anything the client looks up for
-later, whatever was queued first, and keeps its turn when it needs a second request (a card with no
-translation, which then falls back to English). While Scryfall does not answer, the cards on screen
-do not wait out the pause of the background queue (DCK-11): one of them at a time asks again, at most
-every 3 s, until it answers. A request that has had no answer in 4 s is given up on and sent again. A
-card is asked for again for 90 s, and then every 30 s for as long as it stays on screen; only an
-answer that says the printing does not exist makes the client look the card up by name. The game and
-the deck editor share what they have looked up.
+later, whatever was queued first; the player's hand goes before the boards. A card keeps its turn
+when it needs a second request (a card with no translation, which then falls back to English). While
+Scryfall does not answer, the cards on screen do not wait out the pause of the background queue
+(DCK-11): one of them at a time asks again, at most every 3 s, until it answers. A request that has
+had no answer in 4 s is given up on and sent again. A card is asked for again for 90 s, and then
+every 30 s for as long as it stays on screen; only an answer that says the printing does not exist
+makes the client look the card up by name. The game and the deck editor share what they have looked
+up.
 
 - Why: a player reported art taking 5 to 10 s to appear (25-dec-2026). The art of the table waited in
   the background queue, and four things held it there. Measured with a simulated Scryfall that

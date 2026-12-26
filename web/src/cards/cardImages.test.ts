@@ -617,6 +617,18 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
     expect(times[29]).toBeGreaterThan(times[0])
   })
 
+  it('CRD-11: the hand goes before the boards, though the boards ask first', async () => {
+    setCardLanguage('es')
+    scryfall(() => 'ok')
+    const board = Array.from({ length: 40 }, (_, i) => ofSet('BLB', i))
+    const mine = hand()
+    noteGameForArt({ players: [], myHand: Object.fromEntries(mine.map((c) => [c.id, c])) } as unknown as GameView)
+    const times = await waits([...board, ...mine])
+    noteGameForArt(null)
+    expect(Math.max(...times.slice(40))).toBeLessThan(2500)
+    expect(Math.max(...times.slice(0, 40))).toBeGreaterThan(5000)
+  })
+
   it('CRD-11: what the deck editor already looked up is not asked again in the game', async () => {
     scryfall(() => 'ok')
     void fetchCardJson({ cardName: 'Card 0', setCode: 'mkm', cardNumber: '1' })
