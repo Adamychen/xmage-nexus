@@ -534,3 +534,58 @@ describe('DCK-26 rate-limited endpoints, 429 and 503', () => {
     expect(await scryfallJson('https://api.scryfall.com/cards/named?exact=Offline', { urgent: true })).toBeNull()
   })
 })
+
+describe('CRD-11 the on-screen lane', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    resetScryfallClient()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+  const at = (name: string) => `https://api.scryfall.com/cards/a/${name}`
+
+  function recordOrder(): string[] {
+    const order: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      order.push(url.split('/').pop()!)
+      return ok({})
+    }))
+    return order
+  }
+
+  it('CRD-11: on-screen art goes before urgent lookups, and those before the background', async () => {
+    setScryfallPacing({ spacingMs: 50, maxConcurrent: 1 })
+    const order = recordOrder()
+    void scryfallFetch(at('first'))
+    void scryfallFetch(at('background'))
+    void scryfallFetch(at('urgent'), { urgent: true })
+    void scryfallFetch(at('screen'), { onScreen: true })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(order).toEqual(['first', 'screen', 'urgent', 'background'])
+  })
+
+  it('CRD-11: a card that needs a second request keeps its turn', async () => {
+    setScryfallPacing({ spacingMs: 50, maxConcurrent: 1 })
+    const order = recordOrder()
+    void scryfallFetch(at('zero'), { onScreen: true, turn: 0 })
+    void scryfallFetch(at('two'), { onScreen: true, turn: 2 })
+    void scryfallFetch(at('three'), { onScreen: true, turn: 3 })
+    void scryfallFetch(at('one-again'), { onScreen: true, turn: 1 })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(order).toEqual(['zero', 'one-again', 'two', 'three'])
+  })
+
+  it('CRD-11: a card that comes on screen while its lookup waits in the background moves ahead', async () => {
+    setScryfallPacing({ spacingMs: 50, maxConcurrent: 1 })
+    const order = recordOrder()
+    void scryfallFetch(at('first'))
+    void scryfallJson(at('other'))
+    void scryfallJson(at('drawn'))
+    await vi.advanceTimersByTimeAsync(0)
+    void scryfallJson(at('drawn'), { onScreen: true })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(order).toEqual(['first', 'drawn', 'other'])
+  })
+})

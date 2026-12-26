@@ -3,7 +3,20 @@ import { createStore, get, set, type UseStore } from 'idb-keyval'
 export interface ScryfallFetchOptions extends Omit<RequestInit, 'headers'> {
   headers?: Record<string, string>
   urgent?: boolean
+  /** Art or data of a card the player is looking at: goes before everything else in the queue. */
+  onScreen?: boolean
+  /** Place among the on-screen requests: a card that needs a second one keeps the turn of the first. */
+  turn?: number
   timeoutMs?: number
+}
+
+/** Who is waiting for a request. The queue serves them in this order, `background` last. */
+type Lane = 'screen' | 'urgent' | 'background'
+const LANE_RANK: Record<Lane, number> = { screen: 2, urgent: 1, background: 0 }
+
+function laneOf(opts: { urgent?: boolean; onScreen?: boolean }): Lane {
+  if (opts.onScreen) return 'screen'
+  return opts.urgent ? 'urgent' : 'background'
 }
 
 export interface ScryfallPacing {
@@ -18,6 +31,8 @@ const DEFAULT_BACKOFF_MS = 2000
 const MAX_BACKOFF_MS = 30_000
 const RATE_LIMIT_BLOCK_MS = 30_000
 const MAX_RETRY_AFTER_MS = 60_000
+/** Wait before the next on-screen request after 1, 2, 3 and 4 or more network failures in a row. */
+const SCREEN_PROBE_MS = [500, 1000, 2000, 3000]
 const RATE_LIMITED_PATHS = ['/cards/search', '/cards/named', '/cards/random', '/cards/collection']
 const DEFAULT_TIMEOUT_MS = 15_000
 const MAX_MEMORY_ENTRIES = 4000
@@ -29,26 +44,39 @@ const CACHE_VERSION = 'v2|'
 interface Task {
   url: string
   init: ScryfallFetchOptions
+  lane: Lane
   limited: boolean
   attempts: number
+  startedAt: number
   resolve: (res: Response) => void
   reject: (err: unknown) => void
 }
 
 let pacing: ScryfallPacing = { ...DEFAULT_PACING }
 let active = 0
+let screenActive = 0
 let nextSlotAt = 0
 let nextLimitedSlotAt = 0
 let blockedUntil = 0
 let networkBlockedUntil = 0
 let networkWindowMs = 0
+let screenFailures = 0
+let screenFailedAt = 0
+let screenProbeAt = 0
 let timer: ReturnType<typeof setTimeout> | null = null
-const urgentQueue: Task[] = []
-const queue: Task[] = []
+const queues: Record<Lane, Task[]> = { screen: [], urgent: [], background: [] }
 
 const memory = new Map<string, unknown>()
 const inflight = new Map<string, Promise<Outcome>>()
-const urgentUrls = new Set<string>()
+const laneByUrl = new Map<string, Lane>()
+
+function enqueue(task: Task) {
+  const queue = queues[task.lane]
+  const turn = task.lane === 'screen' ? task.init.turn : undefined
+  const at = turn === undefined ? -1 : queue.findIndex((other) => (other.init.turn ?? Infinity) > turn)
+  if (at === -1) queue.push(task)
+  else queue.splice(at, 0, task)
+}
 
 const BUS_NAME = 'xmage-scryfall-budget'
 type BusMessage =
@@ -146,7 +174,21 @@ function throttle(forMs: number) {
   notifyThrottle()
 }
 
-function networkFailure() {
+/**
+ * CRD-11: while requests keep failing, on-screen art is not held by the background pause, but it
+ * is sent one request at a time and further apart, so a blocked IP gets a probe every 3 s
+ * instead of one request per card. Requests that were already in flight when the first one failed
+ * belong to the same failure.
+ */
+function screenFailure(task: Task) {
+  if (task.lane !== 'screen' || task.startedAt < screenFailedAt) return
+  screenFailedAt = Date.now()
+  screenProbeAt = screenFailedAt + SCREEN_PROBE_MS[Math.min(screenFailures, SCREEN_PROBE_MS.length - 1)]
+  screenFailures++
+}
+
+function networkFailure(task: Task) {
+  screenFailure(task)
   const now = Date.now()
   if (now < networkBlockedUntil) return
   networkWindowMs = Math.min(networkWindowMs > 0 ? networkWindowMs * 2 : DEFAULT_BACKOFF_MS, MAX_BACKOFF_MS)
@@ -176,27 +218,49 @@ function nextReady(list: Task[], baseAt: number, now: number): { index: number; 
   return { index: -1, at: limitedAt }
 }
 
+const NOT_READY = { index: -1, at: Infinity }
+
+/**
+ * The lane whose next task may start now, or when the earliest one may. A free slot is not needed
+ * for on-screen art when only other lanes hold them: it gets one more, so slow background answers
+ * cannot keep it waiting.
+ */
+function pickLane(now: number): { lane: Lane; index: number } | { wakeAt: number } {
+  const slotAt = Math.max(nextSlotAt, blockedUntil)
+  const failing = networkWindowMs > 0
+  const room = active < pacing.maxConcurrent
+  const screenRoom = screenActive < (failing ? 1 : pacing.maxConcurrent) && active <= pacing.maxConcurrent
+  const lanes: [Lane, boolean, number][] = [
+    ['screen', screenRoom, failing ? Math.max(slotAt, screenProbeAt) : slotAt],
+    ['urgent', room, slotAt],
+    ['background', room, Math.max(slotAt, networkBlockedUntil)],
+  ]
+  let wakeAt = Infinity
+  for (const [lane, open, baseAt] of lanes) {
+    const ready = open ? nextReady(queues[lane], baseAt, now) : NOT_READY
+    if (ready.index !== -1) return { lane, index: ready.index }
+    wakeAt = Math.min(wakeAt, ready.at)
+  }
+  return { wakeAt }
+}
+
 function pump() {
   if (timer) {
     clearTimeout(timer)
     timer = null
   }
-  while (active < pacing.maxConcurrent) {
+  for (;;) {
     const now = Date.now()
-    const slotAt = Math.max(nextSlotAt, blockedUntil)
-    const urgent = nextReady(urgentQueue, slotAt, now)
-    const background = urgent.index === -1 ? nextReady(queue, Math.max(slotAt, networkBlockedUntil), now) : null
-    if (urgent.index === -1 && (!background || background.index === -1)) {
-      const wakeAt = Math.min(urgent.at, background?.at ?? Infinity)
+    const next = pickLane(now)
+    if ('wakeAt' in next) {
       if (timer) clearTimeout(timer)
-      timer = wakeAt === Infinity ? null : setTimeout(() => {
+      timer = next.wakeAt === Infinity ? null : setTimeout(() => {
         timer = null
         pump()
-      }, wakeAt - now)
+      }, next.wakeAt - now)
       return
     }
-    const [list, index] = urgent.index !== -1 ? [urgentQueue, urgent.index] : [queue, background!.index]
-    const [task] = list.splice(index, 1)
+    const [task] = queues[next.lane].splice(next.index, 1)
     if (task.init.signal?.aborted) {
       task.reject(abortError())
       continue
@@ -208,13 +272,15 @@ function pump() {
       announce({ limitedSlotAt: nextLimitedSlotAt })
     }
     active++
+    if (task.lane === 'screen') screenActive++
+    task.startedAt = now
     void run(task)
   }
 }
 
 async function run(task: Task) {
   task.attempts++
-  const { urgent: _urgent, timeoutMs, headers, signal, ...rest } = task.init
+  const { urgent: _urgent, onScreen: _onScreen, turn: _turn, timeoutMs, headers, signal, ...rest } = task.init
   const controller = new AbortController()
   const onAbort = () => controller.abort()
   signal?.addEventListener('abort', onAbort)
@@ -226,21 +292,24 @@ async function run(task: Task) {
       signal: controller.signal,
     })
     networkWindowMs = 0
+    screenFailures = 0
+    screenProbeAt = 0
     if (res.status === 429 || res.status === 503) {
       throttle(retryAfterMs(res, res.status === 429 ? RATE_LIMIT_BLOCK_MS : DEFAULT_BACKOFF_MS))
       if (task.attempts < pacing.maxAttempts) {
-        ;(task.init.urgent ? urgentQueue : queue).unshift(task)
+        queues[task.lane].unshift(task)
         return
       }
     }
     task.resolve(res)
   } catch (err) {
-    if (err instanceof TypeError) networkFailure()
+    if (err instanceof TypeError) networkFailure(task)
     task.reject(err)
   } finally {
     clearTimeout(timeout)
     signal?.removeEventListener('abort', onAbort)
     active = Math.max(0, active - 1)
+    if (task.lane === 'screen') screenActive = Math.max(0, screenActive - 1)
     pump()
   }
 }
@@ -258,9 +327,8 @@ export function scryfallFetch(url: string, init: ScryfallFetchOptions = {}): Pro
       reject(abortError())
       return
     }
-    const task: Task = { url, init, limited: isRateLimitedScryfallUrl(url), attempts: 0, resolve, reject }
-    if (init.urgent) urgentQueue.push(task)
-    else queue.push(task)
+    const lane = laneOf(init)
+    enqueue({ url, init, lane, limited: isRateLimitedScryfallUrl(url), attempts: 0, startedAt: 0, resolve, reject })
     pump()
   })
 }
@@ -272,28 +340,37 @@ export function setScryfallPacing(next: Partial<ScryfallPacing>) {
 export function resetScryfallClient() {
   if (timer) clearTimeout(timer)
   timer = null
-  urgentQueue.length = 0
-  queue.length = 0
+  for (const lane of Object.values(queues)) lane.length = 0
   active = 0
+  screenActive = 0
   nextSlotAt = 0
   nextLimitedSlotAt = 0
   blockedUntil = 0
   networkBlockedUntil = 0
   networkWindowMs = 0
+  screenFailures = 0
+  screenFailedAt = 0
+  screenProbeAt = 0
   memory.clear()
   inflight.clear()
-  urgentUrls.clear()
+  laneByUrl.clear()
   pacing = { ...DEFAULT_PACING }
 }
 
-function promoteQueued(url: string) {
-  urgentUrls.add(url)
-  const at = queue.findIndex((task) => task.url === url)
-  if (at === -1) return
-  const [task] = queue.splice(at, 1)
-  task.init = { ...task.init, urgent: true }
-  urgentQueue.push(task)
-  pump()
+/** Moves a lookup that is already on its way to a lane served sooner, never to a later one. */
+function promote(url: string, lane: Lane, turn?: number) {
+  if (LANE_RANK[lane] <= LANE_RANK[laneByUrl.get(url) ?? 'background']) return
+  laneByUrl.set(url, lane)
+  for (const from of Object.values(queues)) {
+    const at = from.findIndex((task) => task.url === url && LANE_RANK[task.lane] < LANE_RANK[lane])
+    if (at === -1) continue
+    const [task] = from.splice(at, 1)
+    task.lane = lane
+    task.init = { ...task.init, turn }
+    enqueue(task)
+    pump()
+    return
+  }
 }
 
 function remember(url: string, value: unknown) {
@@ -387,6 +464,8 @@ function slimCard(raw: unknown): unknown {
 export interface ScryfallJsonOptions {
   persist?: boolean
   urgent?: boolean
+  onScreen?: boolean
+  turn?: number
   timeoutMs?: number
   /** Reject with ScryfallUnavailableError instead of resolving null when Scryfall did not answer. */
   rejectOnFailure?: boolean
@@ -402,6 +481,10 @@ export class ScryfallUnavailableError extends Error {
 
 type Outcome = { found: true; value: unknown } | { found: false; missing: boolean }
 
+function laneOptions(lane: Lane): Pick<ScryfallFetchOptions, 'urgent' | 'onScreen'> {
+  return { urgent: lane === 'urgent', onScreen: lane === 'screen' }
+}
+
 async function loadJson(url: string, opts: ScryfallJsonOptions): Promise<Outcome> {
   if (opts.persist) {
     const hit = await idbGet(url)
@@ -411,7 +494,7 @@ async function loadJson(url: string, opts: ScryfallJsonOptions): Promise<Outcome
     }
   }
   try {
-    const res = await scryfallFetch(url, { urgent: opts.urgent || urgentUrls.has(url), timeoutMs: opts.timeoutMs })
+    const res = await scryfallFetch(url, { ...laneOptions(laneByUrl.get(url) ?? laneOf(opts)), turn: opts.turn, timeoutMs: opts.timeoutMs })
     if (res.status === 404) {
       remember(url, null)
       return { found: false, missing: true }
@@ -442,12 +525,12 @@ export async function scryfallJson<T = unknown>(url: string, opts: ScryfallJsonO
   if (memory.has(url)) return memory.get(url) as T | null
   let pending = inflight.get(url)
   if (pending) {
-    if (opts.urgent) promoteQueued(url)
+    promote(url, laneOf(opts), opts.turn)
   } else {
-    if (opts.urgent) urgentUrls.add(url)
+    laneByUrl.set(url, laneOf(opts))
     pending = loadJson(url, opts).finally(() => {
       inflight.delete(url)
-      urgentUrls.delete(url)
+      laneByUrl.delete(url)
     })
     inflight.set(url, pending)
   }

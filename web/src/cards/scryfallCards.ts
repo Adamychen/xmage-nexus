@@ -53,7 +53,8 @@ export function hasPrinting(card: CardRef): boolean {
   return !!card.setCode && !!card.cardNumber && card.cardNumber !== '0'
 }
 
-function printingUrl(card: CardRef, lang?: string): string {
+/** URL of a printing: every lookup of it goes through here, so all of them share one cache entry. */
+export function printingUrl(card: Omit<CardRef, 'cardName'>, lang?: string): string {
   const base = `https://api.scryfall.com/cards/${card.setCode!.toLowerCase()}/${encodeURIComponent(card.cardNumber!)}`
   return lang ? `${base}/${lang}?format=json` : `${base}?format=json`
 }
@@ -92,7 +93,7 @@ export async function fetchCardJson(card: CardRef, opts: FetchCardJsonOptions = 
 }
 
 export function localizedPrintingJsonUrl(setCode: string, cardNumber: string, lang: string): string {
-  return printingUrl({ cardName: '', setCode, cardNumber }, lang)
+  return printingUrl({ setCode, cardNumber }, lang)
 }
 
 const COLLECTION_URL = 'https://api.scryfall.com/cards/collection'
@@ -181,7 +182,7 @@ export async function primeCardsByName(requests: NamedCardRequest[], opts: { urg
       if (!card) continue
       primeScryfallJson(url, card, { persist: true })
       if (card.set && card.collector_number) {
-        primeScryfallJson(printingUrl({ cardName: card.name ?? req.name, setCode: card.set, cardNumber: card.collector_number }), card, { persist: true })
+        primeScryfallJson(printingUrl({ setCode: card.set, cardNumber: card.collector_number }), card, { persist: true })
       }
     }
   }

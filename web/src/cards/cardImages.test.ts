@@ -3,7 +3,9 @@ import { awaitImageUrl, resetCardImageCache, cardKey, hasVigilance, hiddenFaceDo
 import { resetCardArtPreferences, setCardArtPreference } from './artPreferences'
 import { noteGameForArt } from './foreignCards'
 import type { CardView, GameView } from '../net/types'
-import { setScryfallPacing } from './scryfallClient'
+import { setCardLanguage } from '../i18n'
+import { scryfallFetch, scryfallJson, setScryfallPacing } from './scryfallClient'
+import { fetchCardJson } from './scryfallCards'
 
 const card = {
   name: 'Forest',
@@ -63,13 +65,22 @@ describe('card image cache', () => {
   })
 
   it('does not leave a rejected request cached forever', async () => {
-    const fetchMock = vi.fn().mockRejectedValue(new Error('offline'))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.useFakeTimers()
+    try {
+      const fetchMock = vi.fn().mockRejectedValue(new Error('offline'))
+      vi.stubGlobal('fetch', fetchMock)
 
-    await expect(awaitImageUrl(card)).resolves.toBeNull()
-    const callsAfterFirst = fetchMock.mock.calls.length
-    await expect(awaitImageUrl(card)).resolves.toBeNull()
-    expect(fetchMock.mock.calls.length).toBeGreaterThan(callsAfterFirst)
+      const first = awaitImageUrl(card)
+      await vi.advanceTimersByTimeAsync(100_000)
+      await expect(first).resolves.toBeNull()
+      const callsAfterFirst = fetchMock.mock.calls.length
+      const second = awaitImageUrl(card)
+      await vi.advanceTimersByTimeAsync(100_000)
+      await expect(second).resolves.toBeNull()
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(callsAfterFirst)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('falls back to searching by card name if set/number lookup returns 404', async () => {
@@ -90,7 +101,7 @@ describe('card image cache', () => {
 
     await expect(awaitImageUrl(bloodCrypt)).resolves.toBe('https://img.test/blood_crypt.jpg')
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock).toHaveBeenNthCalledWith(1, 'https://api.scryfall.com/cards/UNKNOWN_SET/999?format=json', expect.anything())
+    expect(fetchMock).toHaveBeenNthCalledWith(1, 'https://api.scryfall.com/cards/unknown_set/999?format=json', expect.anything())
     expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://api.scryfall.com/cards/named?exact=Blood%20Crypt', expect.anything())
   })
 })
@@ -511,4 +522,116 @@ describe('largeImageUrl', () => {
   })
 })
 
+describe('CRD-11 art of the cards on screen', () => {
+  const ANSWER_MS = 250
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  const ofSet = (set: string, i: number) => ({ id: `${set}${i}`, name: `Card ${i}`, expansionSetCode: set, cardNumber: String(i + 1) }) as CardView
+  const hand = (n = 7) => Array.from({ length: n }, (_, i) => ofSet('MKM', i))
+  let t0 = 0
+  let asked: string[] = []
 
+  /** Answers every request after ANSWER_MS with what `reply` says for that URL, time and position. */
+  function scryfall(reply: (url: string, at: number, n: number) => 'ok' | 'missing' | 'network' | 'hang') {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      const kind = reply(url, Date.now() - t0, asked.length)
+      asked.push(url)
+      if (kind === 'hang') await new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
+      await wait(ANSWER_MS)
+      if (kind === 'network') throw new TypeError('Failed to fetch')
+      if (kind === 'missing') return { ok: false, status: 404, headers: { get: () => null }, json: async () => ({}) }
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ object: 'card', name: 'x', image_uris: { normal: 'https://img.test/x.jpg' } }) }
+    }))
+  }
+
+  /** Milliseconds each card waited for its art, in the order given. */
+  async function waits(cards: CardView[]): Promise<number[]> {
+    const from = Date.now()
+    const done = Promise.all(cards.map((c) => awaitImageUrl(c).then((url) => (url ? Date.now() - from : Infinity))))
+    await vi.advanceTimersByTimeAsync(120_000)
+    return done
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    resetCardImageCache()
+    setScryfallPacing({ spacingMs: 150, limitedSpacingMs: 500, maxConcurrent: 3 })
+    asked = []
+    t0 = Date.now()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    setCardLanguage('en')
+  })
+
+  it('CRD-11: a hand does not wait behind the background lookups the lobby left in the queue', async () => {
+    scryfall(() => 'ok')
+    for (let i = 0; i < 40; i++) void scryfallJson(`https://api.scryfall.com/cards/lob/${i}?format=json`)
+    expect(Math.max(...await waits(hand()))).toBeLessThan(2000)
+  })
+
+  it('CRD-11: a network failure does not hold the hand past the moment Scryfall answers again', async () => {
+    scryfall((_url, at) => (at < 3000 ? 'network' : 'ok'))
+    const times = await waits(hand())
+    expect(Math.min(...times)).toBeLessThan(6000)
+    expect(Math.max(...times)).toBeLessThan(7000)
+  })
+
+  it('CRD-11: one failed request does not hold the other cards', async () => {
+    scryfall((_url, _at, n) => (n === 0 ? 'network' : 'ok'))
+    expect(Math.max(...await waits(hand()))).toBeLessThan(2000)
+  })
+
+  it('CRD-11: a request that never answers is given up on before its card has waited five seconds', async () => {
+    scryfall((_url, _at, n) => (n === 0 ? 'hang' : 'ok'))
+    expect(Math.max(...await waits(hand()))).toBeLessThan(5000)
+  })
+
+  it('CRD-11: a table of 60 cards probes a blocked Scryfall instead of asking for every card', async () => {
+    scryfall((_url, at) => (at < 30_000 ? 'network' : 'ok'))
+    const done = waits(hand(60))
+    expect((await done).every(Number.isFinite)).toBe(true)
+    const starts = asked.length - 60
+    expect(starts).toBeLessThanOrEqual(15)
+  })
+
+  it('CRD-11: a lookup Scryfall did not answer is asked again, not replaced by a search by name', async () => {
+    scryfall((_url, at) => (at < 3000 ? 'network' : 'ok'))
+    await waits(hand(1))
+    expect(new Set(asked)).toEqual(new Set(['https://api.scryfall.com/cards/mkm/1?format=json']))
+  })
+
+  it('CRD-11: a card with no translation gets its English art before the cards behind it are asked for', async () => {
+    setCardLanguage('es')
+    scryfall((url) => (/\/es\?/.test(url) ? 'missing' : 'ok'))
+    const times = await waits(hand(30))
+    expect(times[0]).toBeLessThan(1500)
+    expect(times[29]).toBeGreaterThan(times[0])
+  })
+
+  it('CRD-11: what the deck editor already looked up is not asked again in the game', async () => {
+    scryfall(() => 'ok')
+    void fetchCardJson({ cardName: 'Card 0', setCode: 'mkm', cardNumber: '1' })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(await waits(hand(1))).toEqual([0])
+    expect(asked).toHaveLength(1)
+  })
+
+  it('CRD-11: a card of a real set whose code starts with T is not looked up as a token', async () => {
+    setCardLanguage('es')
+    scryfall((url) => (url.includes('named?exact=Card') ? 'ok' : 'missing'))
+    await waits([ofSet('TDM', 0)])
+    expect(asked).toEqual([
+      'https://api.scryfall.com/cards/tdm/1/es?format=json',
+      'https://api.scryfall.com/cards/tdm/1?format=json',
+      'https://api.scryfall.com/cards/named?exact=Card%200',
+    ])
+  })
+
+  it('CRD-11: slow background answers do not use up the slots of the cards on screen', async () => {
+    scryfall((url) => (url.includes('/lob/') ? 'hang' : 'ok'))
+    for (let i = 0; i < 3; i++) void scryfallFetch(`https://api.scryfall.com/cards/lob/${i}`, { timeoutMs: 60_000 }).catch(() => {})
+    await vi.advanceTimersByTimeAsync(1000)
+    expect((await waits(hand(1)))[0]).toBeLessThan(1000)
+  })
+})

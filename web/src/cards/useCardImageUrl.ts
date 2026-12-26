@@ -3,6 +3,9 @@ import type { CardView } from '../net/types'
 import { awaitImageUrl, cardKey, peekImageUrl } from './cardImages'
 import { customArtName, useCustomCardArt } from './customCardArt'
 
+/** CRD-11: a card still on screen without art is asked for again this long after giving up. */
+const ASK_AGAIN_MS = 30_000
+
 interface Resolved {
   key: string | null
   url: string | null
@@ -32,11 +35,18 @@ export function useCardImageUrl(card: CardView | null | undefined, enabled = tru
       return
     }
     let cancelled = false
-    awaitImageUrl(card).then((url) => {
-      if (!cancelled) setResolved({ key, url })
-    })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const ask = () => {
+      void awaitImageUrl(card).then((url) => {
+        if (cancelled) return
+        setResolved((prev) => (prev.key === key && prev.url === url ? prev : { key, url }))
+        if (!url) timer = setTimeout(ask, ASK_AGAIN_MS)
+      })
+    }
+    ask()
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])

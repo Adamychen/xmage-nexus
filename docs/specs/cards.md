@@ -132,3 +132,22 @@ it.
   ability's source with no printing and the name alone fetched whatever Scryfall answers with
   (28-nov-2026). The table is the authority: the card is right there, with its printing.
 - Guard: `src/cards/seenPrints.test.ts`
+
+### CRD-11 · The art of a card on screen goes before every other lookup
+A card the player is looking at asks Scryfall for its art ahead of anything the client looks up for
+later, whatever was queued first, and keeps its turn when it needs a second request (a card with no
+translation, which then falls back to English). While Scryfall does not answer, the cards on screen
+do not wait out the pause of the background queue (DCK-11): one of them at a time asks again, at most
+every 3 s, until it answers. A request that has had no answer in 4 s is given up on and sent again. A
+card is asked for again for 90 s, and then every 30 s for as long as it stays on screen; only an
+answer that says the printing does not exist makes the client look the card up by name. The game and
+the deck editor share what they have looked up.
+
+- Why: a player reported art taking 5 to 10 s to appear (25-dec-2026). The art of the table waited in
+  the background queue, and four things held it there. Measured with a simulated Scryfall that
+  answers in 250 ms, art in another 250 ms: 3 s of network errors kept a whole hand blank for 7 to 8 s,
+  because the pause of the queue doubles past the end of the failure; 40 lookups left by the lobby, 6.5 to
+  7.4 s; one request with no answer, 10.6 s for its card; and a card whose lookup failed was never
+  asked for again. The game also wrote the set code in capitals and the editor in lower case, so a
+  deck just edited was looked up twice.
+- Guard: `src/cards/cardImages.test.ts` · `src/cards/scryfallClient.test.ts` · `src/cards/useCardImageUrl.test.tsx`
