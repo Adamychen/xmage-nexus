@@ -151,3 +151,19 @@ the deck editor share what they have looked up.
   asked for again. The game also wrote the set code in capitals and the editor in lower case, so a
   deck just edited was looked up twice.
 - Guard: `src/cards/cardImages.test.ts` · `src/cards/scryfallClient.test.ts` · `src/cards/useCardImageUrl.test.tsx`
+
+### CRD-12 · Cards that appear together are looked up together
+Six or more cards that come on screen at the same time with no art known yet (an opening hand, the
+boards of a Commander table, a game rejoined) are asked for by set and number in one
+`/cards/collection` request, 75 at a time, and their answers are stored where each single lookup would
+have stored its own. Fewer than six keep their own lookups, which answer sooner. A card already known
+does not wait for the others, a printing the batch does not bring is looked up on its own, and a batch
+with no answer in 3 s gives way to single lookups. In a card language other than English every card is
+still asked for one by one, because the collection only has the English cards; the batch then answers
+for the ones with no translation.
+
+- Why: one lookup per card starts every 150 ms, so the 60 cards of a full Commander table took 9.3 s to
+  show their art with nothing failing, and 18.4 s in a language they were not printed in. One batch
+  brings the 60 in 0.9 s (simulated Scryfall: 250 ms per lookup, 650 ms per batch, 250 ms per image; the
+  batch time is the one measured on 25-dec-2026).
+- Guard: `src/cards/cardImages.test.ts`

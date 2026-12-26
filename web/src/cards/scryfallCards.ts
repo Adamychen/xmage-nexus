@@ -1,4 +1,4 @@
-import { primeScryfallJson, scryfallCachedJson, scryfallFetch, scryfallJson } from './scryfallClient'
+import { primeScryfallJson, ScryfallUnavailableError, scryfallCachedJson, scryfallFetch, scryfallJson, type ScryfallFetchOptions } from './scryfallClient'
 
 export interface ScryfallImageUris {
   small?: string
@@ -109,6 +109,25 @@ interface CollectionResponse {
   not_found?: { name?: string; set?: string }[]
 }
 
+type CollectionIdentifier = { name: string; set?: string } | { set: string; collector_number: string }
+type CollectionOptions = Pick<ScryfallFetchOptions, 'urgent' | 'onScreen' | 'turn' | 'timeoutMs' | 'signal'>
+
+/** One /cards/collection request; null when Scryfall refused it. Rejects like fetch does. */
+async function askCollection(identifiers: CollectionIdentifier[], opts: CollectionOptions): Promise<CollectionResponse | null> {
+  const res = await scryfallFetch(COLLECTION_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifiers }),
+    ...opts,
+  })
+  return res.ok ? ((await res.json()) as CollectionResponse) : null
+}
+
+function primePrinting(card: ScryfallCardJson): void {
+  if (!card.set || !card.collector_number) return
+  primeScryfallJson(printingUrl({ setCode: card.set, cardNumber: card.collector_number }), card, { persist: true })
+}
+
 function foldName(name: string): string {
   return name.replace(/[’']/g, "'").trim().toLowerCase()
 }
@@ -149,25 +168,11 @@ export async function primeCardsByName(requests: NamedCardRequest[], opts: { urg
   for (let at = 0; at < pending.length; at += COLLECTION_BATCH_SIZE) {
     if (opts.signal?.aborted) return
     const batch = pending.slice(at, at + COLLECTION_BATCH_SIZE)
-    let body: CollectionResponse
-    try {
-      const res = await scryfallFetch(COLLECTION_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          identifiers: batch.map((r) => {
-            const name = collectionName(r.name)
-            return r.setCode ? { name, set: r.setCode.toLowerCase() } : { name }
-          }),
-        }),
-        urgent: opts.urgent,
-        signal: opts.signal,
-      })
-      if (!res.ok) continue
-      body = (await res.json()) as CollectionResponse
-    } catch {
-      continue
-    }
+    const body = await askCollection(batch.map((r) => {
+      const name = collectionName(r.name)
+      return r.setCode ? { name, set: r.setCode.toLowerCase() } : { name }
+    }), opts).catch(() => null)
+    if (!body) continue
     const notFound = new Set((body.not_found ?? []).map((id) => requestKey({ name: id.name ?? '', setCode: id.set })))
     const cards = body.data ?? []
     for (const req of batch) {
@@ -181,9 +186,38 @@ export async function primeCardsByName(requests: NamedCardRequest[], opts: { urg
       const card = cards.find((c) => namesOf(c).includes(wanted) && (!set || c.set === set))
       if (!card) continue
       primeScryfallJson(url, card, { persist: true })
-      if (card.set && card.collector_number) {
-        primeScryfallJson(printingUrl({ setCode: card.set, cardNumber: card.collector_number }), card, { persist: true })
-      }
+      primePrinting(card)
     }
   }
+}
+
+export type PrintingRef = Required<Omit<CardRef, 'cardName'>>
+
+export interface PrimePrintingsOptions extends CollectionOptions {
+  /** Fewer unknown printings than this are left for their own lookups, which are faster. */
+  atLeast?: number
+}
+
+/**
+ * CRD-12: asks Scryfall about many printings by set and number, 75 per request, and stores each
+ * answer under the URL of its single lookup. Printings already cached are not asked again, and one
+ * the collection does not find is left to its own lookup. The answers are the English cards: the
+ * collection has no other language. Rejects with ScryfallUnavailableError when the network failed;
+ * a refused or unanswered batch is not an error, its cards are just not cached.
+ */
+export async function primeCardsByPrinting(refs: PrintingRef[], opts: PrimePrintingsOptions = {}): Promise<void> {
+  const { atLeast = 1, ...request } = opts
+  const byUrl = new Map(refs.map((ref) => [printingUrl(ref), ref]))
+  const cached = await Promise.all([...byUrl.keys()].map((url) => scryfallCachedJson(url, { persist: true })))
+  const pending = [...byUrl.values()].filter((_ref, i) => cached[i] === undefined)
+  if (pending.length < atLeast) return
+  await Promise.all(Array.from({ length: Math.ceil(pending.length / COLLECTION_BATCH_SIZE) }, async (_, i) => {
+    const batch = pending.slice(i * COLLECTION_BATCH_SIZE, (i + 1) * COLLECTION_BATCH_SIZE)
+    try {
+      const body = await askCollection(batch.map((ref) => ({ set: ref.setCode.toLowerCase(), collector_number: ref.cardNumber })), request)
+      for (const card of body?.data ?? []) primePrinting(card)
+    } catch (err) {
+      if (err instanceof TypeError) throw new ScryfallUnavailableError(COLLECTION_URL)
+    }
+  }))
 }

@@ -522,8 +522,11 @@ describe('largeImageUrl', () => {
   })
 })
 
-describe('CRD-11 art of the cards on screen', () => {
+describe('CRD-11, CRD-12: art of the cards on screen', () => {
   const ANSWER_MS = 250
+  const NOT_IN_COLLECTION = '404'
+  const COLLECTION = 'https://api.scryfall.com/cards/collection'
+  let batches: number[] = []
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
   const ofSet = (set: string, i: number) => ({ id: `${set}${i}`, name: `Card ${i}`, expansionSetCode: set, cardNumber: String(i + 1) }) as CardView
   const hand = (n = 7) => Array.from({ length: n }, (_, i) => ofSet('MKM', i))
@@ -539,6 +542,12 @@ describe('CRD-11 art of the cards on screen', () => {
       await wait(ANSWER_MS)
       if (kind === 'network') throw new TypeError('Failed to fetch')
       if (kind === 'missing') return { ok: false, status: 404, headers: { get: () => null }, json: async () => ({}) }
+      if (url.endsWith('/cards/collection')) {
+        const { identifiers } = JSON.parse(String(init.body)) as { identifiers: { set: string; collector_number: string }[] }
+        batches.push(identifiers.length)
+        const data = identifiers.filter((id) => id.collector_number !== NOT_IN_COLLECTION).map((id) => ({ object: 'card', name: 'x', ...id, image_uris: { normal: 'https://img.test/x.jpg' } }))
+        return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ object: 'list', data, not_found: [] }) }
+      }
       return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ object: 'card', name: 'x', image_uris: { normal: 'https://img.test/x.jpg' } }) }
     }))
   }
@@ -556,6 +565,7 @@ describe('CRD-11 art of the cards on screen', () => {
     resetCardImageCache()
     setScryfallPacing({ spacingMs: 150, limitedSpacingMs: 500, maxConcurrent: 3 })
     asked = []
+    batches = []
     t0 = Date.now()
   })
   afterEach(() => {
@@ -589,10 +599,8 @@ describe('CRD-11 art of the cards on screen', () => {
 
   it('CRD-11: a table of 60 cards probes a blocked Scryfall instead of asking for every card', async () => {
     scryfall((_url, at) => (at < 30_000 ? 'network' : 'ok'))
-    const done = waits(hand(60))
-    expect((await done).every(Number.isFinite)).toBe(true)
-    const starts = asked.length - 60
-    expect(starts).toBeLessThanOrEqual(15)
+    expect((await waits(hand(60))).every(Number.isFinite)).toBe(true)
+    expect(asked.length).toBeLessThanOrEqual(15)
   })
 
   it('CRD-11: a lookup Scryfall did not answer is asked again, not replaced by a search by name', async () => {
@@ -626,6 +634,58 @@ describe('CRD-11 art of the cards on screen', () => {
       'https://api.scryfall.com/cards/tdm/1?format=json',
       'https://api.scryfall.com/cards/named?exact=Card%200',
     ])
+  })
+
+  it('CRD-12: cards that appear together are asked for in one request, 75 at a time', async () => {
+    scryfall(() => 'ok')
+    expect(Math.max(...await waits(hand(90)))).toBeLessThan(1500)
+    expect(asked).toEqual([COLLECTION, COLLECTION])
+    expect(batches).toEqual([75, 15])
+  })
+
+  it('CRD-12: a few cards keep their own lookups, which answer sooner', async () => {
+    scryfall(() => 'ok')
+    await waits(hand(5))
+    expect(asked).toHaveLength(5)
+    expect(asked).not.toContain(COLLECTION)
+  })
+
+  it('CRD-12: a card already looked up does not wait for the batch of the others', async () => {
+    scryfall(() => 'ok')
+    void fetchCardJson({ cardName: 'Card 0', setCode: 'mkm', cardNumber: '1' })
+    await vi.advanceTimersByTimeAsync(1000)
+    const times = await waits(hand(8))
+    expect(times[0]).toBeLessThan(ANSWER_MS)
+    expect(batches).toEqual([7])
+  })
+
+  it('CRD-12: cards whose batch failed are asked for together again', async () => {
+    scryfall((_url, at) => (at < 3000 ? 'network' : 'ok'))
+    await waits(hand(20))
+    expect(new Set(asked)).toEqual(new Set([COLLECTION]))
+  })
+
+  it('CRD-12: a batch that keeps failing gives way to single lookups', async () => {
+    scryfall((url) => (url === COLLECTION ? 'network' : 'ok'))
+    expect((await waits(hand(8))).every(Number.isFinite)).toBe(true)
+    asked = []
+    await waits(Array.from({ length: 8 }, (_, i) => ofSet('BLB', i)))
+    expect(asked).not.toContain(COLLECTION)
+  })
+
+  it('CRD-12: a printing the batch does not bring is looked up on its own', async () => {
+    scryfall(() => 'ok')
+    await waits([...hand(7), ofSet('MKM', Number(NOT_IN_COLLECTION) - 1)])
+    expect(asked).toEqual([COLLECTION, 'https://api.scryfall.com/cards/mkm/404?format=json'])
+  })
+
+  it('CRD-12: in another language each card is asked for on its own, and the batch covers the untranslated ones', async () => {
+    setCardLanguage('es')
+    scryfall((url) => (/\/[13]\/es\?/.test(url) ? 'missing' : 'ok'))
+    await waits(hand(7))
+    expect(asked.filter((url) => url === COLLECTION)).toHaveLength(1)
+    expect(asked.filter((url) => url.includes('/es?'))).toHaveLength(7)
+    expect(asked).toHaveLength(8)
   })
 
   it('CRD-11: slow background answers do not use up the slots of the cards on screen', async () => {
