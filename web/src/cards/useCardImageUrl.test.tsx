@@ -5,12 +5,12 @@ import { resetCardImageCache } from './cardImages'
 import { resetCustomCardArtCache, setCustomCardArtDataUrl } from './customCardArt'
 import { useCardImageUrl } from './useCardImageUrl'
 
-const pending = new Map<string, Array<(url: string) => void>>()
-const resolveAll = (name: string, url: string) => (pending.get(name) ?? []).forEach((resolve) => resolve(url))
+const pending = new Map<string, Array<(url: string | null) => void>>()
+const resolveAll = (name: string, url: string | null) => (pending.get(name) ?? []).forEach((resolve) => resolve(url))
 
 vi.mock('./cardImages', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./cardImages')>()),
-  awaitImageUrl: vi.fn((card: CardView) => new Promise<string>((resolve) => {
+  awaitImageUrl: vi.fn((card: CardView) => new Promise<string | null>((resolve) => {
     pending.set(card.name, [...(pending.get(card.name) ?? []), resolve])
   })),
 }))
@@ -51,6 +51,28 @@ describe('useCardImageUrl', () => {
     expect(result.current).toBe('https://img.test/t1.jpg')
     rerender({ c: token(2) })
     expect(result.current).toBeNull()
+  })
+
+  it('CRD-11: a card still on screen without art is asked for again, one that left is not', async () => {
+    vi.useFakeTimers()
+    try {
+      const { result, unmount } = renderHook(() => useCardImageUrl(card('Bolt')))
+      await act(async () => resolveAll('Bolt', null))
+      expect(result.current).toBeNull()
+      await act(async () => vi.advanceTimersByTimeAsync(30_000))
+      expect(pending.get('Bolt')).toHaveLength(2)
+      await act(async () => resolveAll('Bolt', 'https://img.test/bolt.jpg'))
+      expect(result.current).toBe('https://img.test/bolt.jpg')
+
+      const gone = renderHook(() => useCardImageUrl(card('Shock')))
+      await act(async () => resolveAll('Shock', null))
+      gone.unmount()
+      await act(async () => vi.advanceTimersByTimeAsync(60_000))
+      expect(pending.get('Shock')).toHaveLength(1)
+      unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('returns null when disabled (face-down cards)', () => {

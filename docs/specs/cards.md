@@ -132,3 +132,53 @@ it.
   ability's source with no printing and the name alone fetched whatever Scryfall answers with
   (28-nov-2026). The table is the authority: the card is right there, with its printing.
 - Guard: `src/cards/seenPrints.test.ts`
+
+### CRD-11 · The art of a card on screen goes before every other lookup
+A card the player is looking at asks Scryfall for its art ahead of anything the client looks up for
+later, whatever was queued first; the player's hand goes before the boards. A card keeps its turn
+when it needs a second request (a card with no translation, which then falls back to English). While
+Scryfall does not answer, the cards on screen do not wait out the pause of the background queue
+(DCK-11): one of them at a time asks again, at most every 3 s, until it answers. A request that has
+had no answer in 4 s is given up on and sent again. A card is asked for again for 90 s, and then
+every 30 s for as long as it stays on screen; only an answer that says the printing does not exist
+makes the client look the card up by name. The game and the deck editor share what they have looked
+up.
+
+- Why: a player reported art taking 5 to 10 s to appear (25-dec-2026). The art of the table waited in
+  the background queue, and four things held it there. Measured with a simulated Scryfall that
+  answers in 250 ms, art in another 250 ms: 3 s of network errors kept a whole hand blank for 7 to 8 s,
+  because the pause of the queue doubles past the end of the failure; 40 lookups left by the lobby, 6.5 to
+  7.4 s; one request with no answer, 10.6 s for its card; and a card whose lookup failed was never
+  asked for again. The game also wrote the set code in capitals and the editor in lower case, so a
+  deck just edited was looked up twice.
+- Guard: `src/cards/cardImages.test.ts` · `src/cards/scryfallClient.test.ts` · `src/cards/useCardImageUrl.test.tsx`
+
+### CRD-12 · Cards that appear together are looked up together
+Six or more cards that come on screen at the same time with no art known yet (an opening hand, the
+boards of a Commander table, a game rejoined) are asked for by set and number in one
+`/cards/collection` request, 75 at a time, and their answers are stored where each single lookup would
+have stored its own. Fewer than six keep their own lookups, which answer sooner. A card already known
+does not wait for the others, a printing the batch does not bring is looked up on its own, and a batch
+with no answer in 3 s gives way to single lookups. In a card language other than English every card is
+still asked for one by one, because the collection only has the English cards; the batch then answers
+for the ones with no translation.
+
+- Why: one lookup per card starts every 150 ms, so the 60 cards of a full Commander table took 9.3 s to
+  show their art with nothing failing, and 18.4 s in a language they were not printed in. One batch
+  brings the 60 in 0.9 s (simulated Scryfall: 250 ms per lookup, 650 ms per batch, 250 ms per image; the
+  batch time is the one measured on 25-dec-2026).
+- Guard: `src/cards/cardImages.test.ts`
+
+### CRD-13 · The player's own deck is brought before it is drawn
+Once the opening hand is in view, the client brings the art of the rest of the player's deck and of
+its commanders: the lookups in batches (CRD-12), then the images one after another at low priority. The
+hand starts first, no image of the deck is started while a card on screen is looking for its own, and
+it stops when the game is left. The art is the one the game will ask for: the player's art preference and the card
+language apply, and a card with an uploaded image is left out. In a language other than English each card is also
+asked for on its own, in the background. Nothing is brought when the browser is set to save data, or
+when the hand is not from the deck in the store, which is what a draft or a sealed game leaves there.
+
+- Why: nothing was brought ahead of time, so every draw of a new card waited for a lookup and a
+  download, about half a second at best and 5 to 10 s when anything else was wrong (25-dec-2026). A
+  deck of 100 cards is about 8 MB.
+- Guard: `src/cards/deckPreload.test.ts`
