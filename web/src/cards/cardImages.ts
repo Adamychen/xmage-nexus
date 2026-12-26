@@ -28,11 +28,30 @@ let batchFailingSince = 0
 let batchOffUntil = 0
 let gathering: { refs: PrintingRef[]; done: Promise<void> } | null = null
 
-/** What one card asks with: its place in the queue, how long to wait, and the batch it is in. */
+/** What one card asks with: its place on screen (none for a preload), how long to wait, its batch. */
 interface Ask {
-  turn: number
+  turn?: number
   timeoutMs: number
   batch?: Promise<void>
+}
+
+/** Cards on screen being looked up or downloaded right now, not the ones waiting for a retry. */
+let screenWork = 0
+const idleWaiters: (() => void)[] = []
+
+async function onScreenWork<T>(work: () => Promise<T>): Promise<T> {
+  screenWork++
+  try {
+    return await work()
+  } finally {
+    screenWork--
+    if (screenWork === 0) for (const resume of idleWaiters.splice(0)) resume()
+  }
+}
+
+/** Resolves once no card on screen is looking for its art. */
+export async function screenArtIdle(): Promise<void> {
+  while (screenWork > 0) await new Promise<void>((resolve) => idleWaiters.push(resolve))
 }
 
 /** Card metadata resolved from Scryfall (name, type, mana cost, etc.). */
@@ -272,7 +291,7 @@ function scryfallKey(setCode: string, cardNumber: string): string | null {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 /** Set and number of a key that names a printing; null for a name or for a token's name slug. */
-function printingOfKey(cleanKey: string): PrintingRef | null {
+export function printingOfKey(cleanKey: string): PrintingRef | null {
   const match = /^([a-z0-9_]+)\/(.*\d.*)$/i.exec(cleanKey)
   return match ? { setCode: match[1], cardNumber: match[2] } : null
 }
@@ -392,7 +411,7 @@ async function lookUp(key: string, ask: Ask): Promise<string | null> {
     if (url === batched && (await scryfallCachedJson(url, { persist: true })) === undefined) await ask.batch
     const data = await scryfallJson<ScryfallImagePayload>(url, {
       persist: !isSearchUrl(url),
-      onScreen: true,
+      onScreen: ask.turn !== undefined,
       turn: ask.turn,
       timeoutMs: ask.timeoutMs,
       rejectOnFailure: true,
@@ -442,6 +461,15 @@ async function lookUpWithName(key: string, name: string | null, ask: Ask): Promi
   return lookUp(`named:${name}${key.endsWith('#back') ? '#back' : ''}`, ask)
 }
 
+async function downloadForScreen(url: string): Promise<void> {
+  try {
+    const img = new Image()
+    img.fetchPriority = 'high'
+    img.src = url
+    await img.decode()
+  } catch {}
+}
+
 /**
  * CRD-11: art of a card the player is looking at. A lookup Scryfall did not answer is asked again
  * for 90 s, which outlasts a rate-limit block; null means there is no art, or that the time ran
@@ -464,24 +492,20 @@ export async function awaitImageUrl(card: CardView): Promise<string | null> {
     let url: string | null = null
     for (let attempt = 0; ; attempt++) {
       try {
-        url = await lookUpWithName(key, cleanName, {
-          turn,
-          timeoutMs: attempt === 0 ? FIRST_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
-          batch: joinBatch(key, turn),
+        url = await onScreenWork(async () => {
+          const found = await lookUpWithName(key, cleanName, {
+            turn,
+            timeoutMs: attempt === 0 ? FIRST_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
+            batch: joinBatch(key, turn),
+          })
+          if (found) await downloadForScreen(found)
+          return found
         })
         break
       } catch (err) {
         if (!(err instanceof ScryfallUnavailableError) || Date.now() >= giveUpAt) break
         await sleep(RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)])
       }
-    }
-    if (url) {
-      try {
-        const img = new Image()
-        img.fetchPriority = 'high'
-        img.src = url
-        await img.decode()
-      } catch {}
     }
     remember(key, url)
     return url
@@ -491,6 +515,32 @@ export async function awaitImageUrl(card: CardView): Promise<string | null> {
 
   inflight.set(key, p)
   return p
+}
+
+/**
+ * CRD-13: brings the art of a card that is not on screen yet, behind everything that is: its lookup
+ * waits in the background lane and its image is not started while a card on screen has work going.
+ * One try and no error: a card that could not be brought is looked up when it is drawn.
+ */
+export async function preloadArt(key: string, signal?: AbortSignal): Promise<void> {
+  if (memory.has(key) || inflight.has(key)) return
+  const url = await lookUp(key, { timeoutMs: REQUEST_TIMEOUT_MS }).catch(() => null)
+  if (!url) return
+  await screenArtIdle()
+  if (signal?.aborted) return
+  const loaded = await new Promise<boolean>((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve(true)
+    img.onerror = () => resolve(false)
+    signal?.addEventListener('abort', () => {
+      img.src = ''
+      resolve(false)
+    }, { once: true })
+    img.fetchPriority = 'low'
+    img.decoding = 'async'
+    img.src = url
+  })
+  if (loaded) remember(key, url)
 }
 
 /**
@@ -547,6 +597,8 @@ export function resetCardImageCache() {
   gathering = null
   batchFailingSince = 0
   batchOffUntil = 0
+  screenWork = 0
+  idleWaiters.length = 0
 }
 
 /**

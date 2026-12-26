@@ -167,3 +167,17 @@ for the ones with no translation.
   brings the 60 in 0.9 s (simulated Scryfall: 250 ms per lookup, 650 ms per batch, 250 ms per image; the
   batch time is the one measured on 25-dec-2026).
 - Guard: `src/cards/cardImages.test.ts`
+
+### CRD-13 · The player's own deck is brought before it is drawn
+Once the opening hand is in view, the client brings the art of the rest of the player's deck and of
+its commanders: the lookups in batches (CRD-12), then the images one after another at low priority. The
+hand starts first, no image of the deck is started while a card on screen is looking for its own, and
+it stops when the game is left. The art is the one the game will ask for: the player's art preference and the card
+language apply, and a card with an uploaded image is left out. In a language other than English each card is also
+asked for on its own, in the background. Nothing is brought when the browser is set to save data, or
+when the hand is not from the deck in the store, which is what a draft or a sealed game leaves there.
+
+- Why: nothing was brought ahead of time, so every draw of a new card waited for a lookup and a
+  download, about half a second at best and 5 to 10 s when anything else was wrong (25-dec-2026). A
+  deck of 100 cards is about 8 MB.
+- Guard: `src/cards/deckPreload.test.ts`
