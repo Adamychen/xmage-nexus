@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.mage</groupId>
         <artifactId>mage-root</artifactId>
-        <version>1.4.63</version>
+        <version>1.4.64</version>
     </parent> 
 
     <artifactId>mage-tests</artifactId>
@@ -65,10 +65,6 @@
             <!-- server xml config needs optional dependency for jaxb-impl -->
             <groupId>org.glassfish.jaxb</groupId>
             <artifactId>jaxb-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>net.java.truevfs</groupId>
-            <artifactId>truevfs-profile-base</artifactId>
         </dependency>
         <dependency>
             <groupId>org.jsoup</groupId>

@@ -20,7 +20,6 @@ import mage.abilities.costs.mana.AlternateManaPaymentAbility;
 import mage.abilities.costs.mana.ManaCost;
 import mage.abilities.costs.mana.ManaCosts;
 import mage.abilities.costs.mana.ManaCostsImpl;
-import mage.abilities.effects.AuraReplacementEffect;
 import mage.abilities.effects.RestrictionEffect;
 import mage.abilities.effects.RestrictionUntapNotMoreThanEffect;
 import mage.abilities.keyword.*;
@@ -185,9 +184,7 @@ public abstract class PlayerImpl implements Player, Serializable {
     // A card may be able to cast multiple way with multiple methods.
     // The specific MageIdentifier should be checked, before checking null as a fallback.
     // TODO: must rework playable methods to static
-    protected Map<UUID, Set<MageIdentifier>> castSourceIdWithAlternateMana = new HashMap<>();
-    protected Map<UUID, Map<MageIdentifier, ManaCosts<ManaCost>>> castSourceIdManaCosts = new HashMap<>();
-    protected Map<UUID, Map<MageIdentifier, Costs<Cost>>> castSourceIdCosts = new HashMap<>();
+    protected Map<UUID, PlayerCastSourceIdWithAlternativeList> castSourceIdWithAlternateCosts = new HashMap<>();
 
     // indicates that the player is in mana payment phase
     protected boolean payManaMode = false;
@@ -237,7 +234,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.sideboard = player.sideboard.copy();
         this.hand = player.hand.copy();
         this.graveyard = player.graveyard.copy();
-        this.commandersIds = player.commandersIds;
+        this.commandersIds.addAll(player.commandersIds);
         this.abilities = player.abilities.copy();
         this.counters = player.counters.copy();
 
@@ -267,7 +264,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.userData = player.userData;
         this.matchPlayer = player.matchPlayer;
 
-        this.payLifeCostRestrictions = player.payLifeCostRestrictions;
+        this.payLifeCostRestrictions.addAll(player.payLifeCostRestrictions);
         this.alternativeSourceCosts = CardUtil.deepCopyObject(player.alternativeSourceCosts);
         this.storedBookmark = player.storedBookmark;
 
@@ -275,6 +272,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.usersAllowedToSeeHandCards.addAll(player.usersAllowedToSeeHandCards);
 
         this.isTestMode = player.isTestMode;
+        this.isFastFailInTestMode = player.isFastFailInTestMode;
 
         this.isGameUnderControl = player.isGameUnderControl;
         this.turnController = player.turnController;
@@ -297,9 +295,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.bufferTimeLeft = player.getBufferTimeLeft();
         this.reachedNextTurnAfterLeaving = player.reachedNextTurnAfterLeaving;
 
-        this.castSourceIdWithAlternateMana = CardUtil.deepCopyObject(player.castSourceIdWithAlternateMana);
-        this.castSourceIdManaCosts = CardUtil.deepCopyObject(player.castSourceIdManaCosts);
-        this.castSourceIdCosts = CardUtil.deepCopyObject(player.castSourceIdCosts);
+        this.castSourceIdWithAlternateCosts = CardUtil.deepCopyObject(player.castSourceIdWithAlternateCosts);
 
         this.payManaMode = player.payManaMode;
         this.phyrexianColors = player.getPhyrexianColors() != null ? player.phyrexianColors.copy() : null;
@@ -366,7 +362,8 @@ public abstract class PlayerImpl implements Player, Serializable {
 
         this.inRange.clear();
         this.inRange.addAll(((PlayerImpl) player).inRange);
-        this.payLifeCostRestrictions = player.getPayLifeCostRestrictions();
+        this.payLifeCostRestrictions.clear();
+        this.payLifeCostRestrictions.addAll(player.getPayLifeCostRestrictions());
         this.loseByZeroOrLessLife = player.canLoseByZeroOrLessLife();
         this.canPlotFromTopOfLibrary = player.canPlotFromTopOfLibrary();
         this.drawsFromBottom = player.isDrawsFromBottom();
@@ -385,21 +382,9 @@ public abstract class PlayerImpl implements Player, Serializable {
 
         this.reachedNextTurnAfterLeaving = player.hasReachedNextTurnAfterLeaving();
 
-        this.clearCastSourceIdManaCosts();
-        for (Entry<UUID, Set<MageIdentifier>> entry : player.getCastSourceIdWithAlternateMana().entrySet()) {
-            this.castSourceIdWithAlternateMana.put(entry.getKey(), (entry.getValue() == null ? null : new HashSet<>(entry.getValue())));
-        }
-        for (Entry<UUID, Map<MageIdentifier, ManaCosts<ManaCost>>> entry : player.getCastSourceIdManaCosts().entrySet()) {
-            this.castSourceIdManaCosts.put(entry.getKey(), new HashMap<>());
-            for (Entry<MageIdentifier, ManaCosts<ManaCost>> subEntry : entry.getValue().entrySet()) {
-                this.castSourceIdManaCosts.get(entry.getKey()).put(subEntry.getKey(), subEntry.getValue() == null ? null : subEntry.getValue().copy());
-            }
-        }
-        for (Entry<UUID, Map<MageIdentifier, Costs<Cost>>> entry : player.getCastSourceIdCosts().entrySet()) {
-            this.castSourceIdCosts.put(entry.getKey(), new HashMap<>());
-            for (Entry<MageIdentifier, Costs<Cost>> subEntry : entry.getValue().entrySet()) {
-                this.castSourceIdCosts.get(entry.getKey()).put(subEntry.getKey(), subEntry.getValue() == null ? null : subEntry.getValue().copy());
-            }
+        this.clearCastSourceIdWithAlternateCosts();
+        for (Entry<UUID, PlayerCastSourceIdWithAlternativeList> entry : player.getCastSourceIdWithAlternateCosts().entrySet()) {
+            this.castSourceIdWithAlternateCosts.put(entry.getKey(), entry.getValue() == null ? null : entry.getValue().copy());
         }
 
         this.phyrexianColors = player.getPhyrexianColors() != null ? player.getPhyrexianColors().copy() : null;
@@ -500,7 +485,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.topCardRevealed = false;
 
         this.reachedNextTurnAfterLeaving = false;
-        this.clearCastSourceIdManaCosts();
+        this.clearCastSourceIdWithAlternateCosts();
         this.payManaMode = false;
 
         // must keep
@@ -530,7 +515,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         this.drawsOnOpponentsTurn = false;
         this.topCardRevealed = false;
         this.alternativeSourceCosts.clear();
-        this.clearCastSourceIdManaCosts();
+        this.clearCastSourceIdWithAlternateCosts();
         this.getManaPool().clearEmptyManaPoolRules();
         this.phyrexianColors = null;
     }
@@ -1071,7 +1056,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             if (!anyOrder) {
                 // random order
                 List<UUID> ids = new ArrayList<>(cards);
-                Collections.shuffle(ids);
+                Collections.shuffle(ids, RandomUtil.getRandom());
                 for (UUID id : ids) {
                     moveObjectToLibrary(id, source, game, false);
                 }
@@ -1214,7 +1199,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             if (!anyOrder) {
                 // random order
                 List<UUID> ids = new ArrayList<>(cards);
-                Collections.shuffle(ids);
+                Collections.shuffle(ids, RandomUtil.getRandom());
                 for (UUID id : ids) {
                     moveObjectToLibrary(id, source, game, true);
                 }
@@ -1275,42 +1260,21 @@ public abstract class PlayerImpl implements Player, Serializable {
     }
 
     @Override
-    public void setCastSourceIdWithAlternateMana(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs, MageIdentifier identifier) {
-        // cost must be copied for data consistence between game simulations
-        castSourceIdWithAlternateMana
-                .computeIfAbsent(sourceId, k -> new HashSet<>())
-                .add(identifier);
-
-        castSourceIdManaCosts
-                .computeIfAbsent(sourceId, k -> new HashMap<>())
-                .put(identifier, manaCosts != null ? manaCosts.copy() : null);
-
-        castSourceIdCosts
-                .computeIfAbsent(sourceId, k -> new HashMap<>())
-                .put(identifier, costs != null ? costs.copy() : null);
-
+    public void setCastSourceIdWithAlternateCosts(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs, MageIdentifier identifier) {
+        // cost must be copied for data consistency between game simulations
+        castSourceIdWithAlternateCosts
+                .computeIfAbsent(sourceId, k -> new PlayerCastSourceIdWithAlternativeList())
+                .put(identifier, new PlayerCastSourceIdWithAlternativeItem(identifier, manaCosts, costs));
     }
 
     @Override
-    public Map<UUID, Set<MageIdentifier>> getCastSourceIdWithAlternateMana() {
-        return castSourceIdWithAlternateMana;
+    public Map<UUID, PlayerCastSourceIdWithAlternativeList> getCastSourceIdWithAlternateCosts() {
+        return castSourceIdWithAlternateCosts;
     }
 
     @Override
-    public Map<UUID, Map<MageIdentifier, Costs<Cost>>> getCastSourceIdCosts() {
-        return castSourceIdCosts;
-    }
-
-    @Override
-    public Map<UUID, Map<MageIdentifier, ManaCosts<ManaCost>>> getCastSourceIdManaCosts() {
-        return castSourceIdManaCosts;
-    }
-
-    @Override
-    public void clearCastSourceIdManaCosts() {
-        this.castSourceIdCosts.clear();
-        this.castSourceIdManaCosts.clear();
-        this.castSourceIdWithAlternateMana.clear();
+    public void clearCastSourceIdWithAlternateCosts() {
+        this.castSourceIdWithAlternateCosts.clear();
     }
 
     @Override
@@ -1334,9 +1298,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         if (card.isLand(game)) {
             result = playLand(card, game, true);
         } else {
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-            result = cast(this.chooseAbilityForCast(card, game, noMana), game, noMana, approvingObject);
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            result = CardUtil.castSingle(this, null, game, card, noMana, null, approvingObject);
         }
 
         if (!result) {
@@ -1392,29 +1354,29 @@ public abstract class PlayerImpl implements Player, Serializable {
 
                 // ALTERNATIVE COST from dynamic effects
                 // some effects set sourceId to cast without paying mana costs or other costs
-                MageIdentifier identifier = approvingObject == null
-                        ? MageIdentifier.Default
-                        : approvingObject.getApprovingAbility().getIdentifier();
-                if (!getCastSourceIdWithAlternateMana().getOrDefault(ability.getSourceId(), Collections.emptySet()).contains(identifier)) {
-                    // identifier has no alternate cast entry for that sourceId, using Default instead.
-                    identifier = MageIdentifier.Default;
-                }
+                PlayerCastSourceIdWithAlternativeList alternateList = getCastSourceIdWithAlternateCosts().get(ability.getSourceId());
+                PlayerCastSourceIdWithAlternativeItem alternateItem = alternateList != null
+                        ? alternateList.find(approvingObject)
+                        : null;
 
-                if (getCastSourceIdWithAlternateMana().getOrDefault(ability.getSourceId(), Collections.emptySet()).contains(identifier)) {
+                if (alternateItem != null) {
                     Ability spellAbility = spell.getSpellAbility();
-                    ManaCosts alternateCosts = getCastSourceIdManaCosts().get(ability.getSourceId()).get(identifier);
-                    Costs<Cost> costs = getCastSourceIdCosts().get(ability.getSourceId()).get(identifier);
-                    if (alternateCosts == null) {
+                    if (alternateItem.getManaCosts() == null) {
                         noMana = true;
                     } else {
                         spellAbility.clearManaCosts();
                         spellAbility.clearManaCostsToPay();
-                        spellAbility.addCost(alternateCosts.copy());
+                        spellAbility.addCost(alternateItem.getManaCosts().copy());
                     }
+
+                    // 118.9a Only one alternative cost can be applied to any one spell as it's being cast.
+                    // The controller of the spell announces their intentions to pay that cost as described in rule 601.2b.
+                    allowedIdentifiers = Collections.emptySet();
+
                     spellAbility.clearCosts();
-                    spellAbility.addCost(costs);
+                    spellAbility.addCost(alternateItem.getCosts());
                 }
-                clearCastSourceIdManaCosts(); // TODO: test multiple alternative cost for different cards as same time
+                clearCastSourceIdWithAlternateCosts(); // TODO: test multiple alternative cost for different cards as same time
 
                 castEvent = GameEvent.getEvent(GameEvent.EventType.CAST_SPELL,
                         spell.getSpellAbility().getId(), spell.getSpellAbility(), playerId, approvingObject);
@@ -1578,28 +1540,38 @@ public abstract class PlayerImpl implements Player, Serializable {
     }
 
     protected boolean playManaAbility(ActivatedManaAbilityImpl ability, Game game) {
-        int bookmark = game.bookmarkState();
-        // 20260116 - 109.4a
-        // The controller of a mana ability is determined as though it were on the stack.
-        // Don't generate a new id because it's not necessary and breaks mana events, see #14822
-        // ability.newId();
-        ability.setControllerId(playerId);
-        if (ability.activate(game, false)) {
-            fireActivatedAbilityEvent(ability, game);
-            if (ability.resolve(game)) {
-                if (ability.isUndoPossible()) {
-                    if (storedBookmark == -1 || storedBookmark > bookmark) { // e.g. useful for undo Nykthos, Shrine to Nyx
-                        setStoredBookmark(bookmark);
-                    }
-                } else {
-                    resetStoredBookmark(game);
-                }
-                return true;
-            }
+        // 605.3c Once a player begins to activate a mana ability, that ability can't be activated again until it has resolved.
+        if (game.getState().isActivatingManaAbility(ability)) {
+            return false;
         }
-        // 605.3b "An activated mana ability doesn't go on the stack"
-        restoreStateKeepingStack(bookmark, ability.getRule(), game);
-        return false;
+        int bookmark = game.bookmarkState();
+        String activatingKey = game.getState().startActivatingManaAbility(ability);
+        try {
+            // 20260116 - 109.4a
+            // The controller of a mana ability is determined as though it were on the stack.
+            // Don't generate a new id because it's not necessary and breaks mana events, see #14822
+            // ability.newId();
+            ability.setControllerId(playerId);
+            if (ability.activate(game, false)) {
+                fireActivatedAbilityEvent(ability, game);
+                if (ability.resolve(game)) {
+                    if (ability.isUndoPossible()) {
+                        if (storedBookmark == -1 || storedBookmark > bookmark) { // e.g. useful for undo Nykthos, Shrine to Nyx
+                            setStoredBookmark(bookmark);
+                        }
+                    } else {
+                        game.removeBookmark(bookmark);
+                        resetStoredBookmark(game);
+                    }
+                    return true;
+                }
+            }
+            // 605.3b "An activated mana ability doesn't go on the stack"
+            restoreStateKeepingStack(bookmark, ability.getRule(), game);
+            return false;
+        } finally {
+            game.getState().finishActivatingManaAbility(activatingKey);
+        }
     }
 
     /**
@@ -1801,7 +1773,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                             ability.getId(), ability, ability.getControllerId()
                     ));
                 }
-                game.removeBookmark_v2(bookmark);
+                game.removeBookmark(bookmark);
                 return true;
             }
         }
@@ -1873,18 +1845,10 @@ public abstract class PlayerImpl implements Player, Serializable {
                     }
                     return useable;
                 case SPLIT_AFTERMATH:
-                    if (zone == Zone.GRAVEYARD) {
-                        if (((SplitCard) object).getRightHalfCard().getSpellAbility().canChooseTarget(game, playerId)) {
-                            useable.put(((SplitCard) object).getRightHalfCard().getSpellAbility().getId(),
-                                    ((SplitCard) object).getRightHalfCard().getSpellAbility());
-                        }
-                    } else {
-                        if (((SplitCard) object).getLeftHalfCard().getSpellAbility().canChooseTarget(game, playerId)) {
-                            useable.put(((SplitCard) object).getLeftHalfCard().getSpellAbility().getId(),
-                                    ((SplitCard) object).getLeftHalfCard().getSpellAbility());
-                        }
-                    }
-                    return useable;
+                    // TODO: wtf, all splut cases must be reworked to use shared logic
+                    // SplitCard.getAbilities(game) filters out SPLIT_AFTERMATH and exposes SPLIT_LEFT/SPLIT_RIGHT instead
+                    // (handled in default via AftermathSpellAbility.spellCanBeActivatedNow), so this branch is unreachable.
+                    throw new IllegalStateException("Wrong code usage: SPLIT_AFTERMATH must be filtered out by SplitCard.getAbilities and handled per half - " + object.getName());
                 default: {
                     Set<MageIdentifier> allowedToBeCastNow = spellAbility.spellCanBeActivatedNow(playerId, game);
                     if (allowedToBeCastNow.contains(MageIdentifier.Default) || allowedToBeCastNow.contains(spellAbility.getIdentifier())) {
@@ -2416,7 +2380,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             return 0;
         }
         DamageEvent event = new DamagePlayerEvent(playerId, attackerId, playerId, damage, preventable, combat);
-        event.setAppliedEffects(appliedEffects);
+        event.addAppliedEffects(appliedEffects);
         // Even if no damage was dealt, some watchers would need a reset next time actions are processed.
         // For instance PhantomPreventionWatcher used by the [[Phantom Wurm]] type of replacement effect.
         game.getState().addBatchDamageCouldHaveBeenFired(combat, game);
@@ -2504,44 +2468,57 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game) {
+        return addCounters(counter, playerAddingCounters, source, game, true);
+    }
+
+    @Override
+    public boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game, boolean isEffect) {
+        if (counter == null || counter.getCount() <= 0) {
+            return false;
+        }
         boolean returnCode = true;
-        GameEvent addingAllEvent = GameEvent.getEvent(
-                GameEvent.EventType.ADD_COUNTERS, playerId, source,
-                playerAddingCounters, counter.getName(), counter.getCount()
-        );
+        AddCountersEvent addingAllEvent = new AddCountersEvent(playerId, playerId, null);
+        addingAllEvent.addCounters(counter, playerAddingCounters, source, isEffect);
         if (!game.replaceEvent(addingAllEvent)) {
-            int amount = addingAllEvent.getAmount();
-            int startAmount = this.counters.getCount(counter.getName());
-            int addedAmount = amount;
-            boolean isEffectFlag = addingAllEvent.getFlag();
-            for (int i = 0; i < amount; i++) {
-                Counter eventCounter = counter.copy();
-                eventCounter.remove(eventCounter.getCount() - 1); // make 1 counter
-                GameEvent addingOneEvent = GameEvent.getEvent(
-                        GameEvent.EventType.ADD_COUNTER, playerId, source,
-                        playerAddingCounters, counter.getName(), 1
-                );
-                addingOneEvent.setFlag(isEffectFlag);
-                if (!game.replaceEvent(addingOneEvent)) {
-                    this.counters.addCounter(eventCounter);
-                    GameEvent addedOneEvent = GameEvent.getEvent(
-                            GameEvent.EventType.COUNTER_ADDED, playerId, source,
-                            playerAddingCounters, counter.getName(), 1
+            CountersAddedEvent addedAllEvent = new CountersAddedEvent(playerId, playerId);
+            for (AddCountersEvent.CounterEntry entry : addingAllEvent.getCounters()) {
+                int amount = entry.getCount();
+                if (amount <= 0) {
+                    continue;
+                }
+                int startAmount = this.counters.getCount(entry.getCounterName());
+                int addedAmount = amount;
+                boolean isEffectFlag = entry.isEffect();
+                for (int i = 0; i < amount; i++) {
+                    Counter eventCounter = entry.getCounter().copy();
+                    eventCounter.remove(eventCounter.getCount() - 1); // make 1 counter
+                    GameEvent addingOneEvent = GameEvent.getEvent(
+                            GameEvent.EventType.ADD_COUNTER, playerId, entry.getSource(),
+                            entry.getPlayerId(), entry.getCounterName(), 1
                     );
-                    addedOneEvent.setFlag(addingOneEvent.getFlag());
-                    game.fireEvent(addedOneEvent);
-                } else {
-                    addedAmount--;
-                    returnCode = false;
+                    addingOneEvent.addAppliedEffects(addingAllEvent.getAppliedEffects());
+                    addingOneEvent.setFlag(isEffectFlag);
+                    if (!game.replaceEvent(addingOneEvent)) {
+                        this.counters.addCounter(eventCounter);
+                        GameEvent addedOneEvent = GameEvent.getEvent(
+                                GameEvent.EventType.COUNTER_ADDED, playerId, entry.getSource(),
+                                entry.getPlayerId(), entry.getCounterName(), 1
+                        );
+                        addedOneEvent.setFlag(addingOneEvent.getFlag());
+                        game.fireEvent(addedOneEvent);
+                    } else {
+                        addedAmount--;
+                        returnCode = false;
+                    }
+                }
+                if (addedAmount > 0) {
+                    CardUtil.informPlayersCountersChange(entry.getPlayerId(), entry.getCounterName(), startAmount, startAmount + addedAmount, this, game, entry.getSource());
+                    Counter addedCounter = entry.getCounter().copy();
+                    addedCounter.remove(addedCounter.getCount() - addedAmount);
+                    addedAllEvent.addCounters(addedCounter, entry.getPlayerId(), entry.getSource(), isEffectFlag);
                 }
             }
-            if (addedAmount > 0) {
-                CardUtil.informPlayersCountersChange(playerAddingCounters, counter.getName(), startAmount, startAmount + addedAmount, this, game, source);
-                GameEvent addedAllEvent = GameEvent.getEvent(
-                        GameEvent.EventType.COUNTERS_ADDED, playerId, source,
-                        playerAddingCounters, counter.getName(), addedAmount
-                );
-                addedAllEvent.setFlag(addingAllEvent.getFlag());
+            if (addedAllEvent.hasCounters()) {
                 game.fireEvent(addedAllEvent);
             }
         } else {
@@ -3159,9 +3136,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             // choice (otherwise you catch infinite freeze on uncastable use case)
             // casting selected card
             // TODO: fix costs (why is Panglacial Wurm automatically accepting payment?)
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), Boolean.TRUE);
-            targetPlayer.cast(targetPlayer.chooseAbilityForCast(card, game, false), game, false, null);
-            game.getState().setValue("PlayFromNotOwnHandZone" + card.getId(), null);
+            CardUtil.castSingle(targetPlayer, null, game, card, false, null, null);
             castableCards.remove(card.getId());
             casted = true;
         }
@@ -3842,61 +3817,110 @@ public abstract class PlayerImpl implements Player, Serializable {
         if (ability.isManaActivatedAbility()) {
             return false;
         }
-        ActivatedAbility copy = ability.copy(); // Copy is needed because cost reduction effects modify e.g. the mana to activate/cast the ability
-        if (!copy.canActivate(playerId, game).canActivate()) {
+        // Copy is needed because cost reduction effects modify e.g. the mana to activate/cast the ability
+        ActivatedAbility copy = ability.copy();
+        ActivationStatus activationStatus = copy.canActivate(playerId, game);
+        if (!activationStatus.canActivate()) {
             return false;
         }
+        copy.setControllerId(playerId); // same as playAbility/cast does - controller is activating/casting player
 
-        // apply dynamic costs and cost modification
-        copy.adjustX(game);
-        if (availableMana != null) {
-            // TODO: need research, why it look at availableMana here - can delete condition?
-            game.getContinuousEffects().costModification(copy, game);
+        // 1. NON-SPELL ABILITIES (activated abilities, special actions, play land)
+        if (!(copy instanceof SpellAbility)) {
+            copy.adjustX(game);
+            if (availableMana != null) {
+                // TODO: need research, why it look at availableMana here - can delete condition?
+                game.getContinuousEffects().costModification(copy, game);
+            }
+            return canPayMinimumManaCost(copy, availableMana, game);
         }
-        boolean canBeCastRegularly = true;
-        Set<MageIdentifier> allowedIdentifiers = null;
-        if (copy instanceof SpellAbility) {
+
+        // 2. SPELL ABILITIES: check timing and each approving permission separately
+        Set<MageIdentifier> allowedIdentifiers = ((SpellAbility) copy).spellCanBeActivatedNow(playerId, game);
+        boolean canCheckRegularCast = activationStatus.getApprovingObjects().isEmpty();
+
+        // 2a. ALTERNATIVE COST FROM dynamic effects (matched per approving object)
+        if (!activationStatus.getApprovingObjects().isEmpty()) {
+            Player player = game.getPlayer(playerId);
+            PlayerCastSourceIdWithAlternativeList alternateList = player != null
+                    ? player.getCastSourceIdWithAlternateCosts().get(copy.getSourceId())
+                    : null;
+
+            for (ApprovingObject approvingObject : activationStatus.getApprovingObjects()) {
+                PlayerCastSourceIdWithAlternativeItem alternateItem = alternateList != null
+                        ? alternateList.find(approvingObject)
+                        : null;
+                if (alternateItem == null) {
+                    // Approving permission allows regular casting (e.g. Future Sight, or regular hand cast)
+                    canCheckRegularCast = true;
+                    continue;
+                }
+
+                // Timing check: allowed only if timing lifts for Default or this specific identifier
+                if (!(allowedIdentifiers.contains(MageIdentifier.Default)
+                        || allowedIdentifiers.contains(alternateItem.getIdentifier()))) {
+                    continue;
+                }
+
+                // Non-mana alternative costs check
+                Costs<Cost> alternateCosts = alternateItem.getCosts();
+                if (alternateCosts != null && !alternateCosts.canPay(copy, copy, playerId, game)) {
+                    continue;
+                }
+
+                // Mana alternative costs check on a fresh copy with cost modifications applied
+                ActivatedAbility altCopy = ability.copy();
+                altCopy.setControllerId(playerId); // same as cast does - controller is casting player
+                ManaCosts<ManaCost> alternateManaCosts = alternateItem.getManaCosts();
+                if (alternateManaCosts == null) {
+                    // Cast without paying mana cost: clear manaCostsToPay, keep printed manaCosts (same as PlayerImpl.cast)
+                    altCopy.clearManaCostsToPay();
+                } else {
+                    altCopy.clearManaCosts();
+                    altCopy.clearManaCostsToPay();
+                    altCopy.addCost(alternateManaCosts.copy());
+                }
+
+                altCopy.adjustX(game);
+                if (availableMana != null) {
+                    game.getContinuousEffects().costModification(altCopy, game);
+                }
+                if (canPayMinimumManaCost(altCopy, availableMana, game)) {
+                    return true;
+                }
+            }
+        }
+
+        // 2b. REGULAR CAST AND CARD/CONTROLLER ALTERNATIVE COSTS (only when a regular cast permission exists)
+        if (canCheckRegularCast) {
+            // Apply dynamic costs and cost modification
+            copy.adjustX(game);
+            if (availableMana != null) {
+                // TODO: need research, why it look at availableMana here - can delete condition?
+                game.getContinuousEffects().costModification(copy, game);
+            }
+
+            boolean canBeCastRegularly = true;
             if (copy.getManaCosts().isEmpty() && copy.getCosts().isEmpty()) {
                 // 117.6. Some mana costs contain no mana symbols. This represents an unpayable cost...
                 // 117.6a (...) If an alternative cost is applied to an unpayable cost,
                 // including an effect that allows a player to cast a spell without paying its mana cost, the alternative cost may be paid.
                 canBeCastRegularly = false;
             }
-            allowedIdentifiers = ((SpellAbility) copy).spellCanBeActivatedNow(playerId, game);
             if (!allowedIdentifiers.contains(MageIdentifier.Default)) {
                 // If the timing restriction is lifted only for specific MageIdentifier, the default cast can not be used.
                 canBeCastRegularly = false;
             }
-        }
-        if (canBeCastRegularly && canPayMinimumManaCost(copy, availableMana, game)) {
-            return true;
-        }
-
-        // ALTERNATIVE COST FROM dynamic effects
-        for (MageIdentifier identifier : getCastSourceIdWithAlternateMana().getOrDefault(copy.getSourceId(), new HashSet<>())) {
-            if (allowedIdentifiers != null && !(allowedIdentifiers.contains(MageIdentifier.Default) || allowedIdentifiers.contains(identifier))) {
-                continue;
-            }
-            ManaCosts alternateCosts = getCastSourceIdManaCosts().get(copy.getSourceId()).get(identifier);
-            Costs<Cost> costs = getCastSourceIdCosts().get(copy.getSourceId()).get(identifier);
-
-            boolean canPutToPlay = true;
-            if (alternateCosts != null && !alternateCosts.canPay(copy, copy, playerId, game)) {
-                canPutToPlay = false;
-            }
-            if (costs != null && !costs.canPay(copy, copy, playerId, game)) {
-                canPutToPlay = false;
-            }
-
-            if (canPutToPlay) {
+            if (canBeCastRegularly && canPayMinimumManaCost(copy, availableMana, game)) {
                 return true;
             }
+
+            // ALTERNATIVE COST from source card or controller (any AlternativeSourceCosts)
+            if (AbilityType.SPELL.equals(ability.getAbilityType())) {
+                return canPlayCardByAlternateCost(game.getCard(ability.getSourceId()), availableMana, copy, game);
+            }
         }
 
-        // ALTERNATIVE COST from source card (any AlternativeSourceCosts)
-        if (AbilityType.SPELL.equals(ability.getAbilityType())) {
-            return canPlayCardByAlternateCost(game.getCard(ability.getSourceId()), availableMana, copy, game);
-        }
         return false;
     }
 
@@ -4162,7 +4186,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                     .filter(AlternateManaPaymentAbility.class::isInstance)
                     .map(a -> (AlternateManaPaymentAbility) a)
                     .collect(Collectors.toList())) {
-                ManaOptions manaSpecial = altAbility.getManaOptions(ability, game, ability.getManaCostsToPay());
+                ManaOptions manaSpecial = altAbility.getManaOptions(this.getId(), ability, game, ability.getManaCostsToPay());
                 manaFull.addMana(manaSpecial);
             }
         }
@@ -4311,9 +4335,7 @@ public abstract class PlayerImpl implements Player, Serializable {
                 //  it must be reworked (available/playable methods must be static, all play info must be stored in GameState)
                 // Current workaround to sync sim info with real game, remove here and from regexp search: asThough\(.+AsThoughEffectType.PLAY_FROM_NOT_OWN_HAND_ZONE
                 Player simPlayer = game.getPlayer(this.getId());
-                this.castSourceIdCosts = new HashMap<>(simPlayer.getCastSourceIdCosts());
-                this.castSourceIdManaCosts = new HashMap<>(simPlayer.getCastSourceIdManaCosts());
-                this.castSourceIdWithAlternateMana = new HashMap<>(simPlayer.getCastSourceIdWithAlternateMana());
+                this.castSourceIdWithAlternateCosts = new HashMap<>(simPlayer.getCastSourceIdWithAlternateCosts());
             } else {
                 // other abilities from direct zones
                 approvingObjects = new HashSet<>();
@@ -4343,7 +4365,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             }
 
             // from non hand mode (with affected controller)
-            if (!approvingObjects.isEmpty() && ability.getControllerId() != this.getId()) {
+            if (!approvingObjects.isEmpty() && !Objects.equals(ability.getControllerId(), this.getId())) {
                 UUID savedControllerId = ability.getControllerId();
                 ability.setControllerId(this.getId());
                 try {
@@ -4587,7 +4609,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
                 // main card - must be marked playable in GUI
                 Card card = game.getCard(ability.getSourceId());
-                if (card != null && card.getMainCard().getId() != card.getId()) {
+                if (card != null && !Objects.equals(card.getMainCard().getId(), card.getId())) {
                     putToPlayableObjects(playableObjects, card.getMainCard().getId(), ability);
                 }
 
@@ -4645,6 +4667,11 @@ public abstract class PlayerImpl implements Player, Serializable {
         List<Ability> options = new ArrayList<>();
         if (ability.isModal()) {
             ability.getModes().clearSelectedModes(); // clear default first mode too
+            if (ability.getModes().getChooseController() != TargetController.YOU) {
+                // 700.2e: another player chooses the modes, so AI can't preselect them;
+                // no options means the ability is activated as is and that player is asked
+                return options;
+            }
             addModeOptions(options, ability, game);
         } else if (ability.getTargets().getNextUnchosen(game) != null) {
             // TODO: Handle other variable costs than mana costs
@@ -4684,7 +4711,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
         List<Mode> availableModes = modes.getAvailableModes(option, game).stream()
                 .filter(mode -> !option.getModes().getSelectedModes().contains(mode.getId()) || option.getModes().isMayChooseSameModeMoreThanOnce())
-                .filter(mode -> mode.getTargets().canChoose(option.getControllerId(), option, game))
+                .filter(mode -> mode.getTargets().canChoose(this.playerId, option, game))
                 .collect(Collectors.toList());
         if (availableModes.isEmpty()) {
             // all modes selected, nothing to do here
@@ -4747,7 +4774,7 @@ public abstract class PlayerImpl implements Player, Serializable {
         }
 
         // analyse all possible use cases
-        for (Target targetOption : currentTarget.getTargetOptions(option, game)) {
+        for (Target targetOption : currentTarget.getTargetOptions(this.playerId, option, game)) {
             // fill target
             Ability newOption = option.copy();
             if (targetOption instanceof TargetAmount) {
@@ -5004,9 +5031,7 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public synchronized void resetStoredBookmark(Game game) {
-        if (this.storedBookmark != -1) {
-            game.removeBookmark(this.storedBookmark);
-        }
+        // Only disables player undo; must not remove game bookmarks because outer engine actions may own newer local bookmarks (#6941)
         setStoredBookmark(-1);
     }
 
@@ -5132,30 +5157,6 @@ public abstract class PlayerImpl implements Player, Serializable {
                 List<ZoneChangeInfo> infoList = new ArrayList<>();
                 for (Card card : cards) {
                     fromZone = game.getState().getZone(card.getId());
-
-                    // 303.4g. If an Aura is entering the battlefield and there is no legal object or player for it to enchant,
-                    // the Aura remains in its current zone, unless that zone is the stack. In that case, the Aura is put into
-                    // its owner's graveyard instead of entering the battlefield. If the Aura is a token, it isn't created.
-                    Card auraCard = AuraReplacementEffect.findEnteringAura(game, card, faceDown);
-                    if (auraCard != null && !(source instanceof BestowAbility)) {
-                        SpellAbility auraSpellAbility;
-                        if (source instanceof SpellAbility && auraCard.getAbilities(game).contains(source)) {
-                            // cast aura - use source ability
-                            auraSpellAbility = (SpellAbility) source;
-                        } else {
-                            // put to battlefield by another effect - use default spell
-                            auraSpellAbility = auraCard.getSpellAbility();
-                        }
-                        if (auraSpellAbility != null) {
-                            if (auraSpellAbility.getTargets().isEmpty()) {
-                                throw new IllegalArgumentException("Something wrong, found etb aura with empty spell ability or without any targets: " + auraCard + ", source: " + source);
-                            }
-                            if (!auraSpellAbility.getTargets().get(0).copy().withNotTarget(true).canChooseOrAlreadyChosen(byOwner ? card.getOwnerId() : getId(), source, game)) {
-                                continue;
-                            }
-                        }
-                    }
-
                     ZoneChangeEvent event = new ZoneChangeEvent(card.getId(), source,
                             byOwner ? card.getOwnerId() : getId(), fromZone, Zone.BATTLEFIELD, appliedEffects);
                     infoList.add(new ZoneChangeInfo.Battlefield(event, faceDown, tapped, source));
@@ -5478,33 +5479,36 @@ public abstract class PlayerImpl implements Player, Serializable {
                         .filter(Objects::nonNull)
                         .forEach(c -> c.moveToExile(exileId, exileName, source, game));
             if (!game.isSimulation()) {
-                if (card instanceof PermanentCard) {
+                Card cardToMove = card;
+                if (cardToMove instanceof PermanentCard) {
                     // in case it's face down or name was changed by copying from other permanent
-                    Card basicCard = game.getCard(card.getId());
+                    Card basicCard = game.getCard(cardToMove.getMainCard().getId());
                     if (basicCard != null) {
-                        card = basicCard;
+                        cardToMove = basicCard;
                     }
-                } else if (card instanceof Spell) {
-                    final Spell spell = (Spell) card;
+                } else if (cardToMove instanceof Spell) {
+                    final Spell spell = (Spell) cardToMove;
                     if (spell.isCopy()) {
                         // copied spell, only remove from stack
                         game.getStack().remove(spell, game);
+                    } else {
+                        cardToMove = spell.getMainCard();
                     }
                 }
-                if (Zone.EXILED.equals(game.getState().getZone(card.getId()))) { // only if target zone was not replaced
+                if (Zone.EXILED.equals(game.getState().getZone(cardToMove.getId()))) { // only if target zone was not replaced
                     String visibleName;
-                    if (withName && !(card instanceof PermanentToken)) {
+                    if (withName && !(cardToMove instanceof PermanentToken)) {
                         // warning, withName param used to forced name show of the face down card (see 708.9.)
-                        if (card.getName().isEmpty()) {
+                        if (cardToMove.getName().isEmpty()) {
                             throw new IllegalStateException("Wrong code usage: method must find real card name, but found nothing", new Throwable());
                         }
-                        visibleName = card.getLogName() + (card.isCopy() ? " (Copy)" : "");
+                        visibleName = cardToMove.getLogName() + (cardToMove.isCopy() ? " (Copy)" : "");
                     } else {
-                        visibleName = "a " + GameLog.getNeutralObjectIdName(EmptyNames.FACE_DOWN_CARD.getObjectName(), card.getId());
+                        visibleName = "a " + GameLog.getNeutralObjectIdName(EmptyNames.FACE_DOWN_CARD.getObjectName(), cardToMove.getId());
                     }
                     game.informPlayers(this.getLogName() + " moves " + visibleName
                             + (fromZone != null ? " from " + fromZone.toString().toLowerCase(Locale.ENGLISH) : "")
-                            + " to the exile zone" + CardUtil.getSourceLogName(game, source, card.getId()));
+                            + " to the exile zone" + CardUtil.getSourceLogName(game, source, cardToMove.getId()));
                 }
 
             }
@@ -5843,7 +5847,7 @@ public abstract class PlayerImpl implements Player, Serializable {
             }
         }
 
-        if (currentBearerId != null && currentBearerId == newBearerId) {
+        if (currentBearerId != null && Objects.equals(currentBearerId, newBearerId)) {
             // Oracle Ruling for Call of the Ring
             //
             // If the creature you choose as your Ring-bearer was already your Ring-bearer,

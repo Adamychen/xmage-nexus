@@ -907,6 +907,8 @@ public interface Player extends MageItem, Copyable<Player> {
      */
     boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game);
 
+    boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game, boolean isEffect);
+
     /**
      * lose {@param amount} counters of the specified kind.
      */
@@ -1178,8 +1180,8 @@ public interface Player extends MageItem, Copyable<Player> {
      *                  cost
      * @param costs     alternate other costs you need to pay
      */
-    default void setCastSourceIdWithAlternateMana(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs) {
-        setCastSourceIdWithAlternateMana(sourceId, manaCosts, costs, MageIdentifier.Default);
+    default void setCastSourceIdWithAlternateCosts(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs) {
+        setCastSourceIdWithAlternateCosts(sourceId, manaCosts, costs, MageIdentifier.Default);
     }
 
     /**
@@ -1193,15 +1195,11 @@ public interface Player extends MageItem, Copyable<Player> {
      * @param costs      alternate other costs you need to pay
      * @param identifier if not using the MageIdentifier.Default, only apply the alternate mana when ApprovingSource if of that kind.
      */
-    void setCastSourceIdWithAlternateMana(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs, MageIdentifier identifier);
+    void setCastSourceIdWithAlternateCosts(UUID sourceId, ManaCosts<ManaCost> manaCosts, Costs<Cost> costs, MageIdentifier identifier);
 
-    Map<UUID, Set<MageIdentifier>> getCastSourceIdWithAlternateMana();
+    Map<UUID, PlayerCastSourceIdWithAlternativeList> getCastSourceIdWithAlternateCosts();
 
-    Map<UUID, Map<MageIdentifier, ManaCosts<ManaCost>>> getCastSourceIdManaCosts();
-
-    Map<UUID, Map<MageIdentifier, Costs<Cost>>> getCastSourceIdCosts();
-
-    void clearCastSourceIdManaCosts();
+    void clearCastSourceIdWithAlternateCosts();
 
     // permission handling to show hand cards
     void addPermissionToShowHandCards(UUID watcherUserId);

@@ -51,10 +51,15 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Blood Crypt", 394, Rarity.RARE, mage.cards.b.BloodCrypt.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Blood Crypt", 489, Rarity.RARE, mage.cards.b.BloodCrypt.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Boarding Action", 139, Rarity.COMMON, mage.cards.b.BoardingAction.class));
+        cards.add(new SetCardInfo("Borg Cube", 227, Rarity.MYTHIC, mage.cards.b.BorgCube.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Borg Cube", 475, Rarity.MYTHIC, mage.cards.b.BorgCube.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Borg Cube", 555, Rarity.MYTHIC, mage.cards.b.BorgCube.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Breeding Pool", 279, Rarity.RARE, mage.cards.b.BreedingPool.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Breeding Pool", 401, Rarity.RARE, mage.cards.b.BreedingPool.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Breeding Pool", 496, Rarity.RARE, mage.cards.b.BreedingPool.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Cantankerous Captain", 141, Rarity.COMMON, mage.cards.c.CantankerousCaptain.class));
+        cards.add(new SetCardInfo("Captain Benjamin Sisko", 6, Rarity.RARE, mage.cards.c.CaptainBenjaminSisko.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Captain Benjamin Sisko", 344, Rarity.RARE, mage.cards.c.CaptainBenjaminSisko.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Captain James T. Kirk", 142, Rarity.MYTHIC, mage.cards.c.CaptainJamesTKirk.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Captain James T. Kirk", 1701, Rarity.MYTHIC, mage.cards.c.CaptainJamesTKirk.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Captain James T. Kirk", 418, Rarity.MYTHIC, mage.cards.c.CaptainJamesTKirk.class, NON_FULL_USE_VARIOUS));
@@ -123,6 +128,10 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Deanna Troi, Psychic Counsel", 11, Rarity.RARE, mage.cards.d.DeannaTroiPsychicCounsel.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Deanna Troi, Psychic Counsel", 365, Rarity.RARE, mage.cards.d.DeannaTroiPsychicCounsel.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Deanna Troi, Psychic Counsel", 499, Rarity.RARE, mage.cards.d.DeannaTroiPsychicCounsel.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Death Is Irrelevant", 102, Rarity.MYTHIC, mage.cards.d.DeathIsIrrelevant.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Death Is Irrelevant", 362, Rarity.MYTHIC, mage.cards.d.DeathIsIrrelevant.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Death Is Irrelevant", 375, Rarity.MYTHIC, mage.cards.d.DeathIsIrrelevant.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Death Is Irrelevant", 509, Rarity.MYTHIC, mage.cards.d.DeathIsIrrelevant.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Deep Space 9", 263, Rarity.MYTHIC, mage.cards.d.DeepSpace9.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Deep Space 9", 479, Rarity.MYTHIC, mage.cards.d.DeepSpace9.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Deep Space 9", 556, Rarity.MYTHIC, mage.cards.d.DeepSpace9.class, NON_FULL_USE_VARIOUS));
@@ -139,6 +148,8 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Earth, Sector 001", 281, Rarity.COMMON, mage.cards.e.EarthSector001.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Earth, Sector 001", 577, Rarity.COMMON, mage.cards.e.EarthSector001.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Eject the Warp Core", 105, Rarity.COMMON, mage.cards.e.EjectTheWarpCore.class));
+        cards.add(new SetCardInfo("Elim Garak, Simple Tailor", 106, Rarity.RARE, mage.cards.e.ElimGarakSimpleTailor.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Elim Garak, Simple Tailor", 456, Rarity.RARE, mage.cards.e.ElimGarakSimpleTailor.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Emergency Holographic Crew", 55, Rarity.COMMON, mage.cards.e.EmergencyHolographicCrew.class));
         cards.add(new SetCardInfo("Emergency Medical Hologram", 15, Rarity.COMMON, mage.cards.e.EmergencyMedicalHologram.class));
         cards.add(new SetCardInfo("Encounter the Unknown", 148, Rarity.RARE, mage.cards.e.EncounterTheUnknown.class, NON_FULL_USE_VARIOUS));
@@ -160,6 +171,7 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Federation Resupply", 528, Rarity.RARE, mage.cards.f.FederationResupply.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Ferenginar", 283, Rarity.COMMON, mage.cards.f.Ferenginar.class));
         cards.add(new SetCardInfo("Final Frontier", 198, Rarity.COMMON, mage.cards.f.FinalFrontier.class));
+        cards.add(new SetCardInfo("First Contact", 199, Rarity.COMMON, mage.cards.f.FirstContact.class));
         cards.add(new SetCardInfo("Forest", 311, Rarity.LAND, mage.cards.basiclands.Forest.class, FULL_ART_BFZ_VARIOUS));
         cards.add(new SetCardInfo("Forest", 316, Rarity.LAND, mage.cards.basiclands.Forest.class, FULL_ART_BFZ_VARIOUS));
         cards.add(new SetCardInfo("Forest", 486, Rarity.LAND, mage.cards.basiclands.Forest.class, FULL_ART_BFZ_VARIOUS));
@@ -169,6 +181,7 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Forest", 568, Rarity.LAND, mage.cards.basiclands.Forest.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Free Borg Revolutionaries", 19, Rarity.COMMON, mage.cards.f.FreeBorgRevolutionaries.class));
         cards.add(new SetCardInfo("Fugitive Listener", 107, Rarity.COMMON, mage.cards.f.FugitiveListener.class));
+        cards.add(new SetCardInfo("Gabriel Lorca, Mirror Menace", 108, Rarity.UNCOMMON, mage.cards.g.GabrielLorcaMirrorMenace.class));
         cards.add(new SetCardInfo("Gaseous Anomaly", 284, Rarity.UNCOMMON, mage.cards.g.GaseousAnomaly.class));
         cards.add(new SetCardInfo("General Chang, Cold Warrior", 109, Rarity.RARE, mage.cards.g.GeneralChangColdWarrior.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("General Chang, Cold Warrior", 415, Rarity.RARE, mage.cards.g.GeneralChangColdWarrior.class, NON_FULL_USE_VARIOUS));
@@ -185,6 +198,8 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Grand Nagus Zek", 112, Rarity.RARE, mage.cards.g.GrandNagusZek.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Grand Nagus Zek", 458, Rarity.RARE, mage.cards.g.GrandNagusZek.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Guidance Failure", 60, Rarity.COMMON, mage.cards.g.GuidanceFailure.class));
+        cards.add(new SetCardInfo("Gul Dukat, Colonial Prefect", 113, Rarity.MYTHIC, mage.cards.g.GulDukatColonialPrefect.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Gul Dukat, Colonial Prefect", 459, Rarity.MYTHIC, mage.cards.g.GulDukatColonialPrefect.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Hallowed Fountain", 286, Rarity.RARE, mage.cards.h.HallowedFountain.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Hallowed Fountain", 392, Rarity.RARE, mage.cards.h.HallowedFountain.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Hallowed Fountain", 487, Rarity.RARE, mage.cards.h.HallowedFountain.class, NON_FULL_USE_VARIOUS));
@@ -203,6 +218,10 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("I'm a Doctor, Not a . . .", 203, Rarity.COMMON, mage.cards.i.ImADoctorNotA.class));
         cards.add(new SetCardInfo("Impossible Choice", 116, Rarity.UNCOMMON, mage.cards.i.ImpossibleChoice.class));
         cards.add(new SetCardInfo("In the Pale Moonlight", 117, Rarity.UNCOMMON, mage.cards.i.InThePaleMoonlight.class));
+        cards.add(new SetCardInfo("Infinite Diversity", 153, Rarity.MYTHIC, mage.cards.i.InfiniteDiversity.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Infinite Diversity", 361, Rarity.MYTHIC, mage.cards.i.InfiniteDiversity.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Infinite Diversity", 382, Rarity.MYTHIC, mage.cards.i.InfiniteDiversity.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Infinite Diversity", 516, Rarity.MYTHIC, mage.cards.i.InfiniteDiversity.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Interstellar Effigy", 66, Rarity.COMMON, mage.cards.i.InterstellarEffigy.class));
         cards.add(new SetCardInfo("Island", 308, Rarity.LAND, mage.cards.basiclands.Island.class, FULL_ART_BFZ_VARIOUS));
         cards.add(new SetCardInfo("Island", 313, Rarity.LAND, mage.cards.basiclands.Island.class, FULL_ART_BFZ_VARIOUS));
@@ -212,14 +231,19 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Island", 561, Rarity.LAND, mage.cards.basiclands.Island.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Island", 562, Rarity.LAND, mage.cards.basiclands.Island.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Jake Sisko, War Correspondent", 205, Rarity.UNCOMMON, mage.cards.j.JakeSiskoWarCorrespondent.class));
+        cards.add(new SetCardInfo("Jett Reno, Problem Solver", 67, Rarity.UNCOMMON, mage.cards.j.JettRenoProblemSolver.class));
         cards.add(new SetCardInfo("Khaaaaaaaaaaaannn!", 154, Rarity.UNCOMMON, mage.cards.k.Khaaaaaaaaaaaannn.class));
         cards.add(new SetCardInfo("Khan, Despot by Design", 155, Rarity.UNCOMMON, mage.cards.k.KhanDespotByDesign.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Khan, Despot by Design", 419, Rarity.UNCOMMON, mage.cards.k.KhanDespotByDesign.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Khan, Despot by Design", 543, Rarity.UNCOMMON, mage.cards.k.KhanDespotByDesign.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Khan, Vengeful Heart", 119, Rarity.MYTHIC, mage.cards.k.KhanVengefulHeart.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Khan, Vengeful Heart", 416, Rarity.MYTHIC, mage.cards.k.KhanVengefulHeart.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Khan, Vengeful Heart", 540, Rarity.MYTHIC, mage.cards.k.KhanVengefulHeart.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Kira Nerys, Firebrand", 242, Rarity.RARE, mage.cards.k.KiraNerysFirebrand.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Kira Nerys, Firebrand", 477, Rarity.RARE, mage.cards.k.KiraNerysFirebrand.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Kirk, Commanding Officer", 243, Rarity.UNCOMMON, mage.cards.k.KirkCommandingOfficer.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Kirk, Commanding Officer", 355, Rarity.UNCOMMON, mage.cards.k.KirkCommandingOfficer.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Kirk, Commanding Officer", 330, Rarity.UNCOMMON, mage.cards.k.KirkCommandingOfficer.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Kobayashi Maru Scenario", 410, Rarity.MYTHIC, mage.cards.k.KobayashiMaruScenario.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Kobayashi Maru Scenario", 534, Rarity.MYTHIC, mage.cards.k.KobayashiMaruScenario.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Kobayashi Maru Scenario", 68, Rarity.MYTHIC, mage.cards.k.KobayashiMaruScenario.class, NON_FULL_USE_VARIOUS));
@@ -246,6 +270,7 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Make It So", 71, Rarity.COMMON, mage.cards.m.MakeItSo.class));
         cards.add(new SetCardInfo("Malfunctioning Holodeck", 22, Rarity.COMMON, mage.cards.m.MalfunctioningHolodeck.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Malfunctioning Holodeck", 571, Rarity.COMMON, mage.cards.m.MalfunctioningHolodeck.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Melkotian Adjudicator", 73, Rarity.COMMON, mage.cards.m.MelkotianAdjudicator.class));
         cards.add(new SetCardInfo("Moopsy", 207, Rarity.COMMON, mage.cards.m.Moopsy.class));
         cards.add(new SetCardInfo("Mountain", 310, Rarity.LAND, mage.cards.basiclands.Mountain.class, FULL_ART_BFZ_VARIOUS));
         cards.add(new SetCardInfo("Mountain", 315, Rarity.LAND, mage.cards.basiclands.Mountain.class, FULL_ART_BFZ_VARIOUS));
@@ -264,7 +289,10 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Neelix, Moral Support", 209, Rarity.UNCOMMON, mage.cards.n.NeelixMoralSupport.class));
         cards.add(new SetCardInfo("Ni'Var Science Academy", 287, Rarity.RARE, mage.cards.n.NiVarScienceAcademy.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Ni'Var Science Academy", 333, Rarity.RARE, mage.cards.n.NiVarScienceAcademy.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Nog, Ambitious Cadet", 249, Rarity.RARE, mage.cards.n.NogAmbitiousCadet.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Nog, Ambitious Cadet", 351, Rarity.RARE, mage.cards.n.NogAmbitiousCadet.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Oberth-Class Starship", 26, Rarity.COMMON, mage.cards.o.OberthClassStarship.class));
+        cards.add(new SetCardInfo("Obsidian Order Operative", 120, Rarity.COMMON, mage.cards.o.ObsidianOrderOperative.class));
         cards.add(new SetCardInfo("Open Communications", 76, Rarity.COMMON, mage.cards.o.OpenCommunications.class));
         cards.add(new SetCardInfo("Organic Avulsion Unit", 121, Rarity.UNCOMMON, mage.cards.o.OrganicAvulsionUnit.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Organic Avulsion Unit", 376, Rarity.UNCOMMON, mage.cards.o.OrganicAvulsionUnit.class, NON_FULL_USE_VARIOUS));
@@ -320,6 +348,7 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Romulan Bird-of-Prey", 452, Rarity.RARE, mage.cards.r.RomulanBirdOfPrey.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Romulan Bird-of-Prey", 77, Rarity.RARE, mage.cards.r.RomulanBirdOfPrey.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Romulus", 294, Rarity.COMMON, mage.cards.r.Romulus.class));
+        cards.add(new SetCardInfo("Rules of Acquisition", 78, Rarity.UNCOMMON, mage.cards.r.RulesOfAcquisition.class));
         cards.add(new SetCardInfo("Saavik, Stoic Student", 33, Rarity.UNCOMMON, mage.cards.s.SaavikStoicStudent.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Saavik, Stoic Student", 406, Rarity.UNCOMMON, mage.cards.s.SaavikStoicStudent.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Saavik, Stoic Student", 530, Rarity.UNCOMMON, mage.cards.s.SaavikStoicStudent.class, NON_FULL_USE_VARIOUS));
@@ -332,6 +361,7 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Sarcophagus, Ship of the Dead", 170, Rarity.UNCOMMON, mage.cards.s.SarcophagusShipOfTheDead.class));
         cards.add(new SetCardInfo("Sarek, Federation Ambassador", 251, Rarity.RARE, mage.cards.s.SarekFederationAmbassador.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Sarek, Federation Ambassador", 425, Rarity.RARE, mage.cards.s.SarekFederationAmbassador.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Sarek, Federation Ambassador", 549, Rarity.RARE, mage.cards.s.SarekFederationAmbassador.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Saru, Unthreatened", 212, Rarity.UNCOMMON, mage.cards.s.SaruUnthreatened.class));
         cards.add(new SetCardInfo("Saurian Explorer", 213, Rarity.COMMON, mage.cards.s.SaurianExplorer.class));
         cards.add(new SetCardInfo("Savvy Profiteer", 171, Rarity.COMMON, mage.cards.s.SavvyProfiteer.class));
@@ -339,6 +369,8 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Sela, Tal Shiar Paradox", 379, Rarity.RARE, mage.cards.s.SelaTalShiarParadox.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Sela, Tal Shiar Paradox", 513, Rarity.RARE, mage.cards.s.SelaTalShiarParadox.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Set Phasers to . . .", 34, Rarity.COMMON, mage.cards.s.SetPhasersTo.class));
+        cards.add(new SetCardInfo("Seven of Nine", 252, Rarity.UNCOMMON, mage.cards.s.SevenOfNine.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Seven of Nine", 343, Rarity.UNCOMMON, mage.cards.s.SevenOfNine.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Seven of Nine, Unassimilated", 1705, Rarity.MYTHIC, mage.cards.s.SevenOfNineUnassimilated.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Seven of Nine, Unassimilated", 373, Rarity.MYTHIC, mage.cards.s.SevenOfNineUnassimilated.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Seven of Nine, Unassimilated", 507, Rarity.MYTHIC, mage.cards.s.SevenOfNineUnassimilated.class, NON_FULL_USE_VARIOUS));
@@ -348,7 +380,8 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Sickbay", 268, Rarity.UNCOMMON, mage.cards.s.Sickbay.class));
         cards.add(new SetCardInfo("Silicate Surveyor", 172, Rarity.COMMON, mage.cards.s.SilicateSurveyor.class));
         cards.add(new SetCardInfo("Spatial Anomaly", 296, Rarity.UNCOMMON, mage.cards.s.SpatialAnomaly.class));
-        cards.add(new SetCardInfo("Spock, Always Your Friend", 253, Rarity.UNCOMMON, mage.cards.s.SpockAlwaysYourFriend.class));
+        cards.add(new SetCardInfo("Spock, Always Your Friend", 253, Rarity.UNCOMMON, mage.cards.s.SpockAlwaysYourFriend.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Spock, Always Your Friend", 331, Rarity.UNCOMMON, mage.cards.s.SpockAlwaysYourFriend.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Stable Wormhole", 215, Rarity.RARE, mage.cards.s.StableWormhole.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Stable Wormhole", 473, Rarity.RARE, mage.cards.s.StableWormhole.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Starfleet Academy", 297, Rarity.MYTHIC, mage.cards.s.StarfleetAcademy.class, NON_FULL_USE_VARIOUS));
@@ -384,7 +417,9 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Tactical Officer", 38, Rarity.COMMON, mage.cards.t.TacticalOfficer.class));
         cards.add(new SetCardInfo("Tal Shiar Analyst", 174, Rarity.COMMON, mage.cards.t.TalShiarAnalyst.class));
         cards.add(new SetCardInfo("Tal Shiar Operative", 131, Rarity.COMMON, mage.cards.t.TalShiarOperative.class));
+        cards.add(new SetCardInfo("Targ Wrangler", 175, Rarity.UNCOMMON, mage.cards.t.TargWrangler.class));
         cards.add(new SetCardInfo("Tea, Earl Grey, Hot", 269, Rarity.COMMON, mage.cards.t.TeaEarlGreyHot.class));
+        cards.add(new SetCardInfo("Tell Me What You See", 132, Rarity.UNCOMMON, mage.cards.t.TellMeWhatYouSee.class));
         cards.add(new SetCardInfo("Temple Garden", 301, Rarity.RARE, mage.cards.t.TempleGarden.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Temple Garden", 396, Rarity.RARE, mage.cards.t.TempleGarden.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Temple Garden", 491, Rarity.RARE, mage.cards.t.TempleGarden.class, NON_FULL_USE_VARIOUS));
@@ -396,6 +431,8 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Test of Identity", 177, Rarity.UNCOMMON, mage.cards.t.TestOfIdentity.class));
         cards.add(new SetCardInfo("Test of Loyalty", 134, Rarity.UNCOMMON, mage.cards.t.TestOfLoyalty.class));
         cards.add(new SetCardInfo("Test of Priorities", 85, Rarity.UNCOMMON, mage.cards.t.TestOfPriorities.class));
+        cards.add(new SetCardInfo("The Caretaker", 47, Rarity.RARE, mage.cards.t.TheCaretaker.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("The Caretaker", 449, Rarity.RARE, mage.cards.t.TheCaretaker.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("The City on the Edge of Forever", 228, Rarity.RARE, mage.cards.t.TheCityOnTheEdgeOfForever.class));
         cards.add(new SetCardInfo("The Destruction of Praxis", 103, Rarity.RARE, mage.cards.t.TheDestructionOfPraxis.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("The Destruction of Praxis", 414, Rarity.RARE, mage.cards.t.TheDestructionOfPraxis.class, NON_FULL_USE_VARIOUS));
@@ -458,6 +495,9 @@ public final class StarTrek extends ExpansionSet {
         cards.add(new SetCardInfo("Worf, Honor-Bound Warrior", 435, Rarity.UNCOMMON, mage.cards.w.WorfHonorBoundWarrior.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Worf, Honor-Bound Warrior", 445, Rarity.UNCOMMON, mage.cards.w.WorfHonorBoundWarrior.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Worf, Honor-Bound Warrior", 524, Rarity.UNCOMMON, mage.cards.w.WorfHonorBoundWarrior.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Worf, Intelligence Contractor", 180, Rarity.RARE, mage.cards.w.WorfIntelligenceContractor.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Worf, Intelligence Contractor", 431, Rarity.RARE, mage.cards.w.WorfIntelligenceContractor.class, NON_FULL_USE_VARIOUS));
+        cards.add(new SetCardInfo("Worf, Intelligence Contractor", 441, Rarity.RARE, mage.cards.w.WorfIntelligenceContractor.class, NON_FULL_USE_VARIOUS));
         cards.add(new SetCardInfo("Xenobotanist", 224, Rarity.COMMON, mage.cards.x.Xenobotanist.class));
         cards.add(new SetCardInfo("Xindi Surveyors", 225, Rarity.COMMON, mage.cards.x.XindiSurveyors.class));
         cards.add(new SetCardInfo("Year of Hell", 257, Rarity.RARE, mage.cards.y.YearOfHell.class));
