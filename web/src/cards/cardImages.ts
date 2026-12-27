@@ -1,20 +1,60 @@
 import type { CardView } from '../net/types'
 import { getCardLanguage } from '../i18n'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
-import { scryfallJson } from './scryfallClient'
+import { ScryfallUnavailableError, scryfallCachedJson, scryfallJson } from './scryfallClient'
+import { primeCardsByPrinting, printingUrl, type PrintingRef } from './scryfallCards'
 import { cardArtPreference } from './artPreferences'
-import { isForeignCard } from './foreignCards'
+import { isForeignCard, isInMyHand } from './foreignCards'
 import { seenPrintOf } from './seenPrints'
 import tokenImageData from '../data/tokenImages.generated.json'
 
 const memory = new Map<string, string | null>()
 const inflight = new Map<string, Promise<string | null>>()
 const MAX_MEMORY_ENTRIES = 2000
-const MAX_CONCURRENT_LOADS = 6
-const REQUEST_TIMEOUT_MS = 10000
-const RETRIES = 1
-let activeLoads = 0
-const loadQueue: (() => void)[] = []
+/** Lookups answer in well under a second: past the first limit the request is lost, not slow. */
+const FIRST_TIMEOUT_MS = 4000
+const REQUEST_TIMEOUT_MS = 10_000
+/** Waits between the attempts for a card on screen, the last one repeated until the time runs out. */
+const RETRY_DELAYS_MS = [100, 500, 1000, 2000, 4000]
+const RETRY_FOR_MS = 90_000
+let nextTurn = 0
+/** Turns of the cards in the player's hand come before any other card's, whenever they were asked for. */
+const HAND_FIRST = -1_000_000_000
+/** From this many unknown cards at once, one batch request is sooner than one lookup per card. */
+const BATCH_FROM = 6
+const BATCH_TIMEOUT_MS = 3000
+/** Batches that fail for longer than a rate-limit block give way to single lookups for a while. */
+const BATCH_FAILS_FOR_MS = 40_000
+const BATCH_OFF_MS = 5 * 60_000
+let batchFailingSince = 0
+let batchOffUntil = 0
+let gathering: { refs: PrintingRef[]; done: Promise<void> } | null = null
+
+/** What one card asks with: its place on screen (none for a preload), how long to wait, its batch. */
+interface Ask {
+  turn?: number
+  timeoutMs: number
+  batch?: Promise<void>
+}
+
+/** Cards on screen being looked up or downloaded right now, not the ones waiting for a retry. */
+let screenWork = 0
+const idleWaiters: (() => void)[] = []
+
+async function onScreenWork<T>(work: () => Promise<T>): Promise<T> {
+  screenWork++
+  try {
+    return await work()
+  } finally {
+    screenWork--
+    if (screenWork === 0) for (const resume of idleWaiters.splice(0)) resume()
+  }
+}
+
+/** Resolves once no card on screen is looking for its art. */
+export async function screenArtIdle(): Promise<void> {
+  while (screenWork > 0) await new Promise<void>((resolve) => idleWaiters.push(resolve))
+}
 
 /** Card metadata resolved from Scryfall (name, type, mana cost, etc.). */
 export interface ScryfallCardInfo {
@@ -250,13 +290,45 @@ function scryfallKey(setCode: string, cardNumber: string): string | null {
   return `${setCode}/${cardNumber}`
 }
 
-async function load(key: string): Promise<string | null> {
-  await acquireLoadSlot()
-  try {
-    return await tryFetch(key)
-  } finally {
-    releaseLoadSlot()
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+/** Set and number of a key that names a printing; null for a name or for a token's name slug. */
+export function printingOfKey(cleanKey: string): PrintingRef | null {
+  const match = /^([a-z0-9_]+)\/(.*\d.*)$/i.exec(cleanKey)
+  return match ? { setCode: match[1], cardNumber: match[2] } : null
+}
+
+/**
+ * CRD-12: cards that ask for their art at the same time (a hand, the boards of a table, a game
+ * rejoined) are looked up together. The promise settles when their answers are in the cache. The
+ * timer, and not a microtask, is what lets cards that retry together meet again: each one wakes in
+ * a timer of its own.
+ */
+function joinBatch(key: string, turn: number): Promise<void> | undefined {
+  const printing = Date.now() < batchOffUntil ? null : printingOfKey(key.replace(/#back$/, ''))
+  if (!printing) return undefined
+  if (!gathering) {
+    const refs: PrintingRef[] = []
+    const done = sleep(0).then(() => {
+      gathering = null
+      return primeCardsByPrinting(refs, { atLeast: BATCH_FROM, onScreen: true, turn, timeoutMs: BATCH_TIMEOUT_MS })
+    })
+    done.then(
+      () => { batchFailingSince = 0 },
+      () => {
+        batchFailingSince ||= Date.now()
+        if (Date.now() - batchFailingSince > BATCH_FAILS_FOR_MS) batchOffUntil = Date.now() + BATCH_OFF_MS
+      },
+    )
+    gathering = { refs, done }
   }
+  gathering.refs.push(printing)
+  return gathering.done
+}
+
+/** Token sets are the only keys written in lower case (`tgrn/4`); `TDM/4` is a card of a real set. */
+function isTokenSetKey(cleanKey: string): boolean {
+  return /^t[a-z0-9]+\//.test(cleanKey)
 }
 
 function candidateUrls(key: string): string[] {
@@ -283,7 +355,8 @@ function candidateUrls(key: string): string[] {
   }
 
   // Token key format like "tgrn/goblin" or "txln/treasure"
-  const tokenMatch = /^t([a-z0-9]+)\/([a-z0-9-]+)$/i.exec(cleanKey)
+  const printing = printingOfKey(cleanKey)
+  const tokenMatch = printing ? null : /^t([a-z0-9]+)\/([a-z0-9-]+)$/.exec(cleanKey)
   if (tokenMatch) {
     const [, tokenSet, slug] = tokenMatch
     const cleanName = slug.replace(/-/g, ' ')
@@ -297,15 +370,12 @@ function candidateUrls(key: string): string[] {
   }
 
   // Standard set/number like "LEA/299"
+  if (!printing) return [`https://api.scryfall.com/cards/${cleanKey}?format=json`]
   const cardLang = getCardLanguage()
-  if (cardLang && cardLang !== 'en') {
-    return [
-      `https://api.scryfall.com/cards/${cleanKey}/${cardLang}?format=json`,
-      `https://api.scryfall.com/cards/${cleanKey}?format=json`,
-    ]
+  if (cardLang && cardLang !== 'en' && !isTokenSetKey(cleanKey)) {
+    return [printingUrl(printing, cardLang), printingUrl(printing)]
   }
-
-  return [`https://api.scryfall.com/cards/${cleanKey}?format=json`]
+  return [printingUrl(printing)]
 }
 
 interface ScryfallImagePayload {
@@ -328,60 +398,85 @@ function isSearchUrl(url: string): boolean {
   return url.includes('/cards/search?')
 }
 
-async function tryFetch(key: string): Promise<string | null> {
+/**
+ * Art URL of a key, or null when Scryfall answered that it has none. Rejects with
+ * ScryfallUnavailableError when it did not answer, so the caller can tell a card without art from
+ * one to ask for again.
+ */
+async function lookUp(key: string, ask: Ask): Promise<string | null> {
   const isBack = key.endsWith('#back')
   const cleanKey = key.replace(/#back$/, '')
+  const printing = printingOfKey(cleanKey)
+  const batched = printing && printingUrl(printing)
 
-  const urls = candidateUrls(key)
-  for (const url of urls) {
-    for (let attempt = 0; attempt <= RETRIES; attempt++) {
-      const data = await scryfallJson<ScryfallImagePayload>(url, {
-        persist: !isSearchUrl(url),
-        timeoutMs: REQUEST_TIMEOUT_MS,
-      })
-      if (!data) {
-        if (attempt === RETRIES) break
-        await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)))
-        continue
-      }
+  for (const url of candidateUrls(key)) {
+    if (url === batched && (await scryfallCachedJson(url, { persist: true })) === undefined) await ask.batch
+    const data = await scryfallJson<ScryfallImagePayload>(url, {
+      persist: !isSearchUrl(url),
+      onScreen: ask.turn !== undefined,
+      turn: ask.turn,
+      timeoutMs: ask.timeoutMs,
+      rejectOnFailure: true,
+    })
+    if (!data) continue
 
-      // Cache double-faced cards in memory for both front and back
-      const faces = data.card_faces || data.data?.[0]?.card_faces
-      if (faces && faces.length > 1) {
-        const frontUrl = faces[0]?.image_uris?.normal ?? faces[0]?.image_uris?.small ?? null
-        const backUrl = faces[1]?.image_uris?.normal ?? faces[1]?.image_uris?.small ?? null
-        if (frontUrl) memory.set(cleanKey, frontUrl)
-        if (backUrl) memory.set(`${cleanKey}#back`, backUrl)
-      }
-
-      const searchFirst = data.data?.[0]
-      const targetFace = isBack && faces && faces.length > 1 ? faces[1] : faces?.[0]
-
-      const imageUrl =
-        (isBack ? targetFace?.image_uris?.normal ?? targetFace?.image_uris?.small : null) ??
-        data.image_uris?.normal ??
-        data.image_uris?.small ??
-        targetFace?.image_uris?.normal ??
-        targetFace?.image_uris?.small ??
-        searchFirst?.image_uris?.normal ??
-        searchFirst?.image_uris?.small ??
-        null
-
-      const info: ScryfallCardInfo = {
-        name: data.name ?? key,
-        typeLine: data.type_line ?? '',
-        manaCost: data.mana_cost ?? '',
-        power: data.power,
-        toughness: data.toughness,
-        imageUrl,
-      }
-      metaMemory.set(key, info)
-      return imageUrl
+    // Cache double-faced cards in memory for both front and back
+    const faces = data.card_faces || data.data?.[0]?.card_faces
+    if (faces && faces.length > 1) {
+      const frontUrl = faces[0]?.image_uris?.normal ?? faces[0]?.image_uris?.small ?? null
+      const backUrl = faces[1]?.image_uris?.normal ?? faces[1]?.image_uris?.small ?? null
+      if (frontUrl) memory.set(cleanKey, frontUrl)
+      if (backUrl) memory.set(`${cleanKey}#back`, backUrl)
     }
+
+    const searchFirst = data.data?.[0]
+    const targetFace = isBack && faces && faces.length > 1 ? faces[1] : faces?.[0]
+
+    const imageUrl =
+      (isBack ? targetFace?.image_uris?.normal ?? targetFace?.image_uris?.small : null) ??
+      data.image_uris?.normal ??
+      data.image_uris?.small ??
+      targetFace?.image_uris?.normal ??
+      targetFace?.image_uris?.small ??
+      searchFirst?.image_uris?.normal ??
+      searchFirst?.image_uris?.small ??
+      null
+
+    const info: ScryfallCardInfo = {
+      name: data.name ?? key,
+      typeLine: data.type_line ?? '',
+      manaCost: data.mana_cost ?? '',
+      power: data.power,
+      toughness: data.toughness,
+      imageUrl,
+    }
+    metaMemory.set(key, info)
+    return imageUrl
   }
   return null
 }
 
+/** The art of a key, or of the card's name when Scryfall has no such printing. */
+async function lookUpWithName(key: string, name: string | null, ask: Ask): Promise<string | null> {
+  const url = await lookUp(key, ask)
+  if (url || !name || key.startsWith('named:')) return url
+  return lookUp(`named:${name}${key.endsWith('#back') ? '#back' : ''}`, ask)
+}
+
+async function downloadForScreen(url: string): Promise<void> {
+  try {
+    const img = new Image()
+    img.fetchPriority = 'high'
+    img.src = url
+    await img.decode()
+  } catch {}
+}
+
+/**
+ * CRD-11: art of a card the player is looking at. A lookup Scryfall did not answer is asked again
+ * for 90 s, which outlasts a rate-limit block; null means there is no art, or that the time ran
+ * out, and is not remembered.
+ */
 export async function awaitImageUrl(card: CardView): Promise<string | null> {
   const key = cardKey(card)
   if (!key) return null
@@ -394,18 +489,25 @@ export async function awaitImageUrl(card: CardView): Promise<string | null> {
   const cleanName = name && !/^ability$/i.test(name) && !/^habilidad$/i.test(name) ? name.trim() : null
 
   const p = (async () => {
-    let url = await load(key).catch(() => null)
-    if (!url && cleanName && !key.replace(/#back$/, '').startsWith('named:')) {
-      const isBack = key.endsWith('#back')
-      const fallbackKey = `named:${cleanName}${isBack ? '#back' : ''}`
-      url = await load(fallbackKey).catch(() => null)
-    }
-    if (url) {
+    const turn = nextTurn++ + (isInMyHand(card) ? HAND_FIRST : 0)
+    const giveUpAt = Date.now() + RETRY_FOR_MS
+    let url: string | null = null
+    for (let attempt = 0; ; attempt++) {
       try {
-        const img = new Image()
-        img.src = url
-        await img.decode()
-      } catch {}
+        url = await onScreenWork(async () => {
+          const found = await lookUpWithName(key, cleanName, {
+            turn,
+            timeoutMs: attempt === 0 ? FIRST_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
+            batch: joinBatch(key, turn),
+          })
+          if (found) await downloadForScreen(found)
+          return found
+        })
+        break
+      } catch (err) {
+        if (!(err instanceof ScryfallUnavailableError) || Date.now() >= giveUpAt) break
+        await sleep(RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)])
+      }
     }
     remember(key, url)
     return url
@@ -415,6 +517,32 @@ export async function awaitImageUrl(card: CardView): Promise<string | null> {
 
   inflight.set(key, p)
   return p
+}
+
+/**
+ * CRD-13: brings the art of a card that is not on screen yet, behind everything that is: its lookup
+ * waits in the background lane and its image is not started while a card on screen has work going.
+ * One try and no error: a card that could not be brought is looked up when it is drawn.
+ */
+export async function preloadArt(key: string, signal?: AbortSignal): Promise<void> {
+  if (memory.has(key) || inflight.has(key)) return
+  const url = await lookUp(key, { timeoutMs: REQUEST_TIMEOUT_MS }).catch(() => null)
+  if (!url) return
+  await screenArtIdle()
+  if (signal?.aborted) return
+  const loaded = await new Promise<boolean>((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve(true)
+    img.onerror = () => resolve(false)
+    signal?.addEventListener('abort', () => {
+      img.src = ''
+      resolve(false)
+    }, { once: true })
+    img.fetchPriority = 'low'
+    img.decoding = 'async'
+    img.src = url
+  })
+  if (loaded) remember(key, url)
 }
 
 /**
@@ -437,8 +565,13 @@ export async function awaitCardMeta(setCode: string, cardNumber: string): Promis
   const cached = metaMemory.get(key)
   if (cached) return cached
   if (metaInflight.has(key)) return metaInflight.get(key)!
-  // Trigger the load
-  await load(key)
+  const turn = nextTurn++
+  for (const timeoutMs of [FIRST_TIMEOUT_MS, REQUEST_TIMEOUT_MS]) {
+    try {
+      await lookUp(key, { turn, timeoutMs, batch: joinBatch(key, turn) })
+      break
+    } catch {}
+  }
   return metaMemory.get(key) ?? null
 }
 
@@ -456,20 +589,6 @@ function remember(key: string, url: string | null) {
   }
 }
 
-async function acquireLoadSlot() {
-  if (activeLoads < MAX_CONCURRENT_LOADS) {
-    activeLoads++
-    return
-  }
-  await new Promise<void>((resolve) => loadQueue.push(resolve))
-  activeLoads++
-}
-
-function releaseLoadSlot() {
-  activeLoads = Math.max(0, activeLoads - 1)
-  loadQueue.shift()?.()
-}
-
 /** Solo para tests y para limpiar el estado al desmontar una sesión local. */
 export function resetCardImageCache() {
   memory.clear()
@@ -477,8 +596,11 @@ export function resetCardImageCache() {
   metaMemory.clear()
   metaInflight.clear()
   tokenPins.clear()
-  loadQueue.length = 0
-  activeLoads = 0
+  gathering = null
+  batchFailingSince = 0
+  batchOffUntil = 0
+  screenWork = 0
+  idleWaiters.length = 0
 }
 
 /**

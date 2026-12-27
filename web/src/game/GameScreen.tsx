@@ -54,6 +54,7 @@ import { useGameTransitions } from '../board/gameTransitionEngine'
 import LowLifeVignette from '../board/LowLifeVignette'
 import TurnRecapStrip from './TurnRecapStrip'
 import { useAttentionAlerts } from './attentionAlerts'
+import { useDeckPreload } from '../cards/deckPreload'
 import { musicEngine } from '../audio/musicEngine'
 import { musicIntensity } from '../audio/musicIntensity'
 import TournamentPanel from './TournamentPanel'
@@ -124,6 +125,7 @@ export default function GameScreen() {
   const game = rewindView?.game ?? liveGame
   const settings = useSettings()
   const gameId = useStore((s) => s.gameId)
+  useDeckPreload()
   useGameTransitions(game, gameId)
   const displayGame = useDisplayedGame(game, gameId, rewindView != null)
   const feedback = useStore((s) => s.feedback)
