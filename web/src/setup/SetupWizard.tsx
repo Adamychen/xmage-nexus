@@ -10,7 +10,7 @@ import CountryFlag from '../lobby/CountryFlag'
 import { guessDefaultFlag } from '../lobby/defaultFlag'
 import { sortedFlags, countryName } from '../lobby/flags'
 import ServerPicker from '../lobby/ServerPicker'
-import { OFFICIAL_HOST, draftOf, parsePort, problemOf, rememberCustomServer, withAddress, type ServerDraft } from '../lobby/serverPresets'
+import { draftOf, isOfficialHost, parsePort, problemOf, rememberCustomServer, withAddress, type ServerDraft } from '../lobby/serverPresets'
 import { loadConn, saveConn, type ConnectionInfo } from '../state/persistence'
 import { markSetupDone, SETUP_CONN_EVENT } from './setupFlag'
 import './SetupWizard.css'
@@ -34,13 +34,11 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
 
   const stepId = STEPS[step]
   const isLast = stepId === 'done'
-  // U4-2: el servidor público (beta) no usa contraseñas; el campo se
-  // deshabilita, se limpia y no viaja en la conexión guardada.
-  const passwordDisabledOnBeta = server.serverHost.trim() === OFFICIAL_HOST
+  const usesPassword = !isOfficialHost(server.serverHost)
 
   useEffect(() => {
-    if (passwordDisabledOnBeta && password) setPassword('')
-  }, [passwordDisabledOnBeta, password])
+    if (!usesPassword && password) setPassword('')
+  }, [usesPassword, password])
 
   const checkServer = (): boolean => {
     const target = server.preset === 'custom' ? withAddress(server, server.serverHost) : server
@@ -66,7 +64,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
     serverHost: server.serverHost.trim(),
     port: parsePort(server.port) ?? 17171,
     username: username.trim(),
-    password: passwordDisabledOnBeta ? '' : password,
+    password: usesPassword ? password : '',
     flagName,
     avatarId,
   })
@@ -144,14 +142,11 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
                 >
                   <input value={username} onChange={(e) => { setUsername(e.target.value); setIdentityError(false) }} maxLength={14} required aria-invalid={identityError || undefined} data-testid="setup-username" autoComplete="username" />
                 </Field>
-                <Field
-                  className="setup-field"
-                  label={t('login', 'password')}
-                  hint={passwordDisabledOnBeta && t('login', 'password_disabled_beta')}
-                  hintTone="warn"
-                >
-                  <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" disabled={passwordDisabledOnBeta} data-testid="setup-password" />
-                </Field>
+                {usesPassword && (
+                  <Field className="setup-field" label={t('login', 'password')}>
+                    <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" data-testid="setup-password" />
+                  </Field>
+                )}
                 <Field className="setup-field" label={t('login', 'flag')}>
                   <Select
                     value={flagName}

@@ -16,7 +16,7 @@ import { useTranslation } from '../i18n'
 import { SETUP_CONN_EVENT, openSetupWizard } from '../setup/setupFlag'
 import { parseAutoConnect } from './autoConnect'
 import ServerPicker from './ServerPicker'
-import { OFFICIAL_HOST, draftOf, parsePort, problemOf, rememberCustomServer, withAddress, withLink, type ServerDraft, type ServerProblem } from './serverPresets'
+import { draftOf, isOfficialHost, parsePort, problemOf, rememberCustomServer, withAddress, withLink, type ServerDraft, type ServerProblem } from './serverPresets'
 import { PUBLIC_RANKING_HASH } from './publicRankingRoute'
 import type { ConnectionInfo } from '../state/persistence'
 import ManaPips from './ManaPips'
@@ -137,14 +137,12 @@ export default function LoginScreen() {
   }, [])
 
   const busy = phase === 'connecting'
-  // U4-2: el servidor público (beta) no comprueba contraseñas (authenticationActivated=false):
-  // el campo se deshabilita y no se envía nada.
-  const passwordDisabledOnBeta = server.serverHost.trim() === OFFICIAL_HOST
-  const passwordValue = passwordDisabledOnBeta ? '' : password
+  const usesPassword = !isOfficialHost(server.serverHost)
+  const passwordValue = usesPassword ? password : ''
 
   useEffect(() => {
-    if (passwordDisabledOnBeta && password) setPassword('')
-  }, [passwordDisabledOnBeta, password])
+    if (!usesPassword && password) setPassword('')
+  }, [usesPassword, password])
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -291,17 +289,18 @@ export default function LoginScreen() {
                   />
                 </Field>
               </div>
-              <Field label={t('login.password')} hint={passwordDisabledOnBeta && t('login', 'password_disabled_beta')} hintTone="warn">
-                <input
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  type="password"
-                  placeholder={t('login.password')}
-                  autoComplete="current-password"
-                  disabled={passwordDisabledOnBeta}
-                  data-testid="login-password"
-                />
-              </Field>
+              {usesPassword && (
+                <Field label={t('login.password')}>
+                  <input
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    type="password"
+                    placeholder={t('login.password')}
+                    autoComplete="current-password"
+                    data-testid="login-password"
+                  />
+                </Field>
+              )}
             </div>
           </div>
   

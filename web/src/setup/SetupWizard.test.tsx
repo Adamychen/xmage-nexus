@@ -2,7 +2,7 @@ import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import SetupWizard from './SetupWizard'
 import { isSetupDone } from './setupFlag'
-import { loadConn } from '../state/persistence'
+import { loadConn, type ConnectionInfo } from '../state/persistence'
 
 const mockStorage: Record<string, string> = {}
 
@@ -220,15 +220,36 @@ describe('SetupWizard', () => {
     expect(isSetupDone()).toBe(false)
   })
 
-  it('LBY-3: disables the account password with the official (beta) preset', () => {
-    render(<SetupWizard onClose={() => {}} />)
-    next(2)
-    fireEvent.click(screen.getByTestId('setup-preset-official'))
-    fireEvent.click(screen.getByTestId('setup-back'))
-    const pw = screen.getByTestId('setup-password') as HTMLInputElement
-    expect(pw.disabled).toBe(true)
-    expect(pw.value).toBe('')
-    expect(screen.getByText(/no usa contraseña|no password/i)).toBeTruthy()
+  it('LBY-3: the official server has no password field; leaving it brings an empty one back', () => {
+    const sent: string[] = []
+    const listener = (e: Event) => sent.push((e as CustomEvent<ConnectionInfo>).detail.password)
+    const password = () => screen.getByTestId('setup-password') as HTMLInputElement
+    window.addEventListener('nexus:setup-conn', listener)
+    try {
+      render(<SetupWizard onClose={() => {}} />)
+      next()
+      fireEvent.change(password(), { target: { value: 'secret' } })
+      next()
+      fireEvent.click(screen.getByTestId('setup-preset-official'))
+      fireEvent.click(screen.getByTestId('setup-back'))
+      expect(screen.queryByTestId('setup-password')).toBeNull()
+
+      next()
+      fireEvent.click(screen.getByTestId('setup-preset-xdhs'))
+      fireEvent.click(screen.getByTestId('setup-back'))
+      expect(password().value).toBe('')
+      expect(password().disabled).toBe(false)
+
+      fireEvent.change(password(), { target: { value: 'secret' } })
+      next()
+      fireEvent.click(screen.getByTestId('setup-preset-custom'))
+      fireEvent.change(screen.getByTestId('setup-server-host'), { target: { value: 'Beta.XMage.Today:17172' } })
+      next(3)
+      fireEvent.click(screen.getByTestId('setup-enter'))
+    } finally {
+      window.removeEventListener('nexus:setup-conn', listener)
+    }
+    expect(sent).toEqual([''])
   })
 
   it('bloquea avanzar con el nombre vacío y lo exige al entrar (AUDIT)', () => {

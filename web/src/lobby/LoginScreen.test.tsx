@@ -227,12 +227,46 @@ describe('LoginScreen server picker', () => {
     expect(target()).toEqual(['wss://ws.example.com', 443, 'mage.example.com', 17171])
   })
 
-  it('LBY-3: the official server disables the account password and sends none', () => {
+  const sentPassword = () => vi.mocked(doConnect).mock.calls.at(-1)?.[5]
+  const typePassword = () => fireEvent.change(field('login-password'), { target: { value: 'secret' } })
+
+  it('LBY-3: the official server has no password field; leaving it brings an empty one back', () => {
     const { container } = render(<LoginScreen />)
+    choose('xdhs')
+    typePassword()
     choose('official')
-    expect(field('login-password').disabled).toBe(true)
+    expect(screen.queryByTestId('login-password')).toBeNull()
     submit(container)
-    expect(vi.mocked(doConnect).mock.calls.at(-1)?.[5]).toBe('')
+    expect(sentPassword()).toBe('')
+    for (const preset of ['xdhs', 'custom', 'local']) {
+      choose(preset)
+      expect(field('login-password').value).toBe('')
+      expect(field('login-password').disabled).toBe(false)
+      typePassword()
+      choose('official')
+      expect(screen.queryByTestId('login-password')).toBeNull()
+    }
+    choose('xdhs')
+    typePassword()
+    submit(container)
+    expect(sentPassword()).toBe('secret')
+  })
+
+  it.each(['beta.xmage.today', 'beta.xmage.today:', 'beta.xmage.today:17172', 'Beta.XMage.Today'])(
+    'LBY-3: the official host typed as another server (%s) has no password field and gets no password', (address) => {
+      const { container } = render(<LoginScreen />)
+      choose('custom')
+      typePassword()
+      fireEvent.change(field('login-server-host'), { target: { value: address } })
+      expect(screen.queryByTestId('login-password')).toBeNull()
+      submit(container)
+      expect(sentPassword()).toBe('')
+    })
+
+  it('LBY-3: a link to the official server opens the login without the password field', () => {
+    window.history.replaceState(null, '', '/?server=beta.xmage.today:17172')
+    render(<LoginScreen />)
+    expect(screen.queryByTestId('login-password')).toBeNull()
   })
 })
 

@@ -100,9 +100,7 @@
 
 @media (max-width: 560px) {
   .setup-identity { flex-direction: column; }
+  .setup-identity-fields { align-self: stretch; }
   .setup-footer { flex-direction: column-reverse; align-items: stretch; }
   .setup-nav { justify-content: flex-end; }
 }
-
-/* U4-2: contraseña deshabilitada en el servidor público (beta) */
-

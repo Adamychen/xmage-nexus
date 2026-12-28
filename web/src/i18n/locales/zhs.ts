@@ -66,7 +66,6 @@ export const zhs: TranslationSchema = {
     retrying_session: '你的账号仍与服务器保持连接。{s} 秒后重试（{n}/{max}）…',
     username: '用户名',
     password: '密码（可选）',
-    password_disabled_beta: '公共服务器（beta）不使用密码，会被忽略。',
     avatar: '头像',
     flag: '国家 / 地区',
     network_config: '高级连接（代理）',

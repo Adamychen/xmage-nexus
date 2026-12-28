@@ -34,17 +34,21 @@ test or script that generates longer names fails in fake mode too.
 - Guard: none yet (`maxLength={14}` in `LoginScreen.tsx` and `SetupWizard.tsx` and the check in
   `fixtures/fakeCore.ts` exist, but no test asserts the cap)
 
-### LBY-3 · On the public server the account password is off; table passwords still work
-When the target server is `beta.xmage.today`, the account password field of the login screen
-and of the setup wizard is disabled with a note, emptied, and never sent. Table passwords are not
-affected: creating a private table and joining one keep a working password field there, and the
-password travels with `createTable` and `joinTable`.
+### LBY-3 · The official server has no account password field; table passwords still work
+When the target server is `beta.xmage.today`, the login screen and the setup wizard do not show the
+account password field, and send no password. The host decides, not the choice in the list: the same
+host typed under "another server", with any port or in capitals, has no field either. Any other server
+shows it, and it comes back empty: a password typed for one server never reaches the official one.
+Table passwords are not affected: creating a private table and joining one keep a working password
+field there, and the password travels with `createTable` and `joinTable`.
 
 - Why: the public server runs with `authenticationActivated=false` and ignores account passwords
-  (`2a64edb91f`). The same disable was applied to table passwords (`dfa2fbe3b4`) and reverted on
-  2026-09-20 (`web/COMPONENT_PARITY.md` U3/U4): the engine always checks a table password
-  (`TableController.joinTable`, `Wrong password.`), verified live with a private table on beta.
-- Guard: `src/lobby/LoginScreen.test.tsx` · `src/setup/SetupWizard.test.tsx` · `src/lobby/CreateTableDialog.test.tsx` · `src/lobby/JoinTableDialog.test.tsx`
+  (`2a64edb91f`). Until 2026-12-28 the field stayed on screen, disabled and with a note saying so: a
+  field nobody can use is one more thing to read. Table passwords were turned off there too
+  (`dfa2fbe3b4`) and brought back on 2026-09-20 (`web/COMPONENT_PARITY.md` U3/U4): the engine always
+  checks a table password (`TableController.joinTable`, `Wrong password.`), verified live with a
+  private table on beta.
+- Guard: `src/lobby/LoginScreen.test.tsx` · `src/setup/SetupWizard.test.tsx` · `src/lobby/CreateTableDialog.test.tsx` · `src/lobby/JoinTableDialog.test.tsx` · `e2e/login-server.spec.ts`
 
 ### LBY-4 · The table list sorts like the desktop client and filters further
 By default the list shows the player's own unfinished tables first, then tables with a free
