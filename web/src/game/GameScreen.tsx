@@ -33,7 +33,6 @@ import ResourceBar from './ResourceBar'
 import { poolHasMana } from './ManaPoolView'
 import GameStrip from './GameStrip'
 import { useChangeFlag } from './useChangeFlag'
-import GameDrawer, { DrawerToggles, type DrawerTab } from './GameDrawer'
 import ChatLogPanel, { ChatLogToggles, type ChatLogTab } from './ChatLogPanel'
 import { ChromeActionsContext } from './chromeActions'
 import StackZone from '../board/StackZone'
@@ -74,7 +73,6 @@ import { perfMark } from '../system/perfProbe'
 import { useTargetPick } from './useTargetPick'
 import './GameScreen.css'
 import './TournamentPanel.css'
-import { activeMechanicsCount } from './mechanicsState'
 
 /** El atajo global Space no debe disparar cuando el foco está en un control
  *  nativo (doble acción: el control + el pass). Cubre el caso en que el
@@ -135,7 +133,6 @@ export default function GameScreen() {
   const gameRootRef = useRef<HTMLDivElement>(null)
   const gameBodyRef = useRef<HTMLDivElement>(null)
   const boardWrapRef = useRef<HTMLDivElement>(null)
-  const [drawerTab, setDrawerTab] = useState<DrawerTab | null>(null)
   const [chatLogTab, setChatLogTab] = useState<ChatLogTab | null>(null)
   const [stackFocus, setStackFocus] = useState<ReadonlySet<string> | null>(null)
   const [promptSlot, setPromptSlot] = useState<HTMLElement | null>(null)
@@ -326,10 +323,6 @@ export default function GameScreen() {
   const opps = game?.players?.filter((p) => !p.controlled) ?? []
   const isSpectator = !me
 
-  const mechanicsCount = useMemo(() => activeMechanicsCount(game), [game])
-  const hasActiveMechanics = mechanicsCount > 0
-
-
   const totalPlayers = game?.players?.length ?? opps.length + (isSpectator ? 0 : 1)
   const seatLiveIds = liveOpponentIds(game?.players)
   const seatFocus = useSeatFocus(seatLiveIds, game)
@@ -347,14 +340,12 @@ export default function GameScreen() {
   useDockOffset(boardWrapRef, [isSpectator, !!game, game?.turn])
   const [turnGlow, clearTurnGlow] = useChangeFlag(game?.turn)
 
-  const toggleLegacyDrawer = useCallback((tab: DrawerTab) => setDrawerTab((cur) => (cur === tab ? null : tab)), [])
   const toggleChatLog = useCallback((tab: ChatLogTab) => setChatLogTab((cur) => (cur === tab ? null : tab)), [])
   const closeChatLog = useCallback(() => setChatLogTab(null), [])
   const chatLogOpen = chatLogTab !== null
   const chromeActions = useMemo(() => ({ sidePanelOpen: chatLogOpen }), [chatLogOpen])
   const gameModal = useStore((s) => s.gameModal)
   const closeGameModal = useCallback(() => setState({ gameModal: null }), [])
-  const activeDrawerTab = drawerTab
 
   const stripCenter = (
     <TurnOrderRing
@@ -388,22 +379,8 @@ export default function GameScreen() {
       right={
         <>
           <ChatLogToggles active={chatLogTab} onToggle={toggleChatLog} />
-          <DrawerToggles
-            active={activeDrawerTab}
-            onToggle={toggleLegacyDrawer}
-            hasActiveMechanics={hasActiveMechanics}
-            mechanicsCount={mechanicsCount}
-          />
           <GameMenu />
         </>
-      }
-      dropdown={
-        activeDrawerTab && (
-          <GameDrawer
-            tab={activeDrawerTab}
-            onClose={() => setDrawerTab(null)}
-          />
-        )
       }
     />
   )

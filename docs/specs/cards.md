@@ -136,7 +136,7 @@ it.
 ### CRD-16 · An emblem, a plane or a dungeon is drawn as the printing the engine chose
 The engine gives these objects, and its own cards such as The Ring, a set, a name and an image number
 but no collector number, the same way it names a token, and the client finds their printing in the same
-table. It holds in the command zone and for their abilities on the stack. An object the table does not
+table. It holds for their plaque on the board (BRD-78) and for their abilities on the stack. An object the table does not
 have is still looked up by name. An emblem made from a card carries that card's number and is drawn as
 that card.
 
@@ -146,6 +146,17 @@ that card.
   (28-dec-2026). The object type cannot tell them apart: the engine leaves it out of the command zone,
   and on the stack it marks the source of the ability as an ability.
 - Guard: `src/cards/commandObjectArt.test.ts`
+
+### CRD-19 · The art of emblems and mechanics does not wait
+The pieces every game shares (the Ring, both sides of speed, of day and night, the city's blessing, the
+monarch, the initiative, the dungeons and Enduring Story) have the address of their picture in the
+client (`src/data/mechanicArt.ts`), so they are drawn without asking Scryfall for anything. An emblem, a
+plane or any other object of the command zone asks ahead of the boards, like the player's hand
+(CRD-11). An emblem Scryfall has no picture of is drawn with the art of its planeswalker.
+
+- Why: there are a few of them and each stands for a rule in force, but they waited behind every card of
+  the table and showed an icon for seconds. The user asked for the picture always (2026-12-28).
+- Guard: `src/cards/cardImages.test.ts` · `src/board/plaques.test.ts`
 
 ### CRD-17 · An ability of a token is drawn with the art of that token
 On the stack, the ability of a token shows the printing the token has on the board (CRD-15), the variant

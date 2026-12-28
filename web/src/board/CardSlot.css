@@ -422,33 +422,6 @@ html.fx-off .player-info-bar.gained-life {
   animation: animateSettle calc(0.6s / var(--fx-speed, 1)) ease-out;
 }
 
-/* An emblem arrives in the command zone: it pops in with a violet glow. */
-@keyframes emblemPop {
-  0% { scale: 0.2; opacity: 0; filter: brightness(2.2); box-shadow: 0 0 30px 10px rgb(var(--purple-rgb) / 0.9); }
-  45% { scale: 1.14; opacity: 1; }
-  70% { scale: 0.96; }
-  100% { scale: 1; filter: none; }
-}
-
-.card-slot.fx-emblem-pop {
-  animation: emblemPop calc(0.75s / var(--fx-speed, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
-  z-index: 15;
-}
-
-/* Planeswalk: the new plane rolls down into the command zone out of a planar flash. */
-@keyframes planeRoll {
-  0% { rotate: x -100deg; translate: 0 -30%; opacity: 0; filter: brightness(2) hue-rotate(40deg); }
-  40% { opacity: 1; }
-  70% { rotate: x 14deg; translate: 0 0; filter: brightness(1.4); }
-  100% { rotate: x 0deg; filter: none; }
-}
-
-.card-slot.fx-plane-roll {
-  transform-origin: 50% 0;
-  animation: planeRoll calc(0.95s / var(--fx-speed, 1)) cubic-bezier(0.3, 0.7, 0.4, 1) both;
-  z-index: 15;
-}
-
 /* Kamigawa flip cards: the card lifts, turns a half circle on its face and settles, with a flash. */
 @keyframes flipCardLift {
   0%, 100% { scale: 1; filter: none; }
@@ -483,8 +456,6 @@ html.fx-off .player-info-bar.gained-life {
 
 html.fx-off .card-slot.fx-animate-rise,
 html.fx-off .card-slot.fx-animate-settle,
-html.fx-off .card-slot.fx-emblem-pop,
-html.fx-off .card-slot.fx-plane-roll,
 html.fx-off .card-slot.fx-flip-card,
 html.fx-off .card-slot.fx-unflip-card,
 html.fx-off .card-slot.fx-flip-card .card-image,
@@ -505,8 +476,6 @@ html.fx-off .fx-countered-shake {
   .card-slot.fx-flicker,
   .card-slot.fx-mutate-merge,
   .card-slot.fx-animate-rise,
-  .card-slot.fx-emblem-pop,
-  .card-slot.fx-plane-roll,
   .card-slot.fx-flip-card,
   .card-slot.fx-unflip-card {
     animation: transformFlash 300ms ease-out;

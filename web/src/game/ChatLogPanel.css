@@ -1,3 +1,39 @@
+.drawer-toggles {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-0h);
+}
+
+.drawer-toggle {
+  position: relative;
+}
+
+.drawer-toggle.is-active {
+  color: var(--gold-300);
+  background: var(--ink-3);
+}
+
+.drawer-toggle .right-tab-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+
+.right-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-base);
+  font-size: var(--fs-3xs);
+  font-weight: 800;
+  background: var(--gold-500);
+  color: var(--ink-1);
+  line-height: 1;
+}
+
 .chatlog-panel {
   position: absolute;
   left: var(--sp-3);

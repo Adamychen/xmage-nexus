@@ -1,0 +1,120 @@
+.dungeon-rooms-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1h);
+}
+
+.dungeon-room-node {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1h);
+  padding: var(--sp-1h) var(--sp-2);
+  border-radius: var(--r-sm);
+  background: rgb(var(--ink-2-rgb) / 0.7);
+  border: 1px solid rgb(var(--ok-rgb) / 0.2);
+  font-size: var(--fs-xs);
+  color: var(--fg-2);
+}
+
+.dungeon-room-node.active-room {
+  background: rgb(var(--ink-2-rgb) / 0.9);
+  border-color: var(--ok);
+  box-shadow: 0 0 10px rgb(var(--ok-rgb) / 0.4);
+  font-weight: 700;
+  color: var(--ok);
+}
+
+/* The room a venture just entered lights up, so the step through the dungeon reads at a glance. */
+@keyframes dungeonRoomEntered {
+  0% { scale: 0.92; box-shadow: 0 0 0 0 rgb(var(--ember-rgb) / 0.9); filter: brightness(1.8); }
+  35% { scale: 1.05; box-shadow: 0 0 18px 4px rgb(var(--ember-rgb) / 0.8); }
+  100% { scale: 1; box-shadow: 0 0 10px rgb(var(--ok-rgb) / 0.4); filter: none; }
+}
+
+.dungeon-room-node.room-entered {
+  animation: dungeonRoomEntered calc(0.9s / var(--fx-speed, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+html.fx-off .dungeon-room-node.room-entered {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dungeon-room-node.room-entered {
+    animation: none;
+  }
+}
+
+.room-step {
+  font-weight: 800;
+  color: var(--fg-2);
+}
+
+.current-marker {
+  margin-left: auto;
+  font-size: var(--fs-3xs);
+  font-weight: 800;
+  color: var(--ok);
+}
+
+/* Branched dungeon map (depth layers with visible forks) */
+.dungeon-depth-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.dungeon-depth-link {
+  display: flex;
+  justify-content: center;
+  padding: 1px 0;
+}
+
+.dungeon-fork-glyph {
+  font-size: var(--fs-2xs);
+  color: var(--ok);
+  opacity: 0.8;
+}
+
+.dungeon-depth-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1h);
+}
+
+.dungeon-depth-row.is-fork {
+  flex-direction: row;
+}
+
+.dungeon-depth-row.is-fork .dungeon-room-node {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.dungeon-room-node.visited-room {
+  opacity: 0.75;
+  border-color: rgb(var(--ok-rgb) / 0.45);
+}
+
+.dungeon-room-node .dungeon-leads {
+  display: block;
+  font-size: var(--fs-3xs);
+  color: var(--fg-3);
+}
+
+.dungeon-room-node.active-room .dungeon-leads {
+  color: var(--ok);
+}
+
+.visited-marker {
+  margin-left: auto;
+  font-size: var(--fs-3xs);
+  font-weight: 800;
+  color: var(--ok);
+}
+
+.dungeon-depth-row.is-fork .visited-marker,
+.dungeon-depth-row.is-fork .current-marker {
+  margin-left: 0;
+}

@@ -34,6 +34,7 @@ import { replayProjectileDemo } from './projectileDemo'
 import { replaySpellColours } from './spellColoursDemo'
 import { handleChatMessage } from '../state/events/chat'
 import { STEPS } from '../game/phaseSteps'
+import { speedLevelKey } from '../game/speed'
 import { observeTurnRecap, resetTurnRecap, type TurnRecap } from '../game/turnRecap'
 import { CAST_FLIGHT_MS } from '../board/flightManager'
 import { commanderShowcaseGameView, commanderShowcasePlayableIds, SHOWCASE_GAME_ID } from '../__fixtures__/commanderShowcase'
@@ -137,6 +138,8 @@ export interface GalleryEntry {
   /** Main board with side panel (`boardSpotlight`, BRD-6); omitted = the viewer's setting. */
   boardSpotlight?: boolean
   seatFocus?: string
+  /** Speed by player, which the client learns from the log (`speedLevels` in the store). */
+  speedLevels?: Record<string, number>
   /** Rollback vote dialog state (`rollbackVote` in the store). */
   rollbackVote?: RollbackVote | null
   uiScale?: number
@@ -1614,6 +1617,38 @@ function withDayNight(game: GameView, night: boolean): GameView {
   return { ...game, myHelperEmblems: { ...(game.myHelperEmblems ?? {}), [DAY_NIGHT_ID]: emblem } as GameView['myHelperEmblems'] }
 }
 
+/**
+ * The Commander showcase table with emblems and mechanics on every seat (BRD-78). `seats` cuts the
+ * table, and `everything` gives the viewer the ones only one player can hold.
+ */
+function plaquesGame(seats: number, everything: boolean): GameView {
+  const base = commanderShowcaseGameView()
+  const emblem = (id: string, name: string, set: string, rules: string[]) => ({ id, name, expansionSetCode: set, cardNumber: '', imageFileName: '', imageNumber: 0, rules })
+  const elspeth = ['Creatures you control get +2/+2 and have flying.']
+  const mine = [
+    galleryEmblem(),
+    emblem('gallery-elspeth-1', 'Emblem Elspeth', 'THS', elspeth),
+    emblem('gallery-elspeth-2', 'Emblem Elspeth', 'THS', elspeth),
+    emblem('gallery-the-ring', 'The Ring', 'XMAGE', [
+      "Your Ring-bearer is legendary and can't be blocked by creatures with greater power.",
+      'Whenever your Ring-bearer attacks, draw a card, then discard a card.',
+      "Whenever your Ring-bearer becomes blocked by a creature, that creature's controller sacrifices it at end of combat.",
+    ]),
+  ]
+  const designations = { designationNames: ["City's Blessing", 'Speed'] }
+  const holds = [
+    { commandList: everything ? [...mine, galleryDungeon('Dark Pool')] : mine, ...designations, monarch: everything, initiative: everything },
+    { commandList: [galleryDungeon('Goblin Lair')] },
+    { commandList: [], monarch: !everything },
+    { commandList: [], initiative: !everything, designationNames: ["City's Blessing"] },
+  ]
+  const table = {
+    ...base,
+    players: players(base).slice(0, seats).map((p, i) => ({ ...p, ...holds[i], commandList: [...((p.commandList ?? []) as unknown[]), ...holds[i].commandList] })),
+  } as GameView
+  return withDayNight(everything ? withPlane(table, 'gallery-plaques-plane', 'Plane - Akoum', AKOUM) : table, true)
+}
+
 const COPIED_BOLT_ID = 'gallery-copied-bolt'
 const BOLT_COPY_ID = 'gallery-bolt-copy'
 
@@ -2969,9 +3004,9 @@ function withCommanderDamage(game: GameView, ownerId: string, target: PlayerView
   }
 }
 
-function openDrawerTab(tab: string): void {
-  const toggle = document.querySelector<HTMLElement>(`[data-testid="drawer-tab-${tab}"]`)
-  if (toggle && toggle.getAttribute('aria-pressed') !== 'true') toggle.click()
+function openCommanderDamage(playerId: string): void {
+  const toggle = document.querySelector<HTMLElement>(`[data-testid="cmd-dmg-toggle-${playerId}"]`)
+  if (toggle && toggle.getAttribute('aria-expanded') !== 'true') toggle.click()
 }
 
 /** Closes the end screen and opens it again, so its cinematic plays from the start. */
@@ -4538,7 +4573,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
         id: 'anim:monarch-pass',
         group: 'Animaciones',
         label: 'Monarch: the crown flies to the new monarch',
-        description: 'You are the monarch. "Replay" makes the opponent the monarch: a gold crown token leaves your portrait, arcs over the board and lands on theirs, where a gold ring spreads and the crown badge pops.',
+        description: 'You are the monarch. "Replay" makes the opponent the monarch: a gold crown token leaves your plaque, arcs over the board and lands on theirs, where a gold ring spreads and the new plaque pops.',
         phase: 'game',
         game: monarchMine,
         gameId,
@@ -4549,7 +4584,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:initiative-take',
       group: 'Animaciones',
       label: 'Initiative: taken when nobody had it',
-      description: 'Nobody has the initiative. "Replay" gives it to you: the ember token drops from above onto your portrait and the initiative badge pops.',
+      description: 'Nobody has the initiative. "Replay" gives it to you: the ember token drops from above onto your new plaque, which pops.',
       phase: 'game',
       game: animBase,
       gameId,
@@ -4745,8 +4780,8 @@ export function buildGalleryEntries(): GalleryEntry[] {
     entries.push({
       id: 'anim:day-night-classic',
       group: 'Animaciones',
-      label: 'Day / night: it becomes day (classic table, badge)',
-      description: 'Classic table, where day/night is a badge on your info bar. It is night; "Replay" makes it day: the badge spins in as the sun and settles.',
+      label: 'Day / night: it becomes day (plaque)',
+      description: 'It is night, on the plaque at the left edge of your board; "Replay" makes it day: the plaque turns over to its day side and settles.',
       phase: 'game',
       game: nightBase,
       gameId,
@@ -5624,7 +5659,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:speed',
       group: 'Animaciones',
       label: 'Speed: your speed goes up',
-      description: 'Your speed is 1. "Replay" raises it to 2: the speed chip (a badge on the new table, a counter on the classic one) pops with an ember flash and a ring, and a "+1" floats up.',
+      description: 'Your speed is 1. "Replay" raises it to 2: the speed counter pops with an ember flash and a ring, and a "+1" floats up.',
       phase: 'game',
       game: speedBase,
       gameId,
@@ -5800,8 +5835,8 @@ export function buildGalleryEntries(): GalleryEntry[] {
     entries.push({
       id: 'anim:emblem',
       group: 'Animaciones',
-      label: 'Emblem: it pops into the command zone',
-      description: 'No emblem yet. "Replay" gives you Emblem Gideon, shaped as the server sends it: the command zone opens beside your creatures and the emblem pops in with a violet flash, two rings and gold sparks.',
+      label: 'Emblem: its plaque pops in',
+      description: 'No emblem yet. "Replay" gives you Emblem Gideon, shaped as the server sends it: a plaque opens at the left edge of your board and pops in with a violet flash, two rings and gold sparks.',
       phase: 'game',
       game: animBase,
       gameId,
@@ -5812,7 +5847,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:dungeon',
       group: 'Animaciones',
       label: 'Dungeon: venturing into the next room',
-      description: 'You are in Lost Mine of Phandelver, at Cave Entrance (the dungeon badge on your info bar). "Replay" ventures into Goblin Lair: the badge flares like a torch, a ring and embers rise from it and "Goblin Lair" floats up. The dungeon map in the mechanics panel lights the new room.',
+      description: 'You are in Lost Mine of Phandelver, at Cave Entrance (the dungeon plaque of your board). "Replay" ventures into Goblin Lair: the plaque flares like a torch, a ring and embers rise from it and "Goblin Lair" floats up. The map in its detail lights the new room.',
       phase: 'game',
       game: dungeonBase,
       gameId,
@@ -5822,7 +5857,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:dungeon-complete',
       group: 'Animaciones',
       label: 'Dungeon: completed',
-      description: 'You are in Lost Mine of Phandelver. "Replay" feeds the server\'s line "<you> has completed Lost Mine of Phandelver": the dungeon badge flares gold and bursts, embers rise and the dungeon\'s name floats up in a green box.',
+      description: 'You are in Lost Mine of Phandelver. "Replay" feeds the server\'s line "<you> has completed Lost Mine of Phandelver": the dungeon plaque flares gold and bursts, embers rise and the dungeon\'s name floats up in a green box.',
       phase: 'game',
       game: dungeonBase,
       gameId,
@@ -5833,7 +5868,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:planeswalk',
       group: 'Animaciones',
       label: 'Planechase: planeswalking rolls the new plane in',
-      description: 'Akoum is the plane in your command zone. "Replay" planeswalks to Academy at Tolaria West: a planar portal swirls open over the command zone and the new plane rolls down into it out of the flash.',
+      description: 'Akoum is the plane, a plaque on your board. "Replay" planeswalks to Academy at Tolaria West: a planar portal swirls open over the plaque and the new plane rolls down into it out of the flash.',
       phase: 'game',
       game: planeBase,
       gameId,
@@ -6019,14 +6054,14 @@ export function buildGalleryEntries(): GalleryEntry[] {
         id: 'anim:commander-lethal',
         group: 'Animaciones',
         label: 'Commander damage: lethal cell pulses (classic table)',
-        description: `Classic table, three-player Commander. ${cmdRival.name}'s commander has dealt you 18. "Replay" opens the Commander drawer and raises it to 21: the warning turns into a red lethal alert and the matrix cell pulses red, looping.`,
+        description: `Classic table, three-player Commander. ${cmdRival.name}'s commander has dealt you 18. "Replay" opens the commander damage panel and raises it to 21: the warning turns into a red lethal alert and the matrix cell pulses red, looping.`,
         phase: 'game',
         game: cmdBase,
         gameId: COMMANDER_FRAME.gameId,
         action: {
           label: 'Replay',
           run: () => {
-            openDrawerTab('commander')
+            openCommanderDamage(cmdMe.playerId)
             cmdReplay()
           },
         },
@@ -6732,6 +6767,27 @@ export function buildGalleryEntries(): GalleryEntry[] {
     game: KIND_COLUMNS_GAME,
     gameId: GANG_BLOCK_FRAME?.gameId ?? null,
   })
+  const plaqueStates = [
+    { id: 'plaques-4', label: 'Plaques: four players', seats: 4, everything: false, panel: false },
+    { id: 'plaques-2', label: 'Plaques: two players, everything at once', seats: 2, everything: true, panel: false },
+    { id: 'plaques-panel', label: 'Plaques: four players with the side panel', seats: 4, everything: false, panel: true },
+  ]
+  for (const state of plaqueStates) {
+    const game = plaquesGame(state.seats, state.everything)
+    const me = controlledPlayer(game)
+    entries.push({
+      id: `board:${state.id}`,
+      group: 'Tablero',
+      label: state.label,
+      description: 'BRD-78, BRD-79: emblems and mechanics as plaques at the left edge of their player\'s board. Point at one to read it, click or right click to keep it open; the dungeon plaque draws its map. Narrow the window to 600 px or less for the phone version (BRD-80).',
+      phase: 'game',
+      game,
+      gameId: SHOWCASE_GAME_ID,
+      boardSpotlight: state.panel,
+      speedLevels: me ? { [speedLevelKey(SHOWCASE_GAME_ID, me.name)]: 3 } : undefined,
+      action: { label: 'Day / Night', apply: (g) => withDayNight(g, !Object.values(g.myHelperEmblems ?? {}).some((e) => e.name === 'Night')) },
+    })
+  }
   const showcase = commanderShowcaseGameView()
   entries.push({
     id: 'board:commander-showcase',

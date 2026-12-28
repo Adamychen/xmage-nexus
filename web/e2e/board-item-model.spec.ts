@@ -31,14 +31,6 @@ function commander(id: string, name: string, manaValue: number): Rec {
   return { id, name, mageObjectType: 'COMMANDER', cardTypes: ['CREATURE'], manaValue, rules: ['<b>Commander</b>'] }
 }
 
-function emblem(id: string, name: string): Rec {
-  return { id, name, mageObjectType: 'EMBLEM', cardTypes: ['EMBLEM'], manaValue: 0, rules: ['Emblem text.'] }
-}
-
-function plane(id: string, name: string): Rec {
-  return { id, name, mageObjectType: 'PLANE', cardTypes: ['PLANE'], manaValue: 0, rules: ['Planar text.'] }
-}
-
 function ownBattlefield(): Record<string, Rec> {
   const creature = { power: '2', toughness: '2' }
   const cards: Rec[] = [
@@ -93,15 +85,12 @@ function boardGame(seats: number): Rec {
       battlefield: ownBattlefield(),
       commandList: [
         commander('cmd-adam', 'Korvold, Fae-Cursed King', 5),
-        emblem('emblem-adam-1', 'Emblem - The Ring'),
-        emblem('emblem-adam-2', 'Emblem - Elspeth'),
-        plane('plane-adam', 'Plane - Ravnica'),
       ],
     },
     {
       ...mira,
       battlefield: {},
-      commandList: [commander('cmd-mira-1', 'Yuriko, the Tiger’s Shadow', 2), commander('cmd-mira-2', 'Second Commander', 4), emblem('emblem-mira', 'Emblem - Mira')],
+      commandList: [commander('cmd-mira-1', 'Yuriko, the Tiger’s Shadow', 2), commander('cmd-mira-2', 'Second Commander', 4)],
     },
     tobias,
     ilse,
@@ -169,8 +158,6 @@ async function measure(page: Page): Promise<Measured[]> {
             kind: 'commander',
             commanders: slots,
             compactPod: el.classList.contains('compact'),
-            planes: el.querySelectorAll(':scope > .plane-slot').length,
-            emblems: el.querySelectorAll(':scope > .emblems-wrap > .emblem-slot').length,
           },
           footprint: footprint(el),
         })

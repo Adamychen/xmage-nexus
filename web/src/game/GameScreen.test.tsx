@@ -205,9 +205,15 @@ describe('GameScreen', () => {
     expect(getByTestId('chatlog-panel').getAttribute('data-tab')).toBe('log')
     expect(wrap.className).toBe(before.cls)
     expect(wrap.getAttribute('style')).toBe(before.style)
-    expect(queryByTestId('drawer-tab-tracker')).toBeNull()
     expect(queryByTestId('drawer-tab-log')).toBeNull()
     expect(queryByTestId('drawer-tab-chat')).toBeNull()
+  })
+
+  it('STK-2, PNL-11, BRD-78: the strip has the log, the chat and the menu, and no tab for the stack, commander damage or mechanics', () => {
+    const { container } = show()
+    const strip = container.querySelector('.game-strip-right')!
+    expect([...strip.querySelectorAll('.drawer-toggle')].map((el) => el.getAttribute('data-testid'))).toEqual(['chatlog-toggle-log', 'chatlog-toggle-chat'])
+    expect(container.querySelector('[data-testid^="drawer-tab-"], [data-testid="game-drawer"]')).toBeNull()
   })
 
   it('HND-7: the hand column gives way to the fan while the chat and log panel is open', async () => {

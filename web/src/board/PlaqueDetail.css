@@ -1,0 +1,188 @@
+/* BRD-79: what a plaque means, read beside it. */
+.plaque-detail {
+  position: fixed;
+  z-index: 900;
+  pointer-events: none;
+}
+
+.plaque-detail.is-pinned {
+  pointer-events: auto;
+}
+
+.plaque-detail-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(300px, calc(100vw / var(--detail-zoom, 1) - 16px));
+  max-height: calc(100vh / var(--detail-zoom, 1) - 16px);
+  box-sizing: border-box;
+  background: var(--ink-1);
+  border: 1px solid rgb(var(--gold-rgb) / 0.45);
+  border-radius: var(--r-md);
+  box-shadow: 0 12px 36px var(--shade-4);
+  color: var(--fg-1);
+  font-family: var(--font-ui);
+  overflow: hidden;
+}
+
+.plaque-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-0h) var(--sp-1h);
+  padding: var(--sp-2) var(--sp-2h);
+  border-bottom: 1px solid var(--line-1);
+  flex: 0 0 auto;
+}
+
+.plaque-detail-title {
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 800;
+  color: var(--gold-300);
+}
+
+.plaque-detail-status {
+  font-size: var(--fs-xs);
+  color: var(--fg-1);
+}
+
+.plaque-detail-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-0h);
+  margin-left: auto;
+  font-size: var(--fs-2xs);
+  color: var(--fg-2);
+}
+
+.plaque-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1h);
+  min-height: 0;
+  padding: var(--sp-2) var(--sp-2h) var(--sp-2h);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.plaque-rule,
+.plaque-bearer {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+
+.plaque-bearer-label {
+  color: var(--fg-2);
+}
+
+.plaque-rule.is-gloss {
+  font-size: var(--fs-xs);
+  color: var(--fg-2);
+}
+
+.plaque-detail-card {
+  width: 200px;
+  align-self: center;
+  border-radius: var(--r-card);
+}
+
+.plaque-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plaque-list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-1) var(--sp-1h);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.plaque-list-row:hover,
+.plaque-list-row:focus-visible {
+  background: var(--veil-2);
+}
+
+.plaque-list-row > .plaque-face {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 28px;
+}
+
+.plaque-list-name {
+  flex: 1 1 50%;
+  min-width: 0;
+}
+
+.plaque-list-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  font-size: var(--fs-xs);
+  color: var(--fg-2);
+  text-align: right;
+}
+
+.ring-levels-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1h);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ring-level-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0h);
+  padding: var(--sp-1h) var(--sp-2);
+  border: 1px solid var(--veil-2);
+  border-radius: var(--r-base);
+  background: rgb(var(--ink-rgb) / 0.7);
+}
+
+.ring-level-card.unlocked {
+  background: var(--ink-2);
+  border-color: rgb(var(--gold-rgb) / 0.4);
+}
+
+.ring-level-card.current {
+  border-color: var(--gold-300);
+  box-shadow: 0 0 10px rgb(var(--gold-rgb) / 0.35);
+}
+
+.ring-level-card.locked {
+  opacity: 0.6;
+}
+
+.level-title {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.unlocked .level-title {
+  color: var(--gold-300);
+}
+
+.level-rule {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--fg-2);
+}

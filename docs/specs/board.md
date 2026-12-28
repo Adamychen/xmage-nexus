@@ -215,7 +215,7 @@ readable without swapping.
 
 ### BRD-11 · The control strip sits in its own top bar above every board
 The turn counter, the phase ladder (BRD-62), the turn-order ring and the right-hand controls
-(log/chat, drawers, menu) sit in their own top row (`.board-shell-top-strip`) above every board —
+(log/chat, menu) sit in their own top row (`.board-shell-top-strip`) above every board —
 both Arena and Spotlight — as floating glass pills over a subtle top bar with a bottom separator
 line dividing it from the board below. The pills are one family: the same height, the same
 glass and the same shadow, each keeping only its own hairline tint. The turn counter is not one
@@ -265,7 +265,7 @@ Retired 2026-11-23: the Table (v2) interface was removed when every game moved t
 - Guard: none yet (retired)
 
 ### BRD-15 · The own command zone sits in the left column, above the last actions
-Retired 2026-11-23: the Table (v2) interface was removed when every game moved to the one Arena layout; the own emblems, planes and dungeons sit in the Arena board's bottom row (BRD-39).
+Retired 2026-11-23: the Table (v2) interface was removed when every game moved to the one Arena layout; the own emblems, planes and dungeons are plaques at the left edge of the board (BRD-78).
 
 - Guard: none yet (retired)
 
@@ -372,10 +372,12 @@ already had. One late correction, in one direction, of a size whose own input is
 is allowed and named in the report, because the dependency runs that way: the hand bar fits its
 cards in the width the board leaves it, so it cannot know that width until the board is still.
 
-A solve that lands within a pixel and a half of the size a seat already has keeps that size, and so
-does the hand bar with its own card width: the cards are what a row's height is made of, and the
-bar's height is what the board reserves for it, so every size written changes the box the next solve
-measures, and two answers a pixel apart would otherwise chase each other. The bar measures again on
+A seat does not go back to a size it has just left by less than a pixel and a half, and the hand bar
+keeps its own card width against a change that small: the cards are what a row's height is made of, and
+the bar's height is what the board reserves for it, so every size written changes the box the next solve
+measures, and two answers a pixel apart would otherwise chase each other. A size the seat has not had
+yet is taken however near it is, up to four in a row: it is the next step towards the answer, and
+stopping one short left the board a pixel off the one drawn fresh (BRD-25). The bar measures again on
 the board's relayout, not only on a resize, so its correction lands inside the same settling.
 
 - Why: the planeswalker column of BRD-2 made a board resize every frame without end (user
@@ -566,7 +568,7 @@ lies down (BRD-81), a pile of lands or tokens, tapped or not, a permanent with a
 tapped cards) without measuring it. Those predictions match the width Chromium lays out for the
 same item at two card sizes within one pixel, so a CSS change to a card's margins or a pile's
 overlap that the model does not follow fails a test instead of overflowing a band. The command zone
-is modelled slot by slot (commanders and companions, planes, and one slot for all emblems). A
+is modelled slot by slot (commanders and companions; emblems and planes are not in it, BRD-78). A
 permanent that carries an attachment (an aura, an equipment) or is mutated is never part of a pile:
 it is not identical to the others (BRD-20) and stays a single card with its attachments beside it.
 
@@ -728,9 +730,9 @@ of a command zone of its own. A card that is face down stays face down there, kn
 is generic mana, so it adds to the cost's generic pip (`{2}{R}{R}` with a tax of 2 reads
 `{4}{R}{R}`) or becomes one in front of the coloured pips (`{G}{W}{U}{B}` reads
 `{2}{G}{W}{U}{B}`), after `{X}` when the cost has one, and it grows with every cast. A first cast
-and a companion show the printed cost. A click casts them as a click on the command zone does. Emblems, planes and dungeons stay in the
-command zone on the board, which is what a hand cannot hold. A phone keeps the commander there
-too: the hand has no room to spare at that width.
+and a companion show the printed cost. A click casts them as a click on the command zone does. Emblems, planes and dungeons are
+plaques at the edge of the board (BRD-78), which is what a hand cannot hold. A phone keeps the
+commander in the command zone on the board: the hand has no room to spare at that width.
 
 - Why: in the middle of the board the uncast commander took room from the creatures; the user
   asked for MTG Arena's Brawl arrangement, the commander as a hand card set apart (2026-11-12).
@@ -1608,6 +1610,54 @@ on another seat.
   the rule that hides an empty mana pool in a narrow column hides the whole bar, chips included
   (checked on 15 layouts, 2026-12-28).
 - Guard: `src/game/ResourceBar.test.tsx` · `src/game/MobileSpectator.test.tsx` · `e2e/revealed-top-card.spec.ts`
+
+### BRD-78 · Emblems and mechanics are plaques at the left edge of their player's board
+What a player has beyond their cards is a column of small plaques at the left edge of that player's
+own board, from their chip down to their piles: planeswalker emblems, the Ring, speed, the city's blessing, the
+monarch, the initiative, the dungeon and any other designation. Day and night and the current plane
+belong to the table, so they are drawn once, on the seat of whoever is looking (for a spectator, on
+the seat drawn at the bottom). The column is there only while it has something in it; a board with
+no plaques keeps the whole width for its cards, and one with plaques keeps them clear of the column.
+None of this is drawn anywhere else: not as a badge on the chip, which keeps counters and curses,
+not as a card in the command zone, which keeps commanders and companions, and not in a panel.
+
+The shape says what it is. A shield is a planeswalker's emblem or the Ring; everything else is a
+rectangle. Its picture is always the art of its own token or card (CRD-19), day and night included, each with its
+side of the token. Only while that art loads, or when there is none, does it show an icon, which
+never leaves the frame. A number appears only where there is something to count: the level of the Ring,
+the speed (no number while the client has not been told it), and `×N` on equal emblems, which share
+one plaque. When the column has no room for all of them, the last place says `+N` and opens the
+whole list. A plaque the prompt can pick is lit and is picked with a click, like a card.
+
+- Why: each of these looked different and only some had a number: square badges on the chip, whole
+  cards in the bottom row for emblems, a tab for the rest. Emblems took the room of cards nobody can
+  play. The user asked for MTG Arena's arrangement, the left edge and each player's in their own
+  half, and for the mechanics tab to go (2026-12-28).
+- Guard: `src/board/plaques.test.ts` · `src/board/PlaqueColumn.test.tsx` · `src/board/BoardZone.arenaOwn.test.tsx` · `src/board/CommandZone.test.tsx` · `src/game/PlayerInfoBar.test.tsx` · `src/game/GameScreen.test.tsx` · `src/board/gameLogFx.wiring.test.ts` · `e2e/plaques.spec.ts` · `e2e/mechanics.spec.ts`
+
+### BRD-79 · Every plaque is read the same way
+Pointing at a plaque, or reaching it with the keyboard, opens its detail beside it: its name,
+its level or count, whose it is and what it does. The Ring lists its four levels with the current one marked, and
+its bearer; a dungeon draws its map with the current room. A click, a tap or a right click keeps the
+detail open until a click outside, another click on the plaque or Escape. It is drawn at its normal
+size whatever the scale of the board under it, inside the window, and never under the chip or the
+stack. In a side panel copy (BRD-39) the column has the scale of the copy, and a click on a plaque
+reads it: it does not bring that board to the main area.
+The name an animation shows for a plaque (a dungeon entered, its next room) floats beside it, whole.
+
+- Why: a badge showed the card, an emblem opened the card preview, and the dungeon map was two clicks
+  away in a tab. The user asked for the map on hover or right click of its own plaque (2026-12-28).
+- Guard: `src/board/PlaqueColumn.test.tsx` · `src/board/feedbackFx.test.ts` · `e2e/plaques.spec.ts` · `e2e/mechanics.spec.ts`
+
+### BRD-80 · On a phone the plaques are a row over the own chip and one by each photo
+At phone width (600 px or less) there is no column. The own plaques are a row over the own chip, and
+each opponent has a single plaque beside their photo, or under it when several opponents share the
+width: the one they have, or a count when there are several, which opens the list. The own row
+holds four and ends in `+N` like the column. The touch area of each is at least 44 px. A board narrowed to its
+status row shows them the same way.
+
+- Why: a column would take a fifth of a 390 px screen from cards that are already at their minimum.
+- Guard: `src/board/PlaqueColumn.test.tsx` · `e2e/plaques.spec.ts`
 
 ### BRD-81 · A battle and a Room lie down, as they are printed
 Their image comes standing up like every other card's, with the text running up the side. On the

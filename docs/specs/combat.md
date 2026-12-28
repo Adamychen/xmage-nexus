@@ -74,7 +74,7 @@ and in their own left-to-right order, because two ties arriving at one point can
   or battle defender and the left-player case are not asserted there)
 
 ### CMB-5 · Combat arrows give way to the game menu
-The arrow layer paints above the side drawer so combat stays readable, but drops below the game
+The arrow layer paints above the board so combat stays readable, but drops below the game
 menu while the menu is open, so arrows never cross its options.
 
 - Why: `b36e713f6b`; the arrows' drawer override and the dock covered the menu's popups

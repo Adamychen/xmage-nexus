@@ -152,7 +152,7 @@ are the deck tracker, the "Last actions" box and the combat ledger (design
 `docs/plans/2026-11-23-arena-only-design.md`). The direction is to bring the game screen as close to MTG
 Arena as possible.
 
-Closed without building (user, 2026-11-26): step 3, mechanics as MTGA-style badges on the side of the board (the mechanics button and `MechanicsTray` stay), and any phone UI work: no mobile layout will be built.
+Step 3, mechanics as MTGA-style plaques on the side of the board, was closed on 2026-11-26 and built on 2026-12-28 (BRD-78 to BRD-80): the mechanics button and its tray are gone. Closed without building (user, 2026-11-26): any phone UI work beyond what the board needs to fit.
 
 | Open item | Why |
 |---|---|

@@ -7,6 +7,7 @@ import { cardArtPreference } from './artPreferences'
 import { cardImageUrl, type ScryfallImageUris } from './cardImageUris'
 import { isForeignCard, isInMyHand } from './foreignCards'
 import { seenPrintOf } from './seenPrints'
+import { MECHANIC_ART } from '../data/mechanicArt'
 import tokenImageData from '../data/tokenImages.generated.json'
 
 const memory = new Map<string, string | null>()
@@ -19,8 +20,8 @@ const REQUEST_TIMEOUT_MS = 10_000
 const RETRY_DELAYS_MS = [100, 500, 1000, 2000, 4000]
 const RETRY_FOR_MS = 90_000
 let nextTurn = 0
-/** Turns of the cards in the player's hand come before any other card's, whenever they were asked for. */
-const HAND_FIRST = -1_000_000_000
+/** Turns of the player's hand and of emblems come before any other card's, whenever they were asked for. */
+const GOES_FIRST = -1_000_000_000
 /** From this many unknown cards at once, one batch request is sooner than one lookup per card. */
 const BATCH_FROM = 6
 const BATCH_TIMEOUT_MS = 3000
@@ -292,7 +293,7 @@ export function cardKey(card: CardView): string | null {
 /** Imagen ya resuelta y en memoria (sin red), o null. */
 export function peekImageUrl(key: string | null): string | null {
   if (!key) return null
-  return memory.get(key) ?? null
+  return memory.get(key) ?? MECHANIC_ART[key] ?? null
 }
 
 function scryfallKey(setCode: string, cardNumber: string): string | null {
@@ -345,11 +346,13 @@ function candidateUrls(key: string): string[] {
   const cleanKey = key.replace(/#back$/, '')
   if (cleanKey.startsWith('named:')) {
     const name = cleanKey.slice(6)
+    const walker = /^Emblem (.+)$/.exec(name)?.[1]
     return [
       `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}`,
       `https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(name)}`,
       `https://api.scryfall.com/cards/search?q=${encodeURIComponent(name)}+include:extras`,
       `https://api.scryfall.com/cards/search?q=t:token+name:%22${encodeURIComponent(name)}%22+include:extras`,
+      ...(walker ? [`https://api.scryfall.com/cards/search?q=t:planeswalker+name:%22${encodeURIComponent(walker)}%22`] : []),
     ]
   }
 
@@ -486,8 +489,9 @@ async function downloadForScreen(url: string): Promise<void> {
 export async function awaitImageUrl(card: CardView): Promise<string | null> {
   const key = cardKey(card)
   if (!key) return null
-  const cached = memory.get(key)
-  if (cached !== undefined) return cached
+  const cached = memory.get(key) ?? MECHANIC_ART[key]
+  if (cached) return cached
+  if (memory.has(key)) return null
   const current = inflight.get(key)
   if (current) return current
 
@@ -495,7 +499,7 @@ export async function awaitImageUrl(card: CardView): Promise<string | null> {
   const cleanName = name && !/^ability$/i.test(name) && !/^habilidad$/i.test(name) ? name.trim() : null
 
   const p = (async () => {
-    const turn = nextTurn++ + (isInMyHand(card) ? HAND_FIRST : 0)
+    const turn = nextTurn++ + (isInMyHand(card) || numberlessObjectKey(card, isCardBackFace(card)) ? GOES_FIRST : 0)
     const giveUpAt = Date.now() + RETRY_FOR_MS
     let url: string | null = null
     for (let attempt = 0; ; attempt++) {

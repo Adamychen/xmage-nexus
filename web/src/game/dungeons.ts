@@ -6,7 +6,7 @@
  * `currentRoom` exists on any view — so the client models the four canonical
  * dungeons statically. Topology below is transcribed 1:1 from the server's
  * `addNextRoom` links (branching is always binary). Custom/future dungeons fall
- * back to the legacy linear list in `MechanicsTray`.
+ * back to the legacy linear list in the plaque's detail.
  */
 
 export interface DungeonRoomDef {
@@ -132,10 +132,10 @@ export function dungeonRoot(graph: DungeonGraph): string | null {
   return graph.depths[0]?.[0]?.name ?? null
 }
 
-/** Split a shared level label (`A / B`) and pick the room's part. */
+/** Split a shared level label (`A / B`) and pick the room's part; the slash of a `1/1` is no separator. */
 export function roomLabel(label: string, room: DungeonRoomDef): string {
   if (room.part === undefined) return label
-  const parts = label.split('/').map((p) => p.trim()).filter(Boolean)
+  const parts = label.split(/\s\/\s|／/).map((p) => p.trim()).filter(Boolean)
   if (parts.length === 0) return label
   return parts[Math.min(room.part, parts.length - 1)]
 }

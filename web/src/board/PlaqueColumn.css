@@ -1,0 +1,292 @@
+/* BRD-78: the emblems and mechanics of a player, at the left edge of their own board. */
+.plaque-column {
+  --plaque-w: var(--zone-plaque-w, 40px);
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.plaque-column.is-column {
+  position: absolute;
+  inset: 0 auto 0 var(--sp-1);
+  z-index: 11;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+/* The grid area gives the column its height: the two rows of cards, never the status row. */
+.board-zone.zone-top > .plaque-column.is-column {
+  grid-row: 2 / 4;
+}
+
+.board-zone.zone-bottom > .plaque-column.is-column {
+  grid-row: 1 / 3;
+}
+
+/* In the Arena frame it runs from the chip down to the piles, over the empty start of the hand's row. */
+.board-zone.arena-own > .plaque-column.is-column {
+  grid-row: 1 / -1;
+  inset: calc(var(--arena-edge) + var(--arena-chip-h, 0px) + var(--sp-1h)) auto calc(var(--arena-piles-h, 0px) + var(--sp-1h)) var(--arena-edge);
+}
+
+.board-zone.has-plaques {
+  --zone-plaque-w: 40px;
+}
+
+.board-zone.arena-own.has-plaques {
+  --zone-plaque-w: 56px;
+}
+
+.board-zone.has-plaques > :is(.bz-creatures-row, .bz-permanents-row) {
+  padding-left: calc(var(--zone-plaque-w) + var(--sp-2));
+  box-sizing: border-box;
+}
+
+.board-zone.arena-own.has-plaques > :is(.bz-creatures-row, .bz-permanents-row) {
+  padding-left: calc(var(--arena-edge) + var(--zone-plaque-w) + var(--sp-2));
+}
+
+.board-zone.arena-own.has-plaques[data-chip-reserve] > .bz-creatures-row {
+  padding-left: calc(var(--arena-edge) + max(var(--arena-chip-w), var(--zone-plaque-w) + var(--sp-2)));
+}
+
+.plaque {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--plaque-w);
+  height: calc(var(--plaque-w) * 0.7);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.plaque:focus-visible {
+  outline: 2px solid var(--gold-300);
+  outline-offset: 1px;
+  border-radius: var(--r-xs);
+}
+
+.plaque-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.plaque-face > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 4px var(--shade-3));
+}
+
+.plaque-ground {
+  fill: var(--ink-2);
+}
+
+.plaque-edge,
+.plaque-rim {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.plaque-edge {
+  stroke: var(--ink-0);
+  stroke-width: 5;
+}
+
+.plaque-rim {
+  stroke: var(--fg-3);
+  stroke-width: 2.2;
+}
+
+.plaque:hover .plaque-rim,
+.plaque[aria-expanded='true'] .plaque-rim {
+  stroke: var(--gold-300);
+}
+
+.plaque.is-playable .plaque-rim {
+  stroke: var(--ok);
+}
+
+.plaque.is-target .plaque-rim {
+  stroke: var(--err);
+}
+
+.plaque-disc {
+  fill: var(--shade-4);
+}
+
+.plaque-speed {
+  fill: var(--fg-hi);
+  font-family: var(--font-ui);
+  font-weight: 800;
+}
+
+.plaque-chevron {
+  fill: var(--veil-5);
+}
+
+.plaque-chevron.is-lit {
+  fill: rgb(var(--ember-rgb));
+}
+
+.plaque-glyph {
+  color: var(--fg-1);
+}
+
+.plaque-count {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-1);
+  font-size: var(--fs-md);
+  font-weight: 800;
+}
+
+/* BRD-55: the figure stands level in its badge, in the interface face. */
+.plaque-corner {
+  position: absolute;
+  right: -3px;
+  bottom: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--sp-0h);
+  box-sizing: border-box;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--fg-3);
+  background: var(--ink-0);
+  color: var(--fg-hi);
+  font-size: var(--fs-3xs);
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* BRD-80: a phone has no room at the side. The own plaques are a row over the chip, as wide as it. */
+.plaque-column.is-row {
+  position: absolute;
+  top: var(--sp-0h);
+  left: 0;
+  z-index: calc(var(--game-header-z) + 1);
+  width: calc(var(--plaque-w) * 4 + var(--sp-1) * 3);
+}
+
+.bz-status-row:has(> .plaque-column.is-row) {
+  position: relative;
+}
+
+.bz-status-row:has(> .plaque-column.is-row) > .player-info-bar {
+  margin-top: calc(var(--sp-6) + var(--sp-0h));
+}
+
+.plaque-column.is-single {
+  --plaque-w: 36px;
+  flex: 0 0 auto;
+  align-self: center;
+  margin-right: auto;
+}
+
+.plaque-column:is(.is-row, .is-single) .plaque::after {
+  content: '';
+  position: absolute;
+  inset: calc((44px - var(--plaque-w) * 0.7) / -2) calc((44px - var(--plaque-w)) / -2);
+}
+
+/* With several rivals on a phone the photo and the hand take the whole line, so the plaque goes
+   under the photo, and every column gives up the same height so the boards stay level. */
+@container (max-width: 220px) {
+  .arena-opp-row:has(.plaque-column.is-single) .board-zone.compact-pod > .bz-status-row {
+    position: relative;
+    margin-bottom: calc(var(--sp-6) + var(--sp-2));
+  }
+
+  .arena-opp-cell .compact-pod > .bz-status-row > .plaque-column.is-single {
+    position: absolute;
+    top: calc(100% + var(--sp-1));
+    left: var(--sp-2);
+    z-index: calc(var(--game-header-z) + 1);
+  }
+}
+
+@keyframes plaqueArrive {
+  0% { scale: 1; filter: brightness(1); }
+  35% { scale: 1.35; filter: brightness(1.8); }
+  100% { scale: 1; filter: brightness(1); }
+}
+
+@keyframes plaqueDayNightTurn {
+  0% { rotate: y -180deg; scale: 0.4; opacity: 0; }
+  60% { rotate: y 15deg; scale: 1.25; opacity: 1; }
+  100% { rotate: y 0deg; scale: 1; opacity: 1; }
+}
+
+@keyframes plaqueEmblemPop {
+  0% { scale: 0.2; opacity: 0; filter: brightness(2.2) drop-shadow(0 0 14px rgb(var(--purple-rgb) / 0.9)); }
+  45% { scale: 1.25; opacity: 1; }
+  70% { scale: 0.96; }
+  100% { scale: 1; filter: none; }
+}
+
+/* Planeswalk: the new plane rolls down into its plaque out of a planar flash. */
+@keyframes plaquePlaneRoll {
+  0% { rotate: x -100deg; translate: 0 -30%; opacity: 0; filter: brightness(2) hue-rotate(40deg); }
+  40% { opacity: 1; }
+  70% { rotate: x 14deg; translate: 0 0; filter: brightness(1.4); }
+  100% { rotate: x 0deg; filter: none; }
+}
+
+/* A dungeon room entered: the plaque flares like a torch. */
+@keyframes plaqueDungeonAdvance {
+  0% { scale: 1; filter: none; }
+  30% { scale: 1.25; filter: brightness(1.5) drop-shadow(0 0 12px rgb(var(--ember-rgb) / 0.85)); }
+  100% { scale: 1; filter: none; }
+}
+
+/* Dungeon completed: it flares gold and bursts. */
+@keyframes plaqueDungeonComplete {
+  0% { scale: 1; filter: none; }
+  35% { scale: 1.5; filter: brightness(1.9) drop-shadow(0 0 10px rgb(var(--warn-rgb) / 0.95)); }
+  70% { scale: 1.2; filter: brightness(1.3); }
+  100% { scale: 1; filter: none; }
+}
+
+.plaque.badge-arrive {
+  animation: plaqueArrive calc(0.6s / var(--fx-speed, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+
+.plaque.is-turning {
+  animation: plaqueDayNightTurn calc(0.9s / var(--fx-speed, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.plaque.fx-emblem-pop {
+  animation: plaqueEmblemPop calc(0.75s / var(--fx-speed, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.plaque.fx-plane-roll {
+  transform-origin: 50% 0;
+  animation: plaquePlaneRoll calc(0.95s / var(--fx-speed, 1)) cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
+.plaque.fx-dungeon-advance {
+  animation: plaqueDungeonAdvance calc(0.9s / var(--fx-speed, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.plaque.fx-dungeon-complete {
+  animation: plaqueDungeonComplete calc(1.1s / var(--fx-speed, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+html.fx-off .plaque {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plaque {
+    animation: none !important;
+  }
+}

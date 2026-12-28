@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act, cleanup, render } from '@testing-library/react'
 import GameChat, { isGameChatEntry, loadShowLobby, visibleChatEntries } from './GameChat'
 import { DrawerHeadSlotContext } from './drawerHeadSlot'
-import { useChatUnread } from './GameDrawer'
+import { useChatUnread } from './useChatUnread'
 import { setState, type LogEntry } from '../state/store'
 import { makeGameView, makePlayer } from '../__fixtures__/gameViews'
 

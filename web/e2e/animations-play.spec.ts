@@ -154,11 +154,11 @@ test.describe('animations really play @board', { tag: '@timing' }, () => {
     expect(pageErrors).toEqual([])
   })
 
-  test('FX-12: anim:dungeon-complete runs badgeDungeonComplete', async ({ page }) => {
+  test('FX-12: anim:dungeon-complete runs plaqueDungeonComplete', async ({ page }) => {
     const pageErrors = trackPageErrors(page)
     await openGallery(page)
     await replayEntry(page, 'anim:dungeon-complete')
-    await expectAnimation(page, '.badge-dungeon.fx-dungeon-complete', 'badgeDungeonComplete')
+    await expectAnimation(page, '[data-plaque="dungeon"].fx-dungeon-complete', 'plaqueDungeonComplete')
     expect(pageErrors).toEqual([])
   })
 

@@ -170,6 +170,7 @@ export default function GalleryScreen() {
       error: active.error ?? null,
       chatMessages: active.chatMessages ?? [],
       lastDraftEventAt: active.lastDraftEventAt ?? null,
+      speedLevels: active.speedLevels ?? base.speedLevels,
       seatFocus: active.seatFocus ? { gameId: active.gameId ?? null, playerId: active.seatFocus, combatTurn: null } : null,
       settings: {
         ...base.settings,

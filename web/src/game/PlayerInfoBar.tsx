@@ -5,14 +5,12 @@ import { formatTimer, isUnlimitedTime, useTickingTimer } from '../utils/timer'
 import AvatarImage from '../lobby/AvatarImage'
 import CountryFlag from '../lobby/CountryFlag'
 import { useTweenNumber } from './useTweenNumber'
-import { dayNightStateOfPlayer } from '../board/dayNight'
 import { useCombatHeld } from '../board/useCombatHeld'
 import { isPlayerDefeated, isPlayerOut } from '../board/boardShared'
 import { useTranslation } from '../i18n'
 import { t as tStatic } from '../i18n'
 import Icon from '../ui/Icon'
 import { clickableProps } from '../ui/clickable'
-import { speedLevelKey } from './speed'
 import CounterGlyph from '../board/CounterGlyph'
 import { counterTip } from '../board/counterName'
 import { counterArtUrl } from '../board/glyphs/counterArt'
@@ -23,7 +21,6 @@ import { POISON_LETHAL } from '../board/gameTransitionEngine'
 import { usePlayerCounters } from './usePlayerCounters'
 import CommanderDamageDropdown from './CommanderDamageDropdown'
 import './PlayerInfoBar.css'
-import type { CommandEntry } from './commandItems'
 
 interface PlayerInfoBarProps {
   player: PlayerView
@@ -73,111 +70,6 @@ function getCounterTokenCard(name: string, count: number): CardView {
   return { name: `${name} Counter`, displayName: `${name} (${count})`, manaValue: 0 } as CardView
 }
 
-interface RingInfo {
-  level: number
-  card: CardView
-}
-
-function getRingInfo(player: PlayerView): RingInfo | null {
-  const checkCard = (raw: unknown): RingInfo | null => {
-    if (!raw || typeof raw !== 'object') return null
-    const c = raw as CommandEntry
-    const name = String(c.name ?? '').trim().toLowerCase()
-    const disp = String(c.displayName ?? '').trim().toLowerCase()
-    if (name === 'the ring' || disp === 'the ring' || name.startsWith('the ring') || disp.startsWith('the ring')) {
-      const rules = Array.isArray(c.rules) ? c.rules : []
-      const level = Math.min(4, Math.max(1, rules.length))
-      return {
-        level,
-        card: {
-          name: 'The Ring',
-          displayName: `The Ring (${tStatic('game', 'mechanics_ring_level', { level: String(level) })})`,
-          rules: rules.length > 0 ? rules : undefined,
-          manaValue: 0,
-        } as CardView,
-      }
-    }
-    return null
-  }
-
-  if (Array.isArray(player.commandList)) {
-    for (const c of player.commandList) {
-      const info = checkCard(c)
-      if (info) return info
-    }
-  } else if (player.commandList && typeof player.commandList === 'object') {
-    for (const c of Object.values(player.commandList)) {
-      const info = checkCard(c)
-      if (info) return info
-    }
-  }
-
-  if (player.helperCards && typeof player.helperCards === 'object') {
-    for (const c of Object.values(player.helperCards)) {
-      const info = checkCard(c)
-      if (info) return info
-    }
-  }
-
-  return null
-}
-
-interface DungeonInfo {
-  name: string
-  card: CardView
-}
-
-function getDungeonInfo(player: PlayerView): DungeonInfo | null {
-  const checkCard = (raw: unknown): DungeonInfo | null => {
-    if (!raw || typeof raw !== 'object') return null
-    const c = raw as CommandEntry
-    const name = String(c.name ?? '').trim()
-    const types = Array.isArray(c.cardTypes) ? c.cardTypes.map((t) => String(t).toLowerCase()) : []
-    const isDungeon =
-      types.includes('dungeon') ||
-      ['dungeon of the mad mage', 'lost mine of phandelver', 'tomb of annihilation', 'undercity'].includes(name.toLowerCase())
-    if (isDungeon) {
-      return {
-        name,
-        card: {
-          name,
-          displayName: name,
-          manaValue: 0,
-        } as CardView,
-      }
-    }
-    return null
-  }
-
-  if (Array.isArray(player.commandList)) {
-    for (const c of player.commandList) {
-      const info = checkCard(c)
-      if (info) return info
-    }
-  } else if (player.commandList && typeof player.commandList === 'object') {
-    for (const c of Object.values(player.commandList)) {
-      const info = checkCard(c)
-      if (info) return info
-    }
-  }
-
-  return null
-}
-
-function getDayNightInfo(player: PlayerView, game: GameView | null): { isNight: boolean; card: CardView } | null {
-  const state = dayNightStateOfPlayer(player, game)
-  if (!state) return null
-  return {
-    isNight: state.isNight,
-    card: {
-      name: 'Day // Night',
-      displayName: state.isNight ? 'Night' : 'Day',
-      rules: [state.hint],
-      manaValue: 0,
-    } as CardView,
-  }
-}
-
 function getCurseInfo(player: PlayerView, game: GameView | null): { count: number; firstCard: CardView } | null {
   if (!player.attachments || player.attachments.length === 0) return null
   const count = player.attachments.length
@@ -202,36 +94,6 @@ function getCurseInfo(player: PlayerView, game: GameView | null): { count: numbe
       displayName: `${tStatic('game', 'curse')} (${count})`,
       manaValue: 0,
     } as CardView),
-  }
-}
-
-function getDesignationDetails(d: string): { icon: import('../ui/Icon').IconName; title: string; card: CardView } {
-  const dl = d.toLowerCase()
-  if (dl.includes("city's blessing") || dl.includes("citys blessing") || dl.includes('blessing')) {
-    return {
-      icon: 'landmark',
-      title: 'City\'s Blessing (Ascend)',
-      card: { name: "City's Blessing", displayName: "City's Blessing", manaValue: 0 } as CardView,
-    }
-  }
-  if (dl.includes('speed')) {
-    return {
-      icon: 'gauge',
-      title: 'Speed',
-      card: { name: 'Speed', displayName: 'Speed', manaValue: 0 } as CardView,
-    }
-  }
-  if (dl.includes('enduring story') || dl.includes('story')) {
-    return {
-      icon: 'bookOpen',
-      title: 'Enduring Story',
-      card: { name: 'Enduring Story', displayName: 'Enduring Story', manaValue: 0 } as CardView,
-    }
-  }
-  return {
-    icon: 'star',
-    title: `Designation: ${d}`,
-    card: { name: d, displayName: d, manaValue: 0 } as CardView,
   }
 }
 
@@ -287,19 +149,7 @@ export default function PlayerInfoBar({
   const wasDefeated = isPlayerDefeated(player)
   const showTurn = isTurnActive && !isDefeated
 
-  const ringInfo = getRingInfo(player)
-  const dungeonInfo = getDungeonInfo(player)
-  const dayNightInfo = getDayNightInfo(player, game)
-  const [dayNightTurned] = useChangeFlag(dayNightInfo?.isNight ?? null, 1000)
   const curseInfo = getCurseInfo(player, game)
-  const nonDayNightDesignations = (player.designationNames ?? []).filter(
-    (d) => !d.toLowerCase().includes('day') && !d.toLowerCase().includes('night')
-  )
-  // Speed 1-4 never travels in the DTO; the level is sniffed from the server
-  // chat broadcasts (`sniffSpeedLevel`) when the engine announces it.
-  const gameIdForSpeed = useStore((s) => s.gameId)
-  const speedLevels = useStore((s) => s.speedLevels)
-  const speedLevel = gameIdForSpeed ? speedLevels[speedLevelKey(gameIdForSpeed, player.name)] : undefined
 
   const handleMouseEnter = (card: CardView, e: React.MouseEvent) => {
     if (onHover) {
@@ -313,110 +163,16 @@ export default function PlayerInfoBar({
     }
   }
 
-  const hasAnyBadge =
-    player.monarch ||
-    player.initiative ||
-    ringInfo != null ||
-    dungeonInfo != null ||
-    dayNightInfo != null ||
-    curseInfo != null ||
-    nonDayNightDesignations.length > 0
-
-  const badgesEl = hasAnyBadge && (
+  const badgesEl = curseInfo && (
         <div className="player-badges">
-          {ringInfo && (
-            <span
-              className="badge badge-ring interactive-badge"
-              title={t('game', 'ring_level_badge', { level: ringInfo.level })}
-              onMouseEnter={(e) => handleMouseEnter(ringInfo.card, e)}
-              onMouseLeave={handleMouseLeave}
-            >
-              <Icon name="target" size={13} />
-              <span className="badge-sub-level">{ringInfo.level}</span>
-            </span>
-          )}
-
-          {player.monarch && (
-            <span
-              className="badge badge-monarch interactive-badge"
-              title={t('game', 'monarch_hint')}
-              onMouseEnter={(e) =>
-                handleMouseEnter(
-                  { name: 'The Monarch', displayName: 'The Monarch', isToken: true, manaValue: 0 } as CardView,
-                  e
-                )
-              }
-              onMouseLeave={handleMouseLeave}
-            >
-              <Icon name="crown" size={13} />
-            </span>
-          )}
-
-          {player.initiative && (
-            <span
-              className="badge badge-initiative interactive-badge"
-              title={t('game', 'initiative_hint')}
-              onMouseEnter={(e) =>
-                handleMouseEnter(
-                  { name: 'The Initiative', displayName: 'The Initiative', isToken: true, manaValue: 0 } as CardView,
-                  e
-                )
-              }
-              onMouseLeave={handleMouseLeave}
-            >
-              <Icon name="swords" size={13} />
-            </span>
-          )}
-
-          {dungeonInfo && (
-            <span
-              className="badge badge-dungeon interactive-badge"
-              title={`${t('game', 'dungeon_active')} ${dungeonInfo.name}`}
-              onMouseEnter={(e) => handleMouseEnter(dungeonInfo.card, e)}
-              onMouseLeave={handleMouseLeave}
-            >
-              <Icon name="book" size={13} />
-            </span>
-          )}
-
-          {dayNightInfo && (
-            <span
-              className={`badge badge-daynight interactive-badge ${dayNightInfo.isNight ? 'is-night' : 'is-day'}${dayNightTurned ? ' is-turning' : ''}`}
-              title={dayNightInfo.isNight ? t('game', 'mechanics_night') : t('game', 'mechanics_day')}
-              onMouseEnter={(e) => handleMouseEnter(dayNightInfo.card, e)}
-              onMouseLeave={handleMouseLeave}
-            >
-              {dayNightInfo.isNight ? <Icon name="moon" size={13} /> : <Icon name="sun" size={13} />}
-            </span>
-          )}
-
-          {curseInfo && (
-            <span
-              className="badge badge-curse interactive-badge"
-              title={`${curseInfo.count} ${t('game', 'curse')}`}
-              onMouseEnter={(e) => handleMouseEnter(curseInfo.firstCard, e)}
-              onMouseLeave={handleMouseLeave}
-            >
-              <Icon name="skull" size={13} /><span className="badge-sub-level">{curseInfo.count}</span>
-            </span>
-          )}
-
-          {nonDayNightDesignations.map((d) => {
-            const details = getDesignationDetails(d)
-            const level = d.toLowerCase().includes('speed') ? speedLevel : undefined
-            return (
-              <span
-                key={d}
-                className="badge badge-designation interactive-badge"
-                title={level != null ? `${details.title} ${level}` : details.title}
-                onMouseEnter={(e) => handleMouseEnter(details.card, e)}
-                onMouseLeave={handleMouseLeave}
-              >
-                <Icon name={details.icon} size={12} />
-                {level != null && <span className="badge-sub-level">{level}</span>}
-              </span>
-            )
-          })}
+          <span
+            className="badge badge-curse interactive-badge"
+            title={`${curseInfo.count} ${t('game', 'curse')}`}
+            onMouseEnter={(e) => handleMouseEnter(curseInfo.firstCard, e)}
+            onMouseLeave={handleMouseLeave}
+          >
+            <Icon name="skull" size={13} /><span className="badge-sub-level">{curseInfo.count}</span>
+          </span>
         </div>
       )
 

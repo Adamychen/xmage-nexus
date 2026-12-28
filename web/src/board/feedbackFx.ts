@@ -12,6 +12,8 @@ export interface FloaterFx {
   duration: number
   /** Drawn on a dark pill, readable over card art. */
   boxed?: boolean
+  /** `x` is its left end and not its middle: it reads beside its anchor instead of over it. */
+  beside?: boolean
 }
 
 export interface BannerFx {
@@ -32,6 +34,8 @@ let state: FeedbackFxState = { floaters: [], banner: null }
 let counter = 0
 const listeners = new Set<() => void>()
 const lastSpawnAt = new Map<string, number>()
+
+const BESIDE_GAP = 8
 
 function notify() {
   listeners.forEach((fn) => fn())
@@ -65,6 +69,11 @@ export function clearFeedbackFx() {
 const MIN_INTERVAL_MS = 180
 const MAX_FLOATERS = 14
 
+/** BRD-78: a name that floats beside a plaque, which stands at the edge of the window and under the chip. */
+export function spawnPlaqueLabel(dedupeKey: string, plaque: DOMRect, text: string, tone: FeedbackTone): void {
+  spawnFloater(dedupeKey, plaque, text, tone, true, true)
+}
+
 /** Número flotante (daño/vida/veneno) sobre el rect de un elemento. Con
  *  throttle por clave para no amontonar números en actualizaciones rápidas. */
 export function spawnFloater(
@@ -72,7 +81,8 @@ export function spawnFloater(
   rect: DOMRect | null,
   text: string,
   tone: FeedbackTone,
-  boxed = false
+  boxed = false,
+  beside = false
 ): void {
   const duration = fxMotionDuration(1150)
   if (!duration || !rect || rect.width <= 0 || rect.height <= 0) return
@@ -83,11 +93,12 @@ export function spawnFloater(
   const item: FloaterFx = {
     id: ++counter,
     text,
-    x: rect.left + rect.width / 2,
-    y: rect.top + rect.height * 0.18,
+    x: beside ? rect.right + BESIDE_GAP : rect.left + rect.width / 2,
+    y: rect.top + rect.height * (beside ? 0.75 : 0.18),
     tone,
     duration,
     ...(boxed ? { boxed } : null),
+    ...(beside ? { beside } : null),
   }
   state = { ...state, floaters: [...state.floaters, item].slice(-MAX_FLOATERS) }
   notify()

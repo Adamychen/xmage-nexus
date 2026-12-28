@@ -4,7 +4,7 @@ import { startCardFlight, clearFlights, noteFlightEvent, CAST_FLIGHT_MS, ENTER_F
 import { enqueueStackResolve, forgetStackHold } from './stackHold'
 import { releaseHeldHit } from './damageHold'
 import { blindCardPositions, getPreviousCardImage, getPreviousCardPosition, getPreviousCardSize, clearCardPositionRegistry, type CardSourceSize } from './cardPositionRegistry'
-import { announceBanner, spawnFloater } from './feedbackFx'
+import { announceBanner, spawnFloater, spawnPlaqueLabel } from './feedbackFx'
 import { t } from '../i18n'
 import { isAbilityCard } from '../cards/cardImages'
 import { fxDuration, fxMotionAllowed, fxMotionDuration, fxOpacityAllowed } from './fx'
@@ -34,6 +34,7 @@ import { ANIMATE_FLIGHT_MS, SETTLE_FLIGHT_MS, animateColor, clearCreatureShifts,
 import { clearGrandEntries, entranceLandingMs, grandEntryOf, isGrandName, primeGrandEntries } from './grandEntry'
 import { commandArrivals } from './commandObjectsFx'
 import { handReveals, spawnHandReveal } from './handRevealFx'
+import { plaqueSelector } from './plaques'
 import { flySpentMana, manaSpends } from './manaSpentFx'
 import { ARENA_EASE, fxTimeline, resetFxContext } from '../fx/fxEngine'
 import { vfx } from '../fx/vfxEngine'
@@ -444,37 +445,37 @@ function turnFlipCard(permId: string, flipped: boolean, card: CardView): void {
   })
 }
 
-/** Command-zone slot of an emblem or a plane, measured once the update has rendered. */
-function commandSlot(id: string, playerId?: string): HTMLElement | null {
+/** The plaque of an emblem or a plane, measured once the update has rendered. */
+function commandPlaque(id: string, playerId?: string): HTMLElement | null {
   const scope = playerId ? `[data-player-id="${playerId}"] ` : ''
-  return document.querySelector<HTMLElement>(`${scope}.command-zone [data-card-id="${id}"]`) ?? document.querySelector<HTMLElement>(`.command-zone [data-card-id="${id}"]`)
+  return document.querySelector<HTMLElement>(`${scope}[data-plaque-ids~="${id}"]`)
 }
 
-/** Emblems pop into the command zone, a new plane rolls in out of a planar portal, and a dungeon badge lights up as a room is entered. */
+/** Emblems pop into their plaque, a new plane rolls in out of a planar portal, and a dungeon's plaque lights up as a room is entered. */
 function animateCommandArrivals(prevGame: GameView, nextGame: GameView): void {
   if (!fxOpacityAllowed()) return
   const arrivals = commandArrivals(prevGame, nextGame)
   if (arrivals.emblems.length + arrivals.planes.length + arrivals.dungeons.length === 0) return
   scheduleAfterLayout(() => {
     for (const emblem of arrivals.emblems) {
-      const slot = commandSlot(emblem.id, emblem.playerId)
+      const slot = commandPlaque(emblem.id, emblem.playerId)
       spawnImpact('emblem', rectOf(slot) ?? getRect(`.player-info-bar[data-player-id="${emblem.playerId}"]`))
       if (slot) replayClass(slot, 'fx-emblem-pop', fxDuration(EMBLEM_POP_MS) + 40)
     }
     for (const plane of arrivals.planes) {
-      const slot = commandSlot(plane.id)
+      const slot = commandPlaque(plane.id)
       if (!slot) continue
       spawnImpact('planeswalk', rectOf(slot))
       replayClass(slot, 'fx-plane-roll', fxDuration(PLANE_ROLL_MS) + 40)
       if (plane.replaced) soundManager.play('impact_heavy', 'game')
     }
     for (const { playerId, dungeon, entered } of arrivals.dungeons) {
-      const badge = document.querySelector(`.player-info-bar[data-player-id="${playerId}"] .badge-dungeon`)
+      const badge = document.querySelector(plaqueSelector(playerId, 'dungeon'))
       const rect = rectOf(badge) ?? getRect(`.player-info-bar[data-player-id="${playerId}"]`)
       if (badge) replayClass(badge, 'fx-dungeon-advance', fxDuration(DUNGEON_PULSE_MS) + 40)
       spawnImpact('dungeon', rect)
       const label = entered ? dungeon.name : dungeon.room
-      if (label && rect) spawnFloater(`dungeon:${playerId}`, new DOMRect(rect.left, rect.top - PT_FLOAT_GAP, rect.width, 1), label, 'mixed', true)
+      if (label && rect) spawnPlaqueLabel(`dungeon:${playerId}`, rect, label, 'mixed')
     }
   })
 }

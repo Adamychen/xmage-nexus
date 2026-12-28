@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url'
 import { test, expect } from './fixtures'
 import { blockLocalizedEnrich, fakeOnly } from './support/fake-mode'
 import { quickStartGame } from './support/start-game'
-import { openDrawerTab } from './support/game-screen'
 import { withFakeServer } from './support/fake-backend'
 import { dismissInfoWindows } from './support/info-windows'
 import { mechanicsScenario } from '../fixtures/scenarios/mechanics'
@@ -96,7 +95,7 @@ test.describe('Mechanics & Reminder Tray Widget', { tag: '@mechanics' }, () => {
     })
   })
 
-  test('displays badges, hover card previews, and full interactive Mechanics Tray tabs', async ({ page }) => {
+  test('BRD-78, BRD-79: what each player has in play is a plaque that reads itself', async ({ page }) => {
     fs.mkdirSync(SHOTS_DIR, { recursive: true })
 
     await withFakeServer(mechanicsScenario, async () => {
@@ -109,59 +108,32 @@ test.describe('Mechanics & Reminder Tray Widget', { tag: '@mechanics' }, () => {
       // reveals is still asserted below, in the opponent's zone, where the server puts it
       await dismissInfoWindows(page)
 
-      // 1. Verify PlayerInfoBar badges are rendered
-      const myInfoBar = page.locator('.player-info-bar.my')
-      await expect(myInfoBar.locator('.badge-monarch')).toBeVisible()
-      await expect(myInfoBar.locator('.badge-ring')).toBeVisible()
-      await expect(myInfoBar.locator('.badge-dungeon')).toBeVisible()
-      await expect(myInfoBar.locator('.badge-daynight')).toBeVisible()
+      const mine = page.locator('.player-zone:not(.mirrored)').getByTestId('plaque-column')
+      const theirs = page.locator('.opponent-zone').getByTestId('plaque-column')
+      const kinds = (column: typeof mine) => column.locator('.plaque').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.plaque))
+      expect(await kinds(mine)).toEqual(['ring', 'blessing', 'daynight', 'monarch', 'dungeon'])
+      expect(await kinds(theirs)).toEqual(['emblem', 'initiative'])
+      await expect(page.locator('.player-info-bar .badge')).toHaveCount(0)
+      await expect(page.locator('.game-strip-right .drawer-toggle')).toHaveCount(2)
+      await page.screenshot({ path: path.join(SHOTS_DIR, 'mechanics-01-board-initial.png') })
 
-      // Take full initial board screenshot
-      const fullBoardShot = await page.screenshot({ fullPage: true })
-      fs.writeFileSync(path.join(SHOTS_DIR, 'mechanics-01-board-initial.png'), fullBoardShot)
+      const detail = page.getByTestId('plaque-detail')
+      await mine.locator('[data-plaque="ring"]').hover()
+      await expect(detail).toContainText('El Anillo te tienta')
+      await expect(detail).toContainText('Samwise Gamgee')
+      await expect(detail.locator('.ring-level-card.current .level-num')).toHaveText('2.')
 
-      // 2. Open the Mechanics tab of the drawer
-      await openDrawerTab(page, 'mechanics')
+      await mine.locator('[data-plaque="dungeon"]').hover()
+      await expect(detail).toContainText('Undercity')
+      await expect(detail.locator('.dungeon-room-node.active-room')).toBeVisible()
+      await page.screenshot({ path: path.join(SHOTS_DIR, 'mechanics-03-dungeon.png') })
 
-      const mechanicsTray = page.locator('.mechanics-tray')
-      await expect(mechanicsTray).toBeVisible()
-
-      // 3. Tab 1: The Ring (El Anillo)
-      const ringBtn = mechanicsTray.locator('.mechanic-tab-btn', { hasText: 'El Anillo' })
-      await ringBtn.click()
-      await expect(mechanicsTray.locator('.panel-ring h3')).toContainText('El Anillo te tienta')
-      await expect(mechanicsTray.locator('.ring-bearer-row')).toContainText('Samwise Gamgee')
-      await expect(mechanicsTray.locator('.ring-level-badge')).toContainText('Nivel 2 / 4')
-
-      const ringShot = await page.locator('.game-drawer').screenshot()
-      fs.writeFileSync(path.join(SHOTS_DIR, 'mechanics-02-ring-tab.png'), ringShot)
-
-      // 4. Tab 2: Mazmorra (Dungeon)
-      const dungeonBtn = mechanicsTray.locator('.mechanic-tab-btn', { hasText: 'Mazmorra' })
-      await dungeonBtn.click()
-      await expect(mechanicsTray.locator('.panel-dungeon h3')).toContainText('Undercity')
-      await expect(mechanicsTray.locator('.dungeon-room-node.active-room')).toBeVisible()
-
-      const dungeonShot = await page.locator('.game-drawer').screenshot()
-      fs.writeFileSync(path.join(SHOTS_DIR, 'mechanics-03-dungeon-tab.png'), dungeonShot)
-
-      // 5. Tab 3: Día / Noche
-      const dayNightBtn = mechanicsTray.locator('.mechanic-tab-btn', { hasText: 'Noche' })
-      await dayNightBtn.click()
-      await expect(mechanicsTray.locator('.panel-daynight')).toContainText('Es de NOCHE')
-      await expect(mechanicsTray.locator('.panel-daynight')).toContainText('Es de DÍA')
-
-      const dayNightShot = await page.locator('.game-drawer').screenshot()
-      fs.writeFileSync(path.join(SHOTS_DIR, 'mechanics-04-daynight-tab.png'), dayNightShot)
-
-      // 6. Tab 4: Monarca
-      const monarchBtn = mechanicsTray.locator('.mechanic-tab-btn', { hasText: 'Monarca' })
-      await monarchBtn.click()
-      await expect(mechanicsTray.locator('.panel-monarch h3')).toContainText('El Monarca')
-      await expect(mechanicsTray.locator('.panel-monarch')).toContainText('Mage Web')
-
-      const monarchShot = await page.locator('.game-drawer').screenshot()
-      fs.writeFileSync(path.join(SHOTS_DIR, 'mechanics-05-monarch-tab.png'), monarchShot)
+      await mine.locator('[data-plaque="daynight"]').hover()
+      await expect(detail).toContainText('NOCHE')
+      await mine.locator('[data-plaque="monarch"]').hover()
+      await expect(detail).toContainText('El Monarca')
+      await page.mouse.move(640, 5)
+      await expect(detail).toHaveCount(0)
 
       // 7. Implemented-but-previously-untested mechanics coverage
       // Planeswalker loyalty badge
@@ -170,8 +142,6 @@ test.describe('Mechanics & Reminder Tray Widget', { tag: '@mechanics' }, () => {
       await expect(page.locator('.defense-badge').first()).toBeVisible()
       // Token rendering on the battlefield
       await expect(page.locator('.card-slot[data-card-name="Treasure Token"]').first()).toBeVisible()
-      // Emblem (opponent command zone)
-      await expect(page.locator('.emblem-slot').first()).toBeVisible()
       // Commander zone
       await expect(page.locator('.commander-slot').first()).toBeVisible()
       // Attached aura/equipment (opponent creature with attachment)
@@ -181,7 +151,7 @@ test.describe('Mechanics & Reminder Tray Widget', { tag: '@mechanics' }, () => {
       // Revealed top of library (scry/mill support)
       await expect(page.locator('.player-zone [data-testid="pile-card-library"] .pile-card-face').first()).toBeVisible()
 
-      // Full board screenshot with the Mechanics Tray open
+      // Full board screenshot
       const finalFullShot = await page.screenshot({ fullPage: true })
       fs.writeFileSync(path.join(SHOTS_DIR, 'mechanics-06-full-showcase.png'), finalFullShot)
     })
