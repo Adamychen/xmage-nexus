@@ -927,14 +927,23 @@ plate and not from the card, so the two always scale together, and a longer numb
 size rather than a wider box: it never reaches the edge of the shape, at any card size, in any
 layout and in either card style.
 
+A planeswalker or a battle that is also a creature shows both numbers: the loyalty or the defense
+above, the power and toughness below, never one over the other. That order is the same on the board,
+in the preview at every size and in both card styles. In the preview, the plate of a planeswalker
+that is not a creature covers the whole shield the card prints, so its loyalty reads once.
+
 - Why: the badges were generic pills, a shield icon for loyalty and crossed swords for defense,
   which said "some stat" and not which one, and the user wants the counters drawn as the game draws
   them, one kind at a time (13-nov-2026). The number first scaled from the card width while the
   plate scaled from its own clamp, so at 1366 it reached past the plate's bottom point.
+  Grist, the Hunger Tide, assimilated by The Borg Queen, was a 5/5 with loyalty 3 on the board and
+  only a "3" over another "3" in the preview: the plate sat on the power and toughness, at the same
+  corner, and was too small and too low to cover the printed shield. The rendered style left the
+  power and toughness of such a planeswalker out, and drew a battle's defense over them (28-dec-2026).
   The outline comes from the Mana icon set (font under SIL OFL 1.1, styles under MIT; the symbol
   itself is Wizards of the Coast's, like the mana symbols already served from `public/symbols`),
   drawn inline so the colours come from the theme and the plate can be animated with the number.
-- Guard: `src/board/CardSlot.test.tsx` · `src/board/CardSlot.compact.test.tsx` · `src/board/FloatingCardPreview.test.tsx`
+- Guard: `src/board/CardSlot.test.tsx` · `src/board/CardSlot.compact.test.tsx` · `src/board/FloatingCardPreview.test.tsx` · `src/cards/rendered/cardLayout.test.ts` · `e2e/preview-stats.spec.ts`
 
 ### BRD-44 · A saga shows its chapters, however many it has
 A saga on the battlefield carries a row of hexagons along its bottom edge, one per chapter, each

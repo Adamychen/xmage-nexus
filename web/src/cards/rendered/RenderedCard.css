@@ -219,6 +219,12 @@
   font-size: 6.4cqw;
 }
 
+/* BRD-43: a planeswalker or a battle that is also a creature stands its number over the power and
+   toughness, by the height of that box: its line, its padding and the gap between the two. */
+.rc-stats + .rc-badge {
+  bottom: calc(4cqw + 1.22em + 2.8cqw);
+}
+
 .rc-power.is-up,
 .rc-toughness.is-up { color: var(--ok, var(--mana-g)); }
 .rc-power.is-down,
@@ -272,6 +278,10 @@
 .rc.has-badge .rc-text,
 .rc.has-badge .rc-halves {
   padding-bottom: 10cqw;
+}
+
+.rc-face:has(> .rc-stats + .rc-badge) .rc-text {
+  padding-bottom: 21cqw;
 }
 
 .rc--ability .rc-text {
