@@ -85,12 +85,16 @@ Noto Sans JP and SC files are not bundled.
 A card drawn face down carries the sleeve of the player who controls it, not the sleeve of
 whoever is looking: my own choice on my cards, and on another seat's cards the sleeve that
 player declared. A player declares one by sending the catalogue id of their sleeve in
-`userIdStr`, the one free string of XMage's `UserData`, which the server copies verbatim into
-the `PlayerView` every client already reads the avatar and the flag from (`nxs1;slv=nebula`,
-built and read by `appearanceToken.ts`). The same token carries the mat under that player's
-board (BRD-72), and either half stands on its own. It rides with the server preferences, so it reaches
-the table on connecting, on sitting down and on changing sleeve mid-game, and the proxy keeps
-the avatar and the flag of the live connection on every such update instead of resetting them.
+`userIdStr`, the one free string of XMage's `UserData`, in the `PlayerView` every client already
+reads the avatar and the flag from (`nxs1;slv=nebula`, built and read by `appearanceToken.ts`).
+The same token carries the mat under that player's board (BRD-72), and either half stands on its
+own. Since 1.4.64 an XMage server blanks `userIdStr` in the views it sends. A server built from the
+nexus fork still passes on a value that is an appearance token, and nothing else. On any other
+server, the official one included, the proxy writes the token back for every seat logged in
+through that same proxy; a player who comes through another proxy is drawn as one who declared
+nothing. It rides with the server preferences, so it reaches the table on connecting, on sitting
+down and on changing sleeve mid-game, and the proxy keeps the avatar and the flag of the live
+connection on every such update instead of resetting them.
 A seat that declares nothing is drawn with the classic back, with no wait and no gap: that is
 every desktop client, every older build and every player who kept the default. So is a seat
 that declares a sleeve this client cannot draw, a `custom` image among them: a custom sleeve is
@@ -102,4 +106,6 @@ same rule.
   opponent's cards came out with the stock back (user request, 2026-11-23). The id travels
   instead of the image because `UserData` is sent with every game view, for every player, and
   because an image a player uploads cannot be shown to others without moderation nobody runs.
+  XMage 1.4.64 made `userIdStr` a server-only field (upstream `3e7e29d54f`), so the fork lets the
+  token through and keeps any other value, such as a user or system name, on the server.
 - Guard: `src/appearance/appearanceToken.test.ts` · `src/board/CardSlot.sleeves.test.tsx`

@@ -7,8 +7,10 @@ import mage.players.net.UserGroup;
  * The appearance a player declares to the rest of the table (APR-6).
  *
  * XMage carries no appearance of its own, so the token travels in {@code userIdStr}, the one
- * free string of {@link UserData}: the server copies it verbatim and puts the whole object in
- * every {@code PlayerView}, which is how the avatar and the flag already reach other clients.
+ * free string of {@link UserData}, which every {@code PlayerView} carries next to the avatar and
+ * the flag. A server built from the nexus fork passes the token on to every viewer; any other
+ * XMage server blanks the field since 1.4.64, and there the proxy writes it back for the seats
+ * that are logged in through it ({@link #declare}).
  * The token is opaque here, the catalogue of sleeves lives in the web client; this class only
  * decides whether a string is safe to forward and gets it into an object that has no setter
  * for that field.
@@ -66,5 +68,12 @@ final class UserAppearance {
                 appearance);
         out.setGroupId(prefs.getGroupId());
         return out;
+    }
+
+    /** Writes the token into the {@code UserData} of a received view; nothing else changes. */
+    static void declare(UserData seat, String appearance) {
+        if (seat != null && isForwardable(appearance)) {
+            seat.update(withAppearance(seat, appearance));
+        }
     }
 }
