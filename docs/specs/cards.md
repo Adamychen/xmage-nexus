@@ -234,3 +234,13 @@ a token is missing, or when a line of the engine's table cannot be read.
   same printing when a set has several (the five Clues of TLA). The old generator also skipped in
   silence the addresses written with a slash before the question mark, which is all of TLA and ECL.
 - Guard: `src/cards/tokenImages.test.ts`
+
+### CRD-18 · A click on a card counts even if its art arrives in the middle of it
+A card takes the click wherever it is pressed, on the board, in hand or on the stack, whatever happens
+to its picture between pressing and releasing the button.
+
+- Why: a card with no art yet draws a placeholder, and the art takes its place. A browser gives no click
+  when the element that was pressed is gone on release, so a click made at that moment was lost with no
+  sign of it: the player had to click again. A slow computer loses more of them, because each press
+  lasts longer. It was found through a test of TGT-7 that failed with the CPU throttled (28-dec-2026).
+- Guard: `e2e/card-press.spec.ts`

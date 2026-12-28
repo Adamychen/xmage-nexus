@@ -5,6 +5,7 @@
  * `getComputedStyle(el).animationName` is read after pressing Replay.
  */
 import { test, expect, type Page } from '@playwright/test'
+import { drawFramesUntil, freezeClock, installClock } from './support/clock'
 import { retryTimingSpecInCi } from './support/timing'
 
 retryTimingSpecInCi()
@@ -268,6 +269,7 @@ test.describe('animations really play @board', { tag: '@timing' }, () => {
   async function boardShake(page: Page, id: string): Promise<{ peak: number; last: number }> {
     await showEntry(page, id)
     await page.waitForTimeout(600)
+    await freezeClock(page)
     await page.evaluate(() => {
       const w = window as unknown as { __shake: number[] }
       w.__shake = []
@@ -280,14 +282,16 @@ test.describe('animations really play @board', { tag: '@timing' }, () => {
     })
     await page.getByRole('button', { name: 'Replay' }).first().click()
     const shake = () => page.evaluate(() => (window as unknown as { __shake: number[] }).__shake)
-    await expect.poll(async () => Math.max(0, ...(await shake())), { timeout: 5000 }).toBeGreaterThan(0)
-    await expect.poll(async () => Math.max(...(await shake()).slice(-20)), { timeout: 5000 }).toBe(0)
+    await drawFramesUntil(page, 'the board shakes', async () => Math.max(0, ...(await shake())) > 0)
+    await drawFramesUntil(page, 'the board comes to rest', async () => Math.max(...(await shake()).slice(-20)) === 0)
     const samples = await shake()
+    await page.clock.resume()
     return { peak: Math.max(...samples), last: samples.at(-1)! }
   }
 
   test('FX-17: a heavy hit shakes the board more than a light one, and both leave it at rest', async ({ page }) => {
     const pageErrors = trackPageErrors(page)
+    await installClock(page)
     await openGallery(page)
     const light = await boardShake(page, 'anim:hit-light')
     const heavy = await boardShake(page, 'anim:hit-heavy')

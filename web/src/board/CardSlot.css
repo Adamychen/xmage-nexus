@@ -763,6 +763,12 @@ html.fx-off .card-slot.casting-pop {
 }
 
 /* Placeholder */
+/* CRD-18: like the picture that replaces it, the empty card leaves the press to the slot. */
+.card-placeholder,
+.card-slot > .rc {
+  pointer-events: none;
+}
+
 .card-placeholder {
   width: 100%;
   height: 100%;
