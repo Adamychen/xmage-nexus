@@ -17,11 +17,13 @@ test('every way the engine writes a token address is read', () => {
             put("RIX/Elemental/1", "https://api.scryfall.com/cards/trix/1/en?format=image");
             put("TLA/Clue/1", "https://api.scryfall.com/cards/ttla/14/?format=image");
             put("GK1/Goblin", "https://api.scryfall.com/cards/tgk1/3?format=image&face=back");
+            put("PHEL/Demon", "https://api.scryfall.com/cards/phel/1%E2%98%85/en?format=image&face=back");
   `, REPOSITORY)
   assert.deepEqual(table, {
     'RIX/Elemental/1': 'trix/1',
     'TLA/Clue/1': 'ttla/14',
     'GK1/Goblin#back': 'tgk1/3',
+    'PHEL/Demon#back': 'phel/1★',
     'XMAGE/Night/1#back': 'tvow/21',
   })
 })

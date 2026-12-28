@@ -17,6 +17,11 @@ describe('tokenImages.generated.json', () => {
     }
   })
 
+  it('CRD-15: writes a number with a symbol as it is, because the address is encoded when it is asked for', () => {
+    expect(table['PHEL/Demon#back']).toBe('phel/1★')
+    expect(Object.values(table).filter((value) => value.includes('%'))).toEqual([])
+  })
+
   it('keeps the variants the engine numbers within one set', () => {
     expect(table['XLN/Treasure/1']).toBe('txln/7')
     expect(table['XLN/Treasure/4']).toBe('txln/10')

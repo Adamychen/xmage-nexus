@@ -24,7 +24,7 @@ function addEntry(table, key, url) {
   const m = SCRYFALL.exec(url)
   if (!m) throw new Error(`token image address not understood: ${key} -> ${url}`)
   const [, set, number, face] = m
-  table[face === 'back' ? `${key}#back` : key] = `${set}/${number}`
+  table[face === 'back' ? `${key}#back` : key] = `${set}/${decodeURIComponent(number)}`
 }
 
 /** The table of one engine, from the sources of its token images and of its own helper cards. */
