@@ -41,6 +41,9 @@ test.describe('Import wizard', () => {
         }),
       })
     })
+    // what the collection does not find is searched as an alternate name (DCK-35)
+    await page.route('https://api.scryfall.com/cards/search**', (route) =>
+      route.fulfill({ status: 404, contentType: 'application/json', body: '{"object":"error"}' }))
     await withFakeServer(decksGalleryScenario, async () => {
       await page.goto(`/?proxyPort=${proxyPort()}`)
       await dismissSetupWizard(page)

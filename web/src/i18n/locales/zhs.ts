@@ -2080,6 +2080,8 @@ export const zhs: TranslationSchema = {
     import_review_size: '主牌 {main} · 备牌 {side}',
     import_review_resolved: '{count} 张牌已匹配版本',
     import_review_commander: '指挥官：{name}',
+    import_review_renamed: '已改为真实牌名（{count}）',
+    import_review_renamed_hint: '列表使用了牌面上印刷的别名。XMage 只识别该牌本身的名称。',
     import_review_fallback: '{count} 张牌使用了默认版本（不在所选系列中）',
     import_review_unresolved: '未找到（{count}）',
     import_review_unanswered: 'Scryfall 未响应（{count}）',

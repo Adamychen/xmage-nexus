@@ -3,6 +3,7 @@ import Select from '../ui/Select'
 import { useId, useMemo, useRef, useState } from 'react'
 import { parseAnyDeck } from './parseDck'
 import { loadDeckFromOnlineSource } from './onlineDeckService'
+import { applyRealNames, withRealCardNames } from './alternateNames'
 import type { DeckFormat, DeckV2 } from './types'
 import { ALL_FORMATS, validateDeckForFormat } from './formatRules'
 import {
@@ -147,7 +148,7 @@ export function ImportDeckDialog({
         setError(t('errors', 'deck_parse_failed'))
         return
       }
-      await onImport(deck)
+      await onImport(await withRealCardNames(deck))
       onClose()
     } catch {
       setError(t('errors', 'connection_failed'))
@@ -219,7 +220,7 @@ export function ImportDeckDialog({
     const commander = isCommanderDeckFormat(format) ? commanders?.[0] : undefined
     const partner = isCommanderDeckFormat(format) ? commanders?.[1] : undefined
     return {
-      ...draft,
+      ...applyRealNames(draft, result?.nameFixes ?? []),
       name: name.trim() || draft.name,
       format,
       cards,
@@ -499,6 +500,18 @@ export function ImportDeckDialog({
               </div>
             )}
           </div>
+
+          {result.renamed.length > 0 && (
+            <div className="import-review-block" data-testid="import-renamed">
+              <div className="import-review-title">{t('decks', 'import_review_renamed', { count: String(result.renamed.length) })}</div>
+              <ul className="import-unresolved-list">
+                {result.renamed.map(({ from, to }) => (
+                  <li key={from}><span>{from} → {to}</span></li>
+                ))}
+              </ul>
+              <span className="import-hint-text">{t('decks', 'import_review_renamed_hint')}</span>
+            </div>
+          )}
 
           {result.fellBack.length > 0 && (
             <div className="import-review-block">

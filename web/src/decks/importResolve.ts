@@ -2,8 +2,9 @@ import type { Deck, DeckCard } from '../lobby/decks'
 import type { CardStripMeta } from './ArenaCardStrip'
 import { fetchCardJson, hasPrinting, namedCardUrl, primeCardsByName, type ScryfallCardJson } from '../cards/scryfallCards'
 import { ScryfallUnavailableError, scryfallCachedJson, scryfallJson } from '../cards/scryfallClient'
+import { alternateNameFixes, applyRealNames, type RenamedCard } from './alternateNames'
 import { stripMetaFromJson } from './deckCardOps'
-import { foldCardName } from './deckIssues'
+import { foldCardName, type DeckFix } from './deckIssues'
 import { FORMAT_CONFIGS } from './formatRules'
 import type { DeckFormat, DeckV2 } from './types'
 import { xmagePrintingsFor, type XmagePrinting } from './xmageCatalog'
@@ -28,6 +29,9 @@ export interface ResolveResult {
   unresolved: string[]
   /** Cards Scryfall did not answer for (throttled or offline): unknown, not missing. */
   unanswered: string[]
+  /** Cards the list named by the alternate name of a reskin, now under their own (DCK-35). */
+  renamed: RenamedCard[]
+  nameFixes: DeckFix[]
 }
 
 type DeckLike = Pick<Deck, 'cards' | 'sideboard' | 'commanders'> & Pick<DeckV2, 'commanderCard' | 'partnerCard'>
@@ -153,13 +157,38 @@ export function applyPrintingsByName(
   }
 }
 
-export async function resolveDeckPrintings(deck: DeckLike, opts: ResolveOptions): Promise<ResolveResult> {
+/** One entry per card name, a printed one when the deck has it. */
+function representatives(deck: DeckLike): Map<string, DeckCard> {
   const reps = new Map<string, DeckCard>()
   for (const c of everyCardOf(deck)) {
     const key = c.cardName.toLowerCase()
     const prev = reps.get(key)
     if (!prev || (needsPrinting(prev) && !needsPrinting(c))) reps.set(key, c)
   }
+  return reps
+}
+
+export async function resolveDeckPrintings(listed: DeckLike, opts: ResolveOptions): Promise<ResolveResult> {
+  opts.onProgress?.(0, representatives(listed).size)
+  // La impresión la decide XMage (mismas funciones que sus importadores), así
+  // el mazo importado solo lleva impresiones que el servidor conoce. Scryfall
+  // queda para la meta (imagen, tipos, legalidades) y como respaldo sin proxy
+  // o para cartas que XMage no tiene (validateDeck las marcará UNIMPLEMENTED).
+  const toResolve = [...representatives(listed).values()].filter((c) => needsPrinting(c)).map((c) => c.cardName)
+  const fromXmage: Map<string, XmagePrinting> | null =
+    opts.strategy === 'keep' || toResolve.length === 0 || opts.signal?.aborted
+      ? null
+      : await xmagePrintingsFor(toResolve, opts.strategy, opts.setCode)
+
+  // after it, because it already told which of those names XMage does not have
+  const names = await alternateNameFixes(listed, {
+    strategy: opts.strategy === 'keep' ? undefined : opts.strategy,
+    setCode: opts.setCode,
+    signal: opts.signal,
+  })
+  const deck = applyRealNames(listed, names.fixes)
+  const reps = representatives(deck)
+  const unprinted = new Set(everyCardOf(deck).filter(needsPrinting).map((c) => c.cardName.toLowerCase()))
   const total = reps.size
   let done = 0
   opts.onProgress?.(0, total)
@@ -168,22 +197,14 @@ export async function resolveDeckPrintings(deck: DeckLike, opts: ResolveOptions)
   const metaByName = new Map<string, CardStripMeta>()
   const fellBack: string[] = []
   const unresolved: string[] = []
-  const unanswered: string[] = []
-
-  // La impresión la decide XMage (mismas funciones que sus importadores), así
-  // el mazo importado solo lleva impresiones que el servidor conoce. Scryfall
-  // queda para la meta (imagen, tipos, legalidades) y como respaldo sin proxy
-  // o para cartas que XMage no tiene (validateDeck las marcará UNIMPLEMENTED).
-  const toResolve = [...reps.values()].filter((c) => needsPrinting(c)).map((c) => c.cardName)
-  const fromXmage: Map<string, XmagePrinting> | null =
-    opts.strategy === 'keep' || toResolve.length === 0 || opts.signal?.aborted
-      ? null
-      : await xmagePrintingsFor(toResolve, opts.strategy, opts.setCode)
+  const unanswered = new Set(names.unknown)
 
   const byName = [...reps.values()]
     .filter((c) => needsPrinting(c) && (opts.strategy === 'keep' || !fromXmage?.has(c.cardName.toLowerCase())))
     .map((c) => c.cardName)
-  if (!opts.signal?.aborted) await primeLeftovers(byName, opts)
+  // those Scryfall did not answer for as a batch a moment ago go straight to their own lookups
+  const askable = opts.strategy === 'set' ? byName : byName.filter((name) => !names.unanswered.includes(name))
+  if (!opts.signal?.aborted) await primeLeftovers(askable, opts)
 
   await Promise.all(
     [...reps].map(async ([key, rep]) => {
@@ -191,6 +212,8 @@ export async function resolveDeckPrintings(deck: DeckLike, opts: ResolveOptions)
       try {
         if (opts.signal?.aborted) return
         if (!needsPrinting(rep) || opts.strategy === 'keep') {
+          // the same card may also be listed without a printing: it gets this one
+          if (opts.strategy !== 'keep' && unprinted.has(key)) printings.set(key, { setCode: rep.setCode, cardNumber: rep.cardNumber })
           const json = await fetchCardJson(rep, { fallbackToName: true, urgent: true })
           if (json) metaByName.set(key, stripMetaFromJson(json))
           return
@@ -212,7 +235,9 @@ export async function resolveDeckPrintings(deck: DeckLike, opts: ResolveOptions)
           unresolved.push(name)
         }
       } catch (err) {
-        if (needsPrinting(rep)) (err instanceof ScryfallUnavailableError ? unanswered : unresolved).push(name)
+        if (!needsPrinting(rep)) return
+        if (err instanceof ScryfallUnavailableError) unanswered.add(name)
+        else unresolved.push(name)
       } finally {
         done += 1
         opts.onProgress?.(done, total)
@@ -224,9 +249,11 @@ export async function resolveDeckPrintings(deck: DeckLike, opts: ResolveOptions)
     ...applyPrintingsByName(deck, printings),
     metaByName,
     printingsByName: printings,
-    resolved: printings.size,
+    resolved: printings.size + names.fixes.filter((f) => !hasPrinting(f.from) && hasPrinting(f.to)).length,
     fellBack: fellBack.sort(),
     unresolved: unresolved.sort(),
-    unanswered: unanswered.sort(),
+    unanswered: [...unanswered].sort(),
+    renamed: names.renamed,
+    nameFixes: names.fixes,
   }
 }

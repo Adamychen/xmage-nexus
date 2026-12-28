@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const xmagePrintingsFor = vi.hoisted(() => vi.fn())
-vi.mock('./xmageCatalog', () => ({ xmagePrintingsFor }))
+vi.mock('./xmageCatalog', () => ({
+  xmagePrintingsFor,
+  xmageImplemented: async (names: string[]) => new Map(names.map((n) => [n.toLowerCase(), false])),
+  xmagePrintingsByName: async () => new Map(),
+}))
 
 import { resolveDeckPrintings } from './importResolve'
 import { setScryfallPacing } from '../cards/scryfallClient'
@@ -123,7 +127,7 @@ describe('DCK-26 resolveDeckPrintings against Scryfall', () => {
     expect(again.cards[0]).toMatchObject({ cardName: 'Shock', setCode: 'TST', cardNumber: '1' })
   })
 
-  it('DCK-26: a set import asks the collection by name and set, then by name for the cards missing from the set', async () => {
+  it('DCK-26: a set import asks the collection by name, then by name and set, and nothing more for the cards missing from the set', async () => {
     const bodies: Identifier[][] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       if (!url.endsWith('/cards/collection')) throw new TypeError(`unexpected ${url}`)
@@ -139,7 +143,7 @@ describe('DCK-26 resolveDeckPrintings against Scryfall', () => {
 
     const res = await resolveDeckPrintings({ cards: [card('Shock'), card('Opt')], sideboard: [] }, { strategy: 'set', setCode: 'M21' })
 
-    expect(bodies).toEqual([[{ name: 'Shock', set: 'm21' }, { name: 'Opt', set: 'm21' }], [{ name: 'Opt' }]])
+    expect(bodies).toEqual([[{ name: 'Shock' }, { name: 'Opt' }], [{ name: 'Shock', set: 'm21' }, { name: 'Opt', set: 'm21' }]])
     expect(res.cards).toEqual([
       { cardName: 'Shock', setCode: 'M21', cardNumber: '159', amount: 1 },
       { cardName: 'Opt', setCode: 'DFLT', cardNumber: '9', amount: 1 },

@@ -2078,6 +2078,8 @@ export const en = {
     import_review_size: '{main} main · {side} sideboard',
     import_review_resolved: '{count} cards matched to a printing',
     import_review_commander: 'Commander: {name}',
+    import_review_renamed: 'Renamed to their real name ({count})',
+    import_review_renamed_hint: 'The list used the alternate name printed on the card. XMage knows the card by its own.',
     import_review_fallback: '{count} cards used the default printing (not in the chosen set)',
     import_review_unresolved: 'Not found ({count})',
     import_review_unanswered: 'Scryfall did not answer ({count})',

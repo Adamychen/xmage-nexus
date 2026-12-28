@@ -12,6 +12,7 @@ import {
   mergeIntoList, insertOrIncrement, addSearchResult, replaceBasicLands,
   dropOnCommander, stripMetaFromSearch, type SuggestedLand,
 } from './deckCardOps'
+import { alternateNameFixes, applyRealNames } from './alternateNames'
 import { applyPrintingsByName, countUnresolved, resolveDeckPrintings, type PrintingStrategy } from './importResolve'
 import { normalizeDeckCard } from './deckNormalize'
 import { setCardArtPreference } from '../cards/artPreferences'
@@ -82,18 +83,20 @@ export function useDeckMutations(deps: Deps) {
   deckRef.current = deck
 
   const resolvePrintingsOf = async (start: DeckV2, strategy: PrintingStrategy) => {
-    if (countUnresolved(start) === 0) return
-    const res = await resolveDeckPrintings(start, { strategy })
+    const { nameFixes, printingsByName } = countUnresolved(start) === 0
+      ? { nameFixes: (await alternateNameFixes(start, { strategy: 'default' })).fixes, printingsByName: null }
+      : await resolveDeckPrintings(start, { strategy })
     const latest = deckRef.current
-    if (!latest || latest.id !== start.id || res.printingsByName.size === 0) return
-    const next = applyPrintingsByName(latest, res.printingsByName)
-    schedulePersist({ ...latest, ...next })
+    if (!latest || latest.id !== start.id || (nameFixes.length === 0 && !printingsByName?.size)) return
+    const renamed = applyRealNames(latest, nameFixes)
+    const next = { ...renamed, ...(printingsByName ? applyPrintingsByName(renamed, printingsByName) : null) }
+    schedulePersist(next)
     updateMetaForDeck([...next.cards, ...next.sideboard])
   }
 
   const handleResolvePrintings = async () => {
     const start = deckRef.current
-    if (start) await resolvePrintingsOf(start, 'default')
+    if (start && countUnresolved(start) > 0) await resolvePrintingsOf(start, 'default')
   }
 
   const handleAddFromSearch = (card: ScryfallSearchCard) => {

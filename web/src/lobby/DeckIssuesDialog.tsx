@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Deck } from './decks'
-import { applySuggestions, autoResolveFixes, fetchDeckIssues, fixesForIssue, type DeckFix } from '../decks/deckIssues'
+import { applyRealNames, boundedNameFixes } from '../decks/alternateNames'
+import { applySuggestions, autoResolveFixes, fetchDeckIssues, fixesForIssue, hasUnknownNames, type DeckFix } from '../decks/deckIssues'
 import { isRepairPersistable, persistDeckRepair } from '../decks/deckRepair'
 import type { DeckMismatchCard, DeckMissingCard, DeckValidationResult } from '../net/types'
 import DialogShell from '../ui/DialogShell'
@@ -58,12 +59,27 @@ export function requestDeckValidation(deck: Deck): Promise<Deck | null> {
     if (!hasMissing && !hasMismatches) {
       return deck
     }
+    const renamed = hasUnknownNames(report) ? await renameToRealCards(deck) : null
+    if (renamed) return requestDeckValidation(renamed)
     const savable = await isRepairPersistable(deck.id)
     return new Promise<Deck | null>((resolve) => {
       active = { deck, report, savable, resolve }
       notify()
     })
   })()
+}
+
+/**
+ * A deck saved with alternate names (DCK-35) is renamed and saved without asking: it is the card the
+ * player listed. Null when no name changes, which also ends the revalidation: a real name never does.
+ */
+async function renameToRealCards(deck: Deck): Promise<Deck | null> {
+  const fixes = await boundedNameFixes(deck)
+  if (fixes.length === 0) return null
+  await persistDeckRepair(deck.id, fixes, applyRealNames).catch((e) => {
+    console.warn('[deckIssues] could not save the renamed cards:', e instanceof Error ? e.message : e)
+  })
+  return applyRealNames(deck, fixes)
 }
 
 function closeRequest(result: Deck | null) {

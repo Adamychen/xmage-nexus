@@ -2080,6 +2080,8 @@ export const es: TranslationSchema = {
     import_review_size: '{main} principales · {side} banquillo',
     import_review_resolved: '{count} cartas asociadas a una edición',
     import_review_commander: 'Comandante: {name}',
+    import_review_renamed: 'Renombradas a su nombre real ({count})',
+    import_review_renamed_hint: 'La lista usaba el nombre alternativo impreso en la carta. XMage la conoce por el suyo propio.',
     import_review_fallback: '{count} cartas usaron la edición predeterminada (no están en el set elegido)',
     import_review_unresolved: 'No encontradas ({count})',
     import_review_unanswered: 'Scryfall no respondió ({count})',

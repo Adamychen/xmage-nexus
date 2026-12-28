@@ -36,23 +36,30 @@ export async function isRepairPersistable(deckId: string | undefined): Promise<b
   }
 }
 
-async function writeRepair(deckId: string | undefined, fixes: DeckFix[]): Promise<DeckV2 | null> {
+type Repair = (deck: DeckV2, fixes: DeckFix[]) => DeckV2
+
+async function writeRepair(deckId: string | undefined, fixes: DeckFix[], repair: Repair): Promise<DeckV2 | null> {
   if (!deckId || fixes.length === 0) return null
   const storage = getDeckStorage()
   const stored = await storage.get(deckId)
   if (!stored) return null
-  const next = applySuggestions(stored, fixes)
+  const next = repair(stored, fixes)
   if (printingsOf(next) === printingsOf(stored)) return null
   await storage.put(next)
   return next
 }
 
 /**
- * Applies `fixes` to the stored deck `deckId` and saves it.
+ * Applies `fixes` to the stored deck `deckId` and saves it. `repair` is how they are applied:
+ * a rename (DCK-35) also has to merge and move piles.
  * Resolves with the deck that was saved, or null when nothing was written.
  */
-export function persistDeckRepair(deckId: string | undefined, fixes: DeckFix[]): Promise<DeckV2 | null> {
-  const run = queue.then(() => writeRepair(deckId, fixes))
+export function persistDeckRepair(
+  deckId: string | undefined,
+  fixes: DeckFix[],
+  repair: Repair = applySuggestions,
+): Promise<DeckV2 | null> {
+  const run = queue.then(() => writeRepair(deckId, fixes, repair))
   queue = run.catch(() => null)
   return run
 }

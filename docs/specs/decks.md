@@ -389,11 +389,12 @@ beside the name.
 When an import or a resolve has cards XMage did not place, it asks Scryfall about them by name (and by
 set for "A specific set"; a split card by its first face) in batches of up to 75 per `/cards/collection`
 request, and looks a card up on its own (exact name, then fuzzy, or the release-ordered search of
-"Oldest printing") only when the batch reports it not found or did not answer. The answers are cached
-like single lookups, so a second import of the same cards asks Scryfall nothing. Requests to the
-endpoints Scryfall limits to 2 per second (`/cards/search`, `/cards/named`, `/cards/random`,
-`/cards/collection`) are at least 500 ms apart,
-while the rest of the API keeps its 150 ms spacing and is not held behind them. A 429 pauses every
+"Oldest printing") only when the batch reports it not found or did not answer. A name the
+batch does not find is first asked again as an alternate name (DCK-35), many names per search. The
+answers are cached like single lookups, so a second import of the same cards asks Scryfall nothing.
+Requests to the endpoints Scryfall limits to 2 per second (`/cards/search`, `/cards/named`,
+`/cards/random`, `/cards/collection`) are at least 500 ms apart, while the rest of the API keeps its 150
+ms spacing and is not held behind them. A 429 pauses every
 request for its `Retry-After`, or for Scryfall's full 30 s block when it has none, and a 503 for its
 `Retry-After` or 2 s; the request is then sent again, up to three attempts. A card Scryfall did not
 answer for (throttled past every attempt, offline, or an HTTP error other than 404) is not listed under
@@ -552,3 +553,36 @@ pick a deck and join.
 - Why: the player pressed join, got the import form over their decks, and had to cancel the import
   to join (report of 2026-11-25).
 - Guard: `src/lobby/JoinTableDialog.importPanel.test.tsx`
+
+### DCK-35 · A card listed by its alternate printed name is imported as the real card
+Secret Lair and crossover reskins show a name of their own over the card's (Scryfall's
+`flavor_name`): "Terran Throne Room" is Shizo, Death's Storehouse, `SDS` 30. XMage only knows the
+card's own name, so every way in ends with that name: pasted text, a file, a link, the import wizard
+and its quick import, a list imported into the open deck and the join dialog's importer. A deck saved
+earlier with such a name is renamed and saved, without asking, when the editor opens it or on the way
+into a table. A bundled deck is never written to storage by it. The rename covers the main deck, the
+sideboard, the commander and partner, the cover and the piles, and copies that end up the same card
+are added up.
+
+- A name XMage has, or that Scryfall knows as a card's own, is that card, even when it equals the
+  alternate name of another one.
+- The printing is the one listed. A plain name gets the reskin it stands for, so the art stays, with
+  every printing strategy; of several, one XMage has. When XMage has the card but none of its
+  reskins, a listed printing is kept and a plain name gets the printing the chosen strategy gives.
+- A double-faced card is found by either alternate face, or by both as "A // B".
+- A card XMage lacks also gets its real name, and the validation still says it is not implemented.
+- The import review lists each change, "Terran Throne Room → Shizo, Death's Storehouse".
+- The proxy is asked once about a name it does not have, since looking it up scans every card it knows:
+  what a resolve or a validation already said is remembered.
+- With a proxy, Scryfall is asked only about names XMage does not have. `/cards/collection` does not
+  know alternate names and `/cards/named` takes one, so what the collection does not find is asked
+  in one `/cards/search` for as many names as fit in 900 characters. That search does not match the
+  alternate name of one face, so it also asks for every two-faced card that has one, about twenty.
+- A name Scryfall did not answer for stays as listed and is unknown, not missing (DCK-26). A quick
+  import and the way into a table wait 6 s at most, and the deck is renamed when it is next used.
+
+- Why: "Terran Throne Room" was imported as a card that is not implemented, while searching for it in
+  the editor added the right one. With its set and number the server loaded the right card, and the
+  deck was still flagged as a mismatch with nothing to repair it. Scryfall lists over 600 such names
+  (report of 2026-12-28).
+- Guard: `src/decks/alternateNames.test.ts` · `src/decks/alternateNames.flows.test.tsx` · `src/cards/scryfallCards.test.ts`
