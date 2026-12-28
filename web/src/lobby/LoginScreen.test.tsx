@@ -11,6 +11,21 @@ vi.mock('../state/gateway', async (importOriginal) => ({
   doConnect: vi.fn(() => Promise.resolve()),
 }))
 
+function memoryStorage(): Storage {
+  const m = new Map<string, string>()
+  return {
+    get length() { return m.size },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => { m.set(k, String(v)) },
+    removeItem: (k) => { m.delete(k) },
+    key: (i) => [...m.keys()][i] ?? null,
+  }
+}
+
+beforeEach(() => { vi.stubGlobal('localStorage', memoryStorage()) })
+afterEach(() => { vi.unstubAllGlobals() })
+
 function customServer(address = 'mage.example.com') {
   fireEvent.click(screen.getByTestId('login-server-current'))
   fireEvent.click(screen.getByTestId('login-preset-custom'))
@@ -32,7 +47,6 @@ function submit(container: HTMLElement) {
 describe('LoginScreen ports', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    localStorage.clear()
     setState({ phase: 'idle', error: null } as never)
   })
 
@@ -86,7 +100,6 @@ describe('LoginScreen ports', () => {
 describe('LoginScreen server picker', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    localStorage.clear()
     setState({ phase: 'idle', error: null } as never)
   })
 

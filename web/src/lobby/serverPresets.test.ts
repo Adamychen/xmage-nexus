@@ -7,6 +7,18 @@ const conn = (part: Partial<ConnectionInfo>): ConnectionInfo => ({
   wsHost: 'localhost', proxyPort: 8787, serverHost: 'localhost', port: 17171, username: 'alice', password: '', ...part,
 })
 
+function memoryStorage(): Storage {
+  const m = new Map<string, string>()
+  return {
+    get length() { return m.size },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => { m.set(k, String(v)) },
+    removeItem: (k) => { m.delete(k) },
+    key: (i) => [...m.keys()][i] ?? null,
+  }
+}
+
 function publicWeb() {
   vi.stubEnv('VITE_DEFAULT_PROXY_HOST', 'wss://ws.example.com')
   vi.stubEnv('VITE_DEFAULT_PROXY_PORT', '443')
@@ -16,8 +28,11 @@ function publicWeb() {
 }
 
 describe('server presets', () => {
-  beforeEach(() => localStorage.clear())
-  afterEach(() => vi.unstubAllEnvs())
+  beforeEach(() => { vi.stubGlobal('localStorage', memoryStorage()) })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
 
   it.each([
     ['mage.example.com', { host: 'mage.example.com' }],

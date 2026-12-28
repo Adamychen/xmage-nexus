@@ -37,9 +37,10 @@ async function spills(page: Page, screen: 'setup' | 'login'): Promise<string[]> 
 
 for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
   test.describe(`login server at ${viewport.width} px`, () => {
-    test.use({ viewport, reducedMotion: 'reduce' })
+    test.use({ viewport })
 
     test(`LBY-39: at ${viewport.width} px no server option leaves its list, in the wizard and in the login`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/')
       await expect(page.getByTestId('setup-wizard')).toBeVisible({ timeout: 15_000 })
       await page.getByTestId('setup-next').click()
