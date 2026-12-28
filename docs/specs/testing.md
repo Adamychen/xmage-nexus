@@ -95,7 +95,8 @@ crowded boards with counters, tokens and equipment, a commander in the command z
 graveyard. Two cards come from outside them, a battle and a saga on your board, because no precon
 of those years has either and a table that leaves a permanent type or a chapter track out cannot
 show how they are drawn. The table keeps the viewer's board settings, so the column view and the main
-board with side panel can be compared on it.
+board with side panel can be compared on it. The card shapes it leaves out are on a table of their own
+(TST-10).
 
 - Why: the dev decks were land-only or built for one deterministic test, so manual checks and
   screenshots of the board showed nearly empty tables; the board rework needed a real, advanced
@@ -116,3 +117,20 @@ fails or is cancelled.
 - Why: every run takes 15 jobs of the about 20 the account runs at once, so on 28-dec-2026 several
   pull requests together waited up to 21 minutes for a runner, documentation included.
 - Guard: `scripts/workflows.test.mjs`
+
+### TST-10 · The card shapes the showcase lacks have a table of their own, true to the server
+The gallery entry "Card shapes" and the FakeServer scenario `shapes` (`SCENARIO=shapes npm run
+play:fake`) show one two-player table. Your side has a Class on level 2 of 3, a Room with its left door
+unlocked and its right one locked, a disguised card, a mutated creature, a transformed double-faced
+card, a flipped Kamigawa flip card and a phased-out creature. The rival has a manifested card, which
+names nothing, and the mutated, transformed and flipped creatures again, tapped. Every card carries
+what the XMage server sends: the five shapes with a recording are the recorded permanents, field by
+field, and the Room and the flip card, which no recording has, are written from the Java of the server
+with the fields a recorded permanent has.
+
+- Why: nobody can judge how a shape is drawn if no test table shows it, and the card UI was next in the
+  rework (28-dec-2026). They are not on the showcase (TST-8) because its boards are already crowded and
+  other specs measure them, and because its cards come from its four precons. The gallery had shown
+  things a real game never does, such as a stack label the server does not send, so a fixture that only
+  looks right is worse than none. Vehicles are left out on purpose.
+- Guard: `fixtures/cardShapes.test.ts` · `e2e/card-shapes.spec.ts`
