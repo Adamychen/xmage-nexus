@@ -224,7 +224,7 @@ export function cardLayout(card: CardView): CardLayout {
     halves,
     fusion,
     footer: fusion ? rules.filter((r) => /^fuse\b/i.test(r.replace(/<[^>]+>/g, '').trim())) : [],
-    showStats: (types.includes('CREATURE') || subs.includes('VEHICLE')) && (card.power ?? '') !== '' && kind !== 'planeswalker',
+    showStats: (types.includes('CREATURE') || subs.includes('VEHICLE')) && (card.power ?? '') !== '',
   }
 }
 

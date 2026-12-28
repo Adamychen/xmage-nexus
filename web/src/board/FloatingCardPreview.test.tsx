@@ -208,6 +208,20 @@ describe('FloatingCardPreview', () => {
     expect(pwContainer.querySelector('.loyalty-val')?.textContent).toBe('3')
   })
 
+  it('BRD-43: the loyalty and the defense stand over the power and toughness, in one column', () => {
+    const anchor = { left: 200, top: 200, right: 290, bottom: 326, width: 90, height: 126 } as DOMRect
+    const stats = (card: Partial<PermanentView>) => {
+      const { container, unmount } = render(
+        <FloatingCardPreview card={{ name: 'Both', manaValue: 3, power: '5', toughness: '5', ...card } as PermanentView} anchorRect={anchor} boardRect={dummyBoardRect} />,
+      )
+      const column = [...container.querySelectorAll('.floating-card-stats > *')].map((el) => [el.className, el.textContent])
+      unmount()
+      return column
+    }
+    expect(stats({ cardTypes: ['PLANESWALKER', 'CREATURE'], loyalty: '3' })).toEqual([['loyalty-badge', '3'], ['floating-card-pt', '5/5']])
+    expect(stats({ cardTypes: ['BATTLE', 'CREATURE'], defense: '4' })).toEqual([['defense-badge', '4'], ['floating-card-pt', '5/5']])
+  })
+
   it('BRD-43, BRD-44: the preview draws the defense and the chapters on their plates, and leaves them out of the counter count', () => {
     const anchor = { left: 200, top: 200, right: 290, bottom: 326, width: 90, height: 126 } as DOMRect
     const battle: PermanentView = {

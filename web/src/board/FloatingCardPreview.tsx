@@ -271,23 +271,26 @@ export default function FloatingCardPreview({
             </div>
           )}
 
-          {cardRender !== 'rendered' && activeCard.cardTypes?.some((t) => String(t).toLowerCase() === 'creature') && perm.power && perm.toughness && (
-            <div className="floating-card-pt">
-              {perm.power}/{perm.toughness}
-            </div>
-          )}
-
           {/* BRD-43, BRD-44: the same plates the board draws, so a card under
-              the pointer reads the way it does on the battlefield. */}
-          {cardRender !== 'rendered' && activeCard.cardTypes?.some((t) => String(t).toLowerCase() === 'planeswalker') && perm.loyalty && (
-            <div className="loyalty-badge" title={`${t('game', 'ability_loyalty')}: ${perm.loyalty}`}>
-              <LoyaltyPlate value={String(perm.loyalty)} />
-            </div>
-          )}
-
-          {cardRender !== 'rendered' && activeCard.cardTypes?.some((t) => String(t).toLowerCase() === 'battle') && perm.defense && (
-            <div className="defense-badge" title={`${t('game', 'damage')}: ${perm.defense}`}>
-              <DefensePlate value={String(perm.defense)} />
+              the pointer reads the way it does on the battlefield: the loyalty
+              or the defense over the power and toughness, never on top of it. */}
+          {cardRender !== 'rendered' && (
+            <div className="floating-card-stats">
+              {activeCard.cardTypes?.some((t) => String(t).toLowerCase() === 'planeswalker') && perm.loyalty && (
+                <div className="loyalty-badge" title={`${t('game', 'ability_loyalty')}: ${perm.loyalty}`}>
+                  <LoyaltyPlate value={String(perm.loyalty)} />
+                </div>
+              )}
+              {activeCard.cardTypes?.some((t) => String(t).toLowerCase() === 'battle') && perm.defense && (
+                <div className="defense-badge" title={`${t('game', 'damage')}: ${perm.defense}`}>
+                  <DefensePlate value={String(perm.defense)} />
+                </div>
+              )}
+              {activeCard.cardTypes?.some((t) => String(t).toLowerCase() === 'creature') && perm.power && perm.toughness && (
+                <div className="floating-card-pt">
+                  {perm.power}/{perm.toughness}
+                </div>
+              )}
             </div>
           )}
 

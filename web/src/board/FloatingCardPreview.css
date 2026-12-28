@@ -210,10 +210,17 @@ html.fx-off .floating-card-foil {
   border-radius: var(--r-sm);
 }
 
-.floating-card-pt {
+.floating-card-stats {
   position: absolute;
   bottom: 8px;
   right: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-0h);
+}
+
+.floating-card-pt {
   background: rgb(var(--ink-2-rgb) / 0.95);
   border: 1.5px solid var(--gold-300);
   color: var(--fg-hi);
@@ -230,10 +237,21 @@ html.fx-off .floating-card-foil {
   --card-w: var(--preview-card-w, 220px);
 }
 
-.floating-card-inner > .loyalty-badge,
-.floating-card-inner > .defense-badge {
-  bottom: 8px;
-  right: 8px;
+.floating-card-stats > .loyalty-badge,
+.floating-card-stats > .defense-badge {
+  position: relative;
+  bottom: auto;
+  right: auto;
+}
+
+/* The plate covers the loyalty the card prints, whose shield is 48px wide at this size and sits
+   higher than the corner: a smaller plate showed two numbers, one behind the other. */
+.floating-card-stats > .loyalty-badge {
+  --plate-w: 56px;
+}
+
+.floating-card-stats > .loyalty-badge:last-child {
+  margin-bottom: 13px;
 }
 
 .floating-card-inner > .saga-badge {

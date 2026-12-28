@@ -20,6 +20,12 @@ describe('cardLayout', () => {
     expect(cardLayout(card({ cardTypes: ['BATTLE'], subTypes: ['SIEGE'] })).kind).toBe('battle')
   })
 
+  it('BRD-43: a planeswalker that is also a creature keeps its power and toughness', () => {
+    const layout = cardLayout(card({ cardTypes: ['PLANESWALKER', 'CREATURE'], loyalty: '3', power: '5', toughness: '5' }))
+    expect(layout.kind).toBe('planeswalker')
+    expect(layout.showStats).toBe(true)
+  })
+
   it('detects sagas, classes, rooms, tokens, emblems, abilities and hidden cards', () => {
     expect(cardLayout(card({ cardTypes: ['ENCHANTMENT'], subTypes: ['SAGA'] })).kind).toBe('saga')
     expect(cardLayout(card({ cardTypes: ['ENCHANTMENT'], subTypes: ['CLASS'] })).kind).toBe('class')
