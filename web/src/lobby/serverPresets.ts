@@ -3,7 +3,7 @@ import type { AutoConnectParams } from './autoConnect'
 
 export type ServerPreset = 'local' | 'official' | 'xdhs' | 'custom'
 
-export const OFFICIAL_HOST = 'beta.xmage.today'
+const OFFICIAL_HOST = 'beta.xmage.today'
 export const XDHS_HOST = 'mage.xdhs.net'
 const DEFAULT_SERVER_PORT = '17171'
 const CUSTOM_KEY = 'mage-web-custom-server'
@@ -45,6 +45,10 @@ export function parseServerAddress(raw: string): { host: string; port?: string }
   const withPort = /^(\[[^\]]+\]|[^\s:]+)(?::\s*|\s+)(\d+)$/.exec(text)
   return withPort ? { host: withPort[1], port: withPort[2] } : { host: text }
 }
+
+/** LBY-3: goes by the host as it is typed, so the port, a trailing colon and capitals do not matter. */
+export const isOfficialHost = (raw: string) =>
+  parseServerAddress(raw.trim().replace(/:$/, '')).host.toLowerCase() === OFFICIAL_HOST
 
 export function presetOf(host: string, port: string | number): ServerPreset {
   if (String(port).trim() !== DEFAULT_SERVER_PORT) return 'custom'

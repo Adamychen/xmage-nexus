@@ -106,10 +106,9 @@ export async function login(page: Page, username: string, opts: LoginOptions = {
   await page.getByTestId('login-proxy').locator('summary').click()
   await page.getByTestId('login-proxy-host').fill('localhost')
   await page.getByLabel(/Nombre de usuario|Usuario|Username/i).fill(username)
-  // Contra beta el campo va deshabilitado (el servidor público no usa
-  // contraseña); rellenarlo a ciegas agota el timeout del test.
+  // The official server has no password field (LBY-3): filling it blindly would use up the test's timeout.
   const password = page.getByLabel(/Contraseña|Password/i)
-  if (await password.isEnabled().catch(() => false)) await password.fill('x')
+  if (await password.isVisible()) await password.fill('x')
   const lobby = opts.landsOn
     ? page.getByRole('heading', { name: /Lobby|XMage Nexus/i }).or(page.locator(opts.landsOn)).first()
     : page.getByRole('heading', { name: /Lobby|XMage Nexus/i })

@@ -64,7 +64,6 @@ export const en = {
     retrying_session: 'Your account is still connected on the server. Retrying in {s}s ({n}/{max})…',
     username: 'Username',
     password: 'Password (optional)',
-    password_disabled_beta: "The public server (beta) doesn't use a password; it's ignored.",
     avatar: 'Avatar',
     flag: 'Country / Flag',
     network_config: 'Advanced connection (proxy)',

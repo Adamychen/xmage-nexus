@@ -66,7 +66,6 @@ export const de: TranslationSchema = {
     retrying_session: 'Dein Konto ist noch mit dem Server verbunden. Neuer Versuch in {s} s ({n}/{max})…',
     username: 'Benutzername',
     password: 'Passwort (optional)',
-    password_disabled_beta: 'Der öffentliche Server (Beta) verwendet kein Passwort; es wird ignoriert.',
     avatar: 'Avatar',
     flag: 'Land / Flagge',
     network_config: 'Erweiterte Verbindung (Proxy)',

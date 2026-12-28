@@ -66,7 +66,6 @@ export const ru: TranslationSchema = {
     retrying_session: 'Ваш аккаунт всё ещё подключён к серверу. Повтор через {s} с ({n}/{max})…',
     username: 'Имя пользователя',
     password: 'Пароль (необязательно)',
-    password_disabled_beta: 'Публичный сервер (бета) не использует пароль; он игнорируется.',
     avatar: 'Аватар',
     flag: 'Страна / Флаг',
     network_config: 'Дополнительно (прокси)',

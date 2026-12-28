@@ -54,6 +54,39 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
       await expect(page.getByTestId('login-preset-official')).toBeVisible()
       expect(await spills(page, 'login')).toEqual([])
     })
+
+    test(`LBY-3: at ${viewport.width} px the password field comes and goes with the server, with no gap and in Tab order`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/')
+      await expect(page.getByTestId('setup-wizard')).toBeVisible({ timeout: 15_000 })
+      await page.getByTestId('setup-next').click()
+      for (const [server, count] of [['official', 0], ['xdhs', 1]] as const) {
+        await page.getByTestId('setup-next').click()
+        await page.getByTestId(`setup-preset-${server}`).click()
+        await page.getByTestId('setup-back').click()
+        await expect(page.getByTestId('setup-password')).toHaveCount(count)
+        const unused = await page.locator('.setup-identity-fields').evaluate((fields) =>
+          fields.parentElement!.getBoundingClientRect().right - fields.getBoundingClientRect().right)
+        expect(unused, `${server}: the wizard fields use the whole width`).toBeLessThanOrEqual(1)
+      }
+
+      await dismissSetupWizard(page)
+      for (const [server, count] of [['official', 0], ['xdhs', 1], ['official', 0]] as const) {
+        await page.getByTestId('login-server-current').click()
+        await page.getByTestId(`login-preset-${server}`).click()
+        await expect(page.getByTestId('login-server-current')).toBeFocused()
+        await expect(page.getByTestId('login-password')).toHaveCount(count)
+        await page.getByTestId('login-flag').focus()
+        await page.keyboard.press('Tab')
+        await expect(count ? page.getByTestId('login-password') : page.locator('.login-submit-btn')).toBeFocused()
+        const spare = await page.locator('.login-user-section').evaluate((section) => {
+          const style = getComputedStyle(section)
+          const bottoms = [...section.querySelectorAll('input, .ui-select-trigger, .user-avatar-preview')].map((el) => el.getBoundingClientRect().bottom)
+          return section.getBoundingClientRect().bottom - parseFloat(style.paddingBottom) - Math.max(...bottoms)
+        })
+        expect(spare, `${server}: no empty row under the identity fields`).toBeLessThanOrEqual(2)
+      }
+    })
   })
 }
 

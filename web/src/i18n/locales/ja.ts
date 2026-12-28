@@ -66,7 +66,6 @@ export const ja: TranslationSchema = {
     retrying_session: 'アカウントはまだサーバーに接続中です。{s}秒後に再試行します（{n}/{max}）…',
     username: 'ユーザー名',
     password: 'パスワード (任意)',
-    password_disabled_beta: '公開サーバー（ベータ）ではパスワードは使用されません（無視されます）。',
     avatar: 'アバター',
     flag: '国 / 国旗',
     network_config: '詳細な接続設定（プロキシ）',
