@@ -178,8 +178,11 @@ test('HND-3: hovering an own hand card grows it in place until legible, without 
     await expect(async () => {
       await page.mouse.move(8, 8)
       await slots.nth(target).hover()
-      const grown = await cardBox(target)
-      expect(grown.width, 'the hovered card grows to a legible size').toBeGreaterThanOrEqual(before.width * 1.3)
+      // The card takes a transition to grow and leaving it starts over, so each try waits for it:
+      // measured at once the card can still be at rest, however well it grows.
+      await expect
+        .poll(async () => (await cardBox(target)).width, { message: 'the hovered card grows to a legible size', timeout: 3_000 })
+        .toBeGreaterThanOrEqual(before.width * 1.3)
     }).toPass({ timeout: 20_000 })
 
     const boxes = await page.evaluate(() => {
