@@ -403,7 +403,7 @@
 
 .library-chip.has-top-revealed {
   height: auto;
-  padding: 2px var(--sp-1h) 2px 2px;
+  padding: var(--sp-0h) var(--sp-1h) var(--sp-0h) var(--sp-0h);
   border-color: var(--gold-300);
 }
 
