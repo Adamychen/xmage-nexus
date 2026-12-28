@@ -8,9 +8,8 @@ import mage.players.net.UserGroup;
  *
  * XMage carries no appearance of its own, so the token travels in {@code userIdStr}, the one
  * free string of {@link UserData}, which every {@code PlayerView} carries next to the avatar and
- * the flag. A server built from the nexus fork passes the token on to every viewer; any other
- * XMage server blanks the field since 1.4.64, and there the proxy writes it back for the seats
- * that are logged in through it ({@link #declare}).
+ * the flag. The server blanks the field since XMage 1.4.64, so the proxy writes it back for the
+ * seats that are logged in through it ({@link #declare}).
  * The token is opaque here, the catalogue of sleeves lives in the web client; this class only
  * decides whether a string is safe to forward and gets it into an object that has no setter
  * for that field.
