@@ -1191,3 +1191,51 @@ describe("the badge of a battle's defense", () => {
     expect(tip).not.toMatch(/Da[ñn]o|Damage/)
   })
 })
+
+describe('BRD-82: the number of a condition on the card', () => {
+  const stomper = (over: Record<string, unknown> = {}) =>
+    ({
+      id: '5b2f0000', name: 'Topiary Stomper', cardTypes: ['Creature'], power: '4', toughness: '4',
+      rules: ['Vigilance', '<br/><hintstart/>', 'Lands you control: 4'],
+      ...over,
+    }) as unknown as PermanentView
+  const plate = (c: HTMLElement) => c.querySelector<HTMLElement>('.hint-value')
+
+  it('BRD-82: draws the number over the power and toughness and says what it counts', () => {
+    const { container } = render(<CardSlot card={stomper()} showPt />)
+    expect(plate(container)?.textContent).toBe('4')
+    expect(plate(container)?.getAttribute('aria-label')).toBe('Lands you control: 4')
+    expect(plate(container)?.className).toContain('over-stat')
+  })
+
+  it('BRD-82: takes the corner itself on a card that prints nothing there', () => {
+    const { container } = render(<CardSlot card={stomper({ cardTypes: ['Enchantment'], power: undefined, toughness: undefined })} />)
+    expect(plate(container)?.className).not.toContain('over-stat')
+  })
+
+  it('BRD-82: draws the first of several numbers and lists them all in the tooltip', () => {
+    const { container } = render(
+      <CardSlot card={stomper({ rules: ['<br/><hintstart/>', 'Lands you control: 4', 'Creatures you control: 9'] })} showPt />,
+    )
+    expect(container.querySelectorAll('.hint-value')).toHaveLength(1)
+    expect(plate(container)?.textContent).toBe('4')
+    expect(plate(container)?.getAttribute('aria-label')).toBe('Lands you control: 4: Creatures you control: 9')
+  })
+
+  it('BRD-82: marks a zero, so it can be drawn dimmed', () => {
+    const { container } = render(<CardSlot card={stomper({ rules: ['<br/><hintstart/>', 'Devotion to red: 0'] })} showPt />)
+    expect(plate(container)?.textContent).toBe('0')
+    expect(plate(container)?.className).toContain('is-zero')
+  })
+
+  it('BRD-82: says nothing on a card with no count, nor on a face-down one', () => {
+    expect(plate(render(<CardSlot card={stomper({ rules: ['Vigilance'] })} showPt />).container)).toBeNull()
+    expect(plate(render(<CardSlot card={stomper({ faceDown: true, morphed: true })} showPt />).container)).toBeNull()
+  })
+
+  it("BRD-82: a count of a hand is not drawn on another player's card", () => {
+    const rules = ['<br/><hintstart/>', 'Land cards in your hand: 2']
+    expect(plate(render(<CardSlot card={stomper({ rules, controllerId: 'somebody-else' })} showPt />).container)).toBeNull()
+    expect(plate(render(<CardSlot card={stomper({ rules })} showPt />).container)?.textContent).toBe('2')
+  })
+})

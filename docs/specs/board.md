@@ -1131,7 +1131,7 @@ the "+N" chip, which counts those columns as well.
   badges in two columns on a rival's short card; the user asked for the columns to follow the
   count, four at a time (14-nov-2026). The five-badge cap that came before this went with it: the
   room on the card is what decides.
-- Guard: `src/board/badgeFit.test.ts` · `src/board/CardSlot.test.tsx`
+- Guard: `src/board/badgeFit.test.ts` · `src/board/CardSlot.test.tsx` · `e2e/card-values.spec.ts`
 
 ### BRD-53 · A counter carries the symbol of the game
 A counter is drawn with the symbol the game prints for it, on a player and on a card alike: poison,
@@ -1678,3 +1678,28 @@ the piles the card stands as the others do, and its preview reads straight. Iden
   that is there to read them, and the preview showed the defense twice. The user chose to lie them
   down (28-dec-2026).
 - Guard: `src/cards/sidewaysCard.test.ts` · `src/board/layout/itemModel.test.ts` · `src/board/FloatingCardPreview.test.tsx` · `e2e/sideways-cards.spec.ts`
+
+### BRD-82 · A card says the number its condition counts
+A card whose text depends on a count (lands you control, devotion to red, card types in your graveyard)
+carries that count on a small gold plate, and the plate says what it is under the pointer: "Lands you
+control: 4". The number is the one the engine calculates and sends with the card as a hint; the client
+counts nothing, and a number printed in the rules text is never taken for one.
+
+The plate stands on the right edge, over the power and toughness, the loyalty or the defense, drawn as
+a badge or only printed, and in the corner itself on a card with none. In hand it goes under the name,
+on the left, because the foot of the card is off the screen and its neighbour covers the right side. It
+touches no other mark of the card, upright or tapped, in the three card styles. The keyword column
+(BRD-52) ends above it, with badges as small as the ones the card has need. A card too short for both
+gives the number up, and the preview still says it.
+
+- One plate per card: with several counts it draws the first the engine sends, and the tooltip lists all.
+- A zero is drawn, dimmed: that nothing counts yet is what the player has to know.
+- What the table already shows with a mark of its own is left out: the class level and the speed.
+- What a card counts in a hand or a sideboard is drawn only for the player who controls the card. The
+  engine sends it to everyone. A face-down card says no number.
+
+- Why: "Can't attack" on Topiary Stomper did not say how many lands were missing, and the count was only
+  in the text of the hover preview. The user asked for the number on the card, as MTG Arena shows it, and
+  chose the place over the power and toughness from three mockups (28-dec-2026). Arena uses the opposite
+  corner, which here belongs to the counters.
+- Guard: `src/board/hintValues.test.ts` · `src/board/useHintRoom.test.ts` · `src/board/CardSlot.test.tsx` · `e2e/card-values.spec.ts`

@@ -1304,6 +1304,87 @@ html.fx-off .card-icon.icon-gained {
   bottom: calc(var(--plate-h) + 3px);
 }
 
+/* BRD-82: the number a condition of the card counts, on the right edge. It stands over the power and
+   toughness, the loyalty or the defense, drawn as a badge or only printed, and takes the corner
+   itself where there is none. Its foot is a property so the keyword column can end above it. */
+.card-slot {
+  --hint-foot: 4px;
+}
+
+.card-slot:has(> .hint-value.over-stat) {
+  --hint-foot: max(calc(6px + var(--stat-badge-h)), calc(var(--card-w, 100px) * 0.18));
+}
+
+/* A drawn card that is both a planeswalker and a creature has two numbers in that corner. */
+.card-slot:has(> .hint-value.over-stat):has(.rc-stats + .rc-badge) {
+  --hint-foot: calc(var(--card-w, 100px) * 0.3);
+}
+
+.card-slot.is-compact:has(> .hint-value) {
+  --hint-foot: calc(var(--plate-h) + 3px);
+}
+
+.hint-value {
+  position: absolute;
+  right: 4px;
+  bottom: var(--hint-foot);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-width: var(--stat-badge-h);
+  height: var(--stat-badge-h);
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--gold-300);
+  border-radius: var(--r-sm);
+  background: rgb(var(--gold-rgb) / 0.95);
+  color: var(--ink-0);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+  box-shadow: 0 2px 5px var(--shade-4);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.hint-value-number {
+  transform: translateY(calc(var(--digit-shift-ui, 0em) * -1));
+}
+
+/* A zero is worth knowing and asks for nothing: the plate goes dark and the gold stays on the rim. */
+.hint-value.is-zero {
+  background: rgb(var(--ink-2-rgb) / 0.92);
+  border-color: rgb(var(--gold-rgb) / 0.5);
+  color: rgb(var(--gold-rgb) / 0.85);
+}
+
+/* The turned-face mark of a compact tile already stands on that spot. */
+.card-slot.is-compact > .card-transform-badge ~ .hint-value {
+  right: calc(6px + var(--badge-size));
+}
+
+/* In hand the foot of a card is off the screen and its neighbour covers the right side: under the
+   printed name, on the left. */
+.hand-card > .hint-value {
+  top: 13%;
+  right: auto;
+  bottom: auto;
+  left: 6%;
+}
+
+/* A card too short for it (`useHintRoom`) keeps its power and toughness and its keywords instead. */
+.card-slot[data-hint-short]:not(.hand-card) > .hint-value {
+  display: none;
+}
+
+/* BRD-52 on a card with a number: the column ends above it, and the badges shrink only as far as
+   the ones the card has need. */
+.card-slot:not([data-hint-short]):not(.hand-card):has(> .hint-value) > .keyword-badges {
+  --badge-fill: count;
+  bottom: calc(var(--hint-foot) + var(--stat-badge-h) + 4px);
+}
+
 /* Summoning Sickness */
 .sickness-badge {
   position: absolute;
@@ -1609,6 +1690,7 @@ html.fx-off .card-slot.fx-designation-swell {
    a card too short for it draws its badges smaller (`--kw-fit`) instead of breaking the group. */
 .keyword-badges {
   --badge-rows: 4;
+  --badge-fill: column;
   --kw-size: var(--kw-fit, var(--badge-size));
   position: absolute;
   top: 22px;

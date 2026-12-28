@@ -39,6 +39,7 @@ import { observeTurnRecap, resetTurnRecap, type TurnRecap } from '../game/turnRe
 import { CAST_FLIGHT_MS } from '../board/flightManager'
 import { commanderShowcaseGameView, commanderShowcasePlayableIds, SHOWCASE_GAME_ID } from '../__fixtures__/commanderShowcase'
 import { cardShapesGameView, CARD_SHAPES_GAME_ID } from '../__fixtures__/cardShapes'
+import { cardValuesGameView, CARD_VALUES_GAME_ID } from '../__fixtures__/cardValues'
 
 interface FrameModule {
   default: { gameId: string; gameView: GameView }
@@ -6809,6 +6810,16 @@ export function buildGalleryEntries(): GalleryEntry[] {
     game: shapes,
     gameId: CARD_SHAPES_GAME_ID,
     playableIds: Object.keys(shapes.canPlayObjects?.objects ?? {}),
+  })
+  entries.push({
+    id: 'board:card-values',
+    group: 'Tablero',
+    label: 'Card values: the number a condition of the card counts',
+    description: 'Two-player table of cards whose hints carry a number (lands you control, devotion, creatures you control), each next to something else that lives on a card: +1/+1 counters, a restriction, up to four keywords, a wide power and toughness, a loyalty, no corner number, the mark of a second face, tapped. The third card in hand counts zero.',
+    phase: 'game',
+    game: cardValuesGameView(),
+    gameId: CARD_VALUES_GAME_ID,
+    playableIds: [],
   })
   entries.push({
     id: 'board:table-commander',
