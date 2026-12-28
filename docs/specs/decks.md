@@ -552,3 +552,28 @@ pick a deck and join.
 - Why: the player pressed join, got the import form over their decks, and had to cancel the import
   to join (report of 2026-11-25).
 - Guard: `src/lobby/JoinTableDialog.importPanel.test.tsx`
+
+### DCK-36 · An export can keep the printings the player chose
+The export window (DCK-20) has a "Keep the printings" checkbox, on by default and remembered between
+exports (`deckExportPrintings`). With it on, the text carries the set and number the server would get
+for each card (DCK-32): the player's chosen printing when it was confirmed against the server's
+catalogue, the deck's own printing otherwise. With it off, the text is names and amounts only. The
+main deck, the sideboard, the commander and the partner follow the same choice, and copies that end
+up written the same way, because one choice covers every copy of a name or because the printing is
+left out, become one line. The deck itself is not changed.
+
+What the checkbox can do depends on the format, and where there is no choice it is disabled and says
+why:
+
+- **Arena** is the one with a choice: `4 Lightning Bolt (LEA) 161` or `4 Lightning Bolt`.
+- **.dck** always carries the printings. Its layout lines name the cards by set and number, so the
+  piles (DCK-7) are written with the same printings as the card lines.
+- **Plain** and **.dek** never do. They are lists of names.
+
+- Why: a player who picked the art of their cards lost it on export, because even .dck and Arena wrote
+  the printing stored in the deck (request of 2026-12-14). XMage's `DckDeckImporter` only reads lines
+  with `[SET:NUMBER]` and skips any other without a word, so a .dck without printings opens there as an
+  empty deck. It reads every .txt file with `TxtDeckImporter`, which since 1.4.64 knows a set after
+  the name but no number, so a plain list with `(LEA) 161` would lose the card, and the .dek this
+  client writes follows `MtgOnlineDeckExporter`: an amount and a name.
+- Guard: `src/decks/exportPrintings.test.ts` · `src/decks/DeckExportDialog.test.tsx` · `src/state/persistence.test.ts`

@@ -664,6 +664,16 @@ export function saveDeckStacksSeparateCreatures(separate: boolean) {
   writeJson(DECK_STACKS_SEPARATE_CREATURES_KEY, separate === true)
 }
 
+export const DECK_EXPORT_PRINTINGS_KEY = 'mage-web-deck-export-printings'
+
+export function loadDeckExportPrintings(): boolean {
+  return readJson<unknown>(DECK_EXPORT_PRINTINGS_KEY) !== false
+}
+
+export function saveDeckExportPrintings(keep: boolean) {
+  writeJson(DECK_EXPORT_PRINTINGS_KEY, keep !== false)
+}
+
 const GAMEPLAY_PRESET_KEY = 'mage-web-gameplay-preset'
 
 /** The automation a player configured by hand, whatever they set it to. A player who has touched

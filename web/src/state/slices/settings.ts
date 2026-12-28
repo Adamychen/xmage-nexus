@@ -1,4 +1,4 @@
-import { loadAutoAnswers, loadChoiceMemory, loadFxSettings, loadAudioSettings, loadMusicSettings, loadAppearanceSettings, loadManaPayment, loadHandRequestsAllowed, loadPhaseStops, loadGameLogAutoSave, loadBrowserNotifications, loadBoardRewind, loadTurnRecap, loadSmartStops, loadGameplayPreset, loadDeckStacksScale, loadDeckEditorView, loadDeckStacksGroup, loadDeckStacksSort, loadDeckStacksCopies, loadDeckEditorDrawer, loadDeckStacksSeparateCreatures } from '../persistence'
+import { loadAutoAnswers, loadChoiceMemory, loadFxSettings, loadAudioSettings, loadMusicSettings, loadAppearanceSettings, loadManaPayment, loadHandRequestsAllowed, loadPhaseStops, loadGameLogAutoSave, loadBrowserNotifications, loadBoardRewind, loadTurnRecap, loadSmartStops, loadGameplayPreset, loadDeckStacksScale, loadDeckEditorView, loadDeckStacksGroup, loadDeckStacksSort, loadDeckStacksCopies, loadDeckEditorDrawer, loadDeckStacksSeparateCreatures, loadDeckExportPrintings } from '../persistence'
 import type { ZoomLevel, ManaPaymentStored, DeckEditorView, DeckStacksGroup, DeckStacksSort, DeckStacksCopies } from '../persistence'
 import type { PhaseStops } from '../../net/commands'
 import type { PrioritySoundMode } from '../../audio/prioritySound'
@@ -22,6 +22,7 @@ export interface SettingsState {
   deckStacksCopies: DeckStacksCopies
   deckEditorDrawer: boolean
   deckStacksSeparateCreatures: boolean
+  deckExportPrintings: boolean
   gameplayPreset: GameplayPresetId | null
   autoSubmitSideboard?: boolean
   holdPriority: boolean
@@ -112,6 +113,7 @@ export const initialSettings: SettingsSlice = {
     deckStacksCopies: loadDeckStacksCopies(),
     deckEditorDrawer: loadDeckEditorDrawer(),
     deckStacksSeparateCreatures: loadDeckStacksSeparateCreatures(),
+    deckExportPrintings: loadDeckExportPrintings(),
     gameplayPreset: storedPreset?.id ?? null,
     holdPriority: false,
     autoAnswers: loadAutoAnswers().map((entry, index) => ({ id: `auto-${index}`, ...entry })),

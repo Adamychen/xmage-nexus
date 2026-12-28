@@ -1,11 +1,26 @@
 import { exportDck, exportArena, exportTxt, exportDek } from './parseDck'
+import { withChosenPrintings, withoutPrintings } from './exportPrintings'
 import type { DeckV2 } from './types'
 import { downloadBlob } from '../utils/download'
 
 export type DeckExportKind = 'dck' | 'arena' | 'txt' | 'dek'
 
-export function deckExportText(deck: DeckV2, kind: DeckExportKind): string {
-  return kind === 'dck' ? exportDck(deck) : kind === 'arena' ? exportArena(deck) : kind === 'dek' ? exportDek(deck) : exportTxt(deck)
+export type ExportPrintings = 'optional' | 'always' | 'never'
+
+export const EXPORT_PRINTINGS: Record<DeckExportKind, ExportPrintings> = {
+  dck: 'always',
+  arena: 'optional',
+  txt: 'never',
+  dek: 'never',
+}
+
+export function exportKeepsPrintings(kind: DeckExportKind, keep: boolean): boolean {
+  return EXPORT_PRINTINGS[kind] === 'always' || (EXPORT_PRINTINGS[kind] === 'optional' && keep)
+}
+
+export function deckExportText(deck: DeckV2, kind: DeckExportKind, keepPrintings = true): string {
+  const source = exportKeepsPrintings(kind, keepPrintings) ? withChosenPrintings(deck) : withoutPrintings(deck)
+  return kind === 'dck' ? exportDck(source) : kind === 'arena' ? exportArena(source) : kind === 'dek' ? exportDek(source) : exportTxt(source)
 }
 
 export function deckExportFilename(deck: DeckV2, kind: DeckExportKind): string {
@@ -19,6 +34,6 @@ export function deckExportFilename(deck: DeckV2, kind: DeckExportKind): string {
         : `${name}-plain.txt`
 }
 
-export function downloadDeckExport(deck: DeckV2, kind: DeckExportKind, text = deckExportText(deck, kind)): void {
+export function downloadDeckExport(deck: DeckV2, kind: DeckExportKind, text: string): void {
   downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), deckExportFilename(deck, kind))
 }

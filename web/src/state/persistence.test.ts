@@ -48,6 +48,9 @@ import {
   loadDeckStacksSeparateCreatures,
   saveDeckStacksSeparateCreatures,
   DECK_STACKS_SEPARATE_CREATURES_KEY,
+  loadDeckExportPrintings,
+  saveDeckExportPrintings,
+  DECK_EXPORT_PRINTINGS_KEY,
   type DeckEditorView,
   type DeckStacksGroup,
   type DeckStacksSort,
@@ -958,6 +961,22 @@ describe('persistence', () => {
     it('DCK-16: writes a non-boolean flag as off', () => {
       saveDeckStacksSeparateCreatures(undefined as unknown as boolean)
       expect(mockStorage[DECK_STACKS_SEPARATE_CREATURES_KEY]).toBe('false')
+    })
+  })
+
+  describe('deck export printings', () => {
+    it('DCK-36: keeps the printings by default, and for a stored value that is not a flag', () => {
+      expect(loadDeckExportPrintings()).toBe(true)
+      mockStorage[DECK_EXPORT_PRINTINGS_KEY] = 'not json'
+      expect(loadDeckExportPrintings()).toBe(true)
+    })
+
+    it('DCK-36: remembers the choice across a save and load', () => {
+      saveDeckExportPrintings(false)
+      expect(mockStorage[DECK_EXPORT_PRINTINGS_KEY]).toBe('false')
+      expect(loadDeckExportPrintings()).toBe(false)
+      saveDeckExportPrintings(true)
+      expect(loadDeckExportPrintings()).toBe(true)
     })
   })
 })
