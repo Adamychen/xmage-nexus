@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { awaitImageUrl, resetCardImageCache, cardKey, hasVigilance, hiddenFaceDownName, largeImageUrl, stableCardName, visibleCardName } from './cardImages'
+import { awaitImageUrl, resetCardImageCache, cardKey, hasVigilance, hiddenFaceDownName, stableCardName, visibleCardName } from './cardImages'
 import { resetCardArtPreferences, setCardArtPreference } from './artPreferences'
 import { noteGameForArt } from './foreignCards'
 import type { CardView, GameView } from '../net/types'
 import { setCardLanguage } from '../i18n'
-import { scryfallFetch, scryfallJson, setScryfallPacing } from './scryfallClient'
+import { primeScryfallJson, scryfallFetch, scryfallJson, setScryfallPacing } from './scryfallClient'
 import { fetchCardJson } from './scryfallCards'
 
 const card = {
@@ -103,6 +103,32 @@ describe('card image cache', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(fetchMock).toHaveBeenNthCalledWith(1, 'https://api.scryfall.com/cards/unknown_set/999?format=json', expect.anything())
     expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://api.scryfall.com/cards/named?exact=Blood%20Crypt', expect.anything())
+  })
+})
+
+describe('art of a card in WEBP', () => {
+  const card = { name: 'Delver of Secrets', expansionSetCode: 'ISD', cardNumber: '51' } as CardView
+  const face = (id: string) => ({ normal: `https://img.test/${id}.jpg`, grid: `https://img.test/${id}.webp` })
+  const answer = (body: unknown) =>
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => body }))
+
+  beforeEach(() => {
+    resetCardImageCache()
+    vi.restoreAllMocks()
+  })
+
+  it('CRD-14: draws both faces with the WEBP image', async () => {
+    answer({ card_faces: [{ image_uris: face('front') }, { image_uris: face('back') }] })
+    await expect(awaitImageUrl(card)).resolves.toBe('https://img.test/front.webp')
+    await expect(awaitImageUrl({ ...card, transformed: true } as CardView)).resolves.toBe('https://img.test/back.webp')
+  })
+
+  it('CRD-14: draws a card remembered from before WEBP with the JPG it has, without asking again', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    primeScryfallJson('https://api.scryfall.com/cards/isd/51?format=json', { image_uris: { normal: 'https://img.test/old.jpg' } })
+    await expect(awaitImageUrl(card)).resolves.toBe('https://img.test/old.jpg')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 
@@ -507,18 +533,6 @@ describe('hasVigilance', () => {
     expect(hasVigilance(null)).toBe(false)
     expect(hasVigilance(undefined)).toBe(false)
     expect(hasVigilance({} as CardView)).toBe(false)
-  })
-})
-
-describe('largeImageUrl', () => {
-  it('upgrades the normal and small CDN paths to large', () => {
-    expect(largeImageUrl('https://cards.scryfall.io/normal/front/a/b/c.jpg?1')).toBe('https://cards.scryfall.io/large/front/a/b/c.jpg?1')
-    expect(largeImageUrl('https://cards.scryfall.io/small/front/a/b/c.jpg')).toBe('https://cards.scryfall.io/large/front/a/b/c.jpg')
-  })
-
-  it('leaves other sizes and null untouched', () => {
-    expect(largeImageUrl('https://cards.scryfall.io/art_crop/front/a/b/c.jpg')).toBe('https://cards.scryfall.io/art_crop/front/a/b/c.jpg')
-    expect(largeImageUrl(null)).toBeNull()
   })
 })
 

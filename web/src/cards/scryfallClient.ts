@@ -427,7 +427,7 @@ const FACE_FIELDS = [
   'name', 'printed_name', 'mana_cost', 'type_line', 'printed_type_line', 'oracle_text', 'printed_text',
   'colors', 'power', 'toughness', 'loyalty',
 ] as const
-const IMAGE_FIELDS = ['small', 'normal', 'art_crop'] as const
+const IMAGE_FIELDS = ['grid', 'art', 'small', 'normal', 'art_crop'] as const
 
 function pick(source: Record<string, unknown>, fields: readonly string[]): Record<string, unknown> {
   const out: Record<string, unknown> = {}

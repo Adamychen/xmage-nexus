@@ -1,10 +1,5 @@
+import type { ScryfallImageUris } from './cardImageUris'
 import { primeScryfallJson, ScryfallUnavailableError, scryfallCachedJson, scryfallFetch, scryfallJson, type ScryfallFetchOptions } from './scryfallClient'
-
-export interface ScryfallImageUris {
-  small?: string
-  normal?: string
-  art_crop?: string
-}
 
 export interface ScryfallCardFaceJson {
   name?: string

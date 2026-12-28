@@ -9,12 +9,12 @@ import {
   ENTER_LAND_AT,
   type FlightRecord,
 } from './flightManager'
+import { artCropUrl } from '../cards/cardImageUris'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
 import { soundManager } from '../audio/soundManager'
 import type { CardView, PermanentView } from '../net/types'
 import { cardManaColors } from './impactFx'
 import { getPreviousCardImage } from './cardPositionRegistry'
-import { artCropUrl } from './compactCard'
 import { restingRect } from './restingRect'
 import { ARENA_EASE, fxShake, fxTimeline, gsap } from '../fx/fxEngine'
 import { vfx } from '../fx/vfxEngine'

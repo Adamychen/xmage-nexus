@@ -1,5 +1,6 @@
 import type { DeckCard } from '../lobby/decks'
 import { normalizeDeckCard } from './deckNormalize'
+import { cardImageMeta, type ScryfallImageUris } from '../cards/cardImageUris'
 import type { ScryfallSearchCard } from './scryfallSearch'
 import { scryfallCardArtCrop, scryfallCardImage, scryfallCardBackImage } from './scryfallSearch'
 import type { CardStripMeta } from './ArenaCardStrip'
@@ -237,13 +238,13 @@ export interface ScryfallJson {
   color_identity?: string[]
   rarity?: string
   legalities?: CardStripMeta['legalities']
-  image_uris?: { art_crop?: string; normal?: string }
+  image_uris?: ScryfallImageUris
   card_faces?: {
     printed_name?: string
     mana_cost?: string
     type_line?: string
     oracle_text?: string
-    image_uris?: { art_crop?: string; normal?: string }
+    image_uris?: ScryfallImageUris
   }[]
 }
 
@@ -253,9 +254,7 @@ export function stripMetaFromJson(data: ScryfallJson): CardStripMeta {
   // la lógica de categorías/elegibilidad/parejas depende de ellos. Los campos
   // printed_* (localizados) se usan solo para mostrar el nombre.
   return {
-    artCropUrl: data.image_uris?.art_crop ?? data.card_faces?.[0]?.image_uris?.art_crop ?? null,
-    imageUrl: data.image_uris?.normal ?? data.card_faces?.[0]?.image_uris?.normal ?? null,
-    backImageUrl: data.card_faces?.[1]?.image_uris?.normal ?? null,
+    ...cardImageMeta(data),
     manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? '',
     cmc: data.cmc ?? 0,
     typeLine: data.type_line ?? data.printed_type_line ?? data.card_faces?.[0]?.type_line ?? '',

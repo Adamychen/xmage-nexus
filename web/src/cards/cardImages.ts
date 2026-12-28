@@ -4,6 +4,7 @@ import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { ScryfallUnavailableError, scryfallCachedJson, scryfallJson } from './scryfallClient'
 import { primeCardsByPrinting, printingUrl, type PrintingRef } from './scryfallCards'
 import { cardArtPreference } from './artPreferences'
+import { cardImageUrl, type ScryfallImageUris } from './cardImageUris'
 import { isForeignCard, isInMyHand } from './foreignCards'
 import { seenPrintOf } from './seenPrints'
 import tokenImageData from '../data/tokenImages.generated.json'
@@ -279,12 +280,6 @@ export function peekImageUrl(key: string | null): string | null {
   return memory.get(key) ?? null
 }
 
-/** Variante grande (672×936) de una URL CDN de Scryfall, para la inspección a tamaño completo. */
-export function largeImageUrl(url: string | null): string | null {
-  if (!url) return null
-  return url.replace(/\/(?:normal|small)\//, '/large/')
-}
-
 function scryfallKey(setCode: string, cardNumber: string): string | null {
   if (!setCode || !cardNumber || cardNumber === '0') return null
   return `${setCode}/${cardNumber}`
@@ -380,11 +375,11 @@ function candidateUrls(key: string): string[] {
 
 interface ScryfallImagePayload {
   data?: {
-    image_uris?: { normal?: string; small?: string }
-    card_faces?: { image_uris?: { normal?: string; small?: string } }[]
+    image_uris?: ScryfallImageUris
+    card_faces?: { image_uris?: ScryfallImageUris }[]
   }[]
-  image_uris?: { normal?: string; small?: string }
-  card_faces?: { image_uris?: { normal?: string; small?: string } }[]
+  image_uris?: ScryfallImageUris
+  card_faces?: { image_uris?: ScryfallImageUris }[]
   name?: string
   type_line?: string
   mana_cost?: string
@@ -423,8 +418,8 @@ async function lookUp(key: string, ask: Ask): Promise<string | null> {
     // Cache double-faced cards in memory for both front and back
     const faces = data.card_faces || data.data?.[0]?.card_faces
     if (faces && faces.length > 1) {
-      const frontUrl = faces[0]?.image_uris?.normal ?? faces[0]?.image_uris?.small ?? null
-      const backUrl = faces[1]?.image_uris?.normal ?? faces[1]?.image_uris?.small ?? null
+      const frontUrl = cardImageUrl(faces[0]?.image_uris)
+      const backUrl = cardImageUrl(faces[1]?.image_uris)
       if (frontUrl) memory.set(cleanKey, frontUrl)
       if (backUrl) memory.set(`${cleanKey}#back`, backUrl)
     }
@@ -433,14 +428,10 @@ async function lookUp(key: string, ask: Ask): Promise<string | null> {
     const targetFace = isBack && faces && faces.length > 1 ? faces[1] : faces?.[0]
 
     const imageUrl =
-      (isBack ? targetFace?.image_uris?.normal ?? targetFace?.image_uris?.small : null) ??
-      data.image_uris?.normal ??
-      data.image_uris?.small ??
-      targetFace?.image_uris?.normal ??
-      targetFace?.image_uris?.small ??
-      searchFirst?.image_uris?.normal ??
-      searchFirst?.image_uris?.small ??
-      null
+      (isBack ? cardImageUrl(targetFace?.image_uris) : null) ??
+      cardImageUrl(data.image_uris) ??
+      cardImageUrl(targetFace?.image_uris) ??
+      cardImageUrl(searchFirst?.image_uris)
 
     const info: ScryfallCardInfo = {
       name: data.name ?? key,

@@ -228,13 +228,13 @@ describe('scryfallJson', () => {
     expect(await scryfallJson('https://api.scryfall.com/cards/a/1')).toBeNull()
   })
 
-  it('keeps only the fields the web uses from a full card object', async () => {
+  it('CRD-14: keeps only the fields the web uses from a full card object', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ok({
       object: 'card',
       name: 'Bolt',
       prices: { usd: '1.00' },
       related_uris: { gatherer: 'x' },
-      image_uris: { small: 's', normal: 'n', large: 'l', png: 'p', art_crop: 'a', border_crop: 'b' },
+      image_uris: { small: 's', normal: 'n', large: 'l', png: 'p', art_crop: 'a', border_crop: 'b', thumb: 'wt', grid: 'wg', display: 'wd', art: 'wa' },
       card_faces: [{ name: 'Front', flavor_text: 'f', image_uris: { normal: 'fn', png: 'fp' } }],
       legalities: { modern: 'legal' },
     })))
@@ -242,7 +242,7 @@ describe('scryfallJson', () => {
     expect(data).toEqual({
       object: 'card',
       name: 'Bolt',
-      image_uris: { small: 's', normal: 'n', art_crop: 'a' },
+      image_uris: { small: 's', normal: 'n', art_crop: 'a', grid: 'wg', art: 'wa' },
       card_faces: [{ name: 'Front', image_uris: { normal: 'fn' } }],
       legalities: { modern: 'legal' },
     })
