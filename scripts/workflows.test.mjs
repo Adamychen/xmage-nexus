@@ -164,6 +164,16 @@ test("ci-ok waits for every other job in web-ci", () => {
   assert.deepEqual(unknown, [], `ci-ok needs a job that does not exist: ${unknown.join(", ")}`);
 });
 
+test("every job that opens a browser installs it through the cached action", () => {
+  const ACTION = "uses: ./.github/actions/playwright-chromium";
+  for (const job of ["e2e-fake", "e2e-fake-heavy", "e2e-timing", "integration"]) {
+    const block = jobBlock(webCi, job);
+    assert.ok(block.includes(ACTION), job);
+    assert.ok(block.indexOf("run: npm ci") < block.indexOf(ACTION), `${job}: the action runs the Playwright that npm ci installed`);
+  }
+  assert.doesNotMatch(webCi, /playwright install/, "nothing goes to the Ubuntu mirror on its own");
+});
+
 test("ci-ok reports even when a job it waits for fails", () => {
   const block = jobBlock(webCi, "ci-ok");
   assert.ok(block !== null, "job ci-ok exists");
