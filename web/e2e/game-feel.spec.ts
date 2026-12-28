@@ -92,14 +92,18 @@ async function launchDrawFlight(page: Page): Promise<void> {
       data: { gameView: next },
     })
   })
-  await page.waitForFunction(
-    () => {
-      const w = window as unknown as { __mageFlights?: { log: () => Array<{ kind: string; cardId: string }> } }
-      return (w.__mageFlights?.log() ?? []).some((e) => e.kind === 'start' && e.cardId === 'feel-draw')
-    },
-    null,
-    { timeout: 5_000 },
-  )
+  // Polled from Node: page.waitForFunction polls with the page's own requestAnimationFrame, which
+  // installFlightHold stops as soon as the flight starts.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const w = window as unknown as { __mageFlights?: { log: () => Array<{ kind: string; cardId: string }> } }
+          return (w.__mageFlights?.log() ?? []).some((e) => e.kind === 'start' && e.cardId === 'feel-draw')
+        }),
+      { intervals: [50], timeout: 5_000 },
+    )
+    .toBe(true)
 }
 
 /** While held, no timer or animation frame of the page runs with a card in the air, so the flight
