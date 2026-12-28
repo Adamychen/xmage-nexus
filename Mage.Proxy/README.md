@@ -399,7 +399,9 @@ the DB is building; the client then keeps its Scryfall-only path.
 use), `oldest` (`findOldestNonPromoVersionCard`) or `set` with `setCode`
 (`findCardWithPreferredSetAndNumber`, falls back to the default). Names are
 deduplicated and capped at 500 per request; split/MDFC/adventure names resolve
-by full name or by front face, like `CardRepository.findCards`.
+by full name or by front face, like `CardRepository.findCards`. A name the
+release does not have is answered from memory (`CardCatalog.loadKnownNames`,
+loaded once before the DB is reported ready) and never reaches the DB.
 
 Related hardening: join/submit/update failures now classify
 `Card not found` as `errorCode: "CARD_NOT_FOUND"` and always carry the server's

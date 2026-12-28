@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.logging.Level;
@@ -38,6 +39,8 @@ public final class CardCatalog {
     /** Tope por petición: una página de búsqueda o un mazo de 250 cartas distintas caben de sobra. */
     static final int MAX_NAMES = 500;
     private static final ConcurrentMap<String, Optional<String>> NAMES = new ConcurrentHashMap<>();
+    /** Every name {@link CardRepository#findCards(String)} can match; empty until {@link #loadKnownNames()} runs. */
+    private static volatile Set<String> knownNames = Collections.emptySet();
 
     private CardCatalog() {
     }
@@ -115,9 +118,41 @@ public final class CardCatalog {
         return new ArrayList<>(candidates);
     }
 
+    /**
+     * Loads the names of the release once, when the card DB is ready. Without them (the load
+     * failed) every lookup just goes to the DB.
+     */
+    static void loadKnownNames() {
+        try {
+            // same equality as the DB columns, which are created with IGNORECASE=TRUE
+            Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            names.addAll(CardRepository.instance.getNames());
+            knownNames = names;
+        } catch (Throwable ex) {
+            logger.log(Level.WARNING, "card names not loaded, unknown names will be slow: " + ex.getMessage());
+        }
+    }
+
+    /**
+     * False when no card has that name. {@code findCards} only has an index on the main name: a name
+     * it does not find there is searched in the other name columns, a full scan of the table (about
+     * 1 s) that also holds the only DB connection, so every other player's lookup waits for it.
+     */
+    private static boolean mayExist(String name) {
+        // "A // B" is only searched by main name (the full one, then "A"), which is indexed
+        return knownNames.isEmpty() || name.contains(" // ") || knownNames.contains(name);
+    }
+
+    /** The {@link #lookupNames} worth asking the DB for. */
+    static List<String> knownLookupNames(String name) {
+        List<String> candidates = lookupNames(name);
+        candidates.removeIf(candidate -> !mayExist(candidate));
+        return candidates;
+    }
+
     static List<CardInfo> findCards(String name, int limit) {
         int lim = Math.max(0, limit);
-        for (String candidate : lookupNames(name)) {
+        for (String candidate : knownLookupNames(name)) {
             List<CardInfo> found = CardRepository.instance.findCards(candidate, lim);
             if (found != null && !found.isEmpty()) {
                 return found;
@@ -127,7 +162,7 @@ public final class CardCatalog {
     }
 
     static CardInfo findCard(String name, boolean returnAnySet) {
-        for (String candidate : lookupNames(name)) {
+        for (String candidate : knownLookupNames(name)) {
             CardInfo found = CardRepository.instance.findCard(candidate, returnAnySet);
             if (found != null) {
                 return found;
@@ -137,7 +172,7 @@ public final class CardCatalog {
     }
 
     static CardInfo resolve(String name, String strategy, String setCode) {
-        for (String candidate : lookupNames(name)) {
+        for (String candidate : knownLookupNames(name)) {
             CardInfo info = resolveCandidate(candidate, strategy, setCode);
             if (info != null) {
                 return info;

@@ -73,6 +73,9 @@ public final class DeckValidation {
                 // no-op si la BD ya está construida y al día; re-escanea si el build cambió
                 CardScanner.scan();
                 boolean ready = isDatabasePopulated();
+                if (ready) {
+                    CardCatalog.loadKnownNames();
+                }
                 STATE.set(ready ? State.READY : State.FAILED);
                 logger.info("card db " + (ready ? "READY" : "EMPTY (no card classes on classpath?)")
                         + " in " + (System.currentTimeMillis() - start) + "ms");

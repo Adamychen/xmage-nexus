@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -110,6 +111,76 @@ class CardCatalogTest {
                 "Fire // Ice", "Delver of Secrets // Insectile Aberration"), 1);
         assertEquals(1, result(report, "Fire // Ice").getAsJsonArray("printings").size());
         assertEquals(1, result(report, "Delver of Secrets // Insectile Aberration").getAsJsonArray("printings").size());
+    }
+
+    private static List<String> printingsOf(List<CardInfo> cards) {
+        List<String> out = new ArrayList<>();
+        for (CardInfo ci : cards) {
+            out.add(ci.getName() + "|" + ci.getSetCode() + "|" + ci.getCardNumber());
+        }
+        return out;
+    }
+
+    /** The catalog answers exactly what the repository answers for {@code xmageName}. */
+    private static void assertSameAsRepository(String requested, String xmageName) {
+        List<String> expected = printingsOf(CardRepository.instance.findCards(xmageName));
+        assertFalse(expected.isEmpty(), "XMage has no " + xmageName);
+        assertEquals(expected, printingsOf(CardCatalog.findCards(requested, 0)), requested);
+    }
+
+    @Test
+    void unknownNameNeverReachesTheDatabase() {
+        assertEquals(Collections.emptyList(), CardCatalog.knownLookupNames("Not A Real Card Name"));
+        assertEquals(Collections.emptyList(), CardCatalog.knownLookupNames("N\u00f6t \u2014 A R\u00e9al Card"));
+        assertEquals(Collections.emptyList(), CardCatalog.findCards("Not A Real Card Name", 0));
+        assertNull(CardCatalog.findCard("Not A Real Card Name", true));
+        assertNull(CardCatalog.resolve("Not A Real Card Name", "set", "LEA"));
+    }
+
+    @Test
+    void splitCardIsFoundByFullNameAndByEachHalf() {
+        assertSameAsRepository("Fire // Ice", "Fire // Ice");
+        assertSameAsRepository("Fire", "Fire");
+        assertSameAsRepository("Ice", "Ice");
+        assertEquals("Fire // Ice", CardCatalog.findCards("Ice", 1).get(0).getName());
+    }
+
+    @Test
+    void secondaryNamesAreFoundByEachFace() {
+        // transform, modal double-faced, adventure and flip, in any letter case like the DB
+        for (String name : Arrays.asList(
+                "Delver of Secrets", "Insectile Aberration", "Delver of Secrets // Insectile Aberration",
+                "Shatterskull Smashing", "Shatterskull, the Hammer Pass",
+                "Bonecrusher Giant", "Stomp",
+                "Akki Lavarunner", "Tok-Tok, Volcano Born",
+                "insectile ABERRATION")) {
+            assertSameAsRepository(name, name);
+        }
+    }
+
+    @Test
+    void accentsAndDashesSkipOnlyTheSpellingsXMageDoesNotUse() {
+        assertSameAsRepository("Chicken \u00e0 la King", "Chicken a la King");
+        assertSameAsRepository("Lim-D\u00fbl's Vault", "Lim-Dul's Vault");
+        assertSameAsRepository("Half\u2014Elf Monk", "Half-Elf Monk");
+        assertEquals(Collections.singletonList("Lim-Dul's Vault"), CardCatalog.knownLookupNames("Lim-D\u00fbl's Vault"));
+    }
+
+    @Test
+    void everyNameTheRepositoryMatchesIsKnown() {
+        // the columns findCards searches: a new one in the fork must reach getNames too
+        List<List<String>> rows = CardRepository.instance.querySQL(
+                "SELECT DISTINCT name, flipCardName, spellOptionCardName, doubleFacedSecondSideName FROM card");
+        assertTrue(rows.size() > 20000, "expected the whole catalog, got " + rows.size());
+        Set<String> skipped = new HashSet<>();
+        for (List<String> row : rows) {
+            for (String name : row) {
+                if (name != null && !name.isEmpty() && !CardCatalog.knownLookupNames(name).contains(name.trim())) {
+                    skipped.add(name);
+                }
+            }
+        }
+        assertEquals(Collections.emptySet(), skipped);
     }
 
     @Test
