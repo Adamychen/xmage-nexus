@@ -139,7 +139,9 @@
 }
 
 .sample-card-item:hover {
-  transform: translateY(-8px) scale(1.04);
+  /* No higher than the growth pushes the bottom edge down (2 % of the height), or the card leaves
+     the pointer resting on that edge and flickers. */
+  transform: translateY(-3px) scale(1.04);
   box-shadow: 0 12px 28px var(--shade-3);
   border-color: var(--veil-6);
   z-index: 10;

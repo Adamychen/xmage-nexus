@@ -321,18 +321,25 @@ shown normally and ends the plan.
 
 ### PRM-21 · A card that rises to the pointer keeps the pointer
 A card of the opening hand rises when it is pointed at (PRM-2), and the rise moves it out from
-under the pointer that asked for it: on the bottom strip of a card the hover is dropped as soon as
-it is taken, the card falls back under the pointer, and it is taken again. So a card's hit area
-holds a skirt below it as deep as the rise, cut from the same number: a pointer anywhere on a card
-is still pointing at that card once it has risen, and nothing flickers.
+under the pointer that asked for it: the hover is dropped as soon as it is taken, the card falls
+back under the pointer, and it is taken again. So a raised card keeps every point it was raised
+from: behind it, for as long as it is raised, there is a hit area that covers where it lay at rest,
+and a click there is a click on the card. At rest that area does not exist, so a pointer beside or
+below a card raises nothing. No point on or around a card makes it rise and fall by itself.
 
-- Why: the player reported it as a bug, in the mulligan and at the bottom of the cards
-  ("si pongo el ratón en la parte de abajo de las cartas, se bugea con el hover", 26-nov-2026).
-  Measured: the card rises 20 px and its growth lifts the bottom edge another 2.5 px at the widest
-  card, so the lowest ~23 px of every card was a strip that could not be pointed at. The same
-  shape is what the hand's own fan avoids by growing around a pivot that keeps its bottom edge
-  (`HandBar.css`); the opening-hand fan lifts instead, which is the pose it was designed with, so
-  what changes here is the hit area and not the movement.
+- Why: the player reported it twice in the mulligan. First at the bottom of the cards ("si pongo el
+  ratón en la parte de abajo de las cartas, se bugea con el hover", 26-nov-2026), which was answered
+  with a skirt always present under each card, 26 px deep. Then below them ("si pongo el raton en un
+  punto concreto debajo de una carta esa carta se buguea y está infinitamente haciendo hover y
+  quitando", 28-dec-2026): a pointer in the skirt raised a card it was not on, and the skirt rose
+  away with the card. The skirt was also too short away from the middle of the fan. A card does not
+  only rise, it straightens: with seven cards 200 px wide the outermost one leaves 65 px below it
+  and 36 px on its outer side, against 23 px and none for the middle one. The hit area is therefore
+  computed from the pose (rise, arc and tilt), not from the rise alone. Choosing cards for the
+  bottom had a second loop inside the first: the card slot lifts 6 px of its own on hover, which the
+  fan now leaves to the wrapper. The hand's own fan avoids all this by growing around a pivot that
+  keeps its bottom edge (`HandBar.css`); the opening hand lifts instead, which is the pose it was
+  designed with, so what changes here is the hit area and not the movement.
 - Guard: `e2e/mulligan.spec.ts`
 
 ### PRM-22 · A mode question names the card that asks it
