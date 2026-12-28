@@ -139,7 +139,7 @@ Also new: the coin flip that shows who plays first, an Arena-style stack column 
 ┌──────────────────────────┐   WS JSON    ┌────────────────────┐   XMage protocol    ┌───────────────────┐
 │  XMage Nexus Web Client  │ ──────────▶ │ Proxy Java (Mage   │ ─────────────────── │ Server XMage        │
 │  React 19 + TypeScript   │ ◀────────── │ .Proxy)            │ ◀────────────────── │ (Mage.Server)       │
-│  Vite + CSS3 / SVG       │              │ WebSocket :8787    │                     │ 1.4.63-V2           │
+│  Vite + CSS3 / SVG       │              │ WebSocket :8787    │                     │ 1.4.64-V1           │
 └──────────────────────────┘              └────────────────────┘                     └───────────────────┘
 ```
 
@@ -151,7 +151,7 @@ Also new: the coin flip that shows who plays first, an Arena-style stack column 
 
 | Layer | Technologies |
 |---|---|
-| XMage Server | Java 17, jboss-remoting (1.4.63-V2) |
+| XMage Server | Java 17, jboss-remoting (1.4.64-V1) |
 | WebSocket Proxy | Java 17, Java-WebSocket, Gson (`Mage.Proxy`) |
 | Web Client | React 19, TypeScript, Vite 8, CSS3 / SVG, Web Audio API, Vitest, Playwright |
 
@@ -251,7 +251,7 @@ node scripts/ctl.mjs restart proxy
 node scripts/build.mjs
 ```
 
-> The proxy jar is `Mage.Proxy/target/mage-proxy-1.4.63.jar` (`1.4.63-V2`, `Mage.Proxy/pom.xml:11`). Changing the XMage version requires updating the parent pom + rebuilding everything.
+> The proxy jar is `Mage.Proxy/target/mage-proxy-1.4.64.jar` (`1.4.64-V1`, `Mage.Proxy/pom.xml:11`). Changing the XMage version requires updating the parent pom + rebuilding everything.
 
 ### Ports & URLs
 
