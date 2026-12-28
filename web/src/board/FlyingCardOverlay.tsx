@@ -22,6 +22,7 @@ import { entranceBase, entranceStage, playEntrance, type Entrance } from './entr
 import { entranceName } from './grandEntry'
 import { getState } from '../state/state'
 import { isBlockingModal } from '../state/selectors'
+import type { AppState } from '../state/state'
 import { fxDuration, getFxPrefs } from './fx'
 import { manaToVfxColor, type VfxColorKey } from '../fx/vfxPalette'
 import './FlyingCardOverlay.css'
@@ -33,6 +34,11 @@ function enterRank(card: CardView | PermanentView): 'mythic' | 'legendary' | nul
   if (String(card.rarity ?? '').toUpperCase() === 'MYTHIC') return 'mythic'
   if ((card.superTypes ?? []).some((t) => String(t).toUpperCase() === 'LEGENDARY')) return 'legendary'
   return null
+}
+
+/** A window, or a prompt answered on the board itself: attackers, blockers, a target. */
+function asksPlayer(s: AppState): boolean {
+  return isBlockingModal(s) || s.feedback?.mode === 'combat' || s.feedback?.method === 'GAME_TARGET'
 }
 
 function vfxColorOf(card: CardView | PermanentView, fallback: VfxColorKey = 'gold'): VfxColorKey {
@@ -347,7 +353,7 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
     const retarget = () => {
       if (disposed || tl.progress() >= 1) return
       entrance?.follow()
-      if (entrance && (!flight.grand || isBlockingModal(getState()))) entrance.hurry()
+      if (entrance && (!flight.grand || asksPlayer(getState()))) entrance.hurry()
       if (flight.toSelector) {
         const target = document.querySelector<HTMLElement>(flight.toSelector)
         const r = target ? restingRect(target) : null
@@ -359,7 +365,7 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
           if (normalized.rect.width > 0 && normalized.rect.height > 0 && moved) {
             toRect = normalized.rect
             const updated = flightMetrics(fromRect, toRect, flight.fromCompact === true, flight.toCompact === true)
-            if (entrance) m = updated
+            m = updated
             const lands = entrance ? entrance.landsAt : tl.duration() - 0.16
             const remaining = Math.max(0.08, lands - tl.time())
             if (!entrance || tl.time() > entrance.fallsAt) gsap.to(el, {
