@@ -364,8 +364,8 @@ test("the launcher release reuses the notes of the version bump when its input i
 
 // GitHub often has no Apple Silicon machine to give and cancels the job after 15 minutes
 // (actions/runner-images#15291). In three releases that happened 9 times out of 14, and each one
-// held back Windows and Linux too. So the Mac app is built on an Intel Mac, and a release does
-// not wait for it.
+// held back Windows and Linux too. Intel Macs run short as well, so the release asks for one Mac
+// only, for the app, and goes out without it.
 const modules = fs.readFileSync(path.join(repoRoot, ".github", "workflows", "modules.yml"), "utf8").replace(/\r\n/g, "\n");
 const bundle = fs.readFileSync(path.join(repoRoot, ".github", "workflows", "bundle.yml"), "utf8").replace(/\r\n/g, "\n");
 
@@ -374,22 +374,24 @@ function stepsOf(yml, name) {
   return jobBlock(yml, name).split(/^ {6}(?=- )/m).slice(1);
 }
 
-test("the desktop release asks for no Apple Silicon machine", () => {
-  const labels = `${modules}\n${release}\n${bundle}`.match(/^ *(?:- )?os: macos\S*$/gm).map((line) => line.trim().replace("- ", ""));
-  assert.deepEqual([...new Set(labels)], ["os: macos-15-intel"]);
-  assert.match(jobBlock(release, "bundle-mac"), /rust_target: aarch64-apple-darwin/, "the app is still an arm64 one");
+test("only the Mac app needs a Mac, and an Intel one is enough", () => {
+  assert.deepEqual(`${modules}\n${release}\n${bundle}`.match(/os: macos\S*|runs-on: macos\S*/g), ["os: macos-15-intel"]);
+  assert.match(jobBlock(release, "bundle-mac"), /os: macos-15-intel[\s\S]*rust_target: aarch64-apple-darwin/, "the app is still an arm64 one");
 });
 
-test("the Mac runtime is linked from an arm64 JDK and checked once packed", () => {
+test("the Linux machine packs the Mac components, with a checked arm64 runtime", () => {
   const steps = stepsOf(modules, "build");
-  const target = steps.findIndex((s) => /architecture: aarch64/.test(s));
-  const host = steps.findIndex((s) => /setup-java/.test(s) && !/architecture:/.test(s));
-  assert.ok(target !== -1 && target < host, "the JDK that runs here is set up last, so JAVA_HOME and PATH are its own");
-  assert.match(jobBlock(modules, "build"), /--module-path "\$TARGET_JDK\/jmods" --output staging\/jre/);
-  const pack = steps.findIndex((s) => /tar -czf nexus-jre-/.test(s));
-  const check = steps.findIndex((s) => /check-mac-arm64\.sh \/tmp\/layout\/jre/.test(s));
-  const upload = steps.findIndex((s) => /upload-artifact/.test(s));
-  assert.ok(pack < check && check < upload, "what is checked is what the tarball holds, before it is uploaded");
+  const pack = steps.findIndex((s) => /nexus-jre-mac-arm64\.tar\.gz/.test(s));
+  const step = steps[pack];
+  assert.match(step, /if: matrix\.tag == 'linux-x64'/);
+  assert.ok(step.indexOf("sha256sum -c") < step.indexOf("tar -xzf mac-jdk.tar.gz"), "the JDK is checked before it is used");
+  assert.doesNotMatch(step, /jlink[^\n]*(\\\n[^\n]*)*--strip-debug/, "it would rewrite signed binaries");
+  const check = step.indexOf("check-mac-runtime.mjs staging-mac/jre");
+  assert.ok(check !== -1 && check < step.indexOf("tar -czf nexus-jre-mac-arm64.tar.gz"));
+  for (const name of ["server", "proxy"]) {
+    assert.ok(step.includes(`cp nexus-${name}-linux-x64.tar.gz nexus-${name}-mac-arm64.tar.gz`));
+  }
+  assert.ok(steps.findIndex((s) => /Smoke server/.test(s)) < pack, "what the Mac gets has been started first");
 });
 
 test("the Mac app is checked in the two files a Mac gets, before they are staged", () => {
@@ -413,8 +415,6 @@ test("a release goes out without the Mac, never without Linux or Windows", () =>
   assert.deepEqual(needsOf(release, "publish"), ["modules", "bundle", "bundle-mac"], "it waits for the Mac, so it joins when it can");
   assert.match(jobBlock(release, "publish"),
     /^ {4}if: \$\{\{ !cancelled\(\) && \(needs\.bundle\.result == 'success' \|\| \(inputs\.mac_only && needs\.bundle-mac\.result == 'success'\)\) \}\}$/m);
-  assert.doesNotMatch(jobBlock(release, "manifest").match(/^ {4}if: .*$/m)[0], /needs\.modules/,
-    "modules is red when only its Mac failed; gen-manifest.mjs says whether the set is complete");
 });
 
 test("mac_only builds nothing but the Mac", () => {

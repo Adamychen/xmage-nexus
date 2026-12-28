@@ -83,10 +83,7 @@ jobs:
 
   manifest:
     needs: [check-version, modules]
-    # The result of `modules` is not asked: it is red when only the Mac failed. What counts is
-    # which tarballs exist, and gen-manifest.mjs stops the release if a Linux or Windows one
-    # is missing.
-    if: ${{ !cancelled() && !inputs.mac_only && needs.check-version.result == 'success' }}
+    if: ${{ !cancelled() && !inputs.mac_only && needs.check-version.result == 'success' && (needs.modules.result == 'success' || needs.modules.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -103,32 +100,22 @@ jobs:
           echo "tag=$COMP" >> "$GITHUB_OUTPUT"
           echo "componentes desde $COMP (modules: ${{ needs.modules.result }})"
       - uses: actions/download-artifact@v4
-        if: needs.modules.result != 'skipped'
+        if: needs.modules.result == 'success'
         with:
           pattern: nexus-modules-*
           merge-multiple: true
           path: artifacts
       - name: Download components from an existing release
-        if: needs.modules.result == 'skipped'
+        if: needs.modules.result != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download '${{ steps.comp.outputs.tag }}' \
             -R '${{ github.repository }}' -p 'nexus-*' -D artifacts
-      # The runtime of the last release stands in for the one the Mac machine did not build.
-      - name: Fetch the last published Mac runtime
-        run: |
-          mkdir -p fallback
-          if [ ! -f artifacts/nexus-jre-mac-arm64.tar.gz ]; then
-            BASE="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download"
-            curl -fsSL --retry 3 -o fallback/components-manifest.json "$BASE/components-manifest.json"
-            URL=$(node -p "require('./fallback/components-manifest.json').components.jre['mac-arm64'].url")
-            curl -fsSL --retry 3 -o fallback/nexus-jre-mac-arm64.tar.gz "$URL"
-          fi
       - name: Generate components-manifest.json
         run: |
           node scripts/gen-manifest.mjs --tag '${{ steps.comp.outputs.tag }}' \
-            --repo '${{ github.repository }}' --dir artifacts --fallback fallback \
+            --repo '${{ github.repository }}' --dir artifacts \
             --out components-manifest.json
           cat components-manifest.json
       - name: Upload manifest
@@ -161,7 +148,7 @@ jobs:
     secrets: inherit
 
   # A job of its own, so that its failure can be told apart from one of Linux or Windows. It is
-  # an Intel Mac that cross-compiles: GitHub often has no arm64 one to give.
+  # the only one of the release that needs a Mac: an Intel one, that cross-compiles.
   bundle-mac:
     needs: [check-version, manifest]
     if: ${{ !cancelled() && needs.check-version.result == 'success' && (inputs.mac_only || needs.manifest.result == 'success') }}
@@ -183,7 +170,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
-        if: needs.modules.result != 'skipped'
+        if: needs.modules.result == 'success'
         with:
           pattern: nexus-modules-*
           merge-multiple: true
