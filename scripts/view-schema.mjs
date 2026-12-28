@@ -15,7 +15,7 @@
  * web client actually models, surfacing any server state the client ignores.
  */
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs'
-import { dirname, resolve, join, relative } from 'node:path'
+import { basename, dirname, resolve, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { forkDir, forkPath } from './lib.mjs'
 
@@ -47,7 +47,7 @@ function walk(dir, cb) {
 function findClassFile(name) {
   for (const root of ROOTS) {
     let found = null
-    walk(root, (f) => { if (!found && f.endsWith('/' + name + '.java')) found = f })
+    walk(root, (f) => { if (!found && basename(f) === name + '.java') found = f })
     if (found) return found
   }
   return null
@@ -109,7 +109,10 @@ function main() {
     meta: {
       generatedAt: new Date().toISOString(),
       note: 'Exhaustive serializable instance fields of the XMage view classes (oracle for mechanics reverse-drift). Derived from JsonUtil reflection rules.',
-      sources: ROOTS.map((r) => relative(forkDir(), r)),
+      // Written with forward slashes on every platform: this file is committed, and on
+      // Windows `relative` hands back backslashes, which would flip the separators of a
+      // file the rest of the repo generates on Linux.
+      sources: ROOTS.map((r) => relative(forkDir(), r).split(sep).join('/')),
     },
     cardFields,
     playerFields,
