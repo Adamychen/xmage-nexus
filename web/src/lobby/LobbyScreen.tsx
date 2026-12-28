@@ -31,7 +31,7 @@ import { useTableActions } from './useTableActions'
 import { useInviteLink } from './useInviteLink'
 import { useTournamentBracket } from './useTournamentBracket'
 import { extractLobbyUsers, getMyActiveTables, tableGroup, withTimeout, type LobbyTab, type TableGroup } from './lobbyUtils'
-import { getIgnoredUsers } from './ignoreList'
+import { usePlayerLists } from './playerLists'
 import SettingsModal from '../settings/SettingsModal'
 import AboutModal from '../system/AboutModal'
 import HelpWikiModal from '../game/HelpWikiModal'
@@ -137,11 +137,10 @@ export default function LobbyScreen() {
     void bracket.openBracket(table, spectateTournament.tournamentId)
   }, [spectateTournament, tables, bracket.bracketTournamentId, bracket.openBracket])
 
+  const playerLists = usePlayerLists()
   const filteredTables = useMemo(() => {
-    let ignored: string[] = []
-    try { ignored = getIgnoredUsers() } catch { ignored = [] }
-    return filterTables(tables, filters, ignored, conn?.username, stagingTableId)
-  }, [tables, filters, conn?.username, stagingTableId, selectedUser])
+    return filterTables(tables, filters, playerLists.ignored, conn?.username, stagingTableId, playerLists.friends)
+  }, [tables, filters, conn?.username, stagingTableId, playerLists])
 
   const tableGroups = useMemo(() => {
     const order: TableGroup[] = ['waiting', 'playing', 'finished']

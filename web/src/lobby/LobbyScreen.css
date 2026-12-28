@@ -1303,7 +1303,16 @@ html.fx-off .table-card:hover::after { opacity: 0; }
   color: var(--gold-300);
 }
 
+.friend-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--ok);
+}
+
 .seat-rank { flex-shrink: 0; }
+
+/* A card marks the friend's own seat; a row has no roster, so it names them. */
+.table-friends { display: none; }
 
 .seat-ai-icon {
   display: inline-grid;
@@ -1419,6 +1428,7 @@ html.fx-off .table-card:hover::after { opacity: 0; }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) :is(.table-badges, .table-facts) { flex-wrap: nowrap; flex-shrink: 0; }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-facts { flex-shrink: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(to right, black calc(100% - var(--sp-5)), transparent); }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-seats-roster { display: none; }
+:is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-friends { display: inline-flex; flex-shrink: 0; }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-seat-pips { display: flex; grid-area: pips; }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-actions { grid-area: actions; padding: 0; margin: 0; }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-actions .table-primary-action { flex: none; }

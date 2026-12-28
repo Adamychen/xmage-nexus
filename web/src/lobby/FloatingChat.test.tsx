@@ -1,6 +1,8 @@
-import { cleanup, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FloatingChat from './FloatingChat'
+import { fallbackActionUser } from './lobbyUtils'
+import { addToPlayerList, removeFromPlayerList, resetPlayerListsForTest } from './playerLists'
 
 const props = {
   users: [],
@@ -31,6 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  resetPlayerListsForTest()
   vi.unstubAllGlobals()
 })
 
@@ -54,5 +57,37 @@ describe('FloatingChat drag (C.13 nit: pos stale)', () => {
     expect(raw).not.toBeNull()
     // jsdom: rect a 0, ventana 1024×768 → gota en (60, 90)
     expect(JSON.parse(raw)).toEqual({ left: 60, top: 90 })
+  })
+})
+
+describe('FloatingChat player list', () => {
+  const names = () => Array.from(document.querySelectorAll('.user-list-item .user-name-text')).map((el) => el.textContent)
+  const marked = () => Array.from(document.querySelectorAll('.user-list-item'))
+    .filter((el) => el.querySelector('.friend-mark'))
+    .map((el) => el.querySelector('.user-name-text')?.textContent)
+
+  it('LBY-37: marks friends, can show only them and follows the list as it changes', () => {
+    render(<FloatingChat {...props} users={['Alice', 'Bora', 'Chen'].map(fallbackActionUser)} />)
+    fireEvent.click(screen.getByRole('tab', { name: '3' }))
+    const friendsOnly = screen.getByRole('button', { name: /^Amigos/ })
+    expect(marked()).toEqual([])
+
+    fireEvent.click(friendsOnly)
+    expect(names()).toEqual([])
+    expect(screen.getByText('Aún no tienes a nadie en tu lista de amigos.')).toBeDefined()
+
+    act(() => addToPlayerList('friends', 'offline_pal'))
+    expect(screen.getByText('Ninguno de tus amigos está conectado.')).toBeDefined()
+
+    act(() => addToPlayerList('friends', 'BORA'))
+    expect(names()).toEqual(['Bora'])
+    expect(friendsOnly.textContent).toContain('1')
+
+    fireEvent.click(screen.getByRole('button', { name: /^Todos/ }))
+    expect(names()).toEqual(['Alice', 'Bora', 'Chen'])
+    expect(marked()).toEqual(['Bora'])
+
+    act(() => removeFromPlayerList('friends', 'bora'))
+    expect(marked()).toEqual([])
   })
 })

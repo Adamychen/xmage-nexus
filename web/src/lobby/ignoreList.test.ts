@@ -5,12 +5,12 @@ import {
   addIgnoredUser,
   removeIgnoredUser,
   handleIgnoreCommand,
-  resetIgnoredUsersForTest,
 } from './ignoreList'
+import { resetPlayerListsForTest } from './playerLists'
 
 describe('ignoreList manager', () => {
   beforeEach(() => {
-    resetIgnoredUsersForTest()
+    resetPlayerListsForTest()
   })
 
   it('starts with an empty ignore list', () => {

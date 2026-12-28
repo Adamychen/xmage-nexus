@@ -1,52 +1,12 @@
 import { t } from '../i18n'
+import { addToPlayerList, getPlayerLists, listHas, removeFromPlayerList } from './playerLists'
 
-const STORAGE_KEY = 'xmage_nexus_ignored_users'
-
-let memoryList: string[] = []
-
-function loadList(): string[] {
-  try {
-    if (typeof localStorage === 'undefined') return memoryList
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return memoryList
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : memoryList
-  } catch {
-    return memoryList
-  }
-}
-
-function saveList(list: string[]): void {
-  memoryList = list
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
-    }
-  } catch {
-    // ignore
-  }
-}
-
-export function resetIgnoredUsersForTest(): void {
-  memoryList = []
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem(STORAGE_KEY)
-    }
-  } catch {
-    // ignore
-  }
-}
-
-export function getIgnoredUsers(): string[] {
-  return loadList()
+export function getIgnoredUsers(): readonly string[] {
+  return getPlayerLists().ignored
 }
 
 export function isUserIgnored(username?: string | null): boolean {
-  if (!username) return false
-  const list = loadList()
-  const lower = username.toLowerCase()
-  return list.some((u) => u.toLowerCase() === lower)
+  return listHas(getIgnoredUsers(), username)
 }
 
 export function addIgnoredUser(username: string): { ok: boolean; message: string } {
@@ -54,15 +14,13 @@ export function addIgnoredUser(username: string): { ok: boolean; message: string
   if (!trimmed) {
     return { ok: false, message: t('errors', 'generic_error') }
   }
-  const list = loadList()
   if (isUserIgnored(trimmed)) {
     return { ok: false, message: `${t('lobby', 'useraction_ignore')}: "${trimmed}"` }
   }
-  const updated = [...list, trimmed]
-  saveList(updated)
+  addToPlayerList('ignored', trimmed)
   return {
     ok: true,
-    message: `${t('lobby', 'useraction_ignore')} "${trimmed}" (${updated.length})`,
+    message: `${t('lobby', 'useraction_ignore')} "${trimmed}" (${getIgnoredUsers().length})`,
   }
 }
 
@@ -71,16 +29,13 @@ export function removeIgnoredUser(username: string): { ok: boolean; message: str
   if (!trimmed) {
     return { ok: false, message: t('errors', 'generic_error') }
   }
-  const list = loadList()
-  const lower = trimmed.toLowerCase()
-  if (!list.some((u) => u.toLowerCase() === lower)) {
+  if (!isUserIgnored(trimmed)) {
     return { ok: false, message: `${t('errors', 'generic_error')}: "${trimmed}"` }
   }
-  const updated = list.filter((u) => u.toLowerCase() !== lower)
-  saveList(updated)
+  removeFromPlayerList('ignored', trimmed)
   return {
     ok: true,
-    message: `${t('lobby', 'useraction_ignore')} "${trimmed}" (${updated.length})`,
+    message: `${t('lobby', 'useraction_ignore')} "${trimmed}" (${getIgnoredUsers().length})`,
   }
 }
 

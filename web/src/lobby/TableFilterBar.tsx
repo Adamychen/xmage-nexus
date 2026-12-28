@@ -10,6 +10,7 @@ import Icon from '../ui/Icon'
 import { useTranslation } from '../i18n'
 import { isMyTable, tableOwnerName } from './lobbyUtils'
 import { knownDeckType, type FormatFamily } from './formatFamily'
+import { tableFriends } from './friendsList'
 import './TableFilterBar.css'
 
 export interface TableFilters {
@@ -26,6 +27,7 @@ export interface TableFilters {
   spectatorsOnly: boolean
   aiSeatsOnly: boolean
   hideIgnored: boolean
+  friendsOnly: boolean
   sort: 'desktop' | 'newest' | 'oldest'
 }
 
@@ -43,6 +45,7 @@ export const INITIAL_TABLE_FILTERS: TableFilters = {
   spectatorsOnly: false,
   aiSeatsOnly: false,
   hideIgnored: false,
+  friendsOnly: false,
   sort: 'desktop',
 }
 
@@ -126,9 +129,10 @@ export function dropdownFormats(deckTypes: string[]): string[] {
 export function filterTables(
   tables: TableView[],
   filters: TableFilters,
-  ignored: string[] = [],
+  ignored: readonly string[] = [],
   myUsername?: string,
   stagingTableId?: string | null,
+  friends: readonly string[] = [],
 ): TableView[] {
   const ignoredSet = new Set(ignored.map((u) => u.toLowerCase()))
   const list = tables.filter((t) => {
@@ -180,6 +184,7 @@ export function filterTables(
     if (filters.unratedOnly && t.rated) return false
     if (filters.spectatorsOnly && !t.spectatorsAllowed) return false
     if (filters.hideIgnored && ignoredSet.has(tableOwnerName(t).toLowerCase())) return false
+    if (filters.friendsOnly && tableFriends(t, friends).length === 0) return false
     if (filters.aiSeatsOnly) {
       const hasAiSeat =
         (t.tableState === 'WAITING' || t.tableState === 'READY_TO_START') &&
@@ -221,6 +226,7 @@ export function countActiveFilters(filters: TableFilters): number {
   if (filters.spectatorsOnly) c++
   if (filters.aiSeatsOnly) c++
   if (filters.hideIgnored) c++
+  if (filters.friendsOnly) c++
   if (filters.sort !== 'desktop') c++
   return c
 }
@@ -493,6 +499,13 @@ export default function TableFilterBar({ tables, filters, onChange, onReset, cla
                 onChange={(next) => onChange({ ...filters, hideIgnored: next })}
                 icon="ban"
                 label={t('lobby', 'filter_hide_ignored')}
+              />
+
+              <Checkbox
+                checked={filters.friendsOnly}
+                onChange={(next) => onChange({ ...filters, friendsOnly: next })}
+                icon="heart"
+                label={t('lobby', 'filter_friends_only')}
               />
             </div>
           </div>

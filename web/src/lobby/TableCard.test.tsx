@@ -2,9 +2,11 @@ import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import TableCard from './TableCard'
 import { setLanguage } from '../i18n'
+import { addToPlayerList, resetPlayerListsForTest } from './playerLists'
 
 afterEach(() => {
   cleanup()
+  resetPlayerListsForTest()
   vi.clearAllMocks()
 })
 
@@ -44,6 +46,28 @@ const render1 = (over: Record<string, unknown> = {}) =>
   render(<TableCard tTable={tableOf(over)} users={[]} stagingTableId={null} busyTable={null} {...handlers} />)
 
 describe('TableCard contents', () => {
+  it('LBY-37: marks the seats of friends, names them for the one-line table and never marks an AI', () => {
+    addToPlayerList('friends', 'bora')
+    addToPlayerList('friends', 'Chen')
+    addToPlayerList('friends', 'Computer')
+    const { container } = render1({
+      controllerName: 'Alice',
+      seats: ['Alice', 'Bora', 'chen'].map((playerName, seatIndex) => ({ playerName, seatIndex, playerType: 'HUMAN' }))
+        .concat({ playerName: 'Computer', seatIndex: 3, playerType: 'COMPUTER_MAD' }),
+    })
+    const marked = Array.from(container.querySelectorAll('.seat-badge'))
+      .filter((seat) => seat.querySelector('.friend-mark'))
+      .map((seat) => seat.querySelector('.seat-player-name')?.textContent)
+    expect(marked).toEqual(['Bora', 'chen'])
+    const line = container.querySelector('.table-friends')
+    expect(line?.textContent).toBe('Bora +1')
+    expect(line?.getAttribute('title')).toBe('Amigos en esta mesa: Bora, chen')
+
+    cleanup()
+    resetPlayerListsForTest()
+    expect(render1({ seats: [{ playerName: 'Bora', seatIndex: 0, playerType: 'HUMAN' }] }).container.querySelector('.friend-mark, .table-friends')).toBeNull()
+  })
+
   it('LBY-21: the card carries the colour family of its format', () => {
     const { container } = render1({ deckType: 'Variant Magic - Commander', gameType: 'Commander Free For All' })
     const card = container.querySelector('.table-card') as HTMLElement

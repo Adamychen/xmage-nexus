@@ -5,6 +5,7 @@ import Icon, { type IconName } from '../ui/Icon'
 import Chip, { type ChipTone } from '../ui/Chip'
 import AvatarImage from './AvatarImage'
 import CountryFlag from './CountryFlag'
+import FriendMark from './FriendMark'
 import RankBadge from './RankBadge'
 import { useTranslation, toBcp47Locale, plural } from '../i18n'
 import { clickableProps } from '../ui/clickable'
@@ -17,6 +18,8 @@ import { usePointerVars } from './usePointerVars'
 import { formatDisplayName, formatFamily } from './formatFamily'
 import { tableMode, type TableMode } from './TableFilterBar'
 import { parseTableInfo, tableInfoTooltip } from './tableInfo'
+import { tableFriends } from './friendsList'
+import { listHas, usePlayerLists } from './playerLists'
 
 interface Props {
   tTable: TableView
@@ -60,6 +63,7 @@ export default function TableCard({
   onJoinHuman, onJoinAi, onStart, onWatch, onResume, onOpenBracket, onSelectUser, onRemove,
 }: Props) {
   const { t, lang } = useTranslation()
+  const { friends } = usePlayerLists()
   const seats = tTable.seats ?? []
   const isReady = tTable.tableState === 'READY_TO_START'
   const isPlaying = tTable.tableState === 'DUELING' || tTable.tableState === 'SIDEBOARDING'
@@ -134,6 +138,8 @@ export default function TableCard({
   if (info.rollbacks) facts.push(t('lobby', 'rollbacks_allowed'))
   facts.push(...info.other)
 
+  const seatedFriends = tableFriends(tTable, friends)
+
   const groupOpenSeats = freeHumanSeats > 1
   const firstOpenSeat = seats.findIndex((s) => !s.playerName && isHumanSeat(s))
 
@@ -198,6 +204,11 @@ export default function TableCard({
         </div>
 
         <div className="tc-meta">
+          {seatedFriends.length > 0 && (
+            <Chip tone="ok" icon="heart" className="table-friends" title={t('lobby', 'friends_at_table', { names: seatedFriends.join(', ') })}>
+              {seatedFriends[0]}{seatedFriends.length > 1 ? ` +${seatedFriends.length - 1}` : ''}
+            </Chip>
+          )}
           <div className="table-badges">
             {isMine && (
               <Chip tone="ok" icon="user" className="table-badge-mine">{t('lobby', 'active_table_my_badge')}</Chip>
@@ -245,6 +256,7 @@ export default function TableCard({
             }
             const isOwner = !!ownerName && !!s.playerName && s.playerName.toLowerCase() === ownerName.toLowerCase()
             const isHuman = isHumanSeat(s)
+            const isFriend = isHuman && listHas(friends, s.playerName)
             const foundUser = s.playerName
               ? users.find((u) => u.userName.toLowerCase() === s.playerName.toLowerCase())
               : undefined
@@ -295,6 +307,7 @@ export default function TableCard({
                 <span className="seat-main">
                   <span className="seat-name-line">
                     <span className="seat-player-name">{s.playerName}</span>
+                    {isFriend && <FriendMark />}
                     {isOwner && (
                       <span className="seat-crown" title={t('lobby.host')} aria-label={t('lobby.host')} role="img">
                         <Icon name="crown" size={12} />

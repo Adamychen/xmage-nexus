@@ -126,6 +126,16 @@
   box-shadow: 0 0 14px rgb(var(--brand-rgb) / 0.4);
 }
 
+.user-action-btn.friend-btn:hover {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+}
+
+.user-action-btn.unfriend-btn {
+  background: var(--ok-soft);
+  border-color: var(--ok-line);
+}
+
 .user-action-btn.ignore-btn:hover {
   background: rgb(var(--err-rgb) / 0.2);
   border-color: var(--err);
