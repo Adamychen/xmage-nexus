@@ -1,18 +1,12 @@
 export interface ChipReserveInput {
+  /** The signature the room is held for, or null while the row leaves none. */
   reservedFor: string | null
   signature: string
-  cardsTop: number
+  /** Top of the highest card in the board solved without the room; null before that solve. */
+  cardsTop: number | null
   chipBottom: number
-  stableFrames: number
 }
 
-export interface ChipReserveState {
-  reserve: boolean
-  reservedFor: string | null
-  recheck: boolean
-}
-
-export const CHIP_RESERVE_STABLE_FRAMES = 2
 /** BRD-21: the step the zone has to change by before the reserve is decided again. */
 export const CHIP_RESERVE_STEP = 8
 /**
@@ -26,8 +20,10 @@ export const CHIP_RESERVE_STEP = 8
 export const CHIP_RESERVE_OVERLAP = CHIP_RESERVE_STEP
 
 export interface ChipSignatureInput {
+  seat: string
   zoneW: number
   zoneH: number
+  rowH: number
   chipW: number
   chipH: number
   cards: number
@@ -36,44 +32,28 @@ export interface ChipSignatureInput {
 /**
  * BRD-21: what the reserve is held for. Sizes are read in steps, not in exact pixels, because the
  * chip holds a clock: a tick that changes its measured width by a pixel must not drop the reserve
- * and jump the whole creatures row by the width of the chip. A real change (a resize, a card that
- * comes or goes) still gives a new signature and the reserve is decided again.
+ * and jump the whole creatures row by the width of the chip. A real change (another seat in the
+ * same zone, a resize, a card that comes or goes) still gives a new signature and the reserve is
+ * decided again.
  */
 export function chipSignature(input: ChipSignatureInput): string {
   const step = (value: number) => Math.round(value / CHIP_RESERVE_STEP)
-  return `${step(input.zoneW)}x${step(input.zoneH)}|${step(input.chipW)}x${step(input.chipH)}|${input.cards}`
-}
-
-/** The part of an animation this decision needs: whether it runs, and whether it ever ends. */
-export interface TimedAnimation {
-  playState: string
-  effect: { getComputedTiming: () => { iterations?: number } } | null
+  return `${input.seat}|${step(input.zoneW)}x${step(input.zoneH)}/${step(input.rowH)}|${step(input.chipW)}x${step(input.chipH)}|${input.cards}`
 }
 
 /**
- * BRD-21: a card sliding into place is the board still moving. Its rect while the entry animation
- * runs is a frame of that animation and not where the card lands, so a board read then answers for
- * a board that will not exist a tenth of a second later. A loop that never ends (a ring, a pulse)
- * is the board as it stands, not the board on its way, so it does not hold the question open.
+ * BRD-21: where an element rests inside its zone. Offsets leave transforms out, so a card sliding
+ * in, tapping or shaking answers with the place it was given and not with a frame of its animation:
+ * the board can be read in the same task that wrote its sizes, however busy it is.
  */
-export function cardsStillMoving(animations: readonly TimedAnimation[]): boolean {
-  return animations.some((animation) => {
-    if (animation.playState !== 'running') return false
-    const iterations = animation.effect?.getComputedTiming().iterations
-    return iterations !== undefined && iterations !== Infinity
-  })
+export function restingTop(el: HTMLElement, zone: HTMLElement): number {
+  let top = 0
+  for (let at: HTMLElement | null = el; at && at !== zone; at = at.offsetParent as HTMLElement | null) top += at.offsetTop
+  return top
 }
 
-export function chipReserve(input: ChipReserveInput): ChipReserveState {
-  if (input.reservedFor !== null) {
-    return input.reservedFor === input.signature
-      ? { reserve: true, reservedFor: input.reservedFor, recheck: false }
-      : { reserve: false, reservedFor: null, recheck: true }
-  }
-  // BRD-21: a board still moving is not read at all. Both answers wait for the same two frames:
-  // reading "they reach it" too early locks a reserve the settled board does not want, and
-  // reading "they do not" too early ends the question while the cards are still sliding up.
-  if (input.stableFrames < CHIP_RESERVE_STABLE_FRAMES) return { reserve: false, reservedFor: null, recheck: true }
-  const reaches = Number.isFinite(input.cardsTop) && input.cardsTop < input.chipBottom - CHIP_RESERVE_OVERLAP
-  return reaches ? { reserve: true, reservedFor: input.signature, recheck: false } : { reserve: false, reservedFor: null, recheck: false }
+/** BRD-21: the signature the room is held for from now on, or null when the row leaves none. */
+export function chipReserve({ reservedFor, signature, cardsTop, chipBottom }: ChipReserveInput): string | null {
+  if (reservedFor === signature) return reservedFor
+  return cardsTop !== null && cardsTop < chipBottom - CHIP_RESERVE_OVERLAP ? signature : null
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { CardView, CardsView, PermanentView, PlayerView } from '../net/types'
 import CardSlot from './CardSlot'
@@ -15,7 +15,7 @@ import { useTokenPop } from './useTokenPop'
 import { useBattlefieldDissolve } from './useBattlefieldDissolve'
 import { hasVigilance } from '../cards/cardImages'
 import { BoardLayoutSeat } from './layout/BoardLayoutProvider'
-import type { BandRegistration, SeatRegistration } from './layout/layoutEngine'
+import type { BandRegistration, ChipRoomPhase, SeatRegistration } from './layout/layoutEngine'
 import type { ItemKind } from './layout/itemModel'
 import type { CrossZonePlayable } from './crossZone'
 import { switchedHandCards, switchableHandKeys } from './handSwitch'
@@ -26,7 +26,7 @@ import { groupStackables, TOKEN_PILE_FAN_DELAY_MS } from './stackGroups'
 import type { StackGroup } from './stackGroups'
 import StackPile from './StackPile'
 import { isMarqueePermanent } from './marquee'
-import { cardsStillMoving, chipReserve, chipSignature } from './chipReserve'
+import { chipReserve, chipSignature, restingTop } from './chipReserve'
 import { combatArrangement, combatOrder, combatPileKeys } from './combatColumns'
 import { bandFill, bandShares, permanentKind } from './bandWeights'
 import { EMPTY_TARGET_ZONES, type TargetZoneKind } from './targetZones'
@@ -186,45 +186,41 @@ export default function BoardZone({
   const [permanentsRowEl, setPermanentsRowEl] = useState<HTMLDivElement | null>(null)
   const [commanderEl, setCommanderEl] = useState<HTMLDivElement | null>(null)
   const [arenaChipEl, setArenaChipEl] = useState<HTMLDivElement | null>(null)
-  useEffect(() => {
+  // BRD-21: the layout engine asks this in the middle of its solve, so the room beside the chip is
+  // decided before the board is painted and never waits for what is moving on it.
+  const chipRoom = useRef<((phase: ChipRoomPhase) => boolean) | null>(null)
+  useLayoutEffect(() => {
     if (!zoneEl) return
     if (!arenaChipEl) {
       zoneEl.style.removeProperty('--arena-chip-w')
       return
     }
     let reservedFor: string | null = null
-    let lastKey = ''
-    let stableFrames = 0
-    let frame: number | null = null
-    const sync = (fromFrame = false) => {
+    const sync = (phase?: ChipRoomPhase): boolean => {
       const chipW = `${arenaChipEl.offsetWidth}px`
       if (zoneEl.style.getPropertyValue('--arena-chip-w') !== chipW) zoneEl.style.setProperty('--arena-chip-w', chipW)
       const row = zoneEl.querySelector<HTMLElement>(':scope > .bz-creatures-row')
-      if (!row) return
+      if (!row || !phase) return false
+      // Only a board drawn without the room can say whether it needs one.
+      if (phase === 'solved' && reservedFor !== null) return false
       const cards = Array.from(row.querySelectorAll<HTMLElement>('.bz-band > *'))
       const signature = chipSignature({
+        seat: zoneEl.dataset.playerId ?? '',
         zoneW: zoneEl.clientWidth,
         zoneH: zoneEl.clientHeight,
+        rowH: row.clientHeight,
         chipW: arenaChipEl.offsetWidth,
         chipH: arenaChipEl.offsetHeight,
         cards: cards.length,
       })
-      const cardsTop = cards.reduce((top, el) => Math.min(top, el.getBoundingClientRect().top), Infinity)
-      const key = `${signature}|${Math.round(cardsTop)}`
-      const moving = typeof row.getAnimations === 'function' && cardsStillMoving(row.getAnimations({ subtree: true }))
-      if (moving || key !== lastKey) stableFrames = 0
-      else if (fromFrame) stableFrames++
-      lastKey = key
-      const next = chipReserve({ reservedFor, signature, cardsTop, chipBottom: arenaChipEl.getBoundingClientRect().bottom, stableFrames })
-      reservedFor = next.reservedFor
-      if (next.reserve !== zoneEl.hasAttribute('data-chip-reserve')) zoneEl.toggleAttribute('data-chip-reserve', next.reserve)
-      if (next.recheck && frame === null && typeof requestAnimationFrame !== 'undefined') {
-        frame = requestAnimationFrame(() => {
-          frame = null
-          sync(true)
-        })
-      }
+      const cardsTop = phase === 'solved' ? cards.reduce((top, el) => Math.min(top, restingTop(el, zoneEl)), Infinity) : null
+      reservedFor = chipReserve({ reservedFor, signature, cardsTop, chipBottom: arenaChipEl.offsetTop + arenaChipEl.offsetHeight })
+      const reserve = reservedFor !== null
+      if (reserve === zoneEl.hasAttribute('data-chip-reserve')) return false
+      zoneEl.toggleAttribute('data-chip-reserve', reserve)
+      return true
     }
+    chipRoom.current = sync
     zoneEl.removeAttribute('data-chip-reserve')
     sync()
     if (typeof ResizeObserver === 'undefined') return
@@ -236,12 +232,9 @@ export default function BoardZone({
       ro.observe(row)
       row.querySelectorAll<HTMLElement>(':scope > .bz-band').forEach((band) => ro.observe(band))
     }
-    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => sync())
-    mo?.observe(zoneEl, { attributes: true, attributeFilter: ['style'] })
     return () => {
       ro.disconnect()
-      mo?.disconnect()
-      if (frame !== null) cancelAnimationFrame(frame)
+      chipRoom.current = null
       zoneEl.removeAttribute('data-chip-reserve')
     }
   }, [zoneEl, arenaChipEl])
@@ -835,7 +828,10 @@ export default function BoardZone({
 
   const arenaChip = arenaBottom ? (
     <div ref={setArenaChipEl} className="arena-own-chip" data-testid="arena-own-chip">
+      {/* The zone is reused for the next player of the main area. Their chip is not: the life would
+          count from the last player's total, with a width of its own on every frame (BRD-21). */}
       <PlayerInfoBar
+        key={player.playerId}
         player={player}
         side={statusSide}
         bare
@@ -1122,6 +1118,7 @@ export default function BoardZone({
         compactPod,
         compact: compactCards,
         tilted: tiltedTaps,
+        ...(arenaChipEl ? { chip: { el: arenaChipEl, owner: player.playerId, room: (phase) => chipRoom.current?.(phase) ?? false } } : null),
         rows: { creatures: creaturesBands, permanents: permanentsBands },
       }
     : null
