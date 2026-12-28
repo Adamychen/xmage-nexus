@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { DeckV2 } from './types'
 import { t } from '../i18n'
+import { resetCardArtPreferences, setCardArtPreference } from '../cards/artPreferences'
+import { setSetting } from '../state/actions'
+import { getState } from '../state/store'
 
 const { downloadBlob } = vi.hoisted(() => ({ downloadBlob: vi.fn(() => true) }))
 vi.mock('../utils/download', () => ({ downloadBlob }))
@@ -24,6 +27,8 @@ const writeText = vi.fn<(text: string) => Promise<void>>()
 
 beforeEach(() => {
   downloadBlob.mockClear()
+  resetCardArtPreferences()
+  setSetting('deckExportPrintings', true)
   writeText.mockReset()
   writeText.mockResolvedValue()
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
@@ -78,5 +83,45 @@ describe('DeckExportDialog', () => {
 
     expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'Burn.dck')
     expect(writeText).not.toHaveBeenCalled()
+  })
+
+  const shownText = () => (screen.getByTestId('deck-export-text') as HTMLTextAreaElement).value
+  const checkbox = () => screen.getByTestId('deck-export-printings') as HTMLInputElement
+
+  it('DCK-36: Arena carries the chosen printings until the checkbox is cleared, and the choice is remembered', async () => {
+    setCardArtPreference('Lightning Bolt', 'LEA', '161', true)
+    const { unmount } = render(<DeckExportDialog deck={deck} kind="arena" onClose={() => {}} />)
+    expect(checkbox().checked).toBe(true)
+    expect(shownText()).toBe('Deck\n4 Lightning Bolt (LEA) 161\n')
+
+    fireEvent.click(checkbox())
+    expect(shownText()).toBe('Deck\n4 Lightning Bolt\n')
+    expect(getState().settings.deckExportPrintings).toBe(false)
+    await act(async () => { fireEvent.click(screen.getByTestId('deck-export-copy')) })
+    expect(writeText).toHaveBeenCalledWith('Deck\n4 Lightning Bolt\n')
+
+    unmount()
+    render(<DeckExportDialog deck={deck} kind="arena" onClose={() => {}} />)
+    expect(checkbox().checked).toBe(false)
+  })
+
+  it('DCK-36: .dck keeps the printings whatever was chosen, with the checkbox disabled and the reason shown', () => {
+    setSetting('deckExportPrintings', false)
+    render(<DeckExportDialog deck={deck} kind="dck" onClose={() => {}} />)
+
+    expect(checkbox().disabled).toBe(true)
+    expect(checkbox().checked).toBe(true)
+    expect(screen.getByText(t('decks', 'export_printings_always'))).toBeTruthy()
+    expect(shownText()).toContain('4 [M10:146] Lightning Bolt')
+  })
+
+  it.each(['txt', 'dek'] as const)('DCK-36: %s has no place for a printing, with the checkbox disabled and the reason shown', (kind) => {
+    render(<DeckExportDialog deck={deck} kind={kind} onClose={() => {}} />)
+
+    expect(checkbox().disabled).toBe(true)
+    expect(checkbox().checked).toBe(false)
+    expect(screen.getByText(t('decks', 'export_printings_never'))).toBeTruthy()
+    expect(shownText()).toBe('4 Lightning Bolt\n')
+    expect(getState().settings.deckExportPrintings).toBe(true)
   })
 })

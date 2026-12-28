@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import DialogShell from '../ui/DialogShell'
 import Button from '../ui/Button'
+import Checkbox from '../ui/Checkbox'
 import { useTranslation } from '../i18n'
 import type { DeckV2 } from './types'
-import { deckExportText, downloadDeckExport, type DeckExportKind } from './exportDeckFile'
+import { setSetting } from '../state/actions'
+import { useSettings } from '../state/selectors'
+import { deckExportText, downloadDeckExport, EXPORT_PRINTINGS, exportKeepsPrintings, type DeckExportKind } from './exportDeckFile'
 import './DeckExportDialog.css'
 
 const KIND_LABELS: Record<DeckExportKind, string> = { dck: '.dck', arena: 'Arena', txt: 'Plain', dek: '.dek' }
 
 export function DeckExportDialog({ deck, kind, onClose }: { deck: DeckV2; kind: DeckExportKind; onClose: () => void }) {
   const { t } = useTranslation()
-  const text = useMemo(() => deckExportText(deck, kind), [deck, kind])
+  const { deckExportPrintings } = useSettings()
+  const printings = EXPORT_PRINTINGS[kind]
+  const text = useMemo(() => deckExportText(deck, kind, deckExportPrintings), [deck, kind, deckExportPrintings])
   const textRef = useRef<HTMLTextAreaElement>(null)
   const [copied, setCopied] = useState(false)
 
@@ -60,6 +65,15 @@ export function DeckExportDialog({ deck, kind, onClose }: { deck: DeckV2; kind: 
         spellCheck={false}
         onFocus={(e) => e.currentTarget.select()}
         data-testid="deck-export-text"
+      />
+      <Checkbox
+        className="deck-export-printings"
+        checked={exportKeepsPrintings(kind, deckExportPrintings)}
+        disabled={printings !== 'optional'}
+        onChange={(keep) => setSetting('deckExportPrintings', keep)}
+        label={t('decks', 'export_printings')}
+        description={t('decks', printings === 'always' ? 'export_printings_always' : printings === 'never' ? 'export_printings_never' : 'export_printings_desc')}
+        inputTestId="deck-export-printings"
       />
     </DialogShell>
   )

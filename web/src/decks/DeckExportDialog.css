@@ -8,3 +8,16 @@
   min-height: 240px;
   max-height: 50vh;
 }
+
+.deck-export-printings {
+  margin-top: var(--sp-3);
+}
+
+.deck-export-printings:has(input:disabled),
+.deck-export-printings input:disabled {
+  cursor: default;
+}
+
+.deck-export-printings:has(input:disabled) .ui-check-label {
+  color: var(--fg-3);
+}
