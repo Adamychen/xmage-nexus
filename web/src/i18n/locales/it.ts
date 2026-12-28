@@ -783,6 +783,7 @@ export const it: TranslationSchema = {
     friends_at_table: 'Amici a questo tavolo: {names}',
     users_filter_label: 'Giocatori mostrati',
     users_filter_friends: 'Amici',
+    friends_button: 'Amici online: {count}',
     friends_none_online: 'Nessuno dei tuoi amici è online.',
     friends_title: 'Amici ({count})',
     friends_hint: 'Gli amici sono evidenziati nella lista giocatori e ai tavoli dove siedono. La lista è salvata in questo browser.',

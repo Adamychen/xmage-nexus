@@ -1,11 +1,13 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import FloatingChat from './FloatingChat'
+import FloatingChat, { type ChatView } from './FloatingChat'
+import type { UsersView } from '../net/types'
 import { fallbackActionUser } from './lobbyUtils'
 import { addToPlayerList, removeFromPlayerList, resetPlayerListsForTest } from './playerLists'
 
 const props = {
-  users: [],
+  users: [] as UsersView[],
   chatPrefill: '',
   onPrefillUsed: () => {},
   unreadChat: 0,
@@ -14,6 +16,11 @@ const props = {
   onOpenRanking: () => {},
   open: true,
   onOpenChange: () => {},
+}
+
+function Chat({ users = props.users }: { users?: UsersView[] }) {
+  const [view, setView] = useState<ChatView>('chat')
+  return <FloatingChat {...props} users={users} view={view} onViewChange={setView} />
 }
 
 function stubLocalStorage() {
@@ -39,7 +46,7 @@ afterEach(() => {
 
 describe('FloatingChat drag (C.13 nit: pos stale)', () => {
   it('persiste la gota exacta del drag, no la posición anterior', () => {
-    const { container } = render(<FloatingChat {...props} />)
+    const { container } = render(<Chat />)
     const header = container.querySelector('.floating-chat-header') as HTMLElement
     expect(header).not.toBeNull()
     // jsdom no tiene PointerEvent y fireEvent pierde clientX/Y: despacho manual.
@@ -67,7 +74,7 @@ describe('FloatingChat player list', () => {
     .map((el) => el.querySelector('.user-name-text')?.textContent)
 
   it('LBY-37: marks friends, can show only them and follows the list as it changes', () => {
-    render(<FloatingChat {...props} users={['Alice', 'Bora', 'Chen'].map(fallbackActionUser)} />)
+    render(<Chat users={['Alice', 'Bora', 'Chen'].map(fallbackActionUser)} />)
     fireEvent.click(screen.getByRole('tab', { name: '3' }))
     const friendsOnly = screen.getByRole('button', { name: /^Amigos/ })
     expect(marked()).toEqual([])

@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LobbyScreen from './LobbyScreen'
 import { initialState, setState } from '../state/state'
+import { fallbackActionUser } from './lobbyUtils'
+import { addToPlayerList, resetPlayerListsForTest } from './playerLists'
 
 function show(extra: Record<string, unknown> = {}) {
   setState({
@@ -31,6 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  resetPlayerListsForTest()
   vi.unstubAllGlobals()
   setState({ ...initialState } as never)
 })
@@ -138,6 +141,44 @@ describe('LobbyScreen', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
     expect(document.querySelector('.tables-list')?.className).toContain('is-compact')
     expect(localStorage.getItem('tables_density')).toBe('compact')
+  })
+
+  it('LBY-38: the header counts the friends online and opens and closes their list', async () => {
+    show({ lobby: { type: 'lobby', tables: [], users: ['tester', 'Bora', 'Chen'].map(fallbackActionUser), serverMessages: [] } })
+    const friends = screen.getByTestId('open-friends')
+    const listed = () => Array.from(document.querySelectorAll('.user-list-item .user-name-text')).map((el) => el.textContent)
+    expect(friends.textContent).toBe('')
+
+    act(() => { addToPlayerList('friends', 'bora'); addToPlayerList('friends', 'offline_pal') })
+    expect(friends.textContent).toBe('1')
+    expect(friends.getAttribute('aria-label')).toBe('Amigos conectados: 1')
+
+    await act(async () => { fireEvent.click(friends) })
+    expect(listed()).toEqual(['Bora'])
+    expect(friends.getAttribute('aria-expanded')).toBe('true')
+
+    await act(async () => { fireEvent.click(friends) })
+    expect(document.querySelector('.floating-chat')).toBeNull()
+    expect(friends.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('LBY-38: the chat button and a whisper to a friend open the chat, not the friends list', async () => {
+    show({ lobby: { type: 'lobby', tables: [], users: ['tester', 'Bora'].map(fallbackActionUser), serverMessages: [] } })
+    act(() => addToPlayerList('friends', 'Bora'))
+    const friends = screen.getByTestId('open-friends')
+    const chatButton = document.querySelector<HTMLButtonElement>('.mobile-nav-btn:last-child')!
+    const chat = () => document.querySelector('.floating-chat .aside-chat-body')
+
+    await act(async () => { fireEvent.click(friends) })
+    expect(chat()).toBeNull()
+    await act(async () => { fireEvent.click(chatButton) })
+    expect(chat()).not.toBeNull()
+
+    await act(async () => { fireEvent.click(friends) })
+    await act(async () => { fireEvent.click(document.querySelector('.user-list-item')!) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Susurro/ })) })
+    expect(chat()).not.toBeNull()
+    expect(document.querySelector<HTMLInputElement>('.floating-chat input, .floating-chat textarea')?.value).toBe('/w Bora ')
   })
 
   it('LBY-22: lists waiting tables first, then the ones in progress, and keeps the finished ones folded', async () => {

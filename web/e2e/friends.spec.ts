@@ -70,12 +70,12 @@ async function openPlayers(page: Page, press: (target: Locator) => Promise<void>
 
 for (const device of [
   { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
-  { name: 'phone', use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+  { name: 'phone', use: { viewport: { width: 360, height: 740 }, hasTouch: true } },
 ]) {
   test.describe(`friends on ${device.name}`, () => {
     test.use(device.use)
 
-    test(`LBY-36, LBY-37: a friend is added from the player menu, found, filtered and ignored on ${device.name}`, { tag: '@lobby' }, async ({ page }) => {
+    test(`LBY-36, LBY-37, LBY-38: a friend is added from the player menu, found, filtered and ignored on ${device.name}`, { tag: '@lobby' }, async ({ page }) => {
       const press = (target: Locator) => (device.name === 'phone' ? target.tap() : target.click())
       const username = `fr-${device.name}`
       await withFakeServer(() => friendsScenario(username), async () => {
@@ -88,9 +88,23 @@ for (const device of [
         await expect(player(page, 'Bora').locator('.friend-mark')).toBeVisible()
         await expect(player(page, 'Chen').locator('.friend-mark')).toHaveCount(0)
 
-        await press(page.getByRole('button', { name: /^Amigos/ }))
+        await press(page.locator('.floating-users-filter').getByRole('button', { name: /^Amigos/ }))
         await expect(players(page)).toHaveText(['Bora'])
         await press(page.locator('.floating-chat-actions button').last())
+        await expect(players(page)).toHaveCount(0)
+
+        const headerButton = page.getByRole('button', { name: 'Amigos conectados: 1' })
+        await press(headerButton)
+        await expect(players(page)).toHaveText(['Bora'])
+        const [brand, actions, heart] = await Promise.all(
+          [page.locator('.lobby-brand-titles'), page.locator('.lobby-user-actions'), headerButton].map((l) => l.boundingBox()),
+        )
+        expect(await page.locator('.lobby-brand-titles').evaluate((el) => el.scrollWidth <= el.clientWidth), 'the brand name is whole').toBe(true)
+        expect(brand!.x + brand!.width, 'the header buttons stay clear of the name').toBeLessThanOrEqual(actions!.x)
+        expect(actions!.x + actions!.width, 'the header buttons stay on screen').toBeLessThanOrEqual(device.use.viewport.width)
+        expect(heart!.width).toBeGreaterThanOrEqual(32)
+        await press(headerButton)
+        await expect(players(page)).toHaveCount(0)
 
         await expect(card(page, 'Bora waits').locator('.seat-badge .friend-mark')).toBeVisible()
         await expect(card(page, 'Dara plays Bora').locator('.table-friends')).toBeVisible()

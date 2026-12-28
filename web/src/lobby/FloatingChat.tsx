@@ -17,6 +17,8 @@ import { fallbackActionUser, isUserInGame } from './lobbyUtils'
 import { listHas, usePlayerLists } from './playerLists'
 import './FloatingChat.css'
 
+export type ChatView = 'chat' | 'users' | 'friends'
+
 interface Props {
   users: UsersView[]
   chatPrefill: string
@@ -25,6 +27,8 @@ interface Props {
   onMessageRead: () => void
   onSelectUser: (u: UsersView) => void
   onOpenRanking: () => void
+  view: ChatView
+  onViewChange: (view: ChatView) => void
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -48,11 +52,10 @@ function loadPos(): Pos | null {
 
 export default function FloatingChat({
   users, chatPrefill, onPrefillUsed, unreadChat, onMessageRead,
-  onSelectUser, onOpenRanking, open, onOpenChange,
+  onSelectUser, onOpenRanking, view, onViewChange, open, onOpenChange,
 }: Props) {
   const { t } = useTranslation()
-  const [tab, setTab] = useState<'chat' | 'users'>('chat')
-  const [friendsOnly, setFriendsOnly] = useState(false)
+  const friendsOnly = view === 'friends'
   const { friends } = usePlayerLists()
   const onlineFriends = users.filter((u) => listHas(friends, u.userName))
   const shownUsers = friendsOnly ? onlineFriends : users
@@ -185,8 +188,8 @@ export default function FloatingChat({
         <Tabs
           size="sm"
           className="floating-chat-tabs"
-          value={tab}
-          onChange={setTab}
+          value={view === 'chat' ? 'chat' : 'users'}
+          onChange={onViewChange}
           items={[
             {
               id: 'chat',
@@ -211,18 +214,18 @@ export default function FloatingChat({
         </div>
       </div>
 
-      {tab === 'users' && (
+      {view !== 'chat' && (
         <div className="floating-users-filter" role="group" aria-label={t('lobby', 'users_filter_label')}>
-          <ChipButton active={!friendsOnly} onClick={() => setFriendsOnly(false)}>
+          <ChipButton active={!friendsOnly} onClick={() => onViewChange('users')}>
             {t('common', 'all')} <Chip size="xs">{users.length}</Chip>
           </ChipButton>
-          <ChipButton icon="heart" activeTone="ok" active={friendsOnly} onClick={() => setFriendsOnly(true)}>
+          <ChipButton icon="heart" activeTone="ok" active={friendsOnly} onClick={() => onViewChange('friends')}>
             {t('lobby', 'users_filter_friends')} <Chip size="xs">{onlineFriends.length}</Chip>
           </ChipButton>
         </div>
       )}
 
-      {tab === 'chat' ? (
+      {view === 'chat' ? (
         <div className="aside-chat-body floating-chat-body">
           <ChatBox
             prefill={chatPrefill}

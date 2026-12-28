@@ -781,6 +781,7 @@ export const en = {
     friends_at_table: 'Friends at this table: {names}',
     users_filter_label: 'Players shown',
     users_filter_friends: 'Friends',
+    friends_button: 'Friends online: {count}',
     friends_none_online: 'None of your friends is online.',
     friends_title: 'Friends ({count})',
     friends_hint: 'Friends are marked in the player list and at the tables they sit at. The list is saved in this browser.',

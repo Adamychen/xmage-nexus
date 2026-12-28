@@ -464,3 +464,14 @@ is never a friend, whatever its name.
   "where are they sitting" without opening each player. On a card the seat already carries the mark, and a
   second chip in the header would repeat it (LBY-20).
 - Guard: `src/lobby/FloatingChat.test.tsx` · `src/lobby/TableCard.test.tsx` · `e2e/friends.spec.ts`
+
+### LBY-38 · The friends online are one press away from the header
+A heart button in the header carries the number of friends online and opens the player list already
+showing only friends; pressing it again closes the list. With no friend online it shows no number, and
+the list says why it is empty. The chat buttons still open the chat, whatever the friends button
+showed last, and whispering to somebody from the player list switches to the chat with the message
+started. On a phone the button fits beside the others without cutting the brand name, down to 360 px.
+
+- Why: the player list is the second tab of the chat panel, so seeing who is online took three presses
+  and nothing in the lobby hinted that the list existed (review of 2026-12-28).
+- Guard: `src/lobby/LobbyScreen.render.test.tsx` · `e2e/friends.spec.ts`

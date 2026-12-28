@@ -783,6 +783,7 @@ export const zhs: TranslationSchema = {
     friends_at_table: '此桌的好友：{names}',
     users_filter_label: '显示的玩家',
     users_filter_friends: '好友',
+    friends_button: '在线好友：{count}',
     friends_none_online: '没有好友在线。',
     friends_title: '好友 ({count})',
     friends_hint: '好友会在玩家列表和其所在的牌桌上标记。列表保存在此浏览器中。',

@@ -783,6 +783,7 @@ export const ru: TranslationSchema = {
     friends_at_table: 'Друзья за этим столом: {names}',
     users_filter_label: 'Показанные игроки',
     users_filter_friends: 'Друзья',
+    friends_button: 'Друзья в сети: {count}',
     friends_none_online: 'Никого из ваших друзей нет в сети.',
     friends_title: 'Друзья ({count})',
     friends_hint: 'Друзья отмечаются в списке игроков и за столами, где они сидят. Список хранится в этом браузере.',

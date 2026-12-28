@@ -783,6 +783,7 @@ export const ja: TranslationSchema = {
     friends_at_table: 'この卓のフレンド: {names}',
     users_filter_label: '表示するプレイヤー',
     users_filter_friends: 'フレンド',
+    friends_button: 'オンラインのフレンド：{count}',
     friends_none_online: 'オンラインのフレンドはいません。',
     friends_title: 'フレンド ({count})',
     friends_hint: 'フレンドはプレイヤー一覧と着席中の卓で目印が付きます。リストはこのブラウザに保存されます。',
