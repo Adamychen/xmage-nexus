@@ -255,6 +255,51 @@
     return (m >= 10 ? Math.round(m) : Math.round(m * 10) / 10) + " MB";
   }
 
+  function getJson(url) {
+    var opts = { headers: { Accept: "application/vnd.github+json" } };
+    var timer = null;
+    if (typeof AbortController !== "undefined") {
+      var ctrl = new AbortController();
+      opts.signal = ctrl.signal;
+      timer = setTimeout(function () {
+        ctrl.abort();
+      }, 5000);
+    }
+    return fetch(url, opts)
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .finally(function () {
+        if (timer) clearTimeout(timer);
+      });
+  }
+
+  function releaseAssets(release) {
+    return ((release && release.assets) || []).map(function (a) {
+      return { name: a.name, url: a.browser_download_url, size: a.size };
+    });
+  }
+
+  /* A release can go out before its Mac app ("Desktop release" in docs/deployment.md). A Mac
+     visitor then gets the newest .dmg of an earlier release, marked as such: it runs, and it
+     updates itself when the new one arrives. Nobody else pays for this second call. */
+  function withLastMacInstaller(api, assets) {
+    var os = detectOS();
+    if (os === "Windows" || os === "Linux" || !assets.length || assetsForOs(assets, "macOS").length) return assets;
+    return getJson(api + "?per_page=20").then(function (releases) {
+      for (var i = 0; i < releases.length; i++) {
+        if (releases[i].draft || releases[i].prerelease) continue;
+        var dmg = assetsForOs(releaseAssets(releases[i]), "macOS")[0];
+        if (dmg) {
+          dmg.older = true;
+          return assets.concat(dmg);
+        }
+      }
+      return assets;
+    });
+  }
+
   /* Asset names carry the version (XMage.Nexus_0.4.5_x64-setup.exe), so the
      links are resolved at load time: a URL hand-written into content.json is
      wrong on the next release. One call per tab per 30 min (the anonymous API
@@ -262,7 +307,8 @@
   function loadReleaseAssets(releasesUrl, cb) {
     var m = /github\.com\/([\w.-]+\/[\w.-]+)\/releases/.exec(releasesUrl || "");
     if (!m) return;
-    var url = "https://api.github.com/repos/" + m[1] + "/releases/latest";
+    var api = "https://api.github.com/repos/" + m[1] + "/releases";
+    var url = api + "/latest";
     var KEY = "mage_site_release";
     var stale = null;
     try {
@@ -282,29 +328,17 @@
       }
       cb(assets || stale);
     }
-    var opts = { headers: { Accept: "application/vnd.github+json" } };
-    var timer = null;
-    if (typeof AbortController !== "undefined") {
-      var ctrl = new AbortController();
-      opts.signal = ctrl.signal;
-      timer = setTimeout(function () {
-        ctrl.abort();
-      }, 5000);
-    }
-    fetch(url, opts)
-      .then(function (r) {
-        if (timer) clearTimeout(timer);
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
-      })
-      .then(function (j) {
-        var list = (j && j.assets ? j.assets : []).map(function (a) {
-          return { name: a.name, url: a.browser_download_url, size: a.size };
+    getJson(url)
+      .then(function (release) {
+        var assets = releaseAssets(release);
+        return Promise.resolve(withLastMacInstaller(api, assets)).catch(function () {
+          return assets;
         });
-        done(list.length ? list : null);
+      })
+      .then(function (assets) {
+        done(assets.length ? assets : null);
       })
       .catch(function () {
-        if (timer) clearTimeout(timer);
         done(null);
       });
   }
@@ -339,15 +373,20 @@
       if (assets && assets.length) {
         var osList = os && OS_FILES[os] ? [os] : ["Windows", "macOS", "Linux"];
         var others = [];
+        var macPending = false;
         osList.forEach(function (o) {
           var files = assetsForOs(assets, o);
-          if (!files.length) return;
           var meta =
             (rel.downloads || []).filter(function (x) {
               return x.os === o;
             })[0] || {};
           var current = os === o;
+          if (!files.length) {
+            if (current) grid.appendChild(downloadCard("", meta.label || o, meta.arch || "", rel.releasesUrl, current));
+            return;
+          }
           var first = files[0];
+          if (first.older) macPending = true;
           grid.appendChild(
             downloadCard(
               "",
@@ -360,6 +399,7 @@
           );
           if (current) others = files.slice(1);
         });
+        if (macPending && t.downloadMacPending) grid.appendChild(el("div", "download-extra", esc(t.downloadMacPending)));
         if (others.length) {
           var more = el("div", "download-extra");
           more.appendChild(el("span", "", esc((t.downloadOthers || "Other formats") + ":")));

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -359,6 +360,112 @@ test("the launcher release reuses the notes of the version bump when its input i
   const publish = jobBlock(release, "publish");
   assert.match(publish, /node scripts\/release-notes.mjs --version "\$\{TAG#v\}"/,
     "the What changed block says what the news bell already showed");
+});
+
+// GitHub often has no Apple Silicon machine to give and cancels the job after 15 minutes
+// (actions/runner-images#15291). In three releases that happened 9 times out of 14, and each one
+// held back Windows and Linux too. So the Mac app is built on an Intel Mac, and a release does
+// not wait for it.
+const modules = fs.readFileSync(path.join(repoRoot, ".github", "workflows", "modules.yml"), "utf8").replace(/\r\n/g, "\n");
+const bundle = fs.readFileSync(path.join(repoRoot, ".github", "workflows", "bundle.yml"), "utf8").replace(/\r\n/g, "\n");
+
+/** The steps of a job, each one as its block of text. */
+function stepsOf(yml, name) {
+  return jobBlock(yml, name).split(/^ {6}(?=- )/m).slice(1);
+}
+
+test("the desktop release asks for no Apple Silicon machine", () => {
+  const labels = `${modules}\n${release}\n${bundle}`.match(/^ *(?:- )?os: macos\S*$/gm).map((line) => line.trim().replace("- ", ""));
+  assert.deepEqual([...new Set(labels)], ["os: macos-15-intel"]);
+  assert.match(jobBlock(release, "bundle-mac"), /rust_target: aarch64-apple-darwin/, "the app is still an arm64 one");
+});
+
+test("the Mac runtime is linked from an arm64 JDK and checked once packed", () => {
+  const steps = stepsOf(modules, "build");
+  const target = steps.findIndex((s) => /architecture: aarch64/.test(s));
+  const host = steps.findIndex((s) => /setup-java/.test(s) && !/architecture:/.test(s));
+  assert.ok(target !== -1 && target < host, "the JDK that runs here is set up last, so JAVA_HOME and PATH are its own");
+  assert.match(jobBlock(modules, "build"), /--module-path "\$TARGET_JDK\/jmods" --output staging\/jre/);
+  const pack = steps.findIndex((s) => /tar -czf nexus-jre-/.test(s));
+  const check = steps.findIndex((s) => /check-mac-arm64\.sh \/tmp\/layout\/jre/.test(s));
+  const upload = steps.findIndex((s) => /upload-artifact/.test(s));
+  assert.ok(pack < check && check < upload, "what is checked is what the tarball holds, before it is uploaded");
+});
+
+test("the Mac app is checked in the two files a Mac gets, before they are staged", () => {
+  const steps = stepsOf(bundle, "build");
+  const check = steps.findIndex((s) => /check-mac-arm64\.sh/.test(s));
+  assert.match(steps[check], /\.app\.tar\.gz/);
+  assert.match(steps[check], /\.dmg/);
+  assert.ok(check < steps.findIndex((s) => /upload-artifact/.test(s)));
+});
+
+test("every path of the bundle follows the Rust target", () => {
+  assert.match(bundle, /BUNDLE_DIR: launcher\/target\/\$\{\{ inputs\.rust_target && format\('\{0\}\/', inputs\.rust_target\) \|\| '' \}\}release\/bundle/);
+  assert.equal(bundle.match(/launcher\/target/g).length, 1, "nothing else spells the folder out");
+});
+
+test("a release goes out without the Mac, never without Linux or Windows", () => {
+  const required = jobBlock(release, "bundle");
+  assert.match(required, /tag: linux-x64/);
+  assert.match(required, /tag: win-x64/);
+  assert.doesNotMatch(required, /mac/, "the Mac in this matrix would turn the whole job red");
+  assert.deepEqual(needsOf(release, "publish"), ["modules", "bundle", "bundle-mac"], "it waits for the Mac, so it joins when it can");
+  assert.match(jobBlock(release, "publish"),
+    /^ {4}if: \$\{\{ !cancelled\(\) && \(needs\.bundle\.result == 'success' \|\| \(inputs\.mac_only && needs\.bundle-mac\.result == 'success'\)\) \}\}$/m);
+  assert.doesNotMatch(jobBlock(release, "manifest").match(/^ {4}if: .*$/m)[0], /needs\.modules/,
+    "modules is red when only its Mac failed; gen-manifest.mjs says whether the set is complete");
+});
+
+test("mac_only builds nothing but the Mac", () => {
+  assert.match(jobBlock(release, "modules"), /^ {4}if: \$\{\{ !inputs\.mac_only && /m);
+  assert.match(jobBlock(release, "manifest"), /^ {4}if: \$\{\{ !cancelled\(\) && !inputs\.mac_only && /m);
+  assert.deepEqual(needsOf(release, "bundle"), ["manifest"], "without a manifest there is no Linux or Windows build");
+  const manifest = stepsOf(release, "publish").find((s) => /name: release-manifest/.test(s));
+  assert.match(manifest, /if: \$\{\{ !inputs\.mac_only \}\}/, "the published manifest is left alone");
+});
+
+test("a dry run publishes nothing", () => {
+  const writes = stepsOf(release, "publish").filter((s) => /gh release (create|upload|edit|delete)/.test(s));
+  assert.equal(writes.length, 1);
+  assert.match(writes[0], /^ {8}if: \$\{\{ !inputs\.dry_run \}\}$/m);
+  for (const [name, yml] of Object.entries({ modules, bundle })) {
+    assert.doesNotMatch(yml, /gh release|contents: write/, `${name}.yml publishes nothing by itself`);
+  }
+});
+
+test("the updater feed is uploaded after the files it names", () => {
+  const publish = jobBlock(release, "publish");
+  const files = publish.indexOf("! -name latest.json -print0 | xargs -0 gh release upload");
+  const feed = publish.indexOf('gh release upload "$TAG" release-assets/latest.json');
+  assert.ok(files !== -1 && files < feed);
+});
+
+test("check-mac-arm64.sh accepts only signed arm64 files", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mac check-"));
+  const check = (files) => {
+    fs.rmSync(dir, { recursive: true });
+    fs.mkdirSync(path.join(dir, "lib"), { recursive: true });
+    for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
+    // Stand-ins for the macOS tools: each fake file says what it is.
+    return spawnSync("bash", ["-c", `
+      file() { if grep -q macho "$2"; then echo "Mach-O 64-bit"; else echo "ASCII text"; fi; }
+      lipo() { sed -n 's/^macho //p' "$2"; }
+      codesign() { grep -q '^signed' "$2"; }
+      export -f file lipo codesign
+      bash scripts/check-mac-arm64.sh "$DIR"`],
+    { cwd: repoRoot, encoding: "utf8", env: { ...process.env, DIR: dir.replaceAll("\\", "/") } });
+  };
+  const good = { "lib/a b.dylib": "macho arm64\nsigned\n", java: "macho arm64\nsigned\n", release: "text\n" };
+  const ok = check(good);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /^2 native files/);
+  const intel = check({ ...good, java: "macho x86_64\nsigned\n" });
+  assert.equal(intel.status, 1, "an Intel binary");
+  assert.match(intel.stderr, /not arm64 only \(x86_64\)/);
+  assert.equal(check({ ...good, java: "macho x86_64 arm64\nsigned\n" }).status, 1, "a universal one is not what we build");
+  assert.match(check({ ...good, "lib/a b.dylib": "macho arm64\n" }).stderr, /no valid signature/);
+  assert.equal(check({ release: "text\n" }).status, 1, "finding nothing to check is a failure");
 });
 
 // The dev site (dev.xmage-nexus.com) publishes the web client of a chosen branch so a change can

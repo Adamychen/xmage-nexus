@@ -19,6 +19,11 @@ name: Release (Tauri + components)
 # Secret necesario: TAURI_SIGNING_PRIVATE_KEY (+ TAURI_SIGNING_PRIVATE_KEY_PASSWORD).
 # Sin firmar: Windows/Linux instalan con aviso; macOS exige clic derecho → Abrir.
 # El updater funciona firmado al 100%; en mac sin notarizar es best-effort.
+#
+# Linux and Windows are required: if one of them fails nothing is published. The Mac is not,
+# because GitHub often has no Mac to give. Without it the release goes out all the same, is
+# marked Latest, and the Mac app is added later with `mac_only`, dispatched from the same ref
+# as the release. See "Desktop release" in docs/deployment.md.
 
 on:
   workflow_dispatch:
@@ -37,9 +42,19 @@ on:
         required: false
         default: ''
         type: string
+      mac_only:
+        description: 'Only build the Mac app and add it to this tag, which is already out with Linux and Windows'
+        required: false
+        default: false
+        type: boolean
+      dry_run:
+        description: 'Build and check everything, publish nothing'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.tag }}
+  group: ${{ github.workflow }}-${{ inputs.tag }}${{ inputs.dry_run && '-dry-run' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -63,12 +78,15 @@ jobs:
 
   modules:
     needs: check-version
-    if: ${{ inputs.components_tag == '' || inputs.components_tag == inputs.tag }}
+    if: ${{ !inputs.mac_only && (inputs.components_tag == '' || inputs.components_tag == inputs.tag) }}
     uses: ./.github/workflows/modules.yml
 
   manifest:
     needs: [check-version, modules]
-    if: ${{ !cancelled() && needs.check-version.result == 'success' && needs.modules.result != 'failure' }}
+    # The result of `modules` is not asked: it is red when only the Mac failed. What counts is
+    # which tarballs exist, and gen-manifest.mjs stops the release if a Linux or Windows one
+    # is missing.
+    if: ${{ !cancelled() && !inputs.mac_only && needs.check-version.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -85,22 +103,32 @@ jobs:
           echo "tag=$COMP" >> "$GITHUB_OUTPUT"
           echo "componentes desde $COMP (modules: ${{ needs.modules.result }})"
       - uses: actions/download-artifact@v4
-        if: needs.modules.result == 'success'
+        if: needs.modules.result != 'skipped'
         with:
           pattern: nexus-modules-*
           merge-multiple: true
           path: artifacts
       - name: Download components from an existing release
-        if: needs.modules.result != 'success'
+        if: needs.modules.result == 'skipped'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download '${{ steps.comp.outputs.tag }}' \
             -R '${{ github.repository }}' -p 'nexus-*' -D artifacts
+      # The runtime of the last release stands in for the one the Mac machine did not build.
+      - name: Fetch the last published Mac runtime
+        run: |
+          mkdir -p fallback
+          if [ ! -f artifacts/nexus-jre-mac-arm64.tar.gz ]; then
+            BASE="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download"
+            curl -fsSL --retry 3 -o fallback/components-manifest.json "$BASE/components-manifest.json"
+            URL=$(node -p "require('./fallback/components-manifest.json').components.jre['mac-arm64'].url")
+            curl -fsSL --retry 3 -o fallback/nexus-jre-mac-arm64.tar.gz "$URL"
+          fi
       - name: Generate components-manifest.json
         run: |
           node scripts/gen-manifest.mjs --tag '${{ steps.comp.outputs.tag }}' \
-            --repo '${{ github.repository }}' --dir artifacts \
+            --repo '${{ github.repository }}' --dir artifacts --fallback fallback \
             --out components-manifest.json
           cat components-manifest.json
       - name: Upload manifest
@@ -109,6 +137,7 @@ jobs:
           name: release-manifest
           path: components-manifest.json
           retention-days: 90
+          overwrite: true
 
   bundle:
     needs: manifest
@@ -123,73 +152,38 @@ jobs:
           - os: windows-latest
             tag: win-x64
             updater_key: windows-x86_64
-          - os: macos-15
-            tag: mac-arm64
-            updater_key: darwin-aarch64
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 26
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: npm ci (web)
-        working-directory: web
-        run: npm ci
-      - name: Build web for Tauri
-        working-directory: web
-        run: npm run build
-        env:
-          TAURI_BUILD: '1'
-      - name: Install Linux webkit deps
-        if: matrix.tag == 'linux-x64'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Build Tauri bundles (signed for updater)
-        working-directory: launcher/src-tauri
-        run: cargo install tauri-cli --version '^2' --locked && cargo tauri build
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      - name: Generate updater fragment
-        run: |
-          node scripts/gen-latest.mjs --tag '${{ inputs.tag }}' \
-            --repo '${{ github.repository }}' --target-key '${{ matrix.updater_key }}' \
-            --bundle-dir launcher/target/release/bundle \
-            --out latest-${{ matrix.updater_key }}.json
-      - name: Stage release assets (flat)
-        run: |
-          mkdir -p dist-assets
-          find launcher/target/release/bundle -maxdepth 2 -type f \
-            \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.AppImage.tar.gz' \
-               -o -name '*.exe' -o -name '*.msi' -o -name '*.app.tar.gz' -o -name '*.dmg' \
-               -o -name '*.zip' -o -name '*.sig' \) -exec cp {} dist-assets/ \;
-          cp latest-${{ matrix.updater_key }}.json dist-assets/
-          ls -1 dist-assets
-      - name: Upload bundles
-        uses: actions/upload-artifact@v4
-        with:
-          name: nexus-bundle-${{ matrix.tag }}
-          path: dist-assets/
-          retention-days: 90
+    uses: ./.github/workflows/bundle.yml
+    with:
+      release_tag: ${{ inputs.tag }}
+      os: ${{ matrix.os }}
+      tag: ${{ matrix.tag }}
+      updater_key: ${{ matrix.updater_key }}
+    secrets: inherit
+
+  # A job of its own, so that its failure can be told apart from one of Linux or Windows. It is
+  # an Intel Mac that cross-compiles: GitHub often has no arm64 one to give.
+  bundle-mac:
+    needs: [check-version, manifest]
+    if: ${{ !cancelled() && needs.check-version.result == 'success' && (inputs.mac_only || needs.manifest.result == 'success') }}
+    uses: ./.github/workflows/bundle.yml
+    with:
+      release_tag: ${{ inputs.tag }}
+      os: macos-15-intel
+      tag: mac-arm64
+      updater_key: darwin-aarch64
+      rust_target: aarch64-apple-darwin
+    secrets: inherit
 
   publish:
-    needs: [bundle, modules]
-    if: ${{ !cancelled() && needs.bundle.result == 'success' }}
+    needs: [modules, bundle, bundle-mac]
+    if: ${{ !cancelled() && (needs.bundle.result == 'success' || (inputs.mac_only && needs.bundle-mac.result == 'success')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
-        if: needs.modules.result == 'success'
+        if: needs.modules.result != 'skipped'
         with:
           pattern: nexus-modules-*
           merge-multiple: true
@@ -200,32 +194,27 @@ jobs:
           merge-multiple: true
           path: release-assets
       - uses: actions/download-artifact@v4
+        if: ${{ !inputs.mac_only }}
         with:
           name: release-manifest
           path: release-assets
+      # Fails when the tag has no installers yet: there is nothing to add the Mac to.
+      - name: Read what the release already has
+        if: ${{ inputs.mac_only }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p published
+          gh release download "$TAG" -p latest.json -D published
+          gh release view "$TAG" --json assets --jq '[.assets[] | {name, size}]' > published/assets.json
       - name: Merge latest.json (updater)
         env:
           TAG: ${{ inputs.tag }}
           NOTES: ${{ inputs.notes }}
         run: |
-          node -e "
-            const fs = require('fs');
-            const platforms = {};
-            for (const f of fs.readdirSync('release-assets')) {
-              if (!f.startsWith('latest-') || !f.endsWith('.json')) continue;
-              Object.assign(platforms, JSON.parse(fs.readFileSync('release-assets/' + f, 'utf8')));
-              fs.rmSync('release-assets/' + f);
-            }
-            const keys = Object.keys(platforms).sort();
-            if (keys.length !== 3) { console.error('fragmentos updater: ' + keys.join(',')); process.exit(1); }
-            fs.writeFileSync('release-assets/latest.json', JSON.stringify({
-              version: process.env.TAG.replace(/^v/, ''),
-              notes: process.env.NOTES || '',
-              pub_date: new Date().toISOString(),
-              platforms,
-            }, null, 2) + '\n');
-            console.log('latest.json: ' + keys.join(','));
-          "
+          if [ -f published/latest.json ]; then set -- --published published/latest.json; fi
+          node scripts/gen-latest.mjs --merge release-assets --tag "$TAG" --notes "$NOTES" "$@"
           cat release-assets/latest.json | head -n 12
           ls release-assets/
       - name: Build the release body (download guide + notes)
@@ -238,8 +227,14 @@ jobs:
           if [ -z "$NOTES" ]; then
             NOTES=$(node scripts/release-notes.mjs --version "${TAG#v}" || true)
           fi
-          node scripts/gen-release-body.mjs --assets-dir release-assets --tag "$TAG" --notes "$NOTES" --out release-body.md
+          if [ -f published/assets.json ]; then set -- --published published/assets.json; fi
+          node scripts/gen-release-body.mjs --assets-dir release-assets --tag "$TAG" --notes "$NOTES" --out release-body.md "$@"
+          cat release-body.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Say that the Mac is missing
+        if: ${{ needs.bundle-mac.result != 'success' }}
+        run: echo "::warning::No Mac app in this release. Add it later with mac_only, from this same ref."
       - name: Create or complete the release and upload assets
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
@@ -257,7 +252,9 @@ jobs:
             gh release create "$TAG" --draft --title "$TAG" --notes-file release-body.md
             EXISTED=0
           fi
-          find release-assets -maxdepth 1 -type f -print0 | xargs -0 gh release upload "$TAG" --clobber
+          # The updater feed goes last: it names files that have to be there already.
+          find release-assets -maxdepth 1 -type f ! -name latest.json -print0 | xargs -0 gh release upload "$TAG" --clobber
+          gh release upload "$TAG" release-assets/latest.json --clobber
           if [ "$EXISTED" = 1 ]; then
             gh release edit "$TAG" --notes-file release-body.md --prerelease=false
           fi

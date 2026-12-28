@@ -9,6 +9,13 @@ name: Launcher modules (jre+server+proxy)
 # se puede lanzar a mano (p. ej. tras tocar el fork).
 #
 # Nota: no hay trigger por push: cada run compila el motor en 3 SOs (~1 h).
+#
+# The Apple Silicon modules are built on an Intel Mac, because GitHub often has no arm64 one to
+# give (https://github.com/actions/runner-images/issues/15291). The engine and the proxy are
+# Java and do not care. The runtime does: the Intel jlink links it from the jmods of an arm64
+# JDK, and since that runtime cannot run on this machine, the smoke test uses an Intel runtime
+# with the same modules, and check-mac-arm64.sh reads the architecture and the signature of
+# the packed one.
 
 on:
   workflow_dispatch:
@@ -56,7 +63,7 @@ jobs:
             tag: linux-x64
           - os: windows-latest
             tag: win-x64
-          - os: macos-15
+          - os: macos-15-intel
             tag: mac-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -79,6 +86,15 @@ jobs:
           sha="$(git -C "$NEXUS_FORK_DIR" rev-parse HEAD)"
           echo "XMage fork ref $FORK_REF resolved to $sha"
           echo "XMage fork \`$FORK_REF\`: \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+      # Before the JDK of the machine, so JAVA_HOME and PATH end up on the one that runs here.
+      - name: Setup the arm64 JDK 17 (jmods of the Mac runtime)
+        id: target-jdk
+        if: matrix.tag == 'mac-arm64'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          architecture: aarch64
       - name: Setup JDK 17
         uses: actions/setup-java@v5
         with:
@@ -96,19 +112,32 @@ jobs:
         env:
           XDHS_PROXY: '1'
       - name: Build stripped JRE (jlink)
+        env:
+          TARGET_JDK: ${{ steps.target-jdk.outputs.path }}
         run: |
           MODULES=$(jdeps --ignore-missing-deps --multi-release 17 --print-module-deps \
             --class-path 'staging/server/lib/*' \
             staging/proxy/mage-proxy-*.jar staging/server/classes/*/)
           echo "modules: $MODULES"
-          jlink --add-modules "$MODULES" --strip-debug --no-man-pages --no-header-files \
-            --compress=2 --output staging/jre
+          link() {
+            jlink --add-modules "$MODULES" --strip-debug --no-man-pages --no-header-files --compress=2 "$@"
+          }
+          RUN_JRE="$PWD/staging/jre"
+          if [ -n "$TARGET_JDK" ]; then
+            link --module-path "$TARGET_JDK/jmods" --output staging/jre
+            RUN_JRE="$PWD/smoke-jre"
+            link --output "$RUN_JRE"
+          else
+            link --output staging/jre
+          fi
+          # The runtime the next steps start: the packed one, or its twin for this machine.
+          echo "RUN_JRE=$RUN_JRE" >> "$GITHUB_ENV"
       - name: Sanity check
         run: |
           test -f staging/version.json
           ls staging/proxy/
           test -x staging/jre/bin/java || test -f staging/jre/bin/java.exe
-          staging/jre/bin/java -version
+          "$RUN_JRE/bin/java" -version
           du -sh staging staging/jre
       - name: Smoke server (normal mode) + proxy
         run: |
@@ -128,7 +157,7 @@ jobs:
           cp -r staging/server "$SMOKE/server"
           perl -pi -e 's/port="17171"/port="17371"/' "$SMOKE/server/config/config.xml"
           mkdir -p "$SMOKE/server/saved" "$SMOKE/server/gamesHistory"
-          (cd "$SMOKE/server" && "$ROOT/staging/jre/bin/java" -Dxmage.testMode=false \
+          (cd "$SMOKE/server" && "$RUN_JRE/bin/java" -Dxmage.testMode=false \
             --add-opens=java.base/java.io=ALL-UNNAMED \
             --add-opens=java.base/java.util=ALL-UNNAMED \
             --add-opens=java.base/java.lang=ALL-UNNAMED \
@@ -136,7 +165,7 @@ jobs:
             --add-opens=java.base/java.text=ALL-UNNAMED \
             -cp "$SERVER_CP" \
             mage.server.Main > "$SMOKE/server.log" 2>&1 & echo $! > "$SMOKE/server.pid")
-          ("$ROOT/staging/jre/bin/java" -cp "$ROOT/${PROXY_JAR}" org.mage.proxy.Main \
+          ("$RUN_JRE/bin/java" -cp "$ROOT/${PROXY_JAR}" org.mage.proxy.Main \
             --wsPort 18887 --httpPort 18888 > "$SMOKE/proxy.log" 2>&1 & echo $! > "$SMOKE/proxy.pid")
           wait_port 17371 || (echo '--- server.log'; tail -20 "$SMOKE/server.log"; exit 1)
           wait_port 18888 || (echo '--- proxy.log'; tail -20 "$SMOKE/proxy.log"; exit 1)
@@ -164,6 +193,9 @@ jobs:
           test -f /tmp/layout/server/config/config.xml
           ls /tmp/layout/proxy/mage-proxy-*.jar
           test -x /tmp/layout/jre/bin/java || test -f /tmp/layout/jre/bin/java.exe
+      - name: Verify the packed runtime is a signed arm64 one
+        if: matrix.tag == 'mac-arm64'
+        run: bash scripts/check-mac-arm64.sh /tmp/layout/jre
       - name: Upload modules
         uses: actions/upload-artifact@v4
         with:
