@@ -515,4 +515,37 @@ describe('ResourceBar pileCards', () => {
     expect(library.querySelector('.stack-back-img')).toBeNull()
     expect(library.querySelector('.pile-card-count')?.textContent).toBe('40')
   })
+
+  const FORMS = [
+    { form: 'pile card', props: { pileCards: true }, library: '[data-testid="pile-card-library"]' },
+    { form: 'captioned pile card', props: { pileCards: true, pileLabels: true }, library: '[data-testid="pile-card-library"]' },
+    { form: 'phone chip', props: { compact: true, micro: true }, library: '.library-chip' },
+    { form: 'shrunk seat chip', props: { compact: true, stats: true }, library: '.library-chip' },
+    { form: 'stack', props: { compact: true }, library: '.library-stack' },
+  ]
+
+  it.each(FORMS)('BRD-77: a rival library drawn as a $form shows its revealed top card, follows it and hides it again', ({ props, library }) => {
+    const rival = (topCard: CardView | null) =>
+      makePlayer({ playerId: 'p-2', name: 'Bob', controlled: false, libraryCount: 40, topCard })
+    const top = (id: string, name: string) => makeCard({ id, name, manaValue: 1 } as Partial<CardView> & { name: string })
+    const onCardHover = vi.fn()
+    const view = (topCard: CardView | null) => <ResourceBar player={rival(topCard)} side="opp" onCardHover={onCardHover} {...props} />
+    const { container, rerender } = render(view(top('top-1', 'Ponder')))
+    const pile = () => container.querySelector(library)!
+    const face = () => pile().querySelector('.card-slot')?.getAttribute('data-card-name') ?? null
+
+    expect(face()).toBe('Ponder')
+    expect(pile().classList.contains('has-top-revealed')).toBe(true)
+    fireEvent.mouseEnter(pile())
+    expect(onCardHover.mock.lastCall?.[0]?.name).toBe('Ponder')
+
+    rerender(view(top('top-2', 'Opt')))
+    expect(face()).toBe('Opt')
+    expect(pile().getAttribute('title')).toContain('Opt')
+
+    rerender(view(null))
+    expect(face()).toBeNull()
+    expect(pile().classList.contains('has-top-revealed')).toBe(false)
+    expect(container.innerHTML).not.toMatch(/Ponder|Opt\b/)
+  })
 })

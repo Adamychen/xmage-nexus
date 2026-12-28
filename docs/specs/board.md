@@ -235,7 +235,7 @@ stays a slim decorative line.
 In the main board mode each board, main and copies, shows its library, graveyard and exile as
 card-shaped piles in its bottom-right corner, flush with the board's bottom edge beside the status
 row (never stacked above it, the status row leaves them the room), instead of chips on the portrait: the library as a
-face-down back with its count (its top card face up while that card is revealed, as on the chip), the graveyard and exile with their top card face up and a count, and
+face-down back with its count (its top card face up while that card is revealed, BRD-77), the graveyard and exile with their top card face up and a count, and
 an empty pile as an outlined slot. A click opens the same viewer the chips open, and a pile glows in
 the same cases the chip does: a card in it the player can play (flashback, play from exile, the
 revealed top of the library) or a card in it the current prompt can target. The own board of the
@@ -1545,3 +1545,29 @@ at its own edge, which is where its mat ends.
   report, 2026-12-23). Opening every band that does not scroll was not enough: at 1366x600 the
   creatures do not fit the height of their row, and they would have been drawn over the lands.
 - Guard: `src/board/layout/solveRow.test.ts` · `e2e/band-clip.spec.ts`
+
+### BRD-77 · A revealed top card is seen wherever its library is drawn
+While the server reveals the top card of a player's library to everyone (`PlayerView.topCard`:
+Oracle of Mul Daya, Courser of Kruphix), that card is drawn face up in every form the library takes,
+for any seat and for a spectator too, with a gold edge and the revealed mark, so it does not read as
+one more graveyard. As a pile (BRD-12, BRD-32, BRD-36) it is the top of the pile; in an opponent's
+mirrored column it is the one card that is not turned round, because it is there to be read. As a
+chip (a shrunk seat, BRD-3, and an opponent at phone width) the card itself takes the place of the
+book. At phone width, where an opponent's chips give way when its pool is empty, the library's stays
+while its top card is revealed, and with three opponents it is the card alone, without the count.
+The compact spectator view of a phone, which draws no cards, writes the card's name beside the
+library's count. The one place too small to read it is a side panel copy at phone width, whose piles are
+a few pixels wide: there the card is seen once the board is in the main area.
+
+Pointing at it previews the card at full size and a click or a tap opens the library's viewer, with
+that card at its top. It follows the view: another top card replaces it, and with no `topCard` the
+back (or the book) returns at once. Only `topCard` is drawn this way. The private look of
+`LookAtTopCardOfLibraryAnyTimeEffect` is the player's own (`game/topCardPeek.ts`) and is never drawn
+on another seat.
+
+- Why: the XMage desktop client opens a window with the card, "X's top library card", so nobody
+  misses it. Here it was a half card upside down, the size and look of the graveyard beside it; on a
+  shrunk seat it was a 10 px icon whose name needed a hover; and on a phone it was nowhere, because
+  the rule that hides an empty mana pool in a narrow column hides the whole bar, chips included
+  (checked on 15 layouts, 2026-12-28).
+- Guard: `src/game/ResourceBar.test.tsx` · `src/game/MobileSpectator.test.tsx` · `e2e/revealed-top-card.spec.ts`

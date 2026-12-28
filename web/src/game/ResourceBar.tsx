@@ -304,7 +304,7 @@ export default function ResourceBar({
             type="button"
             data-testid="pile-card-library"
             data-count={libraryCount}
-            className={`pile-card pile-card--library${libraryCount === 0 ? ' is-empty' : ''}${libraryHighlight ? ' target-zone' : ''}${libraryPlayable ? ' has-playable' : ''}`}
+            className={`pile-card pile-card--library${libraryCount === 0 ? ' is-empty' : ''}${player.topCard ? ' has-top-revealed' : ''}${libraryHighlight ? ' target-zone' : ''}${libraryPlayable ? ' has-playable' : ''}`}
             title={libraryTitle}
             aria-label={libraryTitle}
             onClick={() => setOpenPile('library')}
@@ -321,6 +321,11 @@ export default function ResourceBar({
                   <SleeveBack sleeve={librarySleeve} />
                 )}
                 <span className="pile-card-count">{libraryCount}</span>
+                {player.topCard && (
+                  <span className="pile-card-revealed" title={t('board', 'zone_revealed')}>
+                    <Icon name="target" size={12} />
+                  </span>
+                )}
               </>
             ) : (
               <span className="pile-card-label">{t('game', 'pile_library')}</span>
@@ -422,7 +427,11 @@ export default function ResourceBar({
                 }
                 onMouseLeave={() => onCardHover?.(null)}
               >
-                <span className="chip-icon"><Icon name="bookOpen" size={12} /></span>
+                {player.topCard ? (
+                  <CardSlot card={player.topCard} className="chip-top-card" />
+                ) : (
+                  <span className="chip-icon"><Icon name="bookOpen" size={12} /></span>
+                )}
                 <span className="chip-count">{player.libraryCount}</span>
                 {stats && <CountFlash flash={libraryFlash} />}
                 {player.topCard && (

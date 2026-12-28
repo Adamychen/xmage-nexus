@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { setLanguage } from '../i18n'
 import { setState } from '../state/state'
-import { playerGameView } from '../__fixtures__/gameViews'
+import { makeCard, playerGameView } from '../__fixtures__/gameViews'
+import type { CardView } from '../net/types'
 import MobileSpectator from './MobileSpectator'
 
 vi.mock('./GameMenu', () => ({ default: () => <div data-testid="game-menu-stub" /> }))
@@ -45,5 +46,17 @@ describe('MobileSpectator', () => {
     render(<MobileSpectator onFullBoard={onFullBoard} />)
     fireEvent.click(screen.getByTestId('mspec-full'))
     expect(onFullBoard).toHaveBeenCalledOnce()
+  })
+
+  it('BRD-77: names the revealed top card of a library, and only while it is revealed', () => {
+    const withTop = (topCard: CardView | null) => ({
+      ...playerGameView,
+      players: (playerGameView.players ?? []).map((p, i) => ({ ...p, topCard: i === 1 ? topCard : null })),
+    })
+    setState({ game: withTop(makeCard({ id: 'top-1', name: 'Ponder' })) })
+    render(<MobileSpectator onFullBoard={() => {}} />)
+    expect(screen.getAllByTestId('mspec-top-card').map((el) => el.textContent?.trim())).toEqual(['Ponder'])
+    act(() => setState({ game: withTop(null) }))
+    expect(screen.queryByTestId('mspec-top-card')).toBeNull()
   })
 })

@@ -37,6 +37,11 @@ function PlayerRow({ player, activeId }: { player: PlayerView; activeId: string 
         <span title={t('game', 'library')}>
           <Icon name="layers" size={12} /> {player.libraryCount}
         </span>
+        {player.topCard && (
+          <span className="mspec-top-card" title={t('board', 'zone_revealed')} data-testid="mspec-top-card">
+            <Icon name="target" size={12} /> {player.topCard.name}
+          </span>
+        )}
         <span title={t('game', 'graveyard')}>
           <Icon name="trash" size={12} /> {pileSize(player.graveyard)}
         </span>
