@@ -341,6 +341,31 @@ describe('ability image and metadata resolution', () => {
     expect(cardKey(ability)).toBe('RAV/81')
   })
 
+  /** An ability of a token as the engine sends it: the source keeps `isToken` but its type is overwritten. */
+  const tokenAbility = (source: Record<string, unknown>) => ({
+    id: 'ability-1', name: 'Ability', mageObjectType: 'ABILITY_STACK_FROM_TOKEN', expansionSetCode: '', cardNumber: '0',
+    sourceCard: { cardNumber: '0', isToken: true, ...source, mageObjectType: 'ABILITY_STACK_FROM_TOKEN' },
+  }) as unknown as CardView
+
+  it('CRD-17: an ability of a token is drawn with the printing of that token', () => {
+    const treasure = { name: 'Treasure Token', imageFileName: 'Treasure', expansionSetCode: 'XLN' }
+    expect(cardKey(tokenAbility({ ...treasure, imageNumber: 4 }))).toBe('txln/10')
+    expect(cardKey(tokenAbility({ name: 'Goblin Token', expansionSetCode: 'ZZZ' }))).toBe('tzzz/goblin')
+    // A token that copies a card has the number of that card.
+    expect(cardKey(tokenAbility({ name: 'Lightning Bolt', expansionSetCode: 'M10', cardNumber: '147' }))).toBe('M10/147')
+  })
+
+  it('CRD-17: the ability shares the variant its controller sees on the board', () => {
+    const treasure = (imageNumber: number) =>
+      ({ name: 'Treasure Token', imageFileName: 'Treasure', expansionSetCode: 'XLN', controllerId: 'p1', imageNumber })
+    expect(cardKey({ ...treasure(2), isToken: true, cardNumber: '0' } as unknown as CardView)).toBe('txln/8')
+    expect(cardKey(tokenAbility(treasure(4)))).toBe('txln/8')
+  })
+
+  it('CRD-17: a token with neither set nor printing is still looked up by name', () => {
+    expect(cardKey(tokenAbility({ name: 'Goblin Token', expansionSetCode: '' }))).toBe('named:Goblin Token')
+  })
+
   it('builds named Scryfall key for cards with only a name (e.g. from action feed)', () => {
     const feedCard = { name: 'Lightning Bolt' } as CardView
     expect(cardKey(feedCard)).toBe('named:Lightning Bolt')
