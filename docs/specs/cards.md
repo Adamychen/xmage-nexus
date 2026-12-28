@@ -196,3 +196,18 @@ JPG until its stored answer expires, at most seven days later; it is not asked f
   were not thrown away because their JPG still works and is often in the browser cache, while asking
   again for every card a player has seen would spend the request limit on nothing they can see.
 - Guard: `src/cards/cardImageUris.test.ts` · `src/cards/cardImages.test.ts` · `src/cards/scryfallClient.test.ts`
+
+### CRD-15 · A token is drawn as the printing the engine chose, in every set the engine knows
+The engine names a token by set, name and image number, and the client looks that up in a table taken
+from the engine's own (`src/data/tokenImages.generated.json`, made by `scripts/gen-token-images.mjs`).
+The table has every token of the engine the product is built on. It can have more: tokens of a newer or
+an older release stay in it, because a player can be on a server of another release and an engine never
+asks for a token it does not know. CI compares the table with the engine it builds with and fails when
+a token is missing, or when a line of the engine's table cannot be read.
+
+- Why: the table was last made on 22-sep-2026 and its generator was then deleted as dead code, so 130
+  tokens of the engine in use, the ones of FDC, TLA, ECL and later sets among them, were looked up by
+  name with nothing to say so: two answers of "not found" before the one with the card, and always the
+  same printing when a set has several (the five Clues of TLA). The old generator also skipped in
+  silence the addresses written with a slash before the question mark, which is all of TLA and ECL.
+- Guard: `src/cards/tokenImages.test.ts`

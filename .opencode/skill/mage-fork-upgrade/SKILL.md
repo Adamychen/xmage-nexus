@@ -80,7 +80,7 @@ requests*; si falta, abre un issue con el enlace para crearlo.
 6. Re-validar contrato/oráculos (requiere fork): `node scripts/view-schema.mjs`,
    `node scripts/engine-view-schema.mjs` (triar y, si procede, `--update-baseline`),
    `node scripts/server-state-schema.mjs`; luego `cd web && npm run gen-types && npm run gen-zod
-   && npm run gen-server-state` y sus `:validate`. Detalle en la skill `mage-contract-codegen`.
+   && npm run gen-server-state && npm run gen-token-images` y sus `:validate`. Detalle en la skill `mage-contract-codegen`.
 7. Anti-drift de frames: `node scripts/record.mjs all` (o por tandas) + `node scripts/record-sync.mjs`
    + `npx vitest run fixtures/recorded.test.ts` + `npx playwright test recorded.spec.ts`.
    Ver skill `mage-fixtures` y `docs/history/qa/p4-frames-log.md`.
