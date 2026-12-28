@@ -94,12 +94,40 @@ async function launchDrawFlight(page: Page): Promise<void> {
   })
   await page.waitForFunction(
     () => {
-      const w = window as unknown as { __mageFlights?: { active: () => unknown[] } }
-      return (w.__mageFlights?.active() ?? []).length > 0
+      const w = window as unknown as { __mageFlights?: { log: () => Array<{ kind: string; cardId: string }> } }
+      return (w.__mageFlights?.log() ?? []).some((e) => e.kind === 'start' && e.cardId === 'feel-draw')
     },
     null,
     { timeout: 5_000 },
   )
+}
+
+/** While held, no timer or animation frame of the page runs with a card in the air, so the flight
+ *  cannot land before the click, however slow the machine is. Call it before the page loads: GSAP
+ *  keeps the requestAnimationFrame it finds. */
+async function installFlightHold(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as {
+      __holdFlights?: boolean
+      __releaseFlights?: () => void
+      __mageFlights?: { active: () => unknown[] }
+    }
+    const waiting: Array<() => void> = []
+    const held = () => w.__holdFlights === true && (w.__mageFlights?.active() ?? []).length > 0
+    const frame = window.requestAnimationFrame.bind(window)
+    const timeout = window.setTimeout.bind(window)
+    window.requestAnimationFrame = (cb) =>
+      frame((now) => (held() ? waiting.push(() => cb(now)) : cb(now)))
+    window.setTimeout = ((cb: TimerHandler, ms?: number, ...args: unknown[]) =>
+      timeout(
+        typeof cb === 'function' ? () => (held() ? waiting.push(() => cb(...args)) : cb(...args)) : cb,
+        ms,
+      )) as typeof window.setTimeout
+    w.__releaseFlights = () => {
+      w.__holdFlights = false
+      waiting.splice(0).forEach((run) => run())
+    }
+  })
 }
 
 async function passButton(page: Page) {
@@ -130,14 +158,14 @@ test('FX-2: game-feel: reduced motion turns movement off and input stays live @g
 })
 
 test('FX-4: game-feel: a running flight does not block passing priority @gamefeel', async ({ page }) => {
+  await installFlightHold(page)
   await withFakeServer(gameFeelScenario, async () => {
     const { pageErrors } = await startFeelGame(page)
 
     await page.evaluate(() => {
-      const store = (window as unknown as { __mageStore?: { setSetting?: (k: string, v: unknown) => void } }).__mageStore
-      store?.setSetting?.('animationSpeed', 0.5)
-      const w = window as unknown as { __flightAtPassClick?: boolean | null }
+      const w = window as unknown as { __flightAtPassClick?: boolean | null; __holdFlights?: boolean }
       w.__flightAtPassClick = null
+      w.__holdFlights = true
       window.addEventListener(
         'pointerdown',
         (e) => {
@@ -160,6 +188,8 @@ test('FX-4: game-feel: a running flight does not block passing priority @gamefee
       'el clic debe haber caído con el vuelo en pantalla',
     ).toBe(true)
 
+    await page.evaluate(() => (window as unknown as { __releaseFlights: () => void }).__releaseFlights())
+    await expect(page.locator('.flying-card-item')).toHaveCount(0)
     expect(pageErrors, `pageerrors: ${pageErrors.map(String).join(' | ')}`).toEqual([])
   })
 })

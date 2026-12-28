@@ -31,6 +31,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Tells the heavy jobs whether there is anything for them to test. A PR that only touches docs/ and
+  # Markdown skips them (TST-9); web, audit and mcp always run, because the guard that keeps the
+  # specs and their tests together (specCoverage.test.ts) lives in web. A job skipped by its own
+  # `if` reports as skipped, unlike a workflow skipped by `paths`, so ci-ok can still answer.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.diff.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # the merge commit and its parents: the first one is the base branch
+          fetch-depth: 2
+      - name: See whether this pull request only touches documentation
+        id: diff
+        run: node scripts/ci-docs-only.mjs | tee -a "$GITHUB_OUTPUT"
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -149,6 +167,8 @@ jobs:
         run: npm test
 
   proxy:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -183,6 +203,8 @@ jobs:
           path: Mage.Proxy/target/surefire-reports/**
 
   e2e-fake:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -199,30 +221,8 @@ jobs:
       - name: npm ci
         working-directory: web
         run: npm ci
-      - name: Read the installed Playwright version
-        id: pw
-        working-directory: web
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Install Playwright chromium (cache miss)
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        working-directory: web
-        run: |
-          for attempt in 1 2 3; do
-            npx playwright install --with-deps chromium && exit 0
-            echo "::warning::Playwright browser download failed (attempt $attempt), retrying"
-            sleep 20
-          done
-          exit 1
-      - name: Install Playwright system dependencies (cache hit)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        working-directory: web
-        run: npx playwright install-deps chromium
+      - name: Install Playwright chromium
+        uses: ./.github/actions/playwright-chromium
       - name: Browser E2E (fake, FixtureServer, no Java/stack), shard ${{ matrix.shard }}/6
         working-directory: web
         env:
@@ -244,6 +244,8 @@ jobs:
   # 20-23 for the other five, and 17.6 min of wall clock against 7.4-9.1. They get their own two
   # shards instead, and e2e-fake runs the rest.
   e2e-fake-heavy:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -260,30 +262,8 @@ jobs:
       - name: npm ci
         working-directory: web
         run: npm ci
-      - name: Read the installed Playwright version
-        id: pw
-        working-directory: web
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Install Playwright chromium (cache miss)
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        working-directory: web
-        run: |
-          for attempt in 1 2 3; do
-            npx playwright install --with-deps chromium && exit 0
-            echo "::warning::Playwright browser download failed (attempt $attempt), retrying"
-            sleep 20
-          done
-          exit 1
-      - name: Install Playwright system dependencies (cache hit)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        working-directory: web
-        run: npx playwright install-deps chromium
+      - name: Install Playwright chromium
+        uses: ./.github/actions/playwright-chromium
       - name: Browser E2E (fake, the heavy specs), shard ${{ matrix.shard }}/2
         working-directory: web
         env:
@@ -300,6 +280,8 @@ jobs:
           if-no-files-found: ignore
 
   e2e-timing:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -312,30 +294,8 @@ jobs:
       - name: npm ci
         working-directory: web
         run: npm ci
-      - name: Read the installed Playwright version
-        id: pw
-        working-directory: web
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Install Playwright chromium (cache miss)
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        working-directory: web
-        run: |
-          for attempt in 1 2 3; do
-            npx playwright install --with-deps chromium && exit 0
-            echo "::warning::Playwright browser download failed (attempt $attempt), retrying"
-            sleep 20
-          done
-          exit 1
-      - name: Install Playwright system dependencies (cache hit)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        working-directory: web
-        run: npx playwright install-deps chromium
+      - name: Install Playwright chromium
+        uses: ./.github/actions/playwright-chromium
       - name: Browser E2E (fake, timing-sensitive specs)
         working-directory: web
         run: npx playwright test --grep @timing
@@ -350,11 +310,13 @@ jobs:
           if-no-files-found: ignore
 
   integration:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     # generous: a cold cache makes the proxy's card scan take ~15 min and NEXUS_PROXY_WARMUP_MS waits 20
     timeout-minutes: 45
-    # No needs. This job checks out the fork itself, builds the engine and the proxy with
-    # scripts/build.mjs (ensureMageArtifacts installs org.mage from the fork checkout when ~/.m2
+    # Waits for no other job but changes. This job checks out the fork itself, builds the engine
+    # and the proxy with scripts/build.mjs (ensureMageArtifacts installs org.mage from the fork checkout when ~/.m2
     # is missing them or stamped at another commit) and reads nothing from web or proxy, so the
     # wait bought nothing but a cheaper red: it skipped this job when the basics failed. On run
     # 43455026794 it took 8.0 min of work and finished at 12.4 min because it waited 4.5 for web,
@@ -404,9 +366,8 @@ jobs:
       - name: npm ci
         working-directory: web
         run: npm ci
-      - name: Install Playwright browser
-        working-directory: web
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright chromium
+        uses: ./.github/actions/playwright-chromium
       - name: Build server, plugins and proxy
         run: node scripts/build.mjs
       - name: Start local stack
@@ -442,20 +403,32 @@ jobs:
   # them fails or is skipped; otherwise it is skipped with them and GitHub keeps waiting for it.
   # scripts/workflows.test.mjs checks it needs every other job: one left out would be a green
   # ci-ok that never waited for it.
+  #
+  # Skipped is only good news for the jobs a documentation PR skips, and only when changes said it
+  # is one. A cancelled run, or a job skipped because changes itself failed, stays red.
   ci-ok:
     if: ${{ always() }}
-    needs: [web, audit, mcp, proxy, e2e-fake, e2e-fake-heavy, e2e-timing, integration]
+    needs: [changes, web, audit, mcp, proxy, e2e-fake, e2e-fake-heavy, e2e-timing, integration]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every job this one waits for succeeded
+      - name: Every job this one waits for succeeded, or had nothing to test
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          ALWAYS: ${{ needs.changes.result }} ${{ needs.web.result }} ${{ needs.audit.result }} ${{ needs.mcp.result }}
+          SKIPPABLE: ${{ needs.proxy.result }} ${{ needs.e2e-fake.result }} ${{ needs.e2e-fake-heavy.result }} ${{ needs.e2e-timing.result }} ${{ needs.integration.result }}
         run: |
-          echo "job results: $RESULTS"
-          for result in $RESULTS; do
+          echo "docs only: $DOCS_ONLY; always run: $ALWAYS; skippable: $SKIPPABLE"
+          for result in $ALWAYS; do
             if [ "$result" != 'success' ]; then
-              echo "::error::Web client CI did not pass: $RESULTS"
+              echo "::error::Web client CI did not pass: $ALWAYS / $SKIPPABLE"
+              exit 1
+            fi
+          done
+          for result in $SKIPPABLE; do
+            if [ "$result" = 'skipped' ] && [ "$DOCS_ONLY" = 'true' ]; then continue; fi
+            if [ "$result" != 'success' ]; then
+              echo "::error::Web client CI did not pass: $ALWAYS / $SKIPPABLE"
               exit 1
             fi
           done

@@ -1,0 +1,43 @@
+name: Install Playwright chromium
+description: >
+  Chromium and the system packages it needs, both from the cache. The checkout and `npm ci` in web/
+  come first. Without this the packages were downloaded from the Ubuntu mirror on every job, and one
+  slow download (up to 389 s instead of 13) held the whole run.
+
+runs:
+  using: composite
+  steps:
+    - name: See what this runner is missing
+      id: plan
+      shell: bash
+      working-directory: web
+      run: |
+        echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        node ../scripts/ci-browser-deps.mjs plan
+    - name: Cache Playwright browsers
+      id: browsers
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-chromium-${{ runner.os }}-${{ steps.plan.outputs.version }}
+    - name: Download Playwright chromium (cache miss)
+      if: steps.browsers.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: web
+      run: |
+        for attempt in 1 2 3; do
+          npx playwright install chromium && exit 0
+          echo "::warning::Playwright browser download failed (attempt $attempt), retrying"
+          sleep 20
+        done
+        exit 1
+    - name: Cache the missing system packages
+      if: steps.plan.outputs.missing != '' && steps.plan.outputs.missing != 'unknown'
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/chromium-debs
+        key: chromium-debs-${{ steps.plan.outputs.key }}
+    - name: Install the missing system packages
+      shell: bash
+      working-directory: web
+      run: node ../scripts/ci-browser-deps.mjs install ~/.cache/chromium-debs

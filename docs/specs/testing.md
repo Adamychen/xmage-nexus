@@ -105,3 +105,14 @@ board with side panel can be compared on it.
   and the saga with it once the chapters got their own badge (BRD-44), on chapter II of three so the
   three states of the track can be seen at once.
 - Guard: `fixtures/commanderShowcase.test.ts` · `e2e/commander-showcase.spec.ts`
+
+### TST-9 · A documentation PR runs only what documentation can break
+A pull request that touches nothing but `docs/` and Markdown files skips the proxy, browser and
+integration jobs of `Web client CI`. The rest runs as always, the guard between these specs and their
+tests included. Any other file, any other event and any doubt run everything. `ci-ok` stays the one
+required check: it accepts a skipped job only on such a pull request, and it is red when any job
+fails or is cancelled.
+
+- Why: every run takes 15 jobs of the about 20 the account runs at once, so on 28-dec-2026 several
+  pull requests together waited up to 21 minutes for a runner, documentation included.
+- Guard: `scripts/workflows.test.mjs`

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures'
-import { fakeOnly } from './support/fake-mode'
+import { blockCardData, fakeOnly } from './support/fake-mode'
 import { dismissSetupWizard, login } from './support/start-game'
 import { withFakeServer } from './support/fake-backend'
 import { makeDraftScenario } from '../fixtures/scenarios/draft'
@@ -9,6 +9,8 @@ const DECK_PICKS = '[data-testid="draft-picks"] .arena-fan-lane > [data-arena-ca
 const SIDE_PICKS = '[data-testid="draft-sideboard"] .arena-fan-lane > [data-arena-card]'
 
 fakeOnly()
+
+test.beforeEach(({ page }) => blockCardData(page))
 
 test.describe('Draft', { tag: '@draft' }, () => {
   test('booster se renderiza, timeout y pick', async ({ page }) => {

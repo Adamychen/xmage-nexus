@@ -35,3 +35,14 @@ export async function blockLocalizedEnrich(page: Page): Promise<void> {
     route.fulfill({ status: 404, body: 'no such printing in tests' }),
   )
 }
+
+/**
+ * No card data from Scryfall, for the specs that click a draft booster: the booster is sorted by
+ * rarity and re-sorted as each answer arrives, so over the real network the card being clicked
+ * moves and another one covers it.
+ */
+export async function blockCardData(page: Page): Promise<void> {
+  await page.route('**/api.scryfall.com/**', (route) =>
+    route.fulfill({ status: 404, json: { object: 'error', status: 404 }, headers: { 'access-control-allow-origin': '*' } }),
+  )
+}

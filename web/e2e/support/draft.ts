@@ -31,6 +31,9 @@ async function onVisibleStrip(card: Locator, act: (position: { x: number; y: num
       await act(await draftCardPoint(card))
       return
     } catch (err) {
+      // The pick is made on pointer up, so a click can land and still be reported as failed when
+      // the card leaves the booster under it. A card that is gone was picked: nothing to retry.
+      if ((await card.count()) === 0) return
       if (attempt >= 4) throw err
     }
   }
