@@ -780,40 +780,116 @@
     padding: 0 var(--sp-0h);
   }
 
-  /* Every pixel of that row is spoken for, so the empty mana pool gives up its padding too. */
-  .arena-opp-cell .bz-status-row > .resource-bar:not(.arena-opp-piles):has(.mana-inline.is-empty):not(:has(.has-top-revealed)) {
-    display: none;
-  }
-
-  /* BRD-77: a revealed top card is the one thing that brings the bar back, alone. */
-  .arena-opp-cell .bz-status-row > .resource-bar:has(.has-top-revealed):has(.mana-inline.is-empty) :is(.resource-mana-wrap, .graveyard-chip, .exile-chip) {
+  /* Every pixel of that row is spoken for, so the empty mana pool gives up its place, and only the
+     pool: the piles beside it are in the same bar. */
+  .arena-opp-cell .bz-status-row > .resource-bar > .resource-mana-wrap:has(.mana-inline.is-empty) {
     display: none;
   }
 }
 
-/* BRD-77: with three opponents on a phone the row has room for the card and nothing else: the count
-   goes, and the chip and the hand close up to let it in. */
-@container (max-width: 220px) {
-  .arena-opp-cell .bz-status-row .library-chip.has-top-revealed {
-    padding: 1px;
-  }
-
-  .arena-opp-cell .bz-status-row .library-chip.has-top-revealed :is(.chip-count, .chip-indicator) {
-    display: none;
-  }
-
-  .arena-opp-cell .bz-status-row:has(.library-chip.has-top-revealed) > :is(.hand-zone, .resource-bar) {
+/* BRD-36: at phone width the piles are chips, and they spend height instead of width: one under
+   another, so the name, the life and the hand keep their line. */
+@media (max-width: 600px) {
+  .arena-opp-cell .bz-status-row > :is(.hand-zone, .resource-bar) {
     margin-left: 0;
     padding: 0;
   }
 
-  .arena-opp-cell .bz-status-row:has(.library-chip.has-top-revealed) > .player-info-bar {
+  .arena-opp-cell .bz-status-row .resource-piles.micro {
+    grid-template-columns: auto;
+    gap: var(--sp-0h);
+  }
+
+  .arena-opp-cell .bz-status-row .resource-piles.micro > .resource-chip {
+    height: 22px;
+    padding: 0 var(--sp-1);
+    gap: var(--sp-0h);
+  }
+
+  /* BRD-77: the revealed card is taller than the other chips, and its mark sits on it. */
+  .arena-opp-cell .bz-status-row .resource-piles.micro > .library-chip.has-top-revealed {
+    height: auto;
+    padding: 0 var(--sp-0h) 0 0;
+  }
+
+  .arena-opp-cell .bz-status-row .library-chip.has-top-revealed .chip-indicator {
+    position: absolute;
+    top: 1px;
+    left: 1px;
+  }
+
+  /* Two opponents: the photo shrinks before the name does. */
+  @container (max-width: 290px) {
+    .arena-opp-cell .bz-status-row > .player-info-bar {
+      flex: 1 1 0;
+      gap: var(--sp-1);
+      padding-inline: var(--sp-1);
+    }
+
+    .arena-opp-cell .bz-status-row > .player-info-bar .avatar-image {
+      width: 24px;
+      height: 24px;
+    }
+
+    .arena-opp-cell .bz-status-row > .player-info-bar .life-counter {
+      gap: var(--sp-0h);
+    }
+  }
+
+  /* On the narrowest of them the heart gives way, so a life of three digits is read whole. */
+  @container (max-width: 165px) {
+    .arena-opp-cell .bz-status-row > .player-info-bar .life-counter .counter-icon {
+      display: none;
+    }
+  }
+}
+
+/* BRD-36: three opponents on a phone leave columns of about 100 px, where the chips take a strip of
+   their own under the chip and the hand. It is a line of the row's grid and not a wrap: the row grows
+   by it and the battlefield starts under it. */
+@container (max-width: 150px) {
+  .arena-opp-cell .board-zone.compact-pod .bz-status-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--sp-0h);
+  }
+
+  .arena-opp-cell .bz-status-row > .player-info-bar {
+    box-sizing: border-box;
+    width: 100%;
     padding-inline: var(--sp-0h);
   }
 
-  .arena-opp-cell .bz-status-row:has(.library-chip.has-top-revealed) .avatar-image {
-    width: 30px;
-    height: 30px;
+  .arena-opp-cell .bz-status-row > .resource-bar {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 0;
+  }
+
+  .arena-opp-cell .bz-status-row > .resource-bar > .resource-piles.micro {
+    flex: 1;
+    grid-template-columns: repeat(3, auto);
+    justify-content: stretch;
+  }
+
+  .arena-opp-cell .bz-status-row > .resource-bar > .resource-piles.micro > .resource-chip {
+    justify-content: center;
+    height: 24px;
+    padding: 0;
+  }
+
+  /* MNA-12: three colours a line fit the column when a count takes only the width of its digits. */
+  .arena-opp-cell .bz-status-row .resource-mana-wrap .mana-inline-count {
+    min-width: 0;
+  }
+
+  /* BRD-77: a third of that strip holds the revealed card and not its count. */
+  .arena-opp-cell .bz-status-row > .resource-bar > .resource-piles.micro > .library-chip.has-top-revealed {
+    height: auto;
+  }
+
+  .arena-opp-cell .bz-status-row .library-chip.has-top-revealed .chip-count {
+    display: none;
   }
 }
 

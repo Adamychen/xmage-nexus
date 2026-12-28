@@ -111,7 +111,8 @@ test.describe('touch', () => {
       const row = el.closest('.bz-status-row')!
       const column = row.closest('.arena-opp-cell')!.getBoundingClientRect()
       const boxes = ['.player-avatar', '.hand-back-stack', '.library-chip'].map((s) => row.querySelector(s)!.getBoundingClientRect())
-      const crossed = boxes.slice(1).filter((b, i) => b.left < boxes[i].right - 0.5).length
+      const over = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+      const crossed = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => over(a, b))).length
       return { crossed, outside: boxes.some((b) => b.right > column.right + 0.5 || b.left < column.left - 0.5) }
     })
     expect(overlaps).toEqual({ crossed: 0, outside: false })

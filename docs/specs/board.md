@@ -778,7 +778,16 @@ so a second line has nowhere to go but over the cards. What gives way when the c
 the chip, which spends height instead of width (its clock and its counters hang under the photo,
 BRD-32 and BRD-54) and truncates its name last of all; the piles stay at the right end of the row
 whatever it holds. A click opens the same viewer, and a pile glows in the same cases as the own
-(BRD-12). At phone width the columns keep their chips.
+(BRD-12).
+
+At phone width the columns keep their chips, with mana in the opponent's pool or without it: the
+library, the graveyard and the exile one under another at the right end of the row, each opening its
+viewer. They spend height, so the name, the life and the hand stay on their line, and the battlefield
+starts under the row. With two opponents the photo shrinks, and then the heart beside the life goes,
+before the life is cut. Three opponents leave columns of about 100 px, which do not hold all of it on
+one line: there the three chips are a strip of the row, under the chip and the hand and over the
+floating mana (MNA-12). It is not a wrap: the row grows by the strip and the battlefield starts under
+it.
 
 - Why: the own board got its piles with captions (BRD-32); the user wanted the opponents to show
   theirs the same way, smaller, as long as they fit (2026-11-12, checked at 1920, 1366 and 390 px
@@ -787,8 +796,13 @@ whatever it holds. A click opens the same viewer, and a pile glows in the same c
   chip a second line, which was right while the counters stacked beside the photo and wrong as soon
   as they moved under it (BRD-54, 23-nov-2026): the clock and the counters crowded one line, the
   name came out as a letter and the piles fell onto the battlefield anyway. Reported on a
-  four-player Commander table (24-nov-2026): the cap belongs to the row, not to the chip.
-- Guard: `src/board/BoardZone.arenaOwn.test.tsx` · `e2e/arena-board.spec.ts`
+  four-player Commander table (24-nov-2026): the cap belongs to the row, not to the chip. At phone
+  width the rule that hid the empty mana pool hid the bar the chips share with it, so a rival's piles
+  could be neither seen nor opened unless it had floating mana, and with two rivals and mana the chips
+  pushed the name and the life out of the chip (measured at 390 and 360 px, 28-dec-2026). For three
+  rivals the strip was chosen over a single line without the photo and over one button for the three
+  piles, because it is the one that takes no information away.
+- Guard: `src/board/BoardZone.arenaOwn.test.tsx` · `e2e/arena-board.spec.ts` · `e2e/phone-rival-piles.spec.ts`
 
 ### BRD-37 · The Arena layout shows the same turn order strip with and without the side panel
 The strip in the divider (or at the top of the board with the side
@@ -1562,8 +1576,7 @@ for any seat and for a spectator too, with a gold edge and the revealed mark, so
 one more graveyard. As a pile (BRD-12, BRD-32, BRD-36) it is the top of the pile; in an opponent's
 mirrored column it is the one card that is not turned round, because it is there to be read. As a
 chip (a shrunk seat, BRD-3, and an opponent at phone width) the card itself takes the place of the
-book. At phone width, where an opponent's chips give way when its pool is empty, the library's stays
-while its top card is revealed, and with three opponents it is the card alone, without the count.
+book, and with three opponents at phone width (BRD-36) it is the card alone, without the count.
 The compact spectator view of a phone, which draws no cards, writes the card's name beside the
 library's count. The one place too small to read it is a side panel copy at phone width, whose piles are
 a few pixels wide: there the card is seen once the board is in the main area.
