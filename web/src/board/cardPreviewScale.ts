@@ -19,15 +19,22 @@ export function cardPreviewPercent(scale: number): number {
   return Math.round(normalizeCardPreviewScale(scale) * 100)
 }
 
-export function previewWidthAt(scale: number, withKeywords: boolean): number {
-  return withKeywords ? (PREVIEW_BASE_WIDTH + KEYWORDS_BASE_WIDTH) * scale + KEYWORDS_GAP : PREVIEW_BASE_WIDTH * scale
+/** The preview's box at scale 1. BRD-81: a card printed lying down takes the same box on its side. */
+export function previewBase(sideways = false): { width: number; height: number } {
+  return sideways ? { width: PREVIEW_BASE_HEIGHT, height: PREVIEW_BASE_WIDTH } : { width: PREVIEW_BASE_WIDTH, height: PREVIEW_BASE_HEIGHT }
 }
 
-export function fitPreviewScale(scale: number, availableWidth: number, availableHeight: number, withKeywords: boolean): number {
+export function previewWidthAt(scale: number, withKeywords: boolean, sideways = false): number {
+  const { width } = previewBase(sideways)
+  return withKeywords ? (width + KEYWORDS_BASE_WIDTH) * scale + KEYWORDS_GAP : width * scale
+}
+
+export function fitPreviewScale(scale: number, availableWidth: number, availableHeight: number, withKeywords: boolean, sideways = false): number {
+  const { width, height } = previewBase(sideways)
   const widthFit = withKeywords
-    ? (availableWidth - KEYWORDS_GAP) / (PREVIEW_BASE_WIDTH + KEYWORDS_BASE_WIDTH)
-    : availableWidth / PREVIEW_BASE_WIDTH
-  const heightFit = availableHeight / PREVIEW_BASE_HEIGHT
+    ? (availableWidth - KEYWORDS_GAP) / (width + KEYWORDS_BASE_WIDTH)
+    : availableWidth / width
+  const heightFit = availableHeight / height
   const fitted = Math.min(scale, widthFit, heightFit)
   return Math.max(0.1, Math.floor(fitted * 1000) / 1000)
 }

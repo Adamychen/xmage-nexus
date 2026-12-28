@@ -1,10 +1,12 @@
+import { CARD_RATIO } from '../../cards/sidewaysCard'
+
 export interface ItemModel {
   a: number
   b: number
 }
 
 export type ItemKind =
-  | { kind: 'card'; tapped: boolean; attachments: number; mutateParts?: number; gapBefore?: number }
+  | { kind: 'card'; tapped: boolean; attachments: number; mutateParts?: number; gapBefore?: number; sideways?: boolean }
   | { kind: 'pile'; pile: 'land' | 'token'; count: number; tapped: number }
   | { kind: 'commander'; commanders: number; compactPod: boolean }
 
@@ -88,8 +90,11 @@ export function itemModel(item: ItemKind, opts: ItemOpts): ItemModel {
   // solver sizes is the row the board draws and the cards never run past the seat's frame.
   const gap = item.gapBefore ?? 0
   if (item.attachments > 0 || mutate > 0) {
-    return { a: 1 + gap, b: ATTACH_STEP * item.attachments + MUTATE_STEP * mutate }
+    return { a: (item.sideways ? CARD_RATIO : 1) + gap, b: ATTACH_STEP * item.attachments + MUTATE_STEP * mutate }
   }
+  // BRD-81: a card that lies down is as wide as a card is tall; tapped it stands up, and at 45° it
+  // fills the same box as before.
+  if (item.sideways) return { a: (item.tapped && !opts.tilted ? 1 : CARD_RATIO) + gap, b: 0 }
   const side = tapSide(item.tapped, opts)
   return { a: 1 + gap + 2 * side.a, b: 0 }
 }

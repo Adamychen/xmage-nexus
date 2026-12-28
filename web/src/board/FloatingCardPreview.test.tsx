@@ -52,6 +52,20 @@ describe('FloatingCardPreview', () => {
     expect(container2.firstChild).toBeNull()
   })
 
+  it('BRD-81: a battle lies down in the preview, with its image turned, and a rendered one stands', async () => {
+    const battle = { name: 'Invasion of Zendikar', manaValue: 4, cardTypes: ['BATTLE'], defense: '3' } as PermanentView
+    const anchor = { left: 100, top: 100, right: 200, bottom: 240, width: 100, height: 140 } as DOMRect
+    const { container, findByAltText } = render(<FloatingCardPreview card={battle} anchorRect={anchor} boardRect={dummyBoardRect} />)
+    expect((await findByAltText('Invasion of Zendikar')).classList.contains('sideways-art')).toBe(true)
+    const preview = container.querySelector<HTMLElement>('.floating-card-preview')!
+    expect(preview.classList.contains('is-sideways')).toBe(true)
+    expect(preview.style.height).toBe('320px')
+    act(() => setSetting('cardRender', 'rendered'))
+    expect(preview.classList.contains('is-sideways')).toBe(false)
+    expect(preview.style.height).toBe('448px')
+    act(() => setSetting('cardRender', 'image'))
+  })
+
   it('positions battlefield card preview to the right when space allows', () => {
     const card: PermanentView = {
       name: 'Raging Goblin',

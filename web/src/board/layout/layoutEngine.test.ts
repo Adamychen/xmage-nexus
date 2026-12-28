@@ -163,10 +163,29 @@ describe('BRD-21: a seat keeps the size it has when the next solve lands beside 
     return seat
   }
 
-  it('BRD-21: a solve within a pixel and a half of the written size keeps it, so the two cannot chase each other', () => {
-    expect(settledCardW(seatWith(111), 112)).toBe(111)
-    expect(settledCardW(seatWith(112), 111)).toBe(112)
-    expect(settledCardW(seatWith(111), 112.4)).toBe(111)
+  const settle = (seat: HTMLElement, solves: number[]) => solves.map((solved) => {
+    const width = settledCardW(seat, solved)
+    seat.style.setProperty('--zone-card-w', `${width}px`)
+    return width
+  })
+
+  it('BRD-21: two sizes a pixel apart cannot chase each other: the one just left is not taken again', () => {
+    expect(settle(seatWith(111), [112, 111, 112, 111])).toEqual([112, 112, 112, 112])
+    expect(settle(seatWith(112), [111, 112, 111, 112])).toEqual([111, 111, 111, 111])
+  })
+
+  it('BRD-21: sizes that keep moving by less than a pixel stop', () => {
+    const widths = settle(seatWith(111), Array.from({ length: 40 }, (_, i) => 111 + ((i + 1) % 10) / 10))
+    expect(new Set(widths.slice(-20)).size).toBe(1)
+  })
+
+  it('BRD-25: the last step of a resize is taken even when it is one pixel, so the way there does not show', () => {
+    expect(settle(seatWith(95), [121, 122, 122]).at(-1)).toBe(122)
+    expect(settle(seatWith(119), [122, 122]).at(-1)).toBe(122)
+  })
+
+  it('BRD-21: after a real change the sizes left before it are free again', () => {
+    expect(settle(seatWith(111), [112, 111, 95, 112, 111])).toEqual([112, 112, 95, 112, 111])
   })
 
   it('BRD-21: a real change moves the size, and a seat with nothing written takes what it is given', () => {

@@ -72,6 +72,14 @@
   max-width: calc(100vw - 2 * var(--sp-4) - 2 * var(--insp-pad) - var(--sp-6) - var(--insp-info-w));
 }
 
+/* BRD-81: a battle or a Room lies down as it is printed, at the size of a standing card. */
+.card-inspector-art.is-sideways {
+  align-self: center;
+  width: var(--insp-h);
+  height: auto;
+  aspect-ratio: 680 / 488;
+}
+
 .card-inspector-art::before {
   content: '';
   position: absolute;
@@ -528,6 +536,12 @@
     flex: none;
     height: min(40vh, 340px);
     max-width: none;
+  }
+
+  .card-inspector-art.is-sideways {
+    width: 100%;
+    max-width: 474px;
+    height: auto;
   }
 
   .card-inspector-info {

@@ -213,17 +213,27 @@ function clearBand(el: HTMLElement): boolean {
 }
 
 /**
- * BRD-21: a solve that lands within a pixel of the size the seat already has keeps that size. The
- * cards are what the row's height is made of, so writing a card width changes the box the next
- * solve measures: without this the two answers can chase each other, and a seat sat flipping
- * between 111 px and 112 px on every frame, for ever.
+ * BRD-21: a seat does not go back to a size it has just left by a pixel. The cards are what the
+ * row's height is made of, so writing a card width changes the box the next solve measures: without
+ * this the two answers can chase each other, and a seat sat flipping between 111 px and 112 px on
+ * every frame, for ever. A size it has not had yet is taken, however near (BRD-25): it is the next
+ * step towards the answer, and keeping the one before made the size depend on the way there.
  */
 const CARD_W_HYSTERESIS_PX = 1.5
+const MAX_NEAR_STEPS = 4
+const nearSizesLeft = new WeakMap<HTMLElement, number[]>()
 
 export function settledCardW(seat: HTMLElement, solved: number): number {
   const current = parseFloat(seat.style.getPropertyValue('--zone-card-w'))
-  if (!Number.isFinite(current)) return solved
-  return Math.abs(solved - current) < CARD_W_HYSTERESIS_PX ? current : solved
+  if (!Number.isFinite(current) || Math.abs(solved - current) >= CARD_W_HYSTERESIS_PX) {
+    nearSizesLeft.delete(seat)
+    return solved
+  }
+  if (solved === current) return current
+  const left = nearSizesLeft.get(seat) ?? []
+  if (left.length >= MAX_NEAR_STEPS || left.includes(solved)) return current
+  nearSizesLeft.set(seat, [...left, current])
+  return solved
 }
 
 function writeSeat(reg: SeatRegistration, out: SeatOut): boolean {
