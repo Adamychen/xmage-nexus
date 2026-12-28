@@ -142,6 +142,52 @@ describe('BoardLayoutEngine', () => {
   })
 })
 
+describe('BRD-21: the room beside the chip', () => {
+  function withChip(reaches: () => boolean) {
+    const { reg, creaturesBand, seat } = seatFixture({ creatures: Array.from({ length: 10 }, card), permanents: [card()] })
+    const calls: string[] = []
+    let made = false
+    reg.chip = {
+      el: document.createElement('div'),
+      owner: 'p1',
+      room: (phase) => {
+        calls.push(`${phase}:${creaturesBand.style.getPropertyValue('--card-w') === '' ? 'unwritten' : 'written'}`)
+        if (phase === 'unsolved' || made || !reaches()) return false
+        made = true
+        sized(reg.creaturesRow, 600, 210)
+        return true
+      },
+    }
+    const engine = new BoardLayoutEngine({ layout: 'standard', opponentsCappedByOwn: false })
+    engine.register('seat', reg)
+    return { engine, reg, seat, creaturesBand, calls }
+  }
+
+  it('BRD-21: a flush leaves the sizes of the row with its room, with no frame of the ones without it', () => {
+    const { engine, creaturesBand, calls } = withChip(() => true)
+    let events = 0
+    const count = () => { events += 1 }
+    window.addEventListener('board-relayout', count)
+    expect(engine.flush()).toBe(true)
+    window.removeEventListener('board-relayout', count)
+    expect(calls).toEqual(['unsolved:unwritten', 'solved:written'])
+    const narrow = seatFixture({ creatures: Array.from({ length: 10 }, card), permanents: [card()] }, 600)
+    const alone = new BoardLayoutEngine({ layout: 'standard', opponentsCappedByOwn: false })
+    alone.register('seat', narrow.reg)
+    alone.flush()
+    expect(creaturesBand.style.getPropertyValue('--card-w')).toBe(narrow.creaturesBand.style.getPropertyValue('--card-w'))
+    expect(events, 'the board is announced once, with its last sizes').toBe(1)
+    expect(engine.flush(), 'a room that is held writes nothing again').toBe(false)
+  })
+
+  it('BRD-21: another player with the same items in the same zone is another board', () => {
+    const { reg } = withChip(() => false)
+    const signature = registrationSignature(reg)
+    expect(registrationSignature({ ...reg, chip: { ...reg.chip!, owner: 'p2' } })).not.toBe(signature)
+    expect(registrationSignature({ ...reg, chip: { ...reg.chip! } })).toBe(signature)
+  })
+})
+
 describe('BRD-35: even lines', () => {
   it('BRD-35: a band in several lines holds the same count on each line', () => {
     expect(bandColumns(10, 2)).toBe(5)

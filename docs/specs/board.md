@@ -350,16 +350,21 @@ once per change of input and then stay. This holds for a board drawn at a window
 board already on screen whose window is then resized, with the browser's scrollbars visible. A
 compact hand in a status row (an opponent's hand) takes no height of its own: the row's height
 comes from the rest of the row, the hand stretches to it and sizes its cards from it in one step.
-The room the own creatures leave beside the player chip (BRD-32) is decided only from a settled
-board drawn without it, and kept while the zone, the chip and the number of cards stay the same, so
-a board resized away and back draws the same sizes it had. The chip is drawn against the top of the
+The room the own creatures leave beside the player chip (BRD-32) is decided only from the board
+solved without it, and kept while the player, the zone, its creatures row, the chip and the number
+of cards stay the same, so a board resized away and back draws the same sizes it had. The chip is drawn against the top of the
 first line of cards, so its bottom edge and their top edge land on the same line: the room is made
 only when the cards reach a step of 8 px into the chip, the same step the sizes of that decision are
 read in, and never on the hair of overlap a browser's rounding leaves on one side or the other.
-Both answers, room and no room, wait for the same board: the same sizes and the same card tops for
-two frames, with nothing in the row still animating into place, because a card's rect while it
-slides in is a frame of that animation and not where it lands. A loop that never ends, a ring or a
-pulse, is the board as it stands and does not hold the question open. The guard sweeps the Arena board, with and without the side panel, with 2 and 4 seats, boards of
+The question is asked and answered inside the layout engine's own pass, before the board is
+painted: the row is solved without the room, the cards are read where they rest, and when they
+reach the chip the row is solved once more with it. Where a card rests leaves its animation out (a
+card sliding in, turning or shaking keeps the place it was given, and a tapped one counts as
+upright), so nothing moving on the board can delay the answer or change it. A seat picked for the
+main area is therefore drawn right from its first frame, and its cards never cover the clock, the
+life or the counters of its chip, however busy the board is; the same goes for a card that arrives.
+The chip belongs to its player: the main area reuses the zone for the next one, but the life they
+show does not count up from the last player's total. The guard sweeps the Arena board, with and without the side panel, with 2 and 4 seats, boards of
 several sizes with planeswalkers, sagas, commanders, tokens and attachments, both card styles and
 several window sizes, both drawn fresh and reached by resizing a drawn board. What it forbids is a
 loop: after the board has settled no size may move twice, and none may come back to a value it
@@ -415,8 +420,18 @@ the board's relayout, not only on a resize, so its correction lands inside the s
   arena board take about 200 ms to slide in, holding their first position for a hundred of them.
   The 4-seat compact board at 1000 px read 5 px of overlap mid-animation, answered no and was never
   asked again, while the same board reached by a resize read the 16 px it really had and made the
-  room: 804 px of creatures on one line against 612 on two (12-dic-2026). Both answers wait for the
-  same still board now, and a card on its way counts as a board moving.
+  room: 804 px of creatures on one line against 612 on two (12-dic-2026). Both answers then waited
+  for a board that held still for two frames with nothing animating, and on a busy board that calm
+  does not come: a seat picked in a four-player game stood with ten creatures over its clock and
+  its counter, and seconds later the whole row moved 277 px and shrank (user report with two
+  screenshots, 28-dic-2026). Measured at 1917 px, the wrong board stayed 0.25 s with nothing else
+  happening and 4.3 s under animations of 4 s, and was corrected in two steps, first the place
+  (left 43 to 296 px) and 40 ms later the size (cards of 132 to 106 px); a creature that arrived
+  dropped the room in the same way. Every one of these readings was of painted boxes in some later
+  frame, so waiting longer only traded one wrong board for another. What was missing was a reading
+  that an animation cannot touch, taken where the sizes are written. With it the row was still
+  moving by up to 13 px for a quarter of a second, because the chip counted the life from the
+  previous player's total and its width went into the room on every frame.
 - Guard: `src/board/HandZone.test.tsx` · `src/board/chipReserve.test.ts` · `src/board/layout/layoutEngine.test.ts` · `e2e/board-settle.spec.ts` · `e2e/board-spotlight-settle.spec.ts`
 
 ### BRD-22 · The phase dial shows the steps of combat
