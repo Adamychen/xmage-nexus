@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -283,6 +284,29 @@ test("the launcher completes the release deploy.yml opened instead of swallowing
     "an opened release gets the download guide back and stops being a prerelease");
   assert.ok(publish.indexOf("--prerelease=false") > publish.indexOf("gh release upload"),
     "the flag is cleared after the installers are up, never before");
+});
+
+test("the launcher release becomes the latest one, unless it is a draft or an older version", () => {
+  const publish = jobBlock(release, "publish");
+  const script = publish.match(/^( *)# Clearing the prerelease flag[\s\S]*?^\1fi$/m);
+  assert.ok(script, "the step that moves releases/latest exists");
+  assert.ok(publish.indexOf(script[0]) > publish.indexOf("--prerelease=false"), "it runs once the release is complete");
+  const run = (tag, draft, latest) => spawnSync("bash", ["-e", "-c", `
+    gh() { case "$1 $2" in
+      "release view") echo ${draft};;
+      "api "*) ${latest ? `echo ${latest}` : "return 1"};;
+      "release edit") echo "EDIT $*";;
+    esac; }
+    ${script[0]}`], { encoding: "utf8", env: { ...process.env, TAG: tag, GITHUB_REPOSITORY: "o/r" } });
+  const moved = "EDIT release edit v0.10.2 --latest\n";
+  assert.equal(run("v0.10.2", false, "v0.10.1").stdout, moved, "a newer version takes over");
+  assert.equal(run("v0.10.2", false, "v0.9.1").stdout, moved, "versions are compared as numbers");
+  assert.equal(run("v0.10.2", false, "").stdout, moved, "the first release has nothing to compare with");
+  for (const [tag, draft] of [["v0.9.1", false], ["v0.10.2", true]]) {
+    const res = run(tag, draft, "v0.10.1");
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(res.stdout, "", `${tag} draft=${draft} leaves releases/latest alone`);
+  }
 });
 
 test("the launcher release reuses the notes of the version bump when its input is empty", () => {
