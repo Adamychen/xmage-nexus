@@ -49,6 +49,7 @@ The quality gates the suite must keep, each held by a test that carries its rule
 | Nightly red gate | `TST-4` — integration/re-record/validate steps have no `continue-on-error` | `scripts/workflows.test.mjs` |
 | Real-mode set | `TST-5` — every `@real` spec is in `REAL_E2E_SPECS` and vice versa | `scripts/integration-report.test.mjs` |
 | Fail modes | `TST-6` — each guard is verified to be able to fail | `web/src/state/gameInvariants.test.ts` |
+| Documentation PRs | `TST-9`: they skip the proxy, browser and integration jobs, and `ci-ok` accepts a skip only then | `scripts/workflows.test.mjs` |
 
 ## Known flakes (do not "fix" by weakening tests)
 

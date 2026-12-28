@@ -20,8 +20,8 @@ function jobBlock(yml, name) {
 function needsOf(yml, name) {
   const block = jobBlock(yml, name);
   assert.ok(block !== null, `job ${name} exists`);
-  const m = block.match(/^ {4}needs:\s*\[([^\]]*)\]/m);
-  return m ? m[1].split(",").map((s) => s.trim()).filter(Boolean) : [];
+  const m = block.match(/^ {4}needs:\s*(?:\[([^\]]*)\]|(\S+))/m);
+  return m ? (m[1] ?? m[2]).split(",").map((s) => s.trim()).filter(Boolean) : [];
 }
 
 // integration used to wait for web and proxy. That was never a data dependency, only a cheaper
@@ -29,18 +29,19 @@ function needsOf(yml, name) {
 // run and made this job the critical path (8.0 min of work finishing at 12.4 on run 43455026794,
 // with the e2e done at 9.4), to save free runner minutes on the ~1 run in 10 where web or proxy
 // fail. What has to stay true is that the job can start cold, so this guards that instead.
-test("integration starts cold: no needs, and nothing it reads comes from another job", () => {
-  assert.deepEqual(needsOf(webCi, "integration"), []);
+// changes is the exception for every heavy job: it takes seconds and decides whether they run at all.
+test("integration starts cold: it waits only for changes, and nothing it reads comes from another job", () => {
+  assert.deepEqual(needsOf(webCi, "integration"), ["changes"]);
   const block = jobBlock(webCi, "integration");
   assert.ok(block !== null, "job integration exists");
-  assert.doesNotMatch(block, /\$\{\{\s*needs\./, "integration reads no other job's outputs");
+  assert.doesNotMatch(block.replace(/^ {4}if: .*$/m, ""), /needs\./, "integration reads no other job's outputs");
   assert.doesNotMatch(block, /download-artifact/, "integration downloads no other job's artifacts");
   assert.match(block, /node scripts\/build\.mjs/,
     "integration builds the stack itself (ensureMageArtifacts installs org.mage from the fork)");
 });
 
-test("e2e-fake shards stay without needs (intentional: they run in parallel with the rest)", () => {
-  assert.deepEqual(needsOf(webCi, "e2e-fake"), []);
+test("e2e-fake shards wait only for changes (intentional: they run in parallel with the rest)", () => {
+  assert.deepEqual(needsOf(webCi, "e2e-fake"), ["changes"]);
 });
 
 function webJobSteps(yml) {
@@ -162,6 +163,41 @@ test("ci-ok waits for every other job in web-ci", () => {
   assert.deepEqual(missing, [], `ci-ok must list every other job in needs; missing: ${missing.join(", ")}`);
   const unknown = needs.filter((n) => !jobs.includes(n));
   assert.deepEqual(unknown, [], `ci-ok needs a job that does not exist: ${unknown.join(", ")}`);
+});
+
+const SKIPPED_ON_DOCS = ["proxy", "e2e-fake", "e2e-fake-heavy", "e2e-timing", "integration"];
+
+test("TST-9: a documentation PR skips the proxy, browser and integration jobs and nothing else", () => {
+  const skippable = jobNames(webCi).filter((j) => /docs_only/.test(jobBlock(webCi, j).match(/^ {4}if: (.*)$/m)?.[1] ?? ""));
+  assert.deepEqual(skippable, SKIPPED_ON_DOCS);
+  for (const job of skippable) {
+    assert.match(jobBlock(webCi, job), /^ {4}if: needs\.changes\.outputs\.docs_only != 'true'$/m, job);
+    assert.ok(needsOf(webCi, job).includes("changes"), `${job} waits for the answer it reads`);
+  }
+  assert.match(jobBlock(webCi, "changes"), /fetch-depth: 2/, "HEAD^1 has to be in the checkout");
+});
+
+test("TST-9: ci-ok accepts a skipped job only on a documentation PR", () => {
+  const block = jobBlock(webCi, "ci-ok");
+  const listed = (name) => [...block.match(new RegExp(`^ {10}${name}: (.*)$`, "m"))[1].matchAll(/needs\.([a-z0-9-]+)\.result/g)].map((m) => m[1]);
+  assert.deepEqual(listed("SKIPPABLE"), SKIPPED_ON_DOCS);
+  assert.deepEqual([...listed("ALWAYS"), ...listed("SKIPPABLE")].sort(), needsOf(webCi, "ci-ok").sort(),
+    "every job is judged by one of the two lists");
+
+  const script = block.slice(block.indexOf("run: |") + "run: |".length).replace(/\r/g, "");
+  const status = (docsOnly, always, skippable) =>
+    spawnSync("bash", ["-e", "-c", script], { encoding: "utf8", env: { ...process.env, DOCS_ONLY: docsOnly, ALWAYS: always, SKIPPABLE: skippable } }).status;
+  const ok = "success success success success";
+  assert.equal(status("false", ok, "success success success success success"), 0, "a full green run");
+  assert.equal(status("true", ok, "skipped skipped skipped skipped skipped"), 0, "a documentation PR");
+  assert.equal(status("false", ok, "success skipped success success success"), 1, "a skip nobody asked for");
+  assert.equal(status("", "failure success success success", "skipped skipped skipped skipped skipped"), 1, "changes failed");
+  assert.equal(status("true", "success failure success success", "skipped skipped skipped skipped skipped"), 1, "the specs guard failed");
+  for (const bad of ["failure", "cancelled"]) {
+    assert.equal(status("false", ok, `success success ${bad} success success`), 1, bad);
+    assert.equal(status("true", ok, `skipped skipped ${bad} skipped skipped`), 1, `${bad} on a documentation PR`);
+    assert.equal(status("true", `success success success ${bad}`, "skipped skipped skipped skipped skipped"), 1, bad);
+  }
 });
 
 test("every job that opens a browser installs it through the cached action", () => {
