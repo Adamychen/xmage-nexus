@@ -1,6 +1,7 @@
 import type { FeedbackCard } from './feedback/types'
 import type { CardView, GameView, PermanentView } from '../net/types'
 import { findCardViewInGame } from '../board/boardShared'
+import { plainEngineText } from '../utils/textRefs'
 
 export type TriggerRuleScope = 'card' | 'name'
 
@@ -27,7 +28,7 @@ export function triggerDisplayName(card: FeedbackCard): string {
  */
 export function triggerExtraRules(card: FeedbackCard): string[] {
   return (card.rules ?? [])
-    .map((rule) => String(rule).replace(/<[^>]*>/g, '').trim())
+    .map((rule) => plainEngineText(String(rule)))
     .filter((rule) => rule && RELATED_RULE_PATTERN.test(rule))
 }
 

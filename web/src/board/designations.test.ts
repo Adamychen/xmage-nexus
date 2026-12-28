@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cardDesignations, chosenModeOf, classLevelOf, evidenceCounts, gainedDesignations, pairedPartnerName, protectorName, substituteCardRefs } from './designations'
+import { cardDesignations, chosenModeOf, classLevelOf, evidenceCounts, gainedDesignations, pairedPartnerName, protectorName } from './designations'
+import { readableEngineText } from '../utils/textRefs'
 
 describe('cardDesignations', () => {
   it('detecta monstrous desde la hint en vivo del motor', () => {
@@ -117,16 +118,16 @@ describe('gainedDesignations', () => {
   })
 })
 
-describe('substituteCardRefs', () => {
+describe('readableEngineText', () => {
   it('sustituye {this} por el nombre y los marcadores ICON por ✓/✗', () => {
-    expect(substituteCardRefs('ICON_GOOD{this} is monstrous', 'Polukranos, World Eater'))
-      .toBe('✓Polukranos, World Eater is monstrous')
-    expect(substituteCardRefs("ICON_BAD{this} isn't renowned", 'Consul\'s Lieutenant'))
-      .toBe("✗Consul's Lieutenant isn't renowned")
+    expect(readableEngineText('ICON_GOOD{this} is monstrous', { name: 'Polukranos, World Eater' }))
+      .toBe('✓ Polukranos, World Eater is monstrous')
+    expect(readableEngineText("ICON_BAD{this} isn't renowned", { name: 'Consul\'s Lieutenant' }))
+      .toBe("✗ Consul's Lieutenant isn't renowned")
   })
 
   it('sustituye todas las ocurrencias', () => {
-    expect(substituteCardRefs('{this} deals damage. {this} attacks.', 'Bear'))
+    expect(readableEngineText('{this} deals damage. {this} attacks.', { name: 'Bear' }))
       .toBe('Bear deals damage. Bear attacks.')
   })
 })

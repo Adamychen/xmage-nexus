@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useStore } from '../state/store'
 import { useTranslation } from '../i18n'
 import { parseGameEvent, toFeedItem, type ActionFeedItem } from './gameEventParser'
-import { cleanMageHtml } from './FormattedText'
+import { plainEngineText } from '../utils/textRefs'
 
 export function useFeedItems(): ActionFeedItem[] {
   const { t } = useTranslation()
@@ -26,7 +26,7 @@ export function useFeedItems(): ActionFeedItem[] {
         items.push({
           id: `log-sys-${entry.id ?? i}`,
           type: 'system',
-          description: cleanMageHtml(entry.text),
+          description: plainEngineText(entry.text),
           rawText: entry.text,
           timestamp: entry.time,
         })

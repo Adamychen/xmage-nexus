@@ -185,7 +185,7 @@ export default function GameScreen() {
   const targetZones = useMemo(() => resolveTargetHits(game, targetIds).zones, [game, targetIds])
   const playableIdSet = useMemo(() => new Set(playableIds), [playableIds])
   const targetIdSet = useMemo(() => new Set(targetIds), [targetIds])
-  const targetSourceId = game && feedback?.method === 'GAME_TARGET' ? resolveTargetSourceId(game, feedback.sourceName) : undefined
+  const targetSourceId = game && feedback?.method === 'GAME_TARGET' ? resolveTargetSourceId(game, feedback.sourceName, feedback.sourceId) : undefined
   const combatActors = useMemo(() => combatActorsFrom(game), [game])
   useAttentionAlerts(liveGame, gameId, feedback, combat, settings.browserNotifications)
 

@@ -255,3 +255,20 @@ to its picture between pressing and releasing the button.
   sign of it: the player had to click again. A slow computer loses more of them, because each press
   lasts longer. It was found through a test of TGT-7 that failed with the CPU throttled (28-dec-2026).
 - Guard: `e2e/card-press.spec.ts`
+
+### CRD-20 · The server's own notation never reaches the player
+A marker the engine writes in front of a hint is drawn as a sign: ✓ and ✗ for a condition that holds or
+not, ⊘ for something the card cannot do, ⚠ for something it must do, ● and → for the current and the
+next room of a dungeon. The id the engine writes behind a name (`Lure [4d1]`) is never shown, in a
+tooltip, a dialog, the title of a window or the log. When the card is restricted by its own text, the
+source in brackets is dropped, because it says nothing: Topiary Stomper reads "Can't attack". When
+another card causes it, the source stays, "Can't block (Pacifism)", and a second copy of the same card
+counts as another card. One function knows this notation, `readableEngineText`, and every place that
+prints engine text goes through it.
+
+- Why: the card inspector printed "ICON_RESTRICTCan't attack (Topiary Stomper)" and the tooltip of the
+  same restriction "Can't attack (Topiary Stomper [5b2])" (user report, 28-dec-2026). There were four
+  cleaners, each with its own list of what to clean, and the registry of engine hints gave the two
+  markers as drawn by pointing at the badge. The titles of the revealed cards windows ("Attune with
+  Aether [639]"), the source named by a prompt and the trigger order dialog had the same fault.
+- Guard: `src/board/engineText.test.tsx` · `src/state/hintCoverage.test.ts` · `e2e/gallery.spec.ts`

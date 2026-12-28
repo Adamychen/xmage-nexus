@@ -808,7 +808,7 @@ const showPtBadge =
         </BadgeTip>
       )}
 
-      <CardIcons icons={hideFaceDownKeywords ? undefined : card.cardIcons} />
+      <CardIcons icons={hideFaceDownKeywords ? undefined : card.cardIcons} cardId={card.id} />
 
       {(designations.length > 0 || roomSides !== '') && (
         <div className="designation-badges" data-badge-zone="designation">

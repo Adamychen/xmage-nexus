@@ -123,6 +123,27 @@ async function showEntry(page: Page, id: string) {
   await page.waitForTimeout(150)
 }
 
+/**
+ * Text on the page, seen or said by a screen reader, that still carries a marker or an object id of the engine.
+ * The gallery's own list is left out: its notes name the markers on purpose, and players never see it.
+ */
+async function serverNotation(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const raw = /ICON_[A-Z]|\[[0-9a-f]{3}\]|hintstart/
+    const ownList = '.gallery-sidebar, .gallery-mini'
+    const texts: string[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      if (!walker.currentNode.parentElement?.closest(ownList)) texts.push(walker.currentNode.textContent ?? '')
+    }
+    for (const el of document.querySelectorAll('[title], [aria-label], [alt]')) {
+      if (el.closest(ownList)) continue
+      for (const name of ['title', 'aria-label', 'alt']) texts.push(el.getAttribute(name) ?? '')
+    }
+    return texts.filter((text) => raw.test(text)).map((text) => text.trim().slice(0, 120))
+  })
+}
+
 const GALLERY_MOUNT_CHUNKS = 12
 
 test.describe('galería de estados (P3)', () => {
@@ -132,8 +153,9 @@ test.describe('galería de estados (P3)', () => {
   // algún bloque; el total sigue siendo el de la galería, y los bloques se
   // reparten entre workers en vez de ir todos en un único test.
   for (let block = 0; block < GALLERY_MOUNT_CHUNKS; block++) {
-    test(`todas las entradas montan sin errores de página (bloque ${block + 1}/${GALLERY_MOUNT_CHUNKS})`, async ({ page }) => {
+    test(`CRD-20: every entry mounts with no page error and no server notation (block ${block + 1}/${GALLERY_MOUNT_CHUNKS})`, async ({ page }) => {
       const pageErrors: string[] = []
+      const leaks: string[] = []
       page.on('pageerror', (error) => pageErrors.push(String(error)))
 
       await openGallery(page)
@@ -142,9 +164,11 @@ test.describe('galería de estados (P3)', () => {
 
       for (const id of ids.filter((_, index) => index % GALLERY_MOUNT_CHUNKS === block)) {
         await showEntry(page, id)
+        leaks.push(...(await serverNotation(page)).map((text) => `${id}: ${text}`))
       }
 
       expect(pageErrors).toEqual([])
+      expect(leaks).toEqual([])
     })
   }
 

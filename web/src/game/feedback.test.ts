@@ -174,7 +174,7 @@ describe('parseFeedback', () => {
       options: { secondMessage: "<FONT COLOR='#FF6347'>Lightning Bolt</FONT> [e67]" },
       gameView: { players: [] },
     })
-    expect(prompt?.sourceName).toBe('Lightning Bolt [e67]')
+    expect(prompt?.sourceName).toBe('Lightning Bolt')
   })
 
   it('labels array-form card targets by id or parentId', () => {
