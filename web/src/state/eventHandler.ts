@@ -165,6 +165,7 @@ function handleEvent(method: string, objectId: string | null, data: unknown, mes
       && embeddedGame.turn < 1
       && !embeddedGame.players?.some((p) => p.controlled)
     if (spectatorCachedInit) {
+      setState({ watchedGameRunning: objectId ?? s.gameId })
       addLog('partida', 'Espectador: el servidor envió la vista en caché del inicio de la partida; sincronizando con el estado en vivo…')
     } else if (!stale || rollbackRestored) {
       if (objectId) noteGameEvent(objectId, messageId, method === 'GAME_INIT')
@@ -182,6 +183,7 @@ function handleEvent(method: string, objectId: string | null, data: unknown, mes
         game: attributeStackControllers(sameGame ? currentGame : null, embeddedGame),
         phase: 'game',
         watchingTable: null,
+        watchedGameRunning: null,
         gameId: objectId ?? s.gameId,
         ...(switched && !switchedValid ? { switchedHandKey: null } : null),
         ...(recap ? { turnRecap: recap } : switchingGame || rollbackRestored ? { turnRecap: null } : null),

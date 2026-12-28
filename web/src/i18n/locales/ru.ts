@@ -681,6 +681,8 @@ export const ru: TranslationSchema = {
     staging_waiting_seats: 'Ожидание заполнения мест…',
     staging_preparing: 'Подготовка к старту…',
     staging_auto_connect: 'Вы автоматически подключитесь к столу, когда начнётся дуэль.',
+    staging_game_running: 'Партия уже идёт',
+    staging_board_next_play: 'Стол появится со следующим действием.',
     staging_chat_title: 'Глобальный чат сервера',
     staging_table_chat_title: 'Чат стола',
     staging_table_chat_hint: 'Виден только этому столу',

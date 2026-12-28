@@ -679,6 +679,8 @@ export const en = {
     staging_waiting_seats: 'Waiting for table seats to fill…',
     staging_preparing: 'Preparing to start…',
     staging_auto_connect: 'You will be connected to the game board automatically when the duel starts.',
+    staging_game_running: 'The game is already in progress',
+    staging_board_next_play: 'The board will appear with the next play.',
     staging_chat_title: 'Server Global Chat',
     staging_table_chat_title: 'Table Chat',
     staging_table_chat_hint: 'Only visible to this table',

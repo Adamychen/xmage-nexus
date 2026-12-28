@@ -259,6 +259,7 @@ const isGameLog = (entry: { channel?: string }) => (entry.channel ?? 'system') =
 export function emptyScreen(s: AppState): Partial<AppState> {
   return {
     watchingTable: null,
+    watchedGameRunning: null,
     game: null,
     gameId: null,
     gameChatId: null,

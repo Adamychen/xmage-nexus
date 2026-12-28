@@ -45,4 +45,15 @@ test.describe('Spectator waiting room', () => {
       expect(watchGameCalls).toEqual([SPECTATE_GAME_ID])
     })
   })
+
+  test('LBY-33: a game in progress says that the board comes with the next play', async ({ page }) => {
+    await withFakeServer(() => spectateCommanderScenario([], false, true), async () => {
+      await watchThePod(page)
+
+      const status = page.locator('.staging-status').getByRole('status')
+      await expect(status).toContainText('La mesa aparecerá con la próxima jugada.', { timeout: 15_000 })
+      await expect(status).not.toContainText('Preparando inicio')
+      await expect(page.getByTestId('staging-ring')).toBeVisible()
+    })
+  })
 })
