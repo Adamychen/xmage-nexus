@@ -307,6 +307,13 @@ html.fx-off .stack-tl-node.node-top {
   border-left: 3px solid var(--err);
 }
 
+/* CRD-18: the press belongs to the card, not to its picture, which can be replaced while the button
+   is held; the browser then gives no click at all. `.stack-thumb-img` is also the rendered card. */
+.stack-thumb,
+.stack-thumb-img {
+  pointer-events: none;
+}
+
 /* ── Thumbnail ── */
 .stack-thumb {
   width: calc(var(--sp-6) * 3);
