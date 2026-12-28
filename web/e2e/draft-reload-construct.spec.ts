@@ -1,10 +1,12 @@
 import { test, expect } from './fixtures'
-import { fakeOnly } from './support/fake-mode'
+import { blockCardData, fakeOnly } from './support/fake-mode'
 import { login } from './support/start-game'
 import { withFakeServer } from './support/fake-backend'
 import { makeDraftScenario } from '../fixtures/scenarios/draft'
 import { clickDraftCard } from './support/draft'
 fakeOnly()
+
+test.beforeEach(({ page }) => blockCardData(page))
 
 test.describe('Draft reload', { tag: '@draft' }, () => {
   test('recargar en la construcción tras el draft vuelve a la construcción', async ({ page }) => {
