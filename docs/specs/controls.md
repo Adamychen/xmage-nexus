@@ -68,3 +68,17 @@ keyboard opened it, so Space after a click still passes priority.
 - Why: the action menus were a second kind of dropdown with their own panel and no arrow keys, and the
   in-game menus a third (2026-11-10).
 - Guard: `src/ui/primitives.test.tsx` · `src/game/GameMenu.test.tsx` · `src/game/PassMenu.test.tsx`
+
+### CTL-6 · A card or a big choice that rises to the pointer never leaves it
+A card on the board or in a deck screen, and a big choice in a prompt (a mode, a colour, a vote, who
+starts), grows when it is pointed at and rises a little. It never rises by more than its growth lowers
+its bottom edge, so a pointer resting anywhere on it, the last pixel included, stays on it. Nothing
+flickers and a click there is a click on it. The opening hand rises further and keeps the pointer in
+its own way (PRM-21).
+
+- Why: something that only moves up leaves the pointer that raised it as soon as the pointer is on the
+  strip it vacates: it falls back, is raised again, and shakes for as long as the mouse is there. The
+  player reported it in the mulligan (28-dec-2026), and the same shake was then measured on seven
+  more: board cards, modes, votes and the starting player on their last 5 px, the deck browser and the
+  printings on their last 3, the deck boxes on their last 2.
+- Guard: `e2e/hover-lift.spec.ts`

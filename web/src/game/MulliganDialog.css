@@ -121,7 +121,7 @@
   /* Room under the fan for a card chosen for the bottom to sink into, reserved whether or not one
      is chosen, so choosing never pushes the rest of the screen around. */
   --fan-sink: 34px;
-  /* How far a card rises when it is pointed at. The hit skirt below each card is cut from the
+  /* How far a card rises when it is pointed at. The reach behind a raised card is cut from the
      same number, so the two can never drift apart. */
   --fan-hover-rise: 20px;
   display: flex;
@@ -171,18 +171,35 @@
   transform: translateY(calc(-1 * var(--fan-hover-rise))) scale(1.05);
 }
 
-/* PRM-21: the card rises out from under the pointer, so a pointer resting on the bottom strip of
-   a card would lose it, let the card fall back, catch it again and flicker. The card carries a
-   hit skirt as deep as the rise (plus the few pixels the growth lifts the bottom edge by), so a
-   pointer that is on the card is still on the card once it has risen. The skirt rides the same
-   transform as the card and lives inside the fan's own bottom padding. */
-.mulligan-card-wrap::after {
-  content: '';
+/* PRM-21: the card rises, straightens and grows out from under the pointer that raised it. While it
+   is raised, and only then, this box behind it holds every place the card left: at rest it is not
+   there, or a pointer beside the card would raise a card it is not on and lose it again. Its size
+   is the pose undone: the rise and the arc below, plus what the tilt swings the corners down and,
+   on the outer side, out (the pivot sits 1.18 card heights under the top edge). */
+.mulligan-card-reach {
+  --reach-tilt: calc(var(--card-w) * sin(var(--fan-tilt)));
+  --reach-out: calc(var(--fan-off) * 1.65 * var(--reach-tilt));
+  --reach-down: calc(var(--fan-off) * var(--reach-tilt) / 2);
+  display: none;
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  height: calc(var(--fan-hover-rise) + 6px);
+  z-index: -1;
+  top: 0;
+  left: min(0px, var(--reach-out));
+  right: min(0px, -1 * var(--reach-out));
+  bottom: calc(
+    -6px - var(--fan-hover-rise) - var(--fan-off) * var(--fan-off) * var(--fan-lift)
+    - max(var(--reach-down), -1 * var(--reach-down))
+  );
+}
+
+.mulligan-card-wrap:hover > .mulligan-card-reach {
+  display: block;
+}
+
+/* The wrapper already lifts the card; the slot's own lift would drop the pointer the same way. */
+.mulligan-card-wrap .card-slot.clickable:hover {
+  translate: none;
+  scale: none;
 }
 
 .mulligan-fan.is-pickable .mulligan-card-wrap {

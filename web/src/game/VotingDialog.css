@@ -47,7 +47,7 @@
 }
 
 .voting-btn:hover:not(:disabled) {
-  transform: translateY(-6px);
+  transform: translateY(-1.5%) scale(1.04); /* CTL-6 */
   border-color: rgb(var(--arena-glow-rgb) / 0.95);
   box-shadow:
     0 20px 44px var(--shade-5),

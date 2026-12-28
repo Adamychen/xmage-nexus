@@ -139,7 +139,7 @@
 }
 
 .sample-card-item:hover {
-  transform: translateY(-8px) scale(1.04);
+  transform: translateY(-1.5%) scale(1.04); /* CTL-6 */
   box-shadow: 0 12px 28px var(--shade-3);
   border-color: var(--veil-6);
   z-index: 10;

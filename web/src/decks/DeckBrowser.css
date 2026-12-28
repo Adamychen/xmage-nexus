@@ -63,7 +63,7 @@
 }
 
 .browser-deck-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-0.5%) scale(1.015); /* CTL-6 */
   border-color: rgb(var(--gold-rgb) / 0.6);
   box-shadow: 0 8px 24px var(--shade-3), 0 0 12px rgb(var(--gold-rgb) / 0.2);
 }

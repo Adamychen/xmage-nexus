@@ -29,24 +29,24 @@ test.describe('Rotación de cartas giradas', () => {
       const idle = await tapped.evaluate((el) => getComputedStyle(el).transform)
       expect(idle, 'una carta girada debe estar rotada 90° en reposo').toBe(ROT_90)
 
-      // Hover: sigue girada, y el alzado va por `translate` (eje de pantalla),
-      // no por `transform`, que rotaría el desplazamiento con la carta.
+      // Hover: still tapped. The card grows and rises (CTL-6) through `scale` and `translate`,
+      // never through `transform`, which would turn the lift with the card.
       await tapped.hover()
       // The lift takes 0.28s on an easing that overshoots the target
       // (cubic-bezier(0.34, 1.56, 0.64, 1) in CardSlot.css), so a fixed wait reads it
-      // mid curve whenever the runner is busy: -6.08555px, then -6.01834px on the retry,
-      // in run 43579204109. Wait for the value to settle instead of for a clock.
+      // mid curve whenever the runner is busy (run 43579204109). Wait for the value to settle
+      // instead of for a clock.
       const hoverStyle = () =>
         tapped.evaluate((el) => {
           const cs = getComputedStyle(el)
-          return { transform: cs.transform, translate: cs.translate }
+          return { transform: cs.transform, scale: cs.scale }
         })
       await expect
-        .poll(async () => (await hoverStyle()).translate, {
-          message: 'el alzado del hover va en `translate`',
+        .poll(async () => (await hoverStyle()).scale, {
+          message: 'the hover grows the card through `scale`',
           timeout: 5_000,
         })
-        .toBe('0px -6px')
+        .toBe('1.04')
       expect((await hoverStyle()).transform, 'el hover no puede enderezar una carta girada').toBe(ROT_90)
 
       // Montaje (`entering`): la animación de aparición no puede tocar el giro

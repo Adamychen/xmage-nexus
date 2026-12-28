@@ -114,6 +114,8 @@ function MulliganFan({
           style={{ '--fan-i': i, '--fan-mid': (cards.length - 1) / 2 } as CSSProperties}
         >
           <CardSlot cardId={id} card={card} isPlayable={pickable} onClick={onPick ? () => onPick(id) : undefined} />
+          {/* PRM-21: where the card was before it rose; a click there is still a click on the card. */}
+          <span className="mulligan-card-reach" aria-hidden="true" onClick={onPick ? () => onPick(id) : undefined} />
           {london && chosen.includes(id) && (
             <span className="mulligan-card-mark" data-testid={`mulligan-chosen-${id}`} aria-hidden="true">
               <Icon name="chevronDown" size={14} />

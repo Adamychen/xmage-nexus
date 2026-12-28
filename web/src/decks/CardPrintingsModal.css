@@ -174,7 +174,7 @@
 
 .printing-card-item:hover {
   border-color: var(--gold-300);
-  transform: translateY(-4px);
+  transform: translateY(-0.5%) scale(1.015); /* CTL-6 */
   box-shadow: 0 8px 24px rgb(var(--gold-rgb) / 0.25);
 }
 
