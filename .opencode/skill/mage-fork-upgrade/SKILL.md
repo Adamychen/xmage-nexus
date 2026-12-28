@@ -35,11 +35,9 @@ mirarlo. Actualízala al añadir o quitar un parche.
 | `Mage.Server/.../TableController.java`, `GameOptions`, `MatchOptions` | propagación de `skipInitShuffling` / `skipStartingPlayerChoice` (testMode) | `node scripts/test.mjs self-test` (arranca partidas deterministas) |
 | `MageServer`, `Testable`, `SessionImpl`, `MageServerImpl`, `GameManager`, `GameController` | canal `cheatSetup` (P1, testMode) | `Mage.Proxy` tests + `mage_cheat_setup` del MCP |
 | `mage/view/*`, `mage/remote/Deck` (según el fork state) | campos de vista y de mazo que el contrato serializa | `node scripts/view-schema.mjs` y `engine-view-schema.mjs` |
-| **`mage/remote/CustomThreadPool.java`** | **fuga de 4 hilos por sesión**: cada instancia delega en un pool compartido (jboss-remoting nunca para el pool que crea por conexión) | `jcmd <pid> Thread.print \| grep -cE '^"ThreadPool\('` tras 2-3 scripts de `verify`: debe quedarse en 0 |
+| `mage/remote/CustomThreadPool.java` | **no longer a nexus patch**: upstream ships its own fix since 1.4.63-V2 (idle threads exit after 60 s) | `jcmd <pid> Thread.print \| grep -cE '^"ThreadPool\('` is high right after `verify` (83 measured on 1.4.64) and must fall back once the proxy has been idle for a minute (10) |
 | `mage/server/.../` (commit «informar a los espectadores del fin de partida») | aviso de fin de partida a espectadores | `node scripts/test.mjs verify` (`verify-spectator-end`) |
 
-`CustomThreadPool` es **aditivo y de un solo fichero**: si upstream arregla la fuga por su cuenta, se
-revierte ese fichero y ya está; nada más del fork depende de él.
 - Artefactos org.mage en `~/.m2` POR VERSIÓN: `scripts/lib.mjs` (`XMAGE_VERSION`) +
   `ensureMageArtifacts()` los instala desde el fork si faltan.
 - Versión replicada en: `scripts/lib.mjs` (`XMAGE_VERSION`), `Mage.Proxy/pom.xml`, nombre del jar
@@ -75,10 +73,10 @@ requests*; si falta, abre un issue con el enlace para crearlo.
    `server-state-schema.json`.
 4. Rebuild total: `node scripts/build.mjs` (módulos base + plugins + jar; `ensureMageArtifacts`
    instala la versión nueva). Reiniciar: `node scripts/ctl.mjs restart all`.
-5. Comprobar que los parches siguen vivos, sobre todo los que no fallan ruidosamente:
-   `jcmd <pid> Thread.print | grep -cE '^"ThreadPool\('` tras un par de scripts de `verify` debe
-   quedar en 0 (si no, el merge revirtió `CustomThreadPool` y el proxy vuelve a filtrar 4 hilos por
-   sesión, que no se nota hasta que la partida se queda sin vistas).
+5. Check that the patches are still alive (`git diff --stat <tag> HEAD` in the fork against the
+   inventory above) and that the proxy does not leak threads: after `verify`, wait a minute and
+   `jcmd <pid> Thread.print | grep -cE '^"ThreadPool\('` must have dropped. A count that keeps
+   growing between runs is a leak; a high one right after the run is not.
 6. Re-validar contrato/oráculos (requiere fork): `node scripts/view-schema.mjs`,
    `node scripts/engine-view-schema.mjs` (triar y, si procede, `--update-baseline`),
    `node scripts/server-state-schema.mjs`; luego `cd web && npm run gen-types && npm run gen-zod

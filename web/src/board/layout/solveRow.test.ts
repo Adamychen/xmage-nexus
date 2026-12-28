@@ -247,3 +247,22 @@ describe('BRD-26: how deep a band may go is a height, not a count of lines', () 
     expect(free.bands[0].lines * free.cardW * 0.75).toBeLessThanOrEqual(305)
   })
 })
+
+describe('BRD-76: a band says whether its cards fit it, so only those that do not are clipped', () => {
+  const cards = (n: number) => Array.from({ length: n }, () => CARD)
+  const fits = (over: Partial<RowInput>) => solveRow(row(over)).bands.map((b) => b.fits)
+
+  it('BRD-76: a row with room for its bands fits them all', () => {
+    expect(fits({ bands: [{ id: 'lands', items: cards(4) }, { id: 'others', items: cards(2) }] })).toEqual([true, true])
+  })
+
+  it('BRD-76: at the floor only the band with room for its cards fits', () => {
+    expect(fits({ width: 400, height: 80, bands: [{ id: 'lands', items: cards(12) }, { id: 'others', items: cards(1) }] })).toEqual([false, true])
+  })
+
+  it('BRD-76: a row shorter than a card at the floor fits none, although the width is enough', () => {
+    const out = solveRow(row({ height: 50, bands: [{ id: 'creatures', items: cards(2) }] }))
+    expect(out.bands[0].overflow).toBe(false)
+    expect(out.bands[0].fits).toBe(false)
+  })
+})

@@ -462,12 +462,15 @@ A deck that is not in the player's storage is left alone: the bundled precons an
 stable id keep today's behaviour, repaired for that table and nothing saved, and no copy of them is
 created. The starter decks are not that case: adopting them clones them into storage
 (`addStarterDecks` → `cloneDeckForEdit`), so they are the player's own decks and save in place.
-Writes run one after another, so a second repair reads what the first one saved, and a failed write
-never blocks the join.
+Writes run one after another, so a second repair reads what the first one saved. The repaired deck is
+handed over, and so the join sent, only once its write has finished; a failed write never blocks the
+join.
 
 - Why: the dialog applied the fixes to the deck it was about to send and dropped them, so a deck with
   outdated printings showed the same warning on every single join and the player had to auto-resolve
-  again each time (left out of the catalogue fix of 2026-11-13, DCK-29, to have its own change).
+  again each time (left out of the catalogue fix of 2026-11-13, DCK-29, to have its own change). The
+  join waits for the write since 2026-12-23: it used to go out in parallel, and a page reloaded right
+  after joining lost the repair, so the dialog came back.
 - Guard: `src/decks/deckRepair.test.ts` · `src/lobby/DeckIssuesDialog.test.tsx` · `e2e/deckvalidation.spec.ts`
 
 ### DCK-31 · Importing from the join dialog leaves a deck of the gallery

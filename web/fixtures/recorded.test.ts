@@ -1378,11 +1378,13 @@ function runAssert(kind: AssertKind, gv: GameView): boolean {
     }
     case 'hasTopCardPeek': {
       // The any-time top-card peek (Sphinx of Jwar Isle). Contract note: this group
-      // is a `LookedAtView`, so its cards are `SimpleCardView` entries (id +
-      // expansionSetCode + cardNumber) with NO name and NO rules text, even though
-      // contract.schema.json points `lookedAt` at `RevealedView` (whose cards are
-      // `CardView`). Anything that renders it has to resolve the card from the set
-      // code, not from fields that are not on the wire.
+      // is a `LookedAtView`, so what the engine sends for its cards is a
+      // `SimpleCardView` (id + expansionSetCode + cardNumber) with no rules text,
+      // even though contract.schema.json points `lookedAt` at `RevealedView` (whose
+      // cards are `CardView`). The proxy adds `name` from its own card catalogue
+      // (#147), for clients that have no card database; it adds it only for the
+      // printings the catalogue knows, so whatever renders this still has to work
+      // from the set code and the number.
       // The frame also pins the case the slot must paint in: our own `topCard` is
       // null, so ResourceBar's `peekId !== player.topCard?.id` dedupe is not what
       // hides it here.
@@ -1391,7 +1393,6 @@ function runAssert(kind: AssertKind, gv: GameView): boolean {
       if (cards.length !== 1) return false
       const top = cards[0] as { id?: unknown; expansionSetCode?: unknown; cardNumber?: unknown; name?: unknown }
       if (!top?.id || !top?.expansionSetCode || !top?.cardNumber) return false
-      if (top.name !== undefined) return false
       if ((me as { topCard?: unknown } | undefined)?.topCard != null) return false
       return bf.some((c) => /sphinx of jwar isle/i.test(String((c as { name?: unknown })?.name ?? '')))
     }
@@ -1655,7 +1656,7 @@ function runSequenceAssert(kind: AssertKind, raw: { views?: unknown }): boolean 
   if (!Array.isArray(views) || views.length !== 3) return false
   const [first, middle, last] = views
   // WITH end: the same single-pointer shape hasTopCardPeek pins (SimpleCardView
-  // id + set + number, no name; own topCard null; Sphinx out).
+  // id + set + number, the name the proxy may add; own topCard null; Sphinx out).
   const withPointer = (gv: GameView) => {
     const me = gv.players?.find((p) => p?.controlled)
     const group = (gv.lookedAt ?? []).find((g) => String((g as { name?: unknown })?.name ?? '') === 'Top card of your library')
@@ -1663,7 +1664,6 @@ function runSequenceAssert(kind: AssertKind, raw: { views?: unknown }): boolean 
     if (cards.length !== 1) return null
     const top = cards[0] as { id?: unknown; expansionSetCode?: unknown; cardNumber?: unknown; name?: unknown }
     if (!top?.id || !top?.expansionSetCode || !top?.cardNumber) return null
-    if (top.name !== undefined) return null
     if ((me as { topCard?: unknown } | undefined)?.topCard != null) return null
     const sphinx = Object.values(me?.battlefield ?? {}).some((c) =>
       /sphinx of jwar isle/i.test(String((c as { name?: unknown })?.name ?? '')),

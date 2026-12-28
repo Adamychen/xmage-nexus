@@ -107,6 +107,26 @@ describe('useDragScroll', () => {
     expect(band.scrollLeft).toBe(45)
   })
 
+  it('BRD-27: marks only the sides that still have cards to scroll to', async () => {
+    const { getByTestId } = render(<TestBand />)
+    const band = getByTestId('band')
+    Object.defineProperty(band, 'clientWidth', { value: 200, configurable: true })
+    Object.defineProperty(band, 'scrollWidth', { value: 600, configurable: true })
+    const sidesAt = (left: number) => {
+      band.scrollLeft = left
+      band.dispatchEvent(new Event('scroll'))
+      return [band.hasAttribute('data-more-before'), band.hasAttribute('data-more-after')]
+    }
+
+    expect(sidesAt(0)).toEqual([false, true])
+    expect(sidesAt(200)).toEqual([true, true])
+    expect(sidesAt(400)).toEqual([true, false])
+
+    Object.defineProperty(band, 'scrollWidth', { value: 660, configurable: true })
+    band.setAttribute('data-band-cols', '5')
+    await vi.waitFor(() => expect(band.hasAttribute('data-more-after')).toBe(true))
+  })
+
   it('wires up a band that mounts after the first render', () => {
     const { queryByTestId, rerender } = render(<TestBand mounted={false} />)
     expect(queryByTestId('band')).toBeNull()

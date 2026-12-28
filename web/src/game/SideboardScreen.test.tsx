@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SideboardScreen from './SideboardScreen'
 import { reset } from '../state/store'
-import { setState } from '../state/state'
+import { getState, setState } from '../state/state'
+import { upsertMatch } from '../state/matches'
 import type { SideboardScreenState } from '../state/state'
 import { submitDeck } from '../net/commands'
 
@@ -210,5 +211,39 @@ describe('SideboardScreen', () => {
     })
     expect(container.querySelector('.sideboard-waiting')).toBeNull()
     expect(container.textContent).toContain('Enviar mazo')
+  })
+
+  it('GME-3: another game and the lobby are reachable while sideboarding and while waiting', async () => {
+    const maindeck = Array.from({ length: 60 }, (_, i) => ({ instanceId: `m-${i}`, setCode: 'M21', cardNumber: '237', name: 'Island' }))
+    setState({ phase: 'game', gameId: 'A', sideboardScreen: makeScreen({ maindeck }) })
+    upsertMatch('A', { tableId: 'table-1' })
+    upsertMatch('B', { tableName: 'Table B', waiting: 'prompt' })
+    const { container } = render(<SideboardScreen />)
+    const dialog = () => container.querySelector('.sideboard-screen')!
+    expect(dialog().querySelector('[data-testid="match-tab-B"]')).toBeTruthy()
+    expect(dialog().querySelector('[data-testid="sideboard-lobby"]')).toBeTruthy()
+    await act(async () => { fireEvent.click(container.querySelector('.sideboard-footer .ui-btn--primary')!) })
+    expect(container.querySelector('.sideboard-waiting')).toBeTruthy()
+    expect(dialog().querySelector('[data-testid="match-tab-B"]')).toBeTruthy()
+    fireEvent.click(dialog().querySelector('[data-testid="sideboard-lobby"]')!)
+    expect(getState().phase).toBe('lobby')
+    expect(getState().matches.A).toBeDefined()
+  })
+
+  it('GME-3: a deck edited before leaving opens as it was left', () => {
+    const draft = { main: [{ cardName: 'Negate', setCode: 'M21', cardNumber: '59', amount: 1 }], side: [] }
+    setState({ sideboardScreen: makeScreen({ draft }) })
+    const { container } = render(<SideboardScreen />)
+    expect(container.querySelector('.sideboard-column')!.textContent).toContain('Negate')
+    expect(container.querySelector('.sideboard-column')!.textContent).not.toContain('Lightning Bolt')
+  })
+
+  it('GME-3: coming back to a half-made sideboard does not send the deck', async () => {
+    const screen = makeScreen({ timeLeft: 100 })
+    setState({ phase: 'game', gameId: 'A', sideboardScreen: screen })
+    render(<SideboardScreen />)
+    await act(async () => { setState({ sideboardScreen: null }) })
+    await act(async () => { setState({ sideboardScreen: { ...screen, timeLeft: 80 } }) })
+    expect(submitDeck).not.toHaveBeenCalled()
   })
 })

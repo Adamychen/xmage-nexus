@@ -417,11 +417,11 @@ describe('useTableActions.resumeGame', () => {
     vi.mocked(cmds.joinGame).mockReset().mockResolvedValue({ ok: true } as any)
   })
 
-  it('rejoins the first game of the table', async () => {
+  it('GME-7: resuming opens the current game of the match', async () => {
     const { result } = renderHook(() => useTableActions({ username: 'me' } as any))
     await act(async () => { await result.current.resumeGame(matchTable({ games: ['g-1', 'g-2'] })) })
-    expect(cmds.joinGame).toHaveBeenCalledWith('g-1')
-    expect(getState().resumingGameId).toBe('g-1')
+    expect(cmds.joinGame).toHaveBeenCalledWith('g-2')
+    expect(getState().resumingGameId).toBe('g-2')
     expect(result.current.notice).toBe(t('lobby.active_table_resume'))
   })
 

@@ -301,3 +301,11 @@
   gap: var(--sp-2h);
   align-items: center;
 }
+
+.sideboard-exits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+}

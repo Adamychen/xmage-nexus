@@ -20,6 +20,7 @@
       "deathtouched",
       "entersAttackingDefenders",
       "flipCardName",
+      "flipCardTypes",
       "goadingPlayers",
       "harnessed",
       "indirectPhase",
@@ -77,6 +78,7 @@
       "canGainLife",
       "canLoseLife",
       "canPlotFromTopOfLibrary",
+      "castSourceIdWithAlternateCosts",
       "commandersIds",
       "dateLastAddedToStack",
       "designations",
@@ -144,6 +146,7 @@
       "minimumDeckSize",
       "mulligan",
       "range",
+      "readOnlyMode",
       "ready",
       "saveGame",
       "scopeRelevant",
@@ -159,8 +162,8 @@
     ]
   },
   "meta": {
-    "gapHash": "cad9b25885b64762a5f7e297db4ff3d6f9e58f935c30f872def1ac4d85c42806",
-    "sourceCommit": "82a5d9a7f6ee202e5944d44ce30a4ffb5de170c5",
-    "generatedAt": "2026-11-17T18:50:39.141Z"
+    "gapHash": "dbf55e9a42653f5aadacecb80f71c1973b7c80f92db89db5cf9f6f0f14f644f2",
+    "sourceCommit": "bc9e0290cfaaa3187a815e65ac378882ea92e0f5",
+    "generatedAt": "2026-12-28T10:37:07.009Z"
   }
 }

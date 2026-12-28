@@ -1,14 +1,12 @@
 import * as cmds from '../../net/commands'
 import { parseFeedback } from '../../game/feedback'
 import type { FeedbackPrompt } from '../../game/feedback'
-import { findAutoAnswer } from '../../game/autoAnswers'
-import { findChoiceMemory } from '../../game/choiceMemory'
 import { isMulliganAsk, isStartingPlayerMessage, isVotingAsk } from '../../game/feedback/detect'
 import { localizeServerMessage } from '../../game/serverMessageTranslation'
 import { t as tStatic, dynamicT } from '../../i18n'
 import { getState, setState, addLog } from '../state'
 import { notifyFeedbackOpened } from '../../audio/promptSound'
-import { targetFirstId } from '../gameUtils'
+import { rememberedAnswerReply, rememberedChoiceReply, sendAutomaticReply, startingPlayerReply } from '../automaticReply'
 import type { Snapshot } from './context'
 import { isRollbackRequest, startIncomingRollbackVote } from '../rollbackVote'
 import { answerFromLibraryPlan, endLibraryPlan } from '../libraryPlanRunner'
@@ -23,18 +21,14 @@ function answeredByLibraryPlan(method: string, gameId: string | null, data: unkn
 
 export function handleGameTarget(method: string, data: unknown, objectId: string | null, s: Snapshot): void {
 
-  const d = data as { message?: string; options?: { targets?: unknown }; gameId?: string } | null
-  const question = d?.message ?? ''
+  const d = data as { gameId?: string } | null
   const currentGameId = objectId ?? d?.gameId ?? s.gameId
   if (answeredByLibraryPlan(method, currentGameId, data)) return
-  const isSpectator = !((s.game?.players ?? []) as { controlled?: boolean }[]).some((p) => p.controlled)
-  if ((s.settings.autoStartingPlayer || isSpectator) && /starting player/i.test(question) && currentGameId) {
-    const first = targetFirstId(data)
-    if (first) {
-      void cmds.sendPlayerUUID(first, currentGameId)
-      addLog('tú', 'sorteo: elegir jugador inicial (auto)')
-      return
-    }
+  const starting = startingPlayerReply(data, s.game, s.settings)
+  if (starting && currentGameId) {
+    sendAutomaticReply(starting, currentGameId)
+    addLog('tú', 'sorteo: elegir jugador inicial (auto)')
+    return
   }
   const feedback = parseFeedback(method, currentGameId, data)
   if (feedback) {
@@ -46,8 +40,6 @@ export function handleGameTarget(method: string, data: unknown, objectId: string
 export function handleGameAsk(method: string, data: unknown, objectId: string | null, s: Snapshot): void {
   const d = data as { question?: string; message?: string; options?: unknown; gameId?: string } | null
   const question = d?.question ?? d?.message ?? ''
-  const opts = d?.options && typeof d.options === 'object' && !Array.isArray(d.options) ? d.options as Record<string, unknown> : null
-  const autoAnswerKey = typeof opts?.autoAnswerMessage === 'string' ? opts.autoAnswerMessage : undefined
   const currentGameId = objectId ?? d?.gameId ?? s.gameId
   if (answeredByLibraryPlan(method, currentGameId, data)) return
   const isSpectator = !((s.game?.players ?? []) as { controlled?: boolean }[]).some((p) => p.controlled)
@@ -62,11 +54,11 @@ export function handleGameAsk(method: string, data: unknown, objectId: string | 
     !isVotingAsk(question) &&
     !isStartingPlayerMessage(question)
   ) {
-    const rule = findAutoAnswer(s.settings.autoAnswers ?? [], question, autoAnswerKey)
-    if (rule) {
-      void cmds.sendPlayerBoolean(rule.answer, currentGameId)
+    const reply = rememberedAnswerReply(data, s.settings)
+    if (reply) {
+      sendAutomaticReply(reply, currentGameId)
       setState({ feedback: null })
-      addLog('tú', `auto: ${rule.answer ? 'Sí' : 'No'} → ${question}`)
+      addLog('tú', `auto: ${reply.value ? 'Sí' : 'No'} → ${question}`)
       return
     }
     const feedback = parseFeedback(method, currentGameId, data)
@@ -95,13 +87,11 @@ export function questionLogLine(question: string): string {
 }
 
 export function applyChoiceMemory(feedback: FeedbackPrompt, gameId: string | null, s: Snapshot): boolean {
-  if (!gameId || feedback.mode !== 'string' || !feedback.choiceSpecial) return false
-  const rule = findChoiceMemory(s.settings.choiceMemory ?? [], feedback.message)
-  if (!rule) return false
-  if (!feedback.options.some((opt) => opt.value === rule.value)) return false
-  void cmds.sendPlayerString(rule.value, gameId)
+  const reply = gameId ? rememberedChoiceReply(feedback, s.settings) : null
+  if (!gameId || !reply) return false
+  sendAutomaticReply(reply, gameId)
   setState({ feedback: null })
-  addLog('tú', `auto: ${rule.value} → ${feedback.message}`)
+  addLog('tú', `auto: ${reply.value} → ${feedback.message}`)
   return true
 }
 

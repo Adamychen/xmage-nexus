@@ -184,7 +184,9 @@ for (const [width, height] of [[1280, 800], [1366, 768], [1024, 768], [390, 844]
       })
     }, { game, manaPool, scene })
     const expectClear = async (scene: string, atLeast: number) => {
-      await expect.poll(async () => (await manaPools(page)).length, { message: scene }).toBeGreaterThanOrEqual(atLeast)
+      // Drawing the table is not part of the contract: the first paint and the side panel can outlast
+      // the default 5 s on a busy runner.
+      await expect.poll(async () => (await manaPools(page)).length, { message: scene, timeout: 30_000 }).toBeGreaterThanOrEqual(atLeast)
       await expect.poll(async () => (await manaPools(page)).filter((p) => p.symbols !== 6 || p.shared.length > 0), { message: scene }).toEqual([])
     }
 
