@@ -19,6 +19,16 @@
   </tr>
 </table>
 
+## What's new in 0.11.1
+
+- **Friends list**: add players as friends, see who is online from the lobby and find the tables where they are sitting.
+- **Easier to connect**: choose your server by name on the login screen, with no password field on the official one, which does not use it.
+- **Faster decks tab**: improved card load times when you open, import or check a deck.
+- **Better deck import and export**: Secret Lair and other cards printed under a different name are now recognised, and an export can keep the printings you chose.
+- **Better card images**: they are lighter to load, and tokens, emblems, planes and dungeons show the right art.
+- **Steadier cards**: cards no longer shake under a still pointer, in the opening hand or on the table, and a click is not lost while a card's picture is loading.
+- **Improvements at the table**: a revealed top card of an opponent's library is easier to see, opponents' sleeves and playmats show again, the preview of a planeswalker that is also a creature shows its loyalty and its power and toughness, and the game menu always answers while you watch a game.
+
 ## What's new in 0.11.0
 
 - **XMage 1.4.64-V1**: the proxy moves to the latest upstream XMage release, the one beta.xmage.today runs now, so you can log in there again.
