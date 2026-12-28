@@ -207,10 +207,24 @@ function pinTokenKey(card: CardView, key: string): string {
   return key
 }
 
+/**
+ * CRD-16: emblems, planes, dungeons and the engine's own cards (The Ring) have no collector number,
+ * only the set, name and image number the token table is keyed by. The number is what tells them
+ * apart, not `mageObjectType`: the command zone sends none, and the source of an ability on the
+ * stack says it is an ability. An emblem made from a card has that card's number and is left out.
+ */
+function numberlessObjectKey(card: CardView, isBack: boolean): string | null {
+  if (isTokenCard(card) || (card.cardNumber && card.cardNumber !== '0')) return null
+  return tokenTableKey(card, isBack)
+}
+
 export function cardKey(card: CardView): string | null {
   if (card.faceDown === true) return faceDownArtKey(card)
   const isBack = isCardBackFace(card)
   const backSuffix = isBack ? '#back' : ''
+
+  const numberless = numberlessObjectKey(card, isBack)
+  if (numberless) return numberless
 
   const isAbility = isAbilityCard(card)
   if (isAbility) {

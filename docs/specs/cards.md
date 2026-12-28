@@ -133,6 +133,20 @@ it.
   (28-nov-2026). The table is the authority: the card is right there, with its printing.
 - Guard: `src/cards/seenPrints.test.ts`
 
+### CRD-16 · An emblem, a plane or a dungeon is drawn as the printing the engine chose
+The engine gives these objects, and its own cards such as The Ring, a set, a name and an image number
+but no collector number, the same way it names a token, and the client finds their printing in the same
+table. It holds in the command zone and for their abilities on the stack. An object the table does not
+have is still looked up by name. An emblem made from a card carries that card's number and is drawn as
+that card.
+
+- Why: only tokens used the table, so an emblem was looked up by its name, which no card on Scryfall
+  has ("Emblem Ajani" is there as "Ajani Resolute Emblem"). The two lookups by name found nothing and the
+  search after them answered with the emblem of another Ajani, "Ajani, Adversary of Tyrants Emblem"
+  (28-dec-2026). The object type cannot tell them apart: the engine leaves it out of the command zone,
+  and on the stack it marks the source of the ability as an ability.
+- Guard: `src/cards/commandObjectArt.test.ts`
+
 ### CRD-11 · The art of a card on screen goes before every other lookup
 A card the player is looking at asks Scryfall for its art ahead of anything the client looks up for
 later, whatever was queued first; the player's hand goes before the boards. A card keeps its turn
