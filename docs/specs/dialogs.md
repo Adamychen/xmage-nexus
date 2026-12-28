@@ -103,9 +103,13 @@ board, the side panel's switch, takes the menu with it. Opening one closes the m
 ### DLG-15 · A menu of the board opens over the stack and closes on a click anywhere
 The dropdown of the game menu (⋯), the drawer that opens beside it and the menu of the dock's
 action button are read over everything the board draws, the stack included, and the sheet that
-closes the game menu on a click outside covers the window. While one of them is open the strip or
-the dock holding it rises above the stack and above the arrows; closed, both go back under the
-stack, which rises over the board's chrome on purpose when it is tall. The only other layer above
+closes the game menu on a click outside covers the window, never the menu. The game menu opens
+beside its button, inside the window, and every item takes its click in all of these states:
+playing or watching, on the full board or in the compact spectator view, looking at an earlier
+board in rewind or a replay, and while a heavy spell shakes the board. It is drawn on the body
+together with its sheet. The drawer and the dock's menu stay on the board: while one of them is
+open the strip or the dock holding it rises above the stack and above the arrows; closed, both go
+back under the stack, which rises over the board's chrome on purpose when it is tall. The only other layer above
 an arrow is the line the order is read on (PRM-18), and `CombatArrowsOverlay.test.tsx` names the
 three, so a fourth is caught.
 
@@ -119,8 +123,13 @@ three, so a fourth is caught.
   de rendirse y eso se renderiza por debajo del stack, que también pasa lo mismo con el menú que
   se despliega al lado del botón de prioridad" (2026-12-05). The same report explains the
   intermittent "no me deja seleccionar las cosas del menú": where a card of the stack covered an
-  item, the click landed on the card.
-- Guard: `e2e/game-menu-settings-overlay.spec.ts`
+  item, the click landed on the card. Drawing only the sheet on the body left the menu depending on
+  every box above it: rewind puts a filter on the board and a heavy spell shakes it, either of which
+  makes the board a layer of its own under the sheet, so the menu opened and each click on an item
+  only closed it. In the compact spectator view, whose header is the top of the window, the menu
+  opened upwards, off the screen. Reported as the ⋯ menu that "sometimes does not respond" while
+  watching a game (2026-12-12).
+- Guard: `e2e/game-menu-settings-overlay.spec.ts` · `src/game/GameMenu.test.tsx`
 
 ### DLG-12 · A destructive confirmation starts on Cancel; any other confirmation starts on its action
 When a confirmation asks for something destructive (delete, leave, concede, clear), the focus starts on

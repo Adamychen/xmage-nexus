@@ -61,8 +61,8 @@ A button that opens a list of actions (`DropdownMenu`: the lobby's More and Crea
 Export, the editor's Export and its phone menu) opens the panel of CTL-1, drawn above the page and
 anchored under or over its button. The arrows, Home and End move the focus through its items, skipping
 disabled ones, ArrowDown or ArrowUp on the closed button opens it on its first item, and Escape or a pick
-closes it with the focus back on the button. The game's ⋯ menu and the pass options keep their place
-on the board and take the same panel and keys, but they move the focus into the menu only when the
+closes it with the focus back on the button. The game's ⋯ menu (DLG-15) and the pass options, which
+keep their place on the board, take the same panel and keys, but they move the focus into the menu only when the
 keyboard opened it, so Space after a click still passes priority.
 
 - Why: the action menus were a second kind of dropdown with their own panel and no arrow keys, and the

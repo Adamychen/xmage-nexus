@@ -1,4 +1,5 @@
 import { fakeOnly } from './support/fake-mode'
+import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { humanLeftScenario } from '../fixtures/scenarios/humanLeft'
 import { withFakeServer } from './support/fake-backend'
@@ -147,4 +148,76 @@ test('DLG-15: the priority menu opens over the stack', { tag: '@board' }, async 
   })
   expect(hit, 'the menu must overlap the stack in this viewport').not.toBeNull()
   expect(hit!.inMenu, `the stack paints over the menu: ${hit!.tag}`).toBe(true)
+})
+
+type Store = { getState: () => { phase: string; settings: Record<string, unknown> }; setState: (s: unknown) => void; handleMessage: (m: unknown) => void }
+
+async function watchPod(page: Page, settings: Record<string, unknown> = {}) {
+  await page.goto('/')
+  await dismissSetupWizard(page)
+  await expect(page.locator('body')).toBeVisible({ timeout: 10_000 })
+  await page.evaluate((extra) => {
+    const store = (globalThis as unknown as { __mageStore: Store }).__mageStore
+    store.setState({ phase: 'game', gameId: 'g1', settings: { ...store.getState().settings, ...extra } })
+  }, settings)
+  for (const turn of [1, 2, 3]) {
+    await page.evaluate((gameView) => {
+      const store = (globalThis as unknown as { __mageStore: Store }).__mageStore
+      store.handleMessage({ type: 'event', method: 'GAME_UPDATE', messageId: gameView.turn, objectId: 'g1', data: { gameView } })
+    }, {
+      players: ['Alice', 'Bob', 'Carol', 'Dave'].map((name, i) => seat(`p${i + 1}`, name, false)),
+      myPlayerId: '', myHand: {}, opponentHands: {}, watchedHands: {},
+      turn, phase: 'PRECOMBAT_MAIN', step: 'PRECOMBAT_MAIN', activePlayerId: 'p1',
+      activePlayerName: 'Alice', priorityPlayerName: 'Alice',
+      stack: {}, combat: [], canPlayObjects: {}, revealed: [], exiles: {},
+    })
+  }
+  await expect(page.getByTestId('game-menu-btn')).toBeVisible({ timeout: 10_000 })
+}
+
+/** Every item of the open menu whose centre is not its own, with what takes the click instead. */
+async function deadItems(page: Page): Promise<string[]> {
+  await expect(page.getByTestId('game-menu')).toBeVisible()
+  return page.evaluate(() => Array.from(document.querySelectorAll('[data-testid="game-menu"] button')).flatMap((item) => {
+    const r = item.getBoundingClientRect()
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+    return hit && item.contains(hit) ? [] : [`${item.textContent?.trim()} -> ${hit ? `${hit.tagName}.${hit.className}` : 'off the screen'}`]
+  }))
+}
+
+/**
+ * DLG-15: watching a game the menu opens in the same places as playing it, plus two of its own.
+ * Each of these left it drawn and useless: over the top edge of the window, or under its own sheet.
+ */
+test('DLG-15: in the compact spectator view the menu opens inside the window and leaves the game', { tag: '@board' }, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await watchPod(page)
+  await expect(page.getByTestId('mobile-spectator')).toBeVisible()
+  await page.getByTestId('game-menu-btn').click()
+  expect(await deadItems(page)).toEqual([])
+
+  await page.locator('.leave-match-btn').click()
+  await page.getByTestId('confirm-modal-ok').click()
+  await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __mageStore: Store }).__mageStore.getState().phase)).toBe('lobby')
+})
+
+test('DLG-15: the menu takes its clicks while an earlier board is being looked at', { tag: '@board' }, async ({ page }) => {
+  await watchPod(page, { boardRewind: true })
+  await page.getByTestId('rewind-open').click()
+  await page.getByTestId('rewind-prev').click()
+  await expect(page.locator('.game--rewind')).toBeVisible()
+  await page.getByTestId('game-menu-btn').click()
+  expect(await deadItems(page)).toEqual([])
+
+  await page.getByTestId('game-menu-settings').click()
+  await expect(page.getByTestId('settings-modal')).toBeVisible()
+})
+
+test('DLG-15: the menu takes its clicks while a heavy spell shakes the board', { tag: '@board' }, async ({ page }) => {
+  await watchPod(page)
+  await page.getByTestId('game-menu-btn').click()
+  // The shake lasts about half a second: held on its first frame, it is the same layer all along.
+  await page.addStyleTag({ content: '.board-shell { animation-play-state: paused !important; }' })
+  await page.evaluate(() => document.querySelector('.board-shell')!.classList.add('fx-quake-2'))
+  expect(await deadItems(page)).toEqual([])
 })
