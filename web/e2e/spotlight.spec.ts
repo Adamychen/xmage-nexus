@@ -299,6 +299,32 @@ for (const vp of VIEWPORTS) {
       expect(svg.height + pen, 'and its whole height').toBeCloseTo(box.height, 0)
       expect(svg.left - box.left, 'half a stroke inside it on every side').toBeCloseTo(pen / 2, 0)
 
+      // The seat has the turn all along, and priority comes and goes: with both frames on it, a line
+      // with other corners than the seat's is cut there and the blue one shows instead.
+      for (const holder of ['p1', 'p2']) {
+        await page.evaluate((id: string) => {
+          const store = (globalThis as unknown as { __mageStore?: { getState: () => Record<string, any>; setState: (s: unknown) => void } }).__mageStore
+          const game = store?.getState().game
+          store?.setState({ game: { ...game, players: game.players.map((one: Record<string, unknown>) => ({ ...one, hasPriority: one.playerId === id })) } })
+        }, holder)
+        const seat = page.locator('.spotlight-main .board-zone[data-turn]')
+        await expect(seat).toHaveAttribute('data-player-id', 'p1')
+        await expect(page.locator('.spotlight-main .board-zone[data-turn][data-priority]')).toHaveCount(holder === 'p1' ? 1 : 0)
+        const corners = await seat.evaluate((el) => {
+          const style = getComputedStyle(el)
+          return {
+            seat: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].map(Number.parseFloat),
+            outline: style.outlineColor,
+            lines: Array.from(el.querySelectorAll(':scope > .turn-sweep rect')).map((line) => Number.parseFloat(getComputedStyle(line).rx)),
+          }
+        })
+        const when = holder === 'p1' ? 'with priority' : 'without priority'
+        expect(corners.seat[0], `the seat that is playing is rounded ${when}`).toBeGreaterThan(0)
+        expect(corners.seat, `by the same radius on its four corners ${when}`).toEqual(Array(4).fill(corners.seat[0]))
+        expect(corners.lines, `and the line and its light follow them ${when}`).toEqual(Array(2).fill(corners.seat[0] - pen / 2))
+        if (holder === 'p1') expect(corners.outline, 'no blue line is drawn under the gold one').toBe('rgba(0, 0, 0, 0)')
+      }
+
       await page.evaluate(() => {
         const store = (globalThis as unknown as { __mageStore?: { getState: () => Record<string, any>; setState: (s: unknown) => void } }).__mageStore
         const game = store?.getState().game

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 const css = readFileSync(fileURLToPath(new URL('./TurnSweep.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const seat = readFileSync(fileURLToPath(new URL('./BoardZone.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 const panel = readFileSync(fileURLToPath(new URL('./SpotlightBoard.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** The bodies of every block whose selector list contains exactly this selector. */
@@ -61,6 +62,22 @@ describe('the edge of whoever is playing', () => {
     expect(wrap, 'in both directions').toMatch(/height:\s*calc\(100% - var\(--sweep-w\)\)/)
     expect(wrap, 'and what falls outside it is shown, not clipped').toMatch(/overflow:\s*visible/)
     expect(rulesFor(css, '.turn-sweep rect').join('\n'), 'its corners stay concentric with the ones it follows').toMatch(/rx:\s*max\(0px,\s*calc\(var\(--sweep-r[^)]*\)\s*-\s*var\(--sweep-w\)\s*\/\s*2\)\)/)
+  })
+
+  it('BRD-74: in the main area the seat gives the line its own corners, with priority and without', () => {
+    for (const selector of ['.board-zone[data-turn]', '.board-zone[data-priority]']) {
+      const body = rulesFor(seat, selector).join('\n')
+      expect(body, `${selector} sets the radius the line follows`).toMatch(/--sweep-r:\s*var\(--r-xl\)/)
+      expect(body.match(/border-radius:[^;]+/g), `${selector} is rounded by that radius and no other`)
+        .toEqual(['border-radius: var(--sweep-r)'])
+    }
+  })
+
+  it('BRD-74: the blue line of priority is not drawn under the gold one', () => {
+    const both = rulesFor(seat, '.board-zone[data-turn][data-priority]:not(.spotlight-copy-slot *)').join('\n')
+    expect(both, 'a big seat with both frames draws one line').toMatch(/outline-color:\s*transparent/)
+    expect(rulesFor(seat, '.board-zone[data-priority]').join('\n'), 'priority alone draws its blue line')
+      .toMatch(/outline:\s*2px solid rgb\(var\(--priority-rgb\)/)
   })
 
   it('BRD-74: in the panel the frame is the only gold on the cell that is playing', () => {
