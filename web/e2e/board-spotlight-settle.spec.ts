@@ -109,6 +109,14 @@ for (const style of ['classic', 'compact'] as CardStyle[]) {
 }
 
 const creaturesOnly = (creatures: number): BoardSpec => ({ walkers: 0, creatures, lands: 5, landNames: ['Forest', 'Plains'], treasures: 0, saga: false, rock: false, aura: false })
+/**
+ * Boards whose cards reach far into the chip when no room is made: 41 px with eight creatures and 28
+ * with nine when watching, against the 8 that make the room. A fuller row draws smaller cards that reach less (9 px
+ * with eleven, 2 with twelve), so there the fonts of the machine would decide.
+ */
+const HELD = 8
+const FEWER = HELD - 1
+const ONE_MORE = HELD + 1
 /** Longer than each look at a seat, so nothing in this test ever sees the cards at rest. */
 const BUSY_MS = 2500
 const LOOK_MS = 900
@@ -126,25 +134,25 @@ function rowProblems(label: string, frames: RowFrame[], cards: number): string[]
 
 for (const watched of [true, false]) {
   test(`BRD-21: ${watched ? 'watching' : 'playing'}, a seat picked for the main area is drawn once and clear of its chip while its cards are animating`, async ({ page }) => {
-    const seats = (mira: number) => seatsGame({ 0: creaturesOnly(3), 1: creaturesOnly(mira), 2: creaturesOnly(8), 3: creaturesOnly(10) }, watched)
+    const seats = (mira: number) => seatsGame({ 0: creaturesOnly(3), 1: creaturesOnly(mira), 2: creaturesOnly(FEWER), 3: creaturesOnly(HELD) }, watched)
     await page.setViewportSize({ width: 1917, height: 910 })
     await page.goto('/')
     await dismissSetupWizard(page)
-    await showSeats(page, seats(10), LAYOUT_SETTINGS.panel)
+    await showSeats(page, seats(HELD), LAYOUT_SETTINGS.panel)
     await expect(page.getByTestId('spotlight-main')).toBeVisible({ timeout: 10_000 })
     await keepCardsAnimating(page, BUSY_MS)
     await recordRow(page)
     const problems: string[] = []
     // Mira and Ilse hold the same number of cards, in a zone that is reused from one to the other.
-    for (const [seat, cards] of [['p-mira', 10], ['p-tobias', 8], ['p-ilse', 10], ['p-mira', 10]] as const) {
+    for (const [seat, cards] of [['p-mira', HELD], ['p-tobias', FEWER], ['p-ilse', HELD], ['p-mira', HELD]] as const) {
       await switchSeat(page, seat)
       await page.waitForTimeout(LOOK_MS)
       problems.push(...rowProblems(seat, await rowFrames(page, seat), cards))
     }
     // The same board with one card more: the room is decided again and never let go in between.
-    await showSeats(page, seats(11), LAYOUT_SETTINGS.panel)
+    await showSeats(page, seats(ONE_MORE), LAYOUT_SETTINGS.panel)
     await page.waitForTimeout(LOOK_MS)
-    problems.push(...rowProblems('p-mira with one creature more', await rowFrames(page, 'p-mira'), 11))
+    problems.push(...rowProblems('p-mira with one creature more', await rowFrames(page, 'p-mira'), ONE_MORE))
     expect(problems).toEqual([])
   })
 }
