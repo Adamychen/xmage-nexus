@@ -9,6 +9,7 @@ export interface AnchorOptions {
   align?: 'start' | 'end'
   boundary?: string
   matchWidth?: boolean
+  maxHeight?: number
 }
 
 export function surfaceClassOf(el: Element | null): string {
@@ -17,16 +18,16 @@ export function surfaceClassOf(el: Element | null): string {
   return surface.classList.contains('chrome-surface') ? 'chrome-surface' : 'board-surface'
 }
 
-export function placePanel(trigger: HTMLElement, panel: HTMLElement, { prefer = 'down', align = 'start', boundary, matchWidth = true }: AnchorOptions = {}) {
+export function placePanel(trigger: HTMLElement, panel: HTMLElement, { prefer = 'down', align = 'start', boundary, matchWidth = true, maxHeight = Number.POSITIVE_INFINITY }: AnchorOptions = {}) {
   const rect = trigger.getBoundingClientRect()
   const vw = window.innerWidth
   const vh = window.innerHeight
   if (matchWidth) panel.style.minWidth = `${rect.width}px`
   const below = vh - rect.bottom - PANEL_GAP - VIEWPORT_MARGIN
   const above = rect.top - PANEL_GAP - VIEWPORT_MARGIN
-  const needed = panel.scrollHeight
+  const needed = Math.min(panel.scrollHeight, maxHeight)
   const up = prefer === 'up' ? needed <= above || above > below : needed > below && above > below
-  panel.style.maxHeight = `${Math.max(MIN_PANEL_HEIGHT, up ? above : below)}px`
+  panel.style.maxHeight = `${Math.min(maxHeight, Math.max(MIN_PANEL_HEIGHT, up ? above : below))}px`
   panel.style.top = up ? '' : `${rect.bottom + PANEL_GAP}px`
   panel.style.bottom = up ? `${vh - rect.top + PANEL_GAP}px` : ''
   const width = panel.getBoundingClientRect().width || panel.offsetWidth
@@ -46,13 +47,13 @@ export function useAnchoredPanel(
   options: AnchorOptions,
   revision: unknown = 0,
 ) {
-  const { prefer, align, boundary, matchWidth } = options
+  const { prefer, align, boundary, matchWidth, maxHeight } = options
   useLayoutEffect(() => {
     if (!open) return
     const place = () => {
       const trigger = triggerRef.current
       const panel = panelRef.current
-      if (trigger && panel) placePanel(trigger, panel, { prefer, align, boundary, matchWidth })
+      if (trigger && panel) placePanel(trigger, panel, { prefer, align, boundary, matchWidth, maxHeight })
     }
     place()
     const onScroll = (e: Event) => {
@@ -65,7 +66,7 @@ export function useAnchoredPanel(
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', onScroll, true)
     }
-  }, [open, triggerRef, panelRef, prefer, align, boundary, matchWidth, revision])
+  }, [open, triggerRef, panelRef, prefer, align, boundary, matchWidth, maxHeight, revision])
 }
 
 const MENU_ITEMS = '[role^="menuitem"]:not(:disabled):not([aria-disabled="true"]), button:not(:disabled), input:not(:disabled), [href]'

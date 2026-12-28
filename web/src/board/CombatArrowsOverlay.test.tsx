@@ -620,7 +620,7 @@ describe('CombatArrowsOverlay — stacking', () => {
     ).toEqual(
       [
         '.board-order-slot',
-        '.board-shell-top-strip:has(.ui-popover), .board-shell-top-strip:has(.game-drawer)',
+        '.board-shell-top-strip:has(.game-drawer)',
         '.game-dock:has(.ui-popover)',
       ].sort(),
     )
