@@ -54,6 +54,35 @@ function form(p: FeedbackPrompt, busy = false): UseFeedbackForm {
   }
 }
 
+describe('ManaBar floating mana', () => {
+  const original = window.matchMedia
+  const screenIsNarrow = (matches: boolean) => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as typeof window.matchMedia
+  }
+
+  beforeEach(() => {
+    const pool = { white: 0, blue: 0, black: 0, red: 2, green: 0, colorless: 0 }
+    setState({ game: makeGameView({ players: [makePlayer({ playerId: 'p1', name: 'Me', controlled: true, manaPool: pool })], myPlayerId: 'p1' }) as never })
+    setSetting('manaPayment', { ...DEFAULT_MANA_PAYMENT, smart: false })
+  })
+
+  afterEach(() => {
+    cleanup()
+    window.matchMedia = original
+    setState({ game: null })
+    setSetting('manaPayment', { ...DEFAULT_MANA_PAYMENT })
+  })
+
+  it('MNA-12: a phone pays from the pool of its status row, with no second one over the cards', () => {
+    screenIsNarrow(false)
+    const { queryByTestId, unmount } = render(<ManaBar form={form(prompt('Pay {R}'))} />)
+    expect(queryByTestId('mana-inline')).not.toBeNull()
+    unmount()
+    screenIsNarrow(true)
+    expect(render(<ManaBar form={form(prompt('Pay {R}'))} />).queryByTestId('mana-inline')).toBeNull()
+  })
+})
+
 describe('ManaBar smart mana payment', () => {
   beforeEach(() => {
     sendPlayerUUID.mockReset().mockResolvedValue({ ok: true })

@@ -17,6 +17,7 @@ import DialogShell from '../ui/DialogShell'
 import { useTranslation } from '../i18n'
 import { getEffectiveCardLang, setCachedCardName } from '../cards/cardLocalization'
 import { fetchCardJson } from '../cards/scryfallCards'
+import { cardImageMeta } from '../cards/cardImageUris'
 import './DeckInspectorModal.css'
 
 export function DeckInspectorModal({
@@ -66,9 +67,7 @@ export function DeckInspectorModal({
             setCachedCardName(data.name ?? c.cardName, printedName, cardLang)
           }
           const meta: CardStripMeta = {
-            artCropUrl: data.image_uris?.art_crop ?? data.card_faces?.[0]?.image_uris?.art_crop ?? null,
-            imageUrl: data.image_uris?.normal ?? data.card_faces?.[0]?.image_uris?.normal ?? null,
-            backImageUrl: data.card_faces?.[1]?.image_uris?.normal ?? null,
+            ...cardImageMeta(data),
             manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? '',
             cmc: data.cmc ?? 0,
             typeLine: data.type_line ?? data.printed_type_line ?? data.card_faces?.[0]?.type_line ?? '',

@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
+import { cardImageMeta, type ScryfallImageUris } from '../cards/cardImageUris'
 import { scryfallFetch, scryfallThrottleMs } from '../cards/scryfallClient'
 
 /** Scryfall limita por IP: no es un fallo de la búsqueda, es esperar y repetir. */
@@ -32,11 +33,11 @@ export interface ScryfallSearchCard {
   toughness?: string
   released_at?: string
   legalities?: Record<string, 'legal' | 'not_legal' | 'banned' | 'restricted'>
-  image_uris?: { small: string; normal: string; art_crop: string }
+  image_uris?: ScryfallImageUris
   card_faces?: {
     name?: string
     printed_name?: string
-    image_uris?: { small: string; normal: string; art_crop: string }
+    image_uris?: ScryfallImageUris
     mana_cost?: string
     type_line?: string
     printed_type_line?: string
@@ -183,19 +184,11 @@ export function useScryfallSearch(query: string, lang?: string, debounceMs = 350
 }
 
 export function scryfallCardImage(card: ScryfallSearchCard): string | null {
-  if (card.image_uris?.normal) return card.image_uris.normal
-  if (card.image_uris?.small) return card.image_uris.small
-  if (card.card_faces?.[0]?.image_uris?.normal) return card.card_faces[0].image_uris.normal
-  return null
+  return cardImageMeta(card).imageUrl
 }
 export function scryfallCardBackImage(card: ScryfallSearchCard): string | null {
-  if (card.card_faces && card.card_faces.length > 1) {
-    return card.card_faces[1].image_uris?.normal ?? card.card_faces[1].image_uris?.small ?? null
-  }
-  return null
+  return cardImageMeta(card).backImageUrl
 }
 export function scryfallCardArtCrop(card: ScryfallSearchCard): string | null {
-  if (card.image_uris?.art_crop) return card.image_uris.art_crop
-  if (card.card_faces?.[0]?.image_uris?.art_crop) return card.card_faces[0].image_uris.art_crop
-  return scryfallCardImage(card)
+  return cardImageMeta(card).artCropUrl ?? scryfallCardImage(card)
 }

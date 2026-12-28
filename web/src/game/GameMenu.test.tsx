@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GameMenu from './GameMenu'
 import { reset } from '../state/store'
 import { getState, setState } from '../state/state'
+import { upsertMatch } from '../state/matches'
+import { quitMatch, sendPlayerAction } from '../net/commands'
+import { confirmDialog } from '../ui/confirmDialog'
 import { setLanguage } from '../i18n'
 import { makeGameView, makePlayer } from '../__fixtures__/gameViews'
 
@@ -30,6 +33,7 @@ function openMenu(container: HTMLElement) {
 describe('GameMenu', () => {
   beforeEach(() => {
     reset()
+    vi.clearAllMocks()
     setLanguage('es')
   })
 
@@ -152,5 +156,33 @@ describe('GameMenu', () => {
 
     await vi.waitFor(() => expect(confirmDialog).toHaveBeenCalled())
     expect(getState().phase).toBe('game')
+  })
+
+  describe('going to the lobby', () => {
+    const playing = (gameEnd: unknown = null) => setState({
+      phase: 'game', gameId: 'A', gameEnd: gameEnd as never,
+      game: makeGameView({ players: [makePlayer({ playerId: 'p1', name: 'Alice', controlled: true }), makePlayer({ playerId: 'p2', name: 'Bob' })] }),
+    })
+
+    it('GME-7: Go to lobby keeps the game and asks nothing', () => {
+      playing()
+      upsertMatch('A', {})
+      const { container } = render(<GameMenu />)
+      fireEvent.click(openMenu(container)!.querySelector('[data-testid="game-menu-lobby"]')!)
+      expect(getState().phase).toBe('lobby')
+      expect(getState().matches.A).toBeDefined()
+      expect(confirmDialog).not.toHaveBeenCalled()
+      expect(quitMatch).not.toHaveBeenCalled()
+      expect(sendPlayerAction).not.toHaveBeenCalled()
+    })
+
+    it('GME-7: a spectator and a player whose match is over have no such entry', () => {
+      const spectator = render(<GameMenu />)
+      expect(openMenu(spectator.container)!.querySelector('[data-testid="game-menu-lobby"]')).toBeNull()
+      spectator.unmount()
+      playing({ matchView: { endTime: 1 } })
+      const over = render(<GameMenu />)
+      expect(openMenu(over.container)!.querySelector('[data-testid="game-menu-lobby"]')).toBeNull()
+    })
   })
 })

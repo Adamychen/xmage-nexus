@@ -145,6 +145,11 @@ function writeBand(el: HTMLElement, band: BandOut, items: ItemKind[], shape: { c
   let changed = setVar(el, '--card-w', px(band.cardW))
   const cols = bandColumns(count, band.lines)
   changed = setAttr(el, 'data-band-cols', cols > 0 ? String(cols) : null) || changed
+  if (cols > 0) changed = setVar(el, '--band-cols', String(cols)) || changed
+  else if (el.style.getPropertyValue('--band-cols') !== '') {
+    el.style.removeProperty('--band-cols')
+    changed = true
+  }
   let spare = ''
   let line = ''
   if (cols > 0) {
@@ -183,6 +188,7 @@ function writeBand(el: HTMLElement, band: BandOut, items: ItemKind[], shape: { c
   }
   changed = setAttr(el, 'data-band-lines', band.lines > 1 ? String(band.lines) : null) || changed
   changed = setAttr(el, 'data-band-overflow', band.overflow ? '' : null) || changed
+  changed = setAttr(el, 'data-band-fits', band.fits ? '' : null) || changed
   return changed
 }
 
@@ -202,6 +208,7 @@ function clearBand(el: HTMLElement): boolean {
   changed = setAttr(el, 'data-band-lines', null) || changed
   changed = setAttr(el, 'data-band-cols', null) || changed
   changed = setAttr(el, 'data-band-overflow', null) || changed
+  changed = setAttr(el, 'data-band-fits', null) || changed
   return changed
 }
 

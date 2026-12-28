@@ -81,13 +81,6 @@ function ImpactItem({ fx }: { fx: ImpactFx }) {
           <Particles fx={fx} count={10} spread={Math.max(40, fx.w * 0.7)} className="fx-spark" />
         </div>
       )
-    case 'destroy':
-      return (
-        <div className="fx-burst fx-destroy" data-testid="fx-destroy" style={at}>
-          <span className="fx-destroy-scorch" />
-          <Particles fx={fx} count={14} spread={Math.max(36, fx.w * 0.6)} rise={fx.h * 0.6} className="fx-ember" />
-        </div>
-      )
     case 'exile':
       return (
         <div className="fx-burst fx-exile" data-testid="fx-exile" style={at}>
@@ -108,12 +101,6 @@ function ImpactItem({ fx }: { fx: ImpactFx }) {
         <div className="fx-burst fx-enter-ring" data-testid="fx-enter-ring" style={at}>
           <span className="fx-enter-ring-wave" />
           <span className="fx-enter-ring-wave fx-enter-ring-wave--late" />
-        </div>
-      )
-    case 'token-fade':
-      return (
-        <div className="fx-burst fx-token-fade" style={at}>
-          <Particles fx={fx} count={9} spread={Math.max(26, fx.w * 0.4)} rise={fx.h * 0.3} className="fx-puff" />
         </div>
       )
     case 'countered':

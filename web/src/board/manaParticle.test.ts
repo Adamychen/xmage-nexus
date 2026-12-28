@@ -83,4 +83,14 @@ describe('manaPoolElement', () => {
     document.body.appendChild(pool)
     expect(manaPoolElement('my')).toBe(pool)
   })
+
+  it('MNA-12: the own orbs aim at the dock slot, also while it holds no mana', () => {
+    const slot = document.createElement('div')
+    slot.className = 'game-dock-pool'
+    slot.dataset.side = 'my'
+    slot.getBoundingClientRect = () => new DOMRect(1200, 700, 32, 0)
+    document.body.appendChild(slot)
+    expect(manaPoolElement('my')).toBe(slot)
+    expect(manaPoolElement('opp')).toBeNull()
+  })
 })

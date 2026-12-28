@@ -1,3 +1,4 @@
+import { removeMatch } from './matches'
 import { Gateway } from '../net/Gateway'
 import * as cmds from '../net/commands'
 import { getState, setState, addLog, initialState } from './state'
@@ -30,6 +31,7 @@ const ALREADY_CONNECTED_BASE_DELAY_MS = 2000
  *  proxy get blamed. The same text goes to the connection log for bug reports. */
 function abandonResume(gameId: string, watching: boolean): void {
   clearActiveGame()
+  removeMatch(gameId)
   const why = t('common', watching ? 'resume_watch_gone' : 'resume_game_gone')
   addLog('conexión', why)
   const s = getState()
@@ -142,6 +144,16 @@ function dispatch(msg: ProxyMessage): void {
   else handleMessage(msg)
 }
 
+async function endResumeOfMissingGame(gameId: string): Promise<void> {
+  if (await cmds.gamePresence(gameId).catch(() => 'unknown') !== 'gone') return
+  const s = getState()
+  if (s.link !== 'ok' || s.resumingGameId !== gameId) return
+  const matchGoesOn = s.matches[gameId]?.over
+    || s.lobby?.tables.some((t) => t.tableState !== 'FINISHED' && t.games?.includes(gameId))
+  if (matchGoesOn) setState({ resumingGameId: null })
+  else abandonResume(gameId, false)
+}
+
 function resumeActiveGame(): void {
   const active = loadActiveGame()
   if (!active?.gameId) return
@@ -156,7 +168,8 @@ function resumeActiveGame(): void {
     setState({ resumingGameId: gameId })
     void cmds.joinGame(gameId).then((r) => {
       if (!r?.ok) abandonResume(gameId, false)
-    })
+      else void endResumeOfMissingGame(gameId)
+    }).catch(() => {})
   }
   void cmds.getGameChatId(gameId).then((cid) => setState({ gameChatId: cid ?? null }))
 }

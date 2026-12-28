@@ -80,10 +80,10 @@ test.describe('Mechanics & Reminder Tray Widget', { tag: '@mechanics' }, () => {
       const myZone = page.locator('.player-zone:not(.mirrored)')
       await expect(myZone).toBeVisible({ timeout: 30_000 })
 
-      const pool = myZone.locator('[data-testid="mana-inline"]')
-      await expect(pool, 'the inline pool is mounted').toHaveCount(1, { timeout: 30_000 })
-      // BRD-32: this scenario floats no mana, so the own pool draws no pip at all.
-      expect(await pool.locator('.mana-inline-pip').count()).toBe(0)
+      // MNA-12: this scenario floats no mana, so the slot over the action button is there and empty.
+      const slot = page.getByTestId('game-dock-pool')
+      await expect(slot, 'the pool has its slot in the dock').toHaveCount(1, { timeout: 30_000 })
+      await expect(slot.locator('.mana-inline')).toHaveCount(0)
       // La garantía original del test: nunca vuelve a ser un desplegable.
       await expect(myZone.locator('.resource-mana')).toHaveCount(0)
       await expect(myZone.locator('.mana-breakdown')).toHaveCount(0)

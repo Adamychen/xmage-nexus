@@ -26,6 +26,48 @@
   z-index: 40;
 }
 
+/* MNA-12: the own floating mana, on top of the dock's column so it follows whatever the dock grows
+   to, and above the hand because the dock is. */
+.game-dock-pool {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 32px;
+  max-width: 100%;
+}
+
+/* With no mana it takes no room: it gives back the gap the column would leave under it. */
+.game-dock-pool:empty {
+  margin-bottom: calc(-1 * var(--sp-2));
+}
+
+.game-dock-pool .resource-bar-pool {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Tight enough for the six colours to share one line of the dock's width. The count belongs to the
+   symbol on its left: less air inside a pair than between pairs. */
+.game-dock-pool .mana-inline {
+  justify-content: flex-end;
+  gap: var(--sp-0h) var(--sp-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  /* With no box behind them, the counts keep their contrast over the playmat on their own. */
+  text-shadow: 0 1px 3px var(--shade-4);
+}
+
+.game-dock-pool .mana-inline-pip {
+  gap: var(--sp-0h);
+  padding-inline: var(--sp-0h);
+}
+
+.game-dock-pool .mana-inline-count {
+  min-width: 0;
+}
+
 .game-dock-prompt {
   display: flex;
   flex-direction: column;

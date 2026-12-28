@@ -1,9 +1,7 @@
 .damage-number {
-  position: absolute;
-  left: 50%;
-  top: 34%;
+  position: fixed;
   translate: -50% 0;
-  z-index: 12;
+  z-index: 999997;
   pointer-events: none;
   white-space: nowrap;
   font-family: var(--font-display);
@@ -20,20 +18,20 @@
 @keyframes damageNumberFloat {
   0% {
     opacity: 0;
-    transform: translateY(0) scale(0.8);
+    transform: translateY(0) scale(calc(0.8 * var(--dmg-scale, 1)));
   }
   12% {
     opacity: 1;
   }
   40% {
-    transform: translateY(-14px) scale(1.2);
+    transform: translateY(-14px) scale(calc(1.2 * var(--dmg-scale, 1)));
   }
   55% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translateY(-44px) scale(1.2);
+    transform: translateY(-44px) scale(calc(1.2 * var(--dmg-scale, 1)));
   }
 }
 

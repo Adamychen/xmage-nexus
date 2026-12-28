@@ -228,13 +228,13 @@ describe('scryfallJson', () => {
     expect(await scryfallJson('https://api.scryfall.com/cards/a/1')).toBeNull()
   })
 
-  it('keeps only the fields the web uses from a full card object', async () => {
+  it('CRD-14: keeps only the fields the web uses from a full card object', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ok({
       object: 'card',
       name: 'Bolt',
       prices: { usd: '1.00' },
       related_uris: { gatherer: 'x' },
-      image_uris: { small: 's', normal: 'n', large: 'l', png: 'p', art_crop: 'a', border_crop: 'b' },
+      image_uris: { small: 's', normal: 'n', large: 'l', png: 'p', art_crop: 'a', border_crop: 'b', thumb: 'wt', grid: 'wg', display: 'wd', art: 'wa' },
       card_faces: [{ name: 'Front', flavor_text: 'f', image_uris: { normal: 'fn', png: 'fp' } }],
       legalities: { modern: 'legal' },
     })))
@@ -242,7 +242,7 @@ describe('scryfallJson', () => {
     expect(data).toEqual({
       object: 'card',
       name: 'Bolt',
-      image_uris: { small: 's', normal: 'n', art_crop: 'a' },
+      image_uris: { small: 's', normal: 'n', art_crop: 'a', grid: 'wg', art: 'wa' },
       card_faces: [{ name: 'Front', image_uris: { normal: 'fn' } }],
       legalities: { modern: 'legal' },
     })
@@ -532,5 +532,60 @@ describe('DCK-26 rate-limited endpoints, 429 and 503', () => {
     await expect(scryfallJson('https://api.scryfall.com/cards/named?exact=Throttled', opts)).rejects.toBeInstanceOf(ScryfallUnavailableError)
     await expect(scryfallJson('https://api.scryfall.com/cards/named?exact=Offline', opts)).rejects.toBeInstanceOf(ScryfallUnavailableError)
     expect(await scryfallJson('https://api.scryfall.com/cards/named?exact=Offline', { urgent: true })).toBeNull()
+  })
+})
+
+describe('CRD-11 the on-screen lane', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    resetScryfallClient()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+  const at = (name: string) => `https://api.scryfall.com/cards/a/${name}`
+
+  function recordOrder(): string[] {
+    const order: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      order.push(url.split('/').pop()!)
+      return ok({})
+    }))
+    return order
+  }
+
+  it('CRD-11: on-screen art goes before urgent lookups, and those before the background', async () => {
+    setScryfallPacing({ spacingMs: 50, maxConcurrent: 1 })
+    const order = recordOrder()
+    void scryfallFetch(at('first'))
+    void scryfallFetch(at('background'))
+    void scryfallFetch(at('urgent'), { urgent: true })
+    void scryfallFetch(at('screen'), { onScreen: true })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(order).toEqual(['first', 'screen', 'urgent', 'background'])
+  })
+
+  it('CRD-11: a card that needs a second request keeps its turn', async () => {
+    setScryfallPacing({ spacingMs: 50, maxConcurrent: 1 })
+    const order = recordOrder()
+    void scryfallFetch(at('zero'), { onScreen: true, turn: 0 })
+    void scryfallFetch(at('two'), { onScreen: true, turn: 2 })
+    void scryfallFetch(at('three'), { onScreen: true, turn: 3 })
+    void scryfallFetch(at('one-again'), { onScreen: true, turn: 1 })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(order).toEqual(['zero', 'one-again', 'two', 'three'])
+  })
+
+  it('CRD-11: a card that comes on screen while its lookup waits in the background moves ahead', async () => {
+    setScryfallPacing({ spacingMs: 50, maxConcurrent: 1 })
+    const order = recordOrder()
+    void scryfallFetch(at('first'))
+    void scryfallJson(at('other'))
+    void scryfallJson(at('drawn'))
+    await vi.advanceTimersByTimeAsync(0)
+    void scryfallJson(at('drawn'), { onScreen: true })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(order).toEqual(['first', 'drawn', 'other'])
   })
 })

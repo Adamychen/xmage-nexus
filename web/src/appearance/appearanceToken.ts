@@ -5,9 +5,10 @@ import { CUSTOM_PLAYMAT_ID, isValidPlaymatId } from './playmats'
  * What a player tells the rest of the table about their own appearance (APR-6, BRD-72).
  *
  * XMage has no appearance of its own to carry, so the token travels in `userIdStr`, the one
- * free string of `UserData`: the server copies it verbatim and puts the whole object in every
- * `PlayerView`, so each client reads it next to the avatar and the flag it already reads from
- * there. The catalogue lives in this client, so the wire only ever names a catalogue entry.
+ * free string of `UserData`. Every `PlayerView` carries that object, so each client reads the
+ * token next to the avatar and the flag it already reads from there. Who puts it there depends
+ * on the server (APR-6). The catalogue lives in this client, so the wire only ever names a
+ * catalogue entry.
  */
 export const APPEARANCE_TOKEN_PREFIX = 'nxs1'
 

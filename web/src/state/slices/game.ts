@@ -2,6 +2,7 @@ import type { OutReason } from '../../board/outReason'
 import type { CardView, DeckCardEntry, DeckJson, GameEndInfo, GameView, PermanentView } from '../../net/types'
 import type { FeedbackPrompt, FeedbackCard } from '../../game/feedback'
 import type { LibraryPlan } from '../../game/feedback/libraryPlan'
+import type { LogEntry } from './lobby'
 import { loadActiveDeck } from '../persistence'
 import type { TurnRecap } from '../../game/turnRecap'
 import type { RollbackVote } from '../rollbackVote'
@@ -25,6 +26,11 @@ export interface SideboardCard {
 }
 
 /** State for the sideboard screen (between games in Bo3). */
+export interface SideboardDraft {
+  main: DeckCardEntry[]
+  side: DeckCardEntry[]
+}
+
 export interface SideboardScreenState {
   deckName: string
   maindeck: SideboardCard[]
@@ -32,6 +38,9 @@ export interface SideboardScreenState {
   tableId: string
   parentTableId: string | null
   timeLeft: number
+  receivedAt?: number
+  /** The deck as the player left it when they went to another game. */
+  draft?: SideboardDraft
   limited: boolean
 }
 
@@ -71,7 +80,37 @@ export interface EliminationState {
   dismissed: boolean
 }
 
+/** What a game had open that the server does not send again when its player comes back. */
+export type HeldScreen = Pick<GameSlice,
+  'userRequest' | 'rollbackVote' | 'rollbackPendingFor' | 'rollbackPendingAt' | 'elimination' | 'switchedHandKey'>
+
+/** A game this account is playing, on screen or not (GME-3). The screen fields of the store belong
+ *  to the game on screen; `view`, `log` and `waiting` here are what the others need. */
+export interface MatchEntry {
+  gameId: string
+  tableId: string | null
+  parentTableId: string | null
+  tableName: string | null
+  view: GameView | null
+  waiting: 'prompt' | 'sideboard' | null
+  waitingMethod: string | null
+  waitingTurn: number | null
+  sideboard: SideboardScreenState | null
+  request: unknown | null
+  held: HeldScreen | null
+  ended: GameEndInfo | null
+  /** The game is over; its match may go on with another one. */
+  over: boolean
+  log: LogEntry[]
+  inLobby: boolean
+  /** Known only from the lobby list: no START_GAME has come and the player has not opened it. */
+  listedOnly: boolean
+}
+
 export interface GameSlice {
+  matches: Record<string, MatchEntry>
+  /** Games of this session that are over for the player: a late lobby list must not bring them back. */
+  leftGames: Record<string, true>
   game: GameView | null
   gameId: string | null
   gameChatId: string | null
@@ -128,6 +167,8 @@ export interface GameSlice {
 }
 
 export const initialGame: GameSlice = {
+  matches: {},
+  leftGames: {},
   game: null,
   gameId: null,
   gameChatId: null,

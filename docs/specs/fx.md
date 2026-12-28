@@ -19,7 +19,7 @@ so nothing is left to wait for.
 
 - Why: `4b3228b639` added the single global `html.fx-off` rule and moved `applyFxRoot` to `App`;
   before, it ran only inside the game screen, so the lobby ignored the setting.
-- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/coinFlipFx.test.ts` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts`
+- Guard: `src/board/deathFx.test.ts` · `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/coinFlipFx.test.ts` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `src/fx/fxEngine.test.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/cardBreak.test.ts` · `src/fx/spellEffects.test.ts` · `src/fx/entryEffects.test.ts`
 
 ### FX-2 · Reduced motion drops the movement and keeps short fades
 When the system asks for reduced motion, nothing moves: no flight, no spin, no shake, no scale, no
@@ -30,7 +30,7 @@ in). Durations are not zeroed for those fades.
 - Why: plan §2 made this the single rule after the draft contradicted itself ("0 ms or opacity" in
   one section, zeroed duration tokens in another); `4b3228b639` split `fxMotionDuration` from
   `fxOpacityDuration` to implement it.
-- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `e2e/game-feel.spec.ts`
+- Guard: `src/board/fx.test.ts` · `src/board/gameTransitionEngine.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/useDrawSlide.test.tsx` · `src/board/useTokenPop.test.tsx` · `src/board/useUntapWave.test.tsx` · `src/board/KeywordAura.css.test.ts` · `e2e/game-feel.spec.ts` · `src/fx/vfxEngine.test.ts` · `src/fx/cardBreak.test.ts` · `src/fx/spellEffects.test.ts` · `src/fx/entryEffects.test.ts`
 
 ### FX-3 · Animation speed is a player setting
 The player picks half, normal or 1.5x speed (`FX_SPEEDS`); every client-timed animation divides
@@ -40,7 +40,7 @@ animation off, which is the effects switch's job (FX-1).
 - Why: so that a player who finds the board slow or busy can tune it without losing the
   information the animations carry; plan §2 settled that "off" is a separate boolean, not a speed
   of 0.
-- Guard: `src/board/fx.test.ts`
+- Guard: `src/board/fx.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/projectileFx.test.ts`
 
 ### FX-4 · Animations never hold up play
 While any animation runs the board stays clickable: a card in flight does not delay passing
@@ -49,7 +49,7 @@ nothing hanging: no hidden slot, no half-entered card, no orphan flight.
 
 - Why: plan §1 ("never block input while an animation runs"); the e2e guards came with the game-feel
   pass (`791af62e87`).
-- Guard: `e2e/game-feel.spec.ts`
+- Guard: `e2e/game-feel.spec.ts` · `src/board/FlyingCardOverlay.test.tsx`
 
 ### FX-5 · Only a real change animates
 An animation plays when the value it shows changes between two views, never because a view
@@ -79,7 +79,7 @@ the real game.
   detected by the transition crossing them (`docs/lessons.md`, Web client). Release on the landing,
   not on a clock: under CI load the strike's timers ran ~1 s late and the life still dropped on the
   planned 280 ms (`combat-strikes.spec.ts` red as `life,hit,hit` on five branches).
-- Guard: `src/board/useCombatHeld.test.ts` · `src/board/damageHold.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/projectileFx.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/combat-strikes.spec.ts`
+- Guard: `src/board/useCombatHeld.test.ts` · `src/board/damageHold.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/projectileFx.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/combat-strikes.spec.ts` · `src/fx/spellEffects.test.ts`
 
 ### FX-7 · Spells leave the stack one at a time
 When several spells leave the stack in one update, they resolve on screen one after another: each
@@ -110,12 +110,12 @@ replacement (`isStackReplacement`).
 A spell of mana value 5 or more, or any mythic, is heavy; 7 or more, or a mythic of 5 or more, is
 epic, with a bigger quake. Abilities weigh nothing. The slam fires when the spell resolves: a
 permanent when it lands on the battlefield, an instant or sorcery when it reaches the graveyard or
-exile. A countered spell or a cast cancelled back to hand never slams.
+exile. A card that makes an entrance (FX-20) lands on its own and does not slam as well. A countered spell or a cast cancelled back to hand never slams.
 
 - Why: XMage puts a spell on the stack before targets and costs are chosen and auto-payment settles
   the cast within milliseconds, so neither moment reads as one to the player (`docs/lessons.md`,
   Web client); `c9ae83a3cd` moved the slam from 320 ms after resolution to the card's landing.
-- Guard: `src/board/impactFx.test.ts`
+- Guard: `src/board/impactFx.test.ts` · `src/board/grandEntry.test.ts`
 
 ### FX-9 · The starting-player coin runs once, at the real start of the game
 The coin that shows who plays first spins once per game, on the first view with turn 1 and a phase
@@ -241,4 +241,63 @@ property interpolates towards every frame the animation writes instead of toward
   `.card-slot` transitions `transform` and the transition chased each frame. The guard could not see
   it — it watched for a Web Animations call, which GSAP does not make — so it now samples the card's
   centre inside the page, frame by frame, and asks for a frame between the two piles.
-- Guard: `src/board/useTapFlip.test.ts` · `e2e/mana-stack.spec.ts`
+- Guard: `src/board/useTapFlip.test.ts` · `e2e/mana-stack.spec.ts` · `src/fx/fxEngine.test.ts`
+
+### FX-17 · A hit weighs what it deals
+A combat strike's shake, pause on contact, recoil, particles and damage number grow with the
+attacker's power, from a graze at 1 to the full effect at 10 or more. The last strike at a player who
+dies of it gets a finisher of its own. No hit takes longer than another: the weight is spent inside
+the same strike time, and the damage number is always drawn above the effect.
+
+- Why: a 1/1 and a 12/12 landed with the same shake and flash, so the biggest moment of a combat read
+  like the smallest (user decision, 23-dec-2026). The number is drawn over the particles because the
+  fire of a heavy hit hid the figure the player was waiting for.
+- Guard: `src/board/hitWeight.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/DamageNumber.test.tsx` · `src/board/useTapFlip.test.ts` · `src/fx/fxEngine.test.ts` · `src/fx/vfxEngine.test.ts` · `e2e/animations-play.spec.ts`
+
+### FX-18 · A spell looks like its colours
+A spell flying from the stack to its target is drawn by its whole colour identity, not by its first
+colour. Each single colour, each pair, colourless and all five colours have an effect of their own;
+three and four colours are a braid of theirs, and each leaves its mark in turn on arrival. The impact
+starts when the hit lands (FX-6), on the target's place at that moment, and nothing of it is left on
+the target a second later. The effect does not say whether the spell helps or harms: roots surround
+the target, they never squeeze it.
+
+- Why: every colour threw the same orb with another tint, and a multicolour spell showed one of its
+  colours only (user decision, 23-dec-2026). All 32 identities are not authored one by one because in
+  half a second most three and four colour spells would look alike. The server does not tell a
+  Giant Growth from a removal spell, so the effect must suit both.
+- Guard: `src/fx/spellIdentity.test.ts` · `src/fx/spellEffects.test.ts` · `src/board/projectileFx.test.ts` · `e2e/animations-play.spec.ts`
+
+### FX-19 · A card that dies comes apart in its own picture
+A permanent that leaves the battlefield for a graveyard or exile, and a token that ceases to exist,
+breaks where it stood, in the picture it was wearing (FX-13): burnt from the bottom up when a red
+spell killed it, turned to ash when a black one did, dissolved into light when it is exiled, and
+shattered in any other case. The cause is the spell that has just resolved, if it was aimed at the
+card or at nothing at all, and a permanent entering the battlefield is never one; a creature that was in combat shatters unless a spell was aimed at it. The
+card stands still until the hit that kills it lands (FX-6), with its impact and its damage number
+where it stood and never on the pile, and is gone within a second. No second
+copy of it flies: a small light goes to the pile, and nothing goes anywhere for a token. The more
+cards die at once, the fewer pieces each one breaks into. Sacrifices, lands and bounces are not
+deaths of this kind and keep their own animation.
+
+- Why: every death was the same burst of embers, drawn twice, over a darkened copy of the card (user
+  decision, 23-dec-2026). The server says that a card died, never why, so the cause is a deduction and
+  the plain shatter is the answer whenever it is in doubt. It also deals a spell's damage in one view
+  and buries the creature in the next one (`GameImpl.playPriority` updates the players before it
+  checks state-based actions), so the cause and the wait for the hit both outlive the view.
+- Guard: `src/fx/cardBreak.test.ts` · `src/board/deathFx.test.ts` · `src/board/impactFx.test.ts` · `src/board/FlyingCardOverlay.test.tsx` · `src/board/useBattlefieldDissolve.test.tsx` · `e2e/animations-play.spec.ts`
+
+### FX-20 · A mythic or legendary permanent makes an entrance, once
+When it resolves, the table dims, the card rises to the centre, holds large enough to be read and
+falls on its place. A legendary one shows its short name in gold; a mythic one turns as it rises,
+over rays of its colours, and cracks the ground where it lands. One that is both does everything. It
+is played only the first time a card of that name enters in the game, for either player, and only by
+the most important card of an update: mythic before legendary, then by mana value. Lands, tokens and
+face-down cards never make one, and neither does a countered spell. Entering from elsewhere (a
+reanimated legend) is the same entrance from where the card was. While such a spell waits on the
+stack a soft light glows behind it. Anything the player has to answer, declaring blockers
+and choosing a target included, cuts the entrance short.
+
+- Why: the cards a deck is built around entered like any other; repeating the moment, or playing it
+  for four cards at once, would turn it into a wait.
+- Guard: `src/board/grandEntry.test.ts` · `src/fx/entryEffects.test.ts` · `src/board/FlyingCardOverlay.test.tsx` · `src/board/impactFx.test.ts` · `src/board/StackZone.test.tsx` · `e2e/animations-play.spec.ts`

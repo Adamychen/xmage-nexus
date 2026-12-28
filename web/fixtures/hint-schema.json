@@ -30,7 +30,7 @@
         "Mage.Common/src/main/java"
       ]
     },
-    "forkVersion": "1.4.63"
+    "forkVersion": "1.4.64"
   },
   "restrictRequirementTexts": [
     {
@@ -134,6 +134,10 @@
       {
         "name": "ArtifactYouControlHint",
         "path": "Mage/src/main/java/mage/abilities/hint/common/ArtifactYouControlHint.java"
+      },
+      {
+        "name": "AssimilatedBySourceHint",
+        "path": "Mage/src/main/java/mage/abilities/hint/common/AssimilatedBySourceHint.java"
       },
       {
         "name": "BargainCostWasPaidHint",
@@ -288,6 +292,10 @@
         "path": "Mage/src/main/java/mage/abilities/hint/common/PlayersLeftRightHint.java"
       },
       {
+        "name": "PlayersLostLifeHint",
+        "path": "Mage/src/main/java/mage/abilities/hint/common/PlayersLostLifeHint.java"
+      },
+      {
         "name": "ProwlCostWasPaidHint",
         "path": "Mage/src/main/java/mage/abilities/hint/common/ProwlCostWasPaidHint.java"
       },
@@ -340,6 +348,10 @@
       {
         "name": "OnceEachTurnCastHint",
         "path": "Mage/src/main/java/mage/watchers/common/OnceEachTurnCastWatcher.java"
+      },
+      {
+        "name": "ParadigmHint",
+        "path": "Mage/src/main/java/mage/abilities/effects/keyword/ParadigmEffect.java"
       },
       {
         "name": "RegenerationShieldsHint",
@@ -399,6 +411,11 @@
       {
         "path": "Mage/src/main/java/mage/abilities/effects/common/InfoEffect.java",
         "expression": "cardHint",
+        "class": null
+      },
+      {
+        "path": "Mage/src/main/java/mage/abilities/effects/keyword/ParadigmEffect.java",
+        "expression": "ParadigmEffect.getHint()",
         "class": null
       },
       {
@@ -525,6 +542,11 @@
         "path": "Mage/src/main/java/mage/game/command/emblems/EllywickTumblestrumEmblem.java",
         "expression": "EllywickTumblestrumEmblemHint.instance",
         "class": "EllywickTumblestrumEmblemHint"
+      },
+      {
+        "path": "Mage/src/main/java/mage/game/command/emblems/LolthSpiderQueenEmblem.java",
+        "expression": "PlayersLostLifeHint.instance",
+        "class": "PlayersLostLifeHint"
       },
       {
         "path": "Mage/src/main/java/mage/game/command/emblems/XmageHelperEmblem.java",

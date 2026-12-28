@@ -6,6 +6,9 @@ import { soundManager } from '../audio/soundManager'
 import { getFxDiagnostics, gsap, resetFxContext } from '../fx/fxEngine'
 import { vfx } from '../fx/vfxEngine'
 import type { CardView } from '../net/types'
+import { makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameViews'
+import { setState } from '../state/state'
+import { clearGrandEntries, primeGrandEntries } from './grandEntry'
 
 const rect = (left: number, top: number, width = 100, height = 140) =>
   ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => {} }) as DOMRect
@@ -43,8 +46,20 @@ describe('FlyingCardOverlay', () => {
     expect(getFxDiagnostics().activeTimelines()).toBeGreaterThanOrEqual(1)
   })
 
-  it('triggers shatter VFX on destroy and exileVortex on exile', () => {
-    startCardFlight(dummyCard, rect(50, 600), rect(500, 250), 300, undefined, { variant: 'destroy' })
+  it('FX-19: a card that broke is not drawn again on its way: a wisp of light makes the trip', () => {
+    const wisp = vi.spyOn(vfx, 'wisp')
+    const shatter = vi.spyOn(vfx, 'shatter')
+    startCardFlight(dummyCard, rect(50, 600), rect(500, 250), 300, undefined, { broken: 'burn' })
+    render(<FlyingCardOverlay />)
+    expect(document.querySelectorAll('.flying-card-item')).toHaveLength(1)
+    expect(document.querySelector('.flying-card-item img, .flying-card-fallback')).toBeNull()
+    expect(wisp).toHaveBeenCalledWith({ x: 100, y: 670 }, { x: 550, y: 320 }, 'burn', 0.3)
+    expect(shatter).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
+
+  it('triggers shatter VFX on sacrifice and exileVortex on exile', () => {
+    startCardFlight(dummyCard, rect(50, 600), rect(500, 250), 300, undefined, { variant: 'sacrifice' })
     render(<FlyingCardOverlay />)
     expect(vfx.hasActiveEffects()).toBe(true)
 
@@ -122,6 +137,29 @@ describe('FlyingCardOverlay retarget', () => {
   })
 })
 
+describe('FlyingCardOverlay landing', () => {
+  it('FX-20: the light of a short entry bursts where the card lands, also when its row moved meanwhile', () => {
+    clearFlights()
+    resetFxContext()
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb))
+    const slot = document.createElement('div')
+    slot.dataset.cardId = 'moved'
+    slot.getBoundingClientRect = () => rect(700, 250)
+    document.body.appendChild(slot)
+    const wave = vi.spyOn(vfx, 'shockwave')
+    startCardFlight({ id: 'moved', name: 'Bear' } as CardView, rect(50, 600), rect(500, 250), ENTER_FLIGHT_MS, '[data-card-id="moved"]', { variant: 'enter' })
+    render(<FlyingCardOverlay />)
+    for (const frame of frames.splice(0)) frame(16)
+    gsap.globalTimeline.progress(1)
+    expect(wave.mock.calls.at(-1)!.slice(0, 2)).toEqual([750, 320])
+    slot.remove()
+    cleanup()
+    clearFlights()
+    vi.restoreAllMocks()
+  })
+})
+
 describe('FlyingCardOverlay lift', () => {
   const card: CardView = { id: 'card-cast', name: 'Lightning Bolt', manaValue: 1, expansionSetCode: 'LEA', cardNumber: '161' }
   const fromRect = rect(50, 600)
@@ -154,6 +192,80 @@ describe('FlyingCardOverlay lift', () => {
     startCardFlight(card, fromRect, restRect, ENTER_FLIGHT_MS, undefined, { variant: 'enter' })
     render(<FlyingCardOverlay />)
     expect(getFxDiagnostics().activeTimelines()).toBe(1)
+  })
+
+  describe('a mythic or legendary entrance', () => {
+    const grandCard = makePermanent({ id: 'omnath', name: 'Omnath, Locus of Creation', cardTypes: ['CREATURE'], superTypes: ['LEGENDARY'], rarity: 'MYTHIC', manaCostLeftStr: ['{R}', '{G}'], color: { red: true, green: true } } as never)
+    const enter = () => {
+      clearGrandEntries()
+      primeGrandEntries(makeGameView({ players: [makePlayer({ playerId: 'p', name: 'P' })] }), makeGameView({ players: [makePlayer({ playerId: 'p', name: 'P', battlefield: { omnath: grandCard } })] }))
+      startCardFlight(grandCard, fromRect, restRect, ENTER_FLIGHT_MS, undefined, { variant: 'enter' })
+      return render(<FlyingCardOverlay />)
+    }
+    afterEach(() => {
+      clearGrandEntries()
+      setState({ userRequest: null, feedback: null })
+    })
+
+    it('FX-20: shows its short name, darkens the table and lands once', () => {
+      const entrance = vi.spyOn(vfx, 'entrance')
+      const landing = vi.spyOn(vfx, 'entranceLanding')
+      const burst = vi.spyOn(vfx, 'mythicBurst')
+      enter()
+      expect(document.querySelector('.entrance-name')?.textContent).toBe('Omnath')
+      expect(entrance).toHaveBeenCalledWith(expect.objectContaining({ legendary: true, mythic: true, rise: 0.34, hold: 0.82, drop: 0.17 }))
+      expect(landing).not.toHaveBeenCalled()
+      gsap.globalTimeline.progress(1)
+      expect(landing).toHaveBeenCalledTimes(1)
+      expect(landing.mock.calls[0]![0]).toMatchObject({ left: restRect.left, top: restRect.top, width: restRect.width })
+      expect(landing.mock.calls[0]![2]).toContainEqual(expect.objectContaining({ left: restRect.left, top: restRect.top }))
+      expect(burst).not.toHaveBeenCalled()
+    })
+
+    it('a card without a title of its own enters as always', () => {
+      const entrance = vi.spyOn(vfx, 'entrance')
+      startCardFlight(card, fromRect, restRect, ENTER_FLIGHT_MS, undefined, { variant: 'enter' })
+      render(<FlyingCardOverlay />)
+      expect(document.querySelector('.entrance-name')).toBeNull()
+      expect(entrance).not.toHaveBeenCalled()
+    })
+
+    it('FX-20: the light goes with its card when that is taken away before it lands, and stays to fade after it', () => {
+      const end = vi.fn()
+      vi.spyOn(vfx, 'entrance').mockReturnValue({ end, follow: vi.fn(), land: vi.fn(), step: vi.fn(), draw: vi.fn() } as never)
+      enter().unmount()
+      expect(end).toHaveBeenCalledTimes(1)
+      clearFlights()
+      const view = enter()
+      gsap.globalTimeline.progress(1)
+      view.unmount()
+      expect(end).toHaveBeenCalledTimes(1)
+    })
+
+    it('a card taken elsewhere halfway keeps its flight instead of starting it again', () => {
+      const { rerender } = enter()
+      const clone = document.querySelector('.flight-grand')
+      expect(clone).not.toBeNull()
+      startCardFlight(grandCard, fromRect, rect(900, 700), 340)
+      rerender(<FlyingCardOverlay />)
+      expect(document.querySelector('.entrance-name')).toBeNull()
+      expect(document.querySelector('.flying-card-item')).toBe(clone)
+    })
+
+    it.each([
+      ['a window', { userRequest: { title: 'x' } }],
+      ['blockers to declare', { feedback: { method: 'GAME_SELECT', mode: 'combat', title: '', message: '', gameId: 'g' } }],
+      ['a target on the board', { feedback: { method: 'GAME_TARGET', mode: 'target', title: '', message: '', gameId: 'g' } }],
+    ])('FX-4: it gets out of the way when the game asks for %s', async (_what, asked) => {
+      const end = vi.fn()
+      const landing = vi.spyOn(vfx, 'entranceLanding')
+      vi.spyOn(vfx, 'entrance').mockReturnValue({ end, follow: vi.fn(), land: vi.fn(), step: vi.fn(), draw: vi.fn() } as never)
+      enter()
+      setState(asked as never)
+      await vi.waitFor(() => expect(end).toHaveBeenCalledTimes(1))
+      gsap.globalTimeline.progress(1)
+      expect(landing).not.toHaveBeenCalled()
+    })
   })
 
   it('a tapped card bouncing to hand or milling to graveyard straightens to 0deg on arrival', () => {

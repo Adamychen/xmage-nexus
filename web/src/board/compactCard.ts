@@ -25,16 +25,6 @@ export function cardAspectFor(style: CardStyle): number {
   return style === 'compact' ? COMPACT_CARD_ASPECT : CLASSIC_CARD_ASPECT
 }
 
-const SCRYFALL_IMAGE = /^(https:\/\/cards\.scryfall\.io\/)(?:small|normal|large)\/(.+)$/
-
-/** Scryfall CDN art-crop URL for a card image URL, or null when it is not a Scryfall CDN image. */
-export function artCropUrl(imageUrl: string | null | undefined): string | null {
-  if (!imageUrl) return null
-  const m = SCRYFALL_IMAGE.exec(imageUrl)
-  if (!m) return null
-  return `${m[1]}art_crop/${m[2]}`
-}
-
 const COLORED = ['W', 'U', 'B', 'R', 'G', 'C'] as const
 const ADD_CLAUSE = /\badd\b([^.]*)/gi
 const ANY_COLOR = /\bany (?:color|colour|type)\b|\bany combination of colors\b/i

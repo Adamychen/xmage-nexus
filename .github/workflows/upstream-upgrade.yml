@@ -177,6 +177,7 @@ jobs:
           Left to do before merging (mage-fork-upgrade skill, steps 4-9):
           - [ ] Rebuild and restart the local stack against the new fork (\`mvn clean install\` first: incremental builds keep stale classes).
           - [ ] Re-validate the contract: \`view-schema\`, \`engine-view-schema\`, \`server-state-schema\`, then \`gen-types\`, \`gen-zod\`, \`gen-server-state\`.
+          - [ ] Regenerate the token images: \`gen-token-images\` (the CI of this PR is red while a token of the new engine is missing).
           - [ ] Re-record the golden frames and replay them.
           - [ ] \`verify\`, \`self-test\`, \`human-test\` on the new stack.
           - [ ] ROADMAP and release notes.

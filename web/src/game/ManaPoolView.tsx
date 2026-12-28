@@ -14,6 +14,12 @@ export const MANA_POOL_ORDER: Array<{ key: ManaPoolKey; symbol: string; classNam
   { key: 'colorless', symbol: 'C', className: 'mana-c' },
 ]
 
+/** MNA-12: whether a pool holds anything worth drawing. */
+export function poolHasMana(pool: PlayerView['manaPool'] | undefined): boolean {
+  if (!pool) return false
+  return Object.values(pool).some((v) => typeof v === 'number' && v > 0)
+}
+
 interface ManaPoolViewProps {
   pool: Partial<Record<ManaPoolKey, number>>
   canPay?: boolean

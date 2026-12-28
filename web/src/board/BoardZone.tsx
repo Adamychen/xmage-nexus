@@ -5,6 +5,7 @@ import CardSlot from './CardSlot'
 import HandZone from './HandZone'
 import HandViewer from './HandViewer'
 import ResourceBar from '../game/ResourceBar'
+import { poolHasMana } from '../game/ManaPoolView'
 import PlayerInfoBar from '../game/PlayerInfoBar'
 import CommandZone, { commandSlotCounts, hasCommandObjects } from './CommandZone'
 import { useDragScroll } from './useDragScroll'
@@ -792,20 +793,22 @@ export default function BoardZone({
         (shellEl
           ? createPortal(handSwitchButton, shellEl)
           : handSwitchButton)}
-      <ResourceBar
-        player={player}
-        side={statusSide}
-        compact
-        micro={compactPod}
-        noPiles={pileCards || arenaOppPiles || statusOnly}
-        crossZonePlayables={effectiveControlled ? crossZonePlayables : undefined}
-        onPlayCrossZone={effectiveControlled ? onPlayCrossZone : undefined}
-        onCardHover={onCardHover}
-        targetIds={targetIds}
-        targetZone={targetZone}
-        targetZones={targetZones}
-        onTargetClick={onCardClick}
-      />
+      {!arenaOppPiles && (
+        <ResourceBar
+          player={player}
+          side={statusSide}
+          compact
+          micro={compactPod}
+          noPiles={pileCards || statusOnly}
+          crossZonePlayables={effectiveControlled ? crossZonePlayables : undefined}
+          onPlayCrossZone={effectiveControlled ? onPlayCrossZone : undefined}
+          onCardHover={onCardHover}
+          targetIds={targetIds}
+          targetZone={targetZone}
+          targetZones={targetZones}
+          onTargetClick={onCardClick}
+        />
+      )}
       {arenaOppPiles && (
         <div className="arena-opp-piles" data-testid="arena-opp-piles">
           <ResourceBar
@@ -819,6 +822,12 @@ export default function BoardZone({
             targetZones={targetZones}
             onTargetClick={onCardClick}
           />
+          {/* MNA-12: a line of its own under the piles: it takes no width from them and no card sits under it. */}
+          {poolHasMana(player.manaPool) && (
+            <div className="arena-opp-pool" data-testid="arena-opp-pool">
+              <ResourceBar player={player} side={statusSide} poolOnly poolSize={14} />
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -838,6 +847,13 @@ export default function BoardZone({
           setState({ playerMenu: { playerId: player.playerId, x: e.clientX, y: e.clientY } })
         }}
       />
+      {/* MNA-12: whose mana it is reads from the name and the life over it. The player's own pool is
+          drawn over the action button (GameScreen). */}
+      {!effectiveControlled && poolHasMana(player.manaPool) && (
+        <div className="arena-own-pool" data-testid="arena-own-pool">
+          <ResourceBar player={player} side={statusSide} poolOnly poolSize={16} />
+        </div>
+      )}
     </div>
   ) : null
 
@@ -862,9 +878,6 @@ export default function BoardZone({
           targetZones={targetZones}
           onTargetClick={onCardClick}
         />
-      </div>
-      <div className="arena-own-pool hand-side-panel" data-testid="arena-own-pool">
-        <ResourceBar player={player} side={statusSide} poolOnly poolSize={16} />
       </div>
       {!effectiveControlled && showHand && (
         <div className="arena-opp-hand hand-side-panel" data-testid="arena-opp-hand">

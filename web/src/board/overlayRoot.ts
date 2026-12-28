@@ -15,7 +15,7 @@
  */
 let bodySurfaceRoot: HTMLElement | null = null
 
-function bodySurface(): HTMLElement {
+export function bodySurface(): HTMLElement {
   if (!bodySurfaceRoot || !bodySurfaceRoot.isConnected) {
     bodySurfaceRoot = document.createElement('div')
     bodySurfaceRoot.className = 'board-surface'

@@ -77,6 +77,7 @@
 /* Instant handover under the landed clone so opacity never dips during swap. */
 .card-slot.flight-land {
   opacity: 1;
+  transition: none;
 }
 
 /* `translate` (no `transform: translateY`) para que el alzado se componga con

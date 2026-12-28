@@ -99,6 +99,19 @@ describe('BoardLayoutEngine', () => {
     expect(parseFloat(marquee.style.flexBasis)).toBe(Math.ceil(cardW + 4))
   })
 
+  it('BRD-27: a band that overflows in several lines says how many cards each line holds, so it can scroll them', () => {
+    const { reg, permanentsBand } = seatFixture({ creatures: [card()], permanents: Array.from({ length: 60 }, card) }, 400, 420)
+    const engine = new BoardLayoutEngine({ layout: 'arena', opponentsCappedByOwn: true })
+    engine.register('seat', reg)
+    engine.flush()
+    expect(permanentsBand.hasAttribute('data-band-overflow')).toBe(true)
+    expect(Number(permanentsBand.dataset.bandLines)).toBeGreaterThan(1)
+    expect(permanentsBand.style.getPropertyValue('--band-cols')).toBe(permanentsBand.dataset.bandCols)
+    engine.register('seat', { ...reg, rows: { ...reg.rows, permanents: [{ ...reg.rows.permanents[0], items: [card()] }] } })
+    engine.flush()
+    expect(permanentsBand.style.getPropertyValue('--band-cols')).toBe('')
+  })
+
   it('BRD-25: a seat without a size is left out and writes nothing', () => {
     const { reg, seat } = seatFixture({ creatures: [card()], permanents: [] }, 0, 0)
     const engine = new BoardLayoutEngine({ layout: 'standard', opponentsCappedByOwn: false })

@@ -31,6 +31,7 @@ import type { RollbackVote } from '../state/rollbackVote'
 import { STORAGE_KEY as CREATE_TABLE_STORAGE_KEY } from '../lobby/CreateTable/constants'
 import manifest from '../../fixtures/recorded/manifest.json'
 import { replayProjectileDemo } from './projectileDemo'
+import { replaySpellColours } from './spellColoursDemo'
 import { handleChatMessage } from '../state/events/chat'
 import { STEPS } from '../game/phaseSteps'
 import { observeTurnRecap, resetTurnRecap, type TurnRecap } from '../game/turnRecap'
@@ -88,6 +89,7 @@ export type GalleryScreenName =
   | 'gameend'
   | 'cards'
   | 'projectile'
+  | 'spell-colours'
   | 'glyphs'
   | 'arena-fx'
 
@@ -996,6 +998,7 @@ function withBoltTargeting(game: GameView, targetId: string): GameView {
     cardTypes: ['INSTANT'],
     controllerId: me?.playerId,
     controllerName: me?.name,
+    manaCostLeftStr: ['{R}'],
     rules: ['Lightning Bolt deals 3 damage to any target.'],
     targets: [targetId],
   }
@@ -1996,6 +1999,16 @@ function withTwoAttackers(game: GameView): GameView {
   return { ...withBears, combat: [...(game.combat ?? []), unblocked] as unknown as GameView['combat'] }
 }
 
+/** FX-17: one unblocked attacker of the given power, about to hit an opponent on the given life. */
+function withSingleHit(game: GameView, power: number, life: number): GameView {
+  const table = withTwoAttackers(game)
+  const attacking = mapControlled(table, (p) => ({
+    ...p,
+    battlefield: { ...p.battlefield, [GALLERY_ATTACKER_ID]: { ...p.battlefield![GALLERY_ATTACKER_ID], power: String(power), toughness: String(power) } },
+  }))
+  return { ...mapOpponent(attacking, (p) => ({ ...p, life })), combat: (table.combat ?? []).slice(-1) }
+}
+
 /** CMB-14: the same table with one opponent only, for the duel cases of the combat states. */
 function twoSeatsOf(game: GameView): GameView {
   const me = controlledPlayer(game)
@@ -2462,6 +2475,63 @@ function resolveHeavySpell(game: GameView): GameView {
   }
 }
 
+const GRAND_ID = 'gallery-grand'
+/** The cast lands on the stack and the card waits there a moment before it resolves. */
+const GRAND_RESOLVES_MS = 60 + CAST_FLIGHT_MS + 1100
+
+const GRAND_CARDS: { id: string; label: string; description: string; card: Partial<CardView> }[] = [
+  {
+    id: 'legend-enter',
+    label: 'Legendary: rises, shows its name and lands',
+    description: '"Replay" casts Thalia: she waits on the stack over a soft gold light. When she resolves the table dims, she holds large in the centre with her name in gold and falls on your battlefield with a ring of light.',
+    card: { name: 'Thalia, Guardian of Thraben', expansionSetCode: 'DKA', cardNumber: '24', manaValue: 2, superTypes: ['Legendary'], rarity: 'RARE', color: { white: true } as CardView['color'], power: '2', toughness: '1' },
+  },
+  {
+    id: 'mythic-enter',
+    label: 'Mythic: rays of its colour, and the ground cracks',
+    description: '"Replay" casts Baneslayer Angel: she waits on the stack over a light of her colour. When she resolves the table goes dark, she turns as she rises, rays spread behind her and she falls hard enough to crack the ground.',
+    card: { name: 'Baneslayer Angel', expansionSetCode: 'M10', cardNumber: '4', manaValue: 5, rarity: 'MYTHIC', color: { white: true } as CardView['color'], power: '5', toughness: '5' },
+  },
+  {
+    id: 'mythic-legend-enter',
+    label: 'Mythic and legendary, of four colours: the whole entrance',
+    description: '"Replay" casts Omnath: everything at once, with rays, rings and cracks in its four colours and its name in gold.',
+    card: { name: 'Omnath, Locus of Creation', expansionSetCode: 'ZNR', cardNumber: '232', manaValue: 4, superTypes: ['Legendary'], rarity: 'MYTHIC', color: { red: true, green: true, white: true, blue: true } as CardView['color'], power: '4', toughness: '4' },
+  },
+]
+
+function withGrandCardInHand(game: GameView, extra: Partial<CardView>): GameView {
+  const card = { id: GRAND_ID, displayName: extra.name, cardTypes: ['Creature'], ...extra } as CardView
+  return { ...game, myHand: { ...game.myHand, [GRAND_ID]: card } }
+}
+
+function castGrandCard(game: GameView): GameView {
+  const me = controlledPlayer(game)
+  const taken = removeFromHand(game, (card) => card.id === GRAND_ID)
+  if (!me || !taken) return game
+  return { ...game, myHand: taken.hand, stack: { [GRAND_ID]: { ...taken.card, controllerId: me.playerId, controllerName: me.name } } as GameView['stack'] }
+}
+
+function resolveGrandCard(game: GameView): GameView {
+  const spell = game.stack?.[GRAND_ID]
+  if (!spell) return game
+  return {
+    ...mapControlled(game, (p) => ({ ...p, battlefield: { ...p.battlefield, [cardIdOf(GRAND_ID)]: { ...spell, id: cardIdOf(GRAND_ID), tapped: false } as PermanentView } })),
+    stack: {} as GameView['stack'],
+  }
+}
+
+function returnGrandCard(game: GameView): GameView {
+  const perm = controlledPlayer(game)?.battlefield?.[cardIdOf(GRAND_ID)]
+  if (!perm) return game
+  const left = mapControlled(game, (p) => {
+    const battlefield = { ...p.battlefield }
+    delete battlefield[cardIdOf(GRAND_ID)]
+    return { ...p, battlefield }
+  })
+  return { ...left, myHand: { ...left.myHand, [GRAND_ID]: { ...perm, id: GRAND_ID } } }
+}
+
 const WRATH_ID = 'gallery-wrath'
 const isLandPerm = (perm: CardView) => (perm.cardTypes ?? []).some((t) => String(t).toLowerCase() === 'land')
 
@@ -2513,6 +2583,19 @@ function resolveWrath(game: GameView): GameView {
       return { ...p, battlefield, graveyard }
     }),
   }
+}
+
+/** My Doom Blade on the stack, aimed at one creature. */
+function withDoomBladeTargeting(game: GameView, targetId: string): GameView {
+  const bolted = withBoltTargeting(game, targetId)
+  const blade = {
+    ...bolted.stack?.[BOLT_ON_STACK_ID],
+    name: 'Doom Blade',
+    cardNumber: '95',
+    manaCostLeftStr: ['{1}', '{B}'],
+    rules: ['Destroy target nonblack creature.'],
+  }
+  return { ...bolted, stack: { [BOLT_ON_STACK_ID]: blade } as unknown as GameView['stack'] }
 }
 
 type GalleryFaceDown = 'morph' | 'manifest'
@@ -4007,6 +4090,14 @@ export function buildGalleryEntries(): GalleryEntry[] {
       screen: 'projectile',
       action: { label: 'Replay', run: replayProjectileDemo },
     })
+    entries.push({
+      id: 'anim:spell-colours',
+      group: 'Animaciones',
+      label: 'Spells by colour (all 32)',
+      description: 'A button per colour identity casts that spell on the target; "Replay" casts the chosen one again and "Play all" runs through the 32. One colour, two colours, colourless and five colours have their own effect; three and four are a braid of their colours that leave their marks in turn.',
+      screen: 'spell-colours',
+      action: { label: 'Replay', run: replaySpellColours },
+    })
     const bolted = calmGame(game)
     const opponent = opponentPlayer(bolted)
     const opponentCreature = creatureIds(opponent)[0]
@@ -4744,25 +4835,39 @@ export function buildGalleryEntries(): GalleryEntry[] {
       gameId,
       action: { label: 'Resolver criatura rival', apply: resolveCreatureSpell },
     })
+    for (const { id, label, description, card } of GRAND_CARDS) {
+      const base = withMyPriority(withGrandCardInHand(animBase, card))
+      entries.push({
+        id: `anim:${id}`,
+        group: 'Animaciones',
+        label,
+        description,
+        phase: 'game',
+        game: base,
+        gameId,
+        action: { label: 'Replay', run: replayQuietThen(base, gameId, castGrandCard, resolveGrandCard, GRAND_RESOLVES_MS) },
+      })
+    }
+    const againBase = withMyPriority(withGrandCardInHand(animBase, GRAND_CARDS[0]!.card))
     entries.push({
-      id: 'anim:legend-enter',
+      id: 'anim:legend-again',
       group: 'Animaciones',
-      label: 'Legendary creature: gold foil sheen',
-      description: 'Press to resolve a legendary creature: it rises with a gold foil sheen and drops onto the battlefield. No ring, no impact.',
+      label: 'Legendary: the second time it enters',
+      description: 'Thalia resolves and makes her entrance. Then she returns to your hand and you cast her again: this time she takes the short entry every creature has, because the entrance plays once per card and game.',
       phase: 'game',
-      game: withCreatureOnStack(animBase, me, { name: 'Omnath, Locus of Creation', superTypes: ['Legendary'], rarity: 'RARE' }),
+      game: againBase,
       gameId,
-      action: { label: 'Resolver legendaria', apply: resolveCreatureSpell },
-    })
-    entries.push({
-      id: 'anim:mythic-enter',
-      group: 'Animaciones',
-      label: 'Mythic creature: ember foil, gold ring and impact',
-      description: 'Press to resolve a mythic creature: ember border and gold shadow while it rises, then on landing a gold ring spreads out and the heavy impact plays.',
-      phase: 'game',
-      game: withCreatureOnStack(animBase, me, { name: 'Omnath, Locus of Creation', superTypes: ['Legendary'], rarity: 'MYTHIC' }),
-      gameId,
-      action: { label: 'Resolver mítica', apply: resolveCreatureSpell },
+      action: {
+        label: 'Replay',
+        run: () => {
+          replayQuietThen(againBase, gameId, castGrandCard, resolveGrandCard, GRAND_RESOLVES_MS)()
+          const steps = [returnGrandCard, castGrandCard, resolveGrandCard]
+          steps.forEach((step, i) => setTimeout(() => {
+            const current = getState().game
+            if (current) setState({ game: step(current) })
+          }, GRAND_RESOLVES_MS + 2400 + i * GRAND_RESOLVES_MS))
+        },
+      },
     })
     entries.push({
       id: 'anim:creature-damage',
@@ -5027,6 +5132,24 @@ export function buildGalleryEntries(): GalleryEntry[] {
       gameId,
       action: { label: 'Replay', run: replayQuiet(strikesBase, gameId, dealCombatDamage) },
     })
+    const hits = [
+      { id: 'light', label: 'Combat: a light hit (1)', power: 1, life: 20, description: 'An unblocked 1/1 grazes the opponent: a short shake and a few sparks.' },
+      { id: 'heavy', label: 'Combat: a heavy hit (12)', power: 12, life: 30, description: 'An unblocked 12/12 hits the opponent, who survives: long wind-up, a pause on contact, a wide shake, dust and a large -12 above it all.' },
+      { id: 'lethal', label: 'Combat: the lethal hit', power: 3, life: 3, description: 'An unblocked 3/3 takes the opponent\'s last 3 life: the full weight of the hit plus the red ring and rising embers of the finisher.' },
+    ]
+    for (const hit of hits) {
+      const base = withSingleHit(game, hit.power, hit.life)
+      entries.push({
+        id: `anim:hit-${hit.id}`,
+        group: 'Animaciones',
+        label: hit.label,
+        description: `FX-17. ${hit.description}`,
+        phase: 'game',
+        game: base,
+        gameId,
+        action: { label: 'Replay', run: replayQuiet(base, gameId, dealCombatDamage) },
+      })
+    }
     const kwFxFirstStrikeBase = kwFxBase(game, kwFxCombat(game, [KWFX_KNIGHT_ID], []), { [KWFX_KNIGHT_ID]: kwFxPermanent(KWFX_KNIGHT_ID, KWFX_KNIGHT, true) }, {})
     entries.push({
       id: 'anim:kw-first-strike',
@@ -5188,18 +5311,54 @@ export function buildGalleryEntries(): GalleryEntry[] {
     entries.push({
       id: 'anim:destroy',
       group: 'Animaciones',
-      label: 'Destroy: ember burn on the way to the graveyard',
-      description: `"Replay" destroys ${mysticName}: embers and a scorch burst where it stood and the card flies, burning, to your graveyard (the slot itself dissolves).`,
+      label: 'Death: the card shatters',
+      description: `"Replay" destroys ${mysticName}: cracks run across the card, it bursts into pieces of its own picture, and a wisp of light goes to your graveyard. Any death without a red or black spell behind it looks like this, combat included.`,
       phase: 'game',
       game: animBase,
       gameId,
       action: { label: 'Replay', run: replayQuiet(animBase, gameId, (g) => sendToGraveyard(g, mystic)) },
     })
+    const victim = creatureIds(opponentOfBase)[0]
+    if (victim) {
+      const victimName = opponentOfBase?.battlefield?.[victim]?.name ?? 'the creature'
+      const burnBase = withBoltTargeting(animBase, victim)
+      const buryAfterDamage = replayQuiet(burnBase, gameId, resolveBoltOn(victim))
+      entries.push({
+        id: 'anim:death-burn',
+        group: 'Animaciones',
+        label: 'Death: burnt by a red spell',
+        description: `Your Lightning Bolt targets ${victimName}. "Replay" resolves it as the server does, damage in one view and the death in the next: the card stands until the fire hits it, then burns from the bottom up, and an ember goes to the graveyard.`,
+        phase: 'game',
+        game: burnBase,
+        gameId,
+        action: {
+          label: 'Replay',
+          run: () => {
+            buryAfterDamage()
+            setTimeout(() => {
+              const current = getState().game
+              if (current) setState({ game: toGraveyards(current, [victim]) })
+            }, 100)
+          },
+        },
+      })
+      const witherBase = withDoomBladeTargeting(animBase, victim)
+      entries.push({
+        id: 'anim:death-wither',
+        group: 'Animaciones',
+        label: 'Death: withered by a black spell',
+        description: `Your Doom Blade targets ${victimName}. "Replay" resolves it: the card loses its colour and turns to ash from one side to the other, with a thin violet edge, and a violet wisp goes to the graveyard.`,
+        phase: 'game',
+        game: witherBase,
+        gameId,
+        action: { label: 'Replay', run: replayQuiet(witherBase, gameId, (g) => toGraveyards(resolveBoltOn(victim)(g), [victim])) },
+      })
+    }
     entries.push({
       id: 'anim:exile',
       group: 'Animaciones',
-      label: 'Exile: white flash and flight to the exile pile (classic table)',
-      description: `Classic table. "Replay" exiles ${mysticName}: a white flash bursts where it stood and the card flies, pale, to your exile pile.`,
+      label: 'Exile: the card dissolves into light (classic table)',
+      description: `Classic table. "Replay" exiles ${mysticName}: the card lets go of itself from the top down in small squares that rise and turn to light, and a white wisp goes to your exile pile.`,
       phase: 'game',
       game: animBase,
       gameId,
@@ -5219,8 +5378,8 @@ export function buildGalleryEntries(): GalleryEntry[] {
     entries.push({
       id: 'anim:token-fade',
       group: 'Animaciones',
-      label: 'Token: fades away when it leaves the battlefield',
-      description: 'A Spirit token is on your battlefield. "Replay" removes it (a token that leaves goes to no zone): a puff fades out where it stood, with no flight to the graveyard.',
+      label: 'Token: breaks like any card, with nowhere to go',
+      description: 'A Spirit token is on your battlefield. "Replay" removes it (a token that leaves goes to no zone): it shatters where it stood like any other card, with no wisp to the graveyard.',
       phase: 'game',
       game: tokenBase,
       gameId,
@@ -5240,8 +5399,8 @@ export function buildGalleryEntries(): GalleryEntry[] {
     entries.push({
       id: 'anim:exile-v2',
       group: 'Animaciones',
-      label: 'Exile: white flash and flight to the exile chip (new table)',
-      description: `New table. "Replay" exiles ${mysticName}: a white flash bursts where it stood and the card flies, pale, to the exile chip of your portrait.`,
+      label: 'Exile: the card dissolves into light (new table)',
+      description: `New table. "Replay" exiles ${mysticName}: the card dissolves upwards into light and a white wisp goes to your exile pile.`,
       phase: 'game',
       game: animBase,
       gameId,
@@ -5361,7 +5520,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:board-wipe',
       group: 'Animaciones',
       label: 'Board wipe: Wrath of God sweeps the board',
-      description: 'Wrath of God is on the stack and both players have creatures. "Replay" resolves it: the board darkens and shakes, one wave of white-gold light sweeps it from left to right, and each creature burns and flies to its graveyard as the wave reaches it, so the whole Wrath reads as one event.',
+      description: 'Wrath of God is on the stack and both players have creatures. "Replay" resolves it: the board darkens and shakes, one wave of white-gold light sweeps it from left to right, and each creature shatters as the wave reaches it, so the whole Wrath reads as one event.',
       phase: 'game',
       game: wrathBase,
       gameId,

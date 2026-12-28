@@ -4,6 +4,7 @@ type CardMap = Record<string, { id?: string } | null | undefined> | null | undef
 
 let seen: GameView | null | undefined
 let foreign: Set<string> = new Set()
+let inHand: Set<string> = new Set()
 
 export function foreignCardIds(game: GameView): Set<string> {
   const me = game.myPlayerId ?? null
@@ -47,6 +48,11 @@ export function noteGameForArt(game: GameView | null | undefined): void {
   if (game === seen) return
   seen = game
   foreign = game ? foreignCardIds(game) : new Set()
+  inHand = new Set(Object.entries(game?.myHand ?? {}).flatMap(([id, card]) => (card?.id ? [id, card.id] : [id])))
+}
+
+export function isInMyHand(card: CardView): boolean {
+  return !!card.id && inHand.has(card.id)
 }
 
 export function isForeignCard(card: CardView): boolean {

@@ -19,6 +19,19 @@
   </tr>
 </table>
 
+## What's new in 0.11.0
+
+- **XMage 1.4.64-V1**: the proxy moves to the latest upstream XMage release, the one beta.xmage.today runs now, so you can log in there again.
+- **Hits with weight**: a combat hit looks as strong as the damage it deals. A small creature taps, a big one slams, shakes the board and leaves a mark.
+- **Every colour has its own magic**: red burns, blue flows, black withers, green grows and white shines. Each two-colour pair and the larger combinations have a look of their own.
+- **Cards die in their own picture**: a creature that dies comes apart in pieces of its own art, in a way that fits how it died.
+- **Mythics and legends make an entrance**: the card comes off the stack to the middle of the board, in the light of its colours and with its name if it is legendary, and lands in its place. The full entrance plays once per card in each game, and it is cut short as soon as the game asks you something.
+- **Your settings still rule**: animation speed, reduced motion and the effects switch apply to all of it.
+- **Floating mana stays in view**: your mana sits above the action button, and no pool covers the cards or gets covered by them.
+- **Cards land where they should**: a card flying to the board arrives in the right place at any interface size, and its landing light follows it when the row moves.
+- **Every card on the board within reach**: lands no longer slide under planeswalkers, sagas and battles, and cards are no longer cut off on opponents' boards. When a row does not fit, drag it to see the rest.
+- **Repaired decks stay repaired**: when you fix a deck's issues while joining a table, the fix is saved before you join, so the same warning does not come back if you reload the page.
+
 ## What's new in 0.10.2
 
 - **Keyword and counter symbols in the desktop app**: flying, haste, hexproof and the other keyword badges show their icon again instead of a plain coloured square, and counters on cards and players have their symbol back.
@@ -139,7 +152,7 @@ Also new: the coin flip that shows who plays first, an Arena-style stack column 
 ┌──────────────────────────┐   WS JSON    ┌────────────────────┐   XMage protocol    ┌───────────────────┐
 │  XMage Nexus Web Client  │ ──────────▶ │ Proxy Java (Mage   │ ─────────────────── │ Server XMage        │
 │  React 19 + TypeScript   │ ◀────────── │ .Proxy)            │ ◀────────────────── │ (Mage.Server)       │
-│  Vite + CSS3 / SVG       │              │ WebSocket :8787    │                     │ 1.4.63-V2           │
+│  Vite + CSS3 / SVG       │              │ WebSocket :8787    │                     │ 1.4.64-V1           │
 └──────────────────────────┘              └────────────────────┘                     └───────────────────┘
 ```
 
@@ -151,7 +164,7 @@ Also new: the coin flip that shows who plays first, an Arena-style stack column 
 
 | Layer | Technologies |
 |---|---|
-| XMage Server | Java 17, jboss-remoting (1.4.63-V2) |
+| XMage Server | Java 17, jboss-remoting (1.4.64-V1) |
 | WebSocket Proxy | Java 17, Java-WebSocket, Gson (`Mage.Proxy`) |
 | Web Client | React 19, TypeScript, Vite 8, CSS3 / SVG, Web Audio API, Vitest, Playwright |
 
@@ -251,7 +264,7 @@ node scripts/ctl.mjs restart proxy
 node scripts/build.mjs
 ```
 
-> The proxy jar is `Mage.Proxy/target/mage-proxy-1.4.63.jar` (`1.4.63-V2`, `Mage.Proxy/pom.xml:11`). Changing the XMage version requires updating the parent pom + rebuilding everything.
+> The proxy jar is `Mage.Proxy/target/mage-proxy-1.4.64.jar` (`1.4.64-V1`, `Mage.Proxy/pom.xml:11`). Changing the XMage version requires updating the parent pom + rebuilding everything.
 
 ### Ports & URLs
 

@@ -263,3 +263,37 @@
   width: 120px;
   height: 48px;
 }
+
+.spell-colours {
+  position: relative;
+  height: 100%;
+  background: var(--ink-2);
+}
+
+.spell-colours-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+}
+
+.spell-colours-card {
+  position: absolute;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  transform: translate(-50%, -50%);
+}
+
+.spell-colours-card--source {
+  left: 28%;
+  top: 74%;
+  width: 90px;
+  height: 126px;
+}
+
+.spell-colours-card--target {
+  left: 66%;
+  top: 50%;
+  width: 116px;
+  height: 162px;
+}

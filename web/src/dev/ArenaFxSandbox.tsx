@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ARENA_EASE, Flip, fxShake, fxTimeline, gsap, resetFxContext } from '../fx/fxEngine'
 import { vfx } from '../fx/vfxEngine'
+import { spawnProjectile } from '../board/projectileFx'
+import type { ManaColor } from '../board/impactFx'
 import type { VfxColorKey } from '../fx/vfxPalette'
 import VfxCanvas from '../fx/VfxCanvas'
 import Button from '../ui/Button'
@@ -77,12 +79,12 @@ export default function ArenaFxSandbox() {
   }
 
   const runProjectile = () => {
-    const from = centerOf(stackRef.current)
-    const to = centerOf(defenderRef.current)
+    const source = stackRef.current
     const def = defenderRef.current
     const stage = stageRef.current
-    if (!from || !to || !def || !stage) return
-    vfx.projectile(from, to, color, 0.34, () => {
+    if (!source || !def || !stage) return
+    const colors = color === 'gold' ? [] : [color.toLowerCase() as ManaColor]
+    spawnProjectile(source.getBoundingClientRect(), () => def.getBoundingClientRect(), colors, () => {
       fxShake(stage, 'light')
       fxShake(def, 'medium')
     })

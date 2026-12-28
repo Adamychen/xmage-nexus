@@ -58,6 +58,15 @@ test.describe('Tapping a land moves it between piles', () => {
       const myZone = page.locator('.player-zone:not(.mirrored)')
       const land = myZone.locator('[data-card-id="plains-5"]')
       await expect(land).toBeVisible({ timeout: 30_000 })
+      // The slide is read frame by frame, so the browser has to draw it. At the default speed it
+      // lasts 240 ms, and a runner that stalls for a fifth of a second goes from the first frame
+      // straight to the settled one: the guard then reads a jump where the board slid (master went
+      // red this way on 14, 16 and 23-dec-2026). The player's own slowest setting doubles the
+      // window without touching the geometry: the same tween, taking twice as long.
+      await page.evaluate(() => {
+        const store = (globalThis as unknown as { __mageStore?: { setSetting?: (k: string, v: unknown) => void } }).__mageStore
+        store?.setSetting?.('animationSpeed', 0.5)
+      })
 
       const centre = async () => {
         const box = await land.boundingBox()
@@ -89,6 +98,10 @@ test.describe('Tapping a land moves it between piles', () => {
       const samples = (await page.evaluate(() => (window as unknown as { __slide: { cx: number; cy: number; tapped: string }[] }).__slide))
         .filter((s) => s.tapped === '1')
         .map((s) => ({ x: s.cx, y: s.cy }))
+      // Said in the failure, because a jump and a runner too busy to draw the slide read the same
+      // from the samples alone, and the two are fixed in different places. A healthy run draws
+      // around 35 of these; a handful means the frames never came.
+      const drawn = `${samples.length} frames drawn with the card tapped`
       const start = samples[0]
       const settled = samples[samples.length - 1]
       const travelled = away(settled, before)
@@ -96,7 +109,7 @@ test.describe('Tapping a land moves it between piles', () => {
       expect(away(start, before), 'the slide starts where the board had the card').toBeLessThan(travelled * 0.4)
       expect(
         samples.some((s) => away(s, before) > travelled * 0.2 && away(s, settled) > travelled * 0.2),
-        'it slides through the space between the two piles, it does not jump',
+        `it slides through the space between the two piles, it does not jump (${drawn})`,
       ).toBe(true)
       expect(pageErrors).toEqual([])
     })

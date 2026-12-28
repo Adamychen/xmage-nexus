@@ -13,6 +13,7 @@ import { confirmDialog } from '../ui/confirmDialog'
 import { isDraftStalled, mergePickAck, persistDraft } from '../state/events/draft'
 import Modal from '../ui/Modal'
 import { fetchCardJson } from '../cards/scryfallCards'
+import { cardImageMeta } from '../cards/cardImageUris'
 import { downloadBlob } from '../utils/download'
 import DraftHelper from './DraftHelper'
 import { adviseDraftPick, type AdvisorCard } from './draftAdvisor'
@@ -222,9 +223,7 @@ export default function DraftScreen() {
           if (!data) return
           const meta: CardStripMeta = {
             name: data.name ?? data.card_faces?.[0]?.name ?? '',
-            artCropUrl: data.image_uris?.art_crop ?? data.card_faces?.[0]?.image_uris?.art_crop ?? null,
-            imageUrl: data.image_uris?.normal ?? data.card_faces?.[0]?.image_uris?.normal ?? null,
-            backImageUrl: data.card_faces?.[1]?.image_uris?.normal ?? null,
+            ...cardImageMeta(data),
             manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? '',
             cmc: data.cmc ?? 0,
             typeLine: data.type_line ?? data.card_faces?.[0]?.type_line ?? '',

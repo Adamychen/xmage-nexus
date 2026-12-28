@@ -13,6 +13,7 @@ import mage.remote.SessionImpl;
 import mage.utils.MageVersion;
 import mage.view.GameEndView;
 import mage.view.GameView;
+import mage.view.PlayerView;
 import org.java_websocket.WebSocket;
 
 import java.io.IOException;
@@ -108,6 +109,8 @@ public class ProxyClient implements MageClient, CommandContext {
     private volatile boolean service = false;
     private String accountKey = null;
     private volatile int sessionPort = -1;
+    /** The appearance token this account declared (APR-6); null when it declared none. */
+    private volatile String appearance = null;
     private volatile byte[] passwordHash = null;
     private final byte[] passwordSalt = new byte[16];
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -778,7 +781,26 @@ public class ProxyClient implements MageClient, CommandContext {
             prefs.setAvatarId(logged.getAvatarId());
             prefs.setAllowRequestShowHandCards(logged.isAllowRequestHandToAll());
         }
+        this.appearance = appearance;
         return UserAppearance.withAppearance(prefs, appearance);
+    }
+
+    /**
+     * Writes into a view the token of every seat whose account is logged in through this proxy.
+     * XMage 1.4.64 blanks {@code userIdStr} in the {@code PlayerView}s it sends, so on a server
+     * without the nexus fork (beta.xmage.today) this is the only way the choice gets across.
+     */
+    private void declareAppearances(GameView view) {
+        Connection live = lastConnection;
+        if (view == null || live == null) {
+            return;
+        }
+        for (PlayerView player : view.getPlayers()) {
+            ProxyClient seat = gateway.findSession(sessionKey(live.getHost(), sessionPort, player.getName()));
+            if (seat != null) {
+                UserAppearance.declare(player.getUserData(), seat.appearance);
+            }
+        }
     }
 
     @Override
@@ -872,6 +894,7 @@ public class ProxyClient implements MageClient, CommandContext {
                 }
             }
 
+            declareAppearances(GameActivity.viewOf(callback.getData()));
             String eventJson = CallbackEvents.toEventJson(callback);
             Object data = callback.getData();
             if (logger.isLoggable(Level.FINE) || !CallbackEvents.isGameUpdate(m)) {
@@ -1311,6 +1334,7 @@ public class ProxyClient implements MageClient, CommandContext {
             lobbyTimer = Executors.newSingleThreadScheduledExecutor();
             lobbyTimer.scheduleWithFixedDelay(this::publishLobby, 0, 2, TimeUnit.SECONDS);
             accountKey = sessionKey(host, port, username);
+            appearance = null;
             if (!service) {
                 gateway.registerSession(accountKey, this);
             }

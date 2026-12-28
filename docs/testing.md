@@ -13,7 +13,7 @@ Orchestrator: `node scripts/test.mjs [layer...] [--skip=unit,e2e]`.
 | `java` | Maven/JUnit | `mvn -f Mage.Proxy/pom.xml test` (needs the fork artifacts in `~/.m2`) | no (uses local `.m2`) |
 | `self-test` | headless WS | `node scripts/self-test.mjs` | yes |
 | `human-test` | WS driver | `node scripts/human-test.mjs` | yes |
-| `verify` | 10 anti-drift scripts | `verify-player-leave` (runs first: it is the most sensitive), `multi-tenant-test`, `verify-wizard-matrix`, `verify-hand-permission`, `verify-spectator-end`, `verify-range-attack`, `verify-rollback-vote`, `verify-swiss`, `verify-tournament-watch`, `verify-report` (runs last) — the list lives in `VERIFY_SCRIPTS` in `scripts/test.mjs` | yes |
+| `verify` | 11 anti-drift scripts | `verify-player-leave` (runs first: it is the most sensitive), `multi-tenant-test`, `verify-wizard-matrix`, `verify-hand-permission`, `verify-spectator-end`, `verify-range-attack`, `verify-rollback-vote`, `verify-swiss`, `verify-tournament-watch`, `verify-two-games`, `verify-report` (runs last) — the list lives in `VERIFY_SCRIPTS` in `scripts/test.mjs` | yes |
 | `verify-restart` | reconnect check | `node scripts/verify-reconnect.mjs` — restarts the proxy, so it runs alone | yes |
 | `fuzz` | self-play soak | `node scripts/fuzz.mjs` (20 games by default; nightly, not per push) | yes |
 | `e2e` | Playwright | `npm --prefix web run test:e2e` | vite only (fake) / full stack (real) |

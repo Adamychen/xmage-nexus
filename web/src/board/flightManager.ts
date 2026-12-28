@@ -1,3 +1,5 @@
+import type { DeathStyle } from '../fx/cardBreak'
+import { entranceMs, grandEntryOf, type GrandEntry } from './grandEntry'
 import { useSyncExternalStore } from 'react'
 import type { CardView, PermanentView } from '../net/types'
 import { fxEnabled, fxDuration } from './fx'
@@ -35,6 +37,10 @@ export interface FlightRecord {
   tint?: string
   /** In-place stack dissolve (no destination zone: copies, abilities, triggers). */
   static?: boolean
+  /** FX-19: the card came apart where it stood, so no clone is drawn: a wisp of light makes the trip. */
+  broken?: DeathStyle
+  /** FX-20: a mythic or legendary card making its entrance; the flight lasts as long as it does. */
+  grand?: GrandEntry
 }
 
 /** Arena-paced battlefield entry: crisp rise, brief beat, weighty slam and settle. */
@@ -45,7 +51,7 @@ export const CAST_FLIGHT_MS = 640
 /** The clone lands this long after its flight duration elapses (its settle pause). */
 const FLIGHT_LAND_LAG_MS = 120
 
-export type FlightVariant = 'destroy' | 'exile' | 'heavy' | 'land' | 'enter' | 'phase' | 'sacrifice' | 'copy' | 'control' | 'command' | 'tuck' | 'mutate' | 'animate'
+export type FlightVariant = 'exile' | 'heavy' | 'land' | 'enter' | 'phase' | 'sacrifice' | 'copy' | 'control' | 'command' | 'tuck' | 'mutate' | 'animate'
 
 export type FlightTrail = 'gold'
 
@@ -156,6 +162,7 @@ export interface FlightOptions {
   /** Explicit starting rotation in degrees (e.g. 180 for an opponent's inverted hand fan). */
   startRotation?: number
   tint?: string
+  broken?: DeathStyle
 }
 
 /** Whether the element a selector matches is (or sits inside) a compact art-crop tile. */
@@ -247,7 +254,8 @@ export function startCardFlight(
   const toCompact = options?.toCompact ?? isCompactTarget(toSelector)
   const from = normalizeFlightRect(fromRect, options?.sourceSize, fromCompact)
   const to = normalizeFlightRect(toRect, null, toCompact)
-  const scaledDuration = fxDuration(duration)
+  const grand = options?.variant === 'enter' ? grandEntryOf(cardId) : null
+  const scaledDuration = fxDuration(grand ? entranceMs(grand) : duration)
 
   // Distance check sobre los rects crudos (esquinas), igual que siempre: evita
   // vuelos intra-elemento (p.ej. origen = la propia entrada del stack).
@@ -285,7 +293,12 @@ export function startCardFlight(
         if (options?.variant) existing.variant = options.variant
         if (options?.trail) existing.trail = options.trail
         if (options?.tint) existing.tint = options.tint
-        existing.duration = Math.min(age + Math.round(scaledDuration * 0.8), age + 1200)
+        if (options?.broken) existing.broken = options.broken
+        if (grand && existing.grand) existing.duration = Math.max(existing.duration, scaledDuration)
+        else {
+          existing.grand = undefined
+          existing.duration = Math.min(age + Math.round(scaledDuration * 0.8), age + 1200)
+        }
         existing.timers?.forEach((t) => clearTimeout(t))
         existing.timers = scheduleFlightTimers(existing)
         activeFlights = [...activeFlights]
@@ -324,6 +337,8 @@ export function startCardFlight(
     conceal: (options?.conceal === true && options?.reveal !== true && card.faceDown !== true) || undefined,
     tint: options?.tint,
     static: options?.static || undefined,
+    broken: options?.broken,
+    grand: grand ?? undefined,
   }
 
   activeFlights = [...activeFlights, record]

@@ -55,6 +55,33 @@ const STORED_BAD_DECK = {
   sideboard: [],
 }
 
+/** How long a deck write takes in the DCK-30 test: far longer than the join needs to go out. */
+const SLOW_DECK_WRITE_MS = 1_500
+
+/**
+ * Makes every IndexedDB deck write slow, as on a busy machine. The transaction is kept open with
+ * reads until the delay has passed and only then does the real write, so a page that goes away
+ * before that loses the write, exactly like a real one that had not finished.
+ */
+async function slowDownDeckWrites(page: import('@playwright/test').Page): Promise<void> {
+  await page.addInitScript((delay) => {
+    const realPut = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+      if (this.name !== 'decks-v2') return realPut.call(this, value, key)
+      const writeAt = performance.now() + delay
+      const hold = (): IDBRequest<IDBValidKey> => {
+        const request = this.count() as IDBRequest<IDBValidKey>
+        request.onsuccess = () => {
+          if (performance.now() < writeAt) hold()
+          else realPut.call(this, value, key)
+        }
+        return request
+      }
+      return hold()
+    }
+  }, SLOW_DECK_WRITE_MS)
+}
+
 /** Entra a la mesa con problemas eligiendo el mazo ya guardado (no importando uno). */
 async function openJoinDialogWithStoredDeck(page: import('@playwright/test').Page): Promise<CaptureBuffers> {
   const buffers: CaptureBuffers = { frames: [], sent: [], pageErrors: [] }
@@ -147,6 +174,9 @@ test.describe('Deck validation pre-join @deckvalidation @real', () => {
           localStorage.setItem('mage_decks_v2', JSON.stringify([deck]))
         }
       }, STORED_BAD_DECK)
+      // the page is reloaded as soon as the join is out: a join sent before the
+      // repair is saved would lose it
+      await slowDownDeckWrites(page)
 
       const buffers = await openJoinDialogWithStoredDeck(page)
       await expect(page.getByTestId('deck-issues-dialog')).toBeVisible({ timeout: 10_000 })

@@ -1,6 +1,11 @@
 import { fxEnabled, fxMotionAllowed, getFxPrefs } from '../board/fx'
 import { onFxReset } from './fxEngine'
 import { resolveVfxRgb, rgba, type RgbTriplet, type VfxColorKey } from './vfxPalette'
+import { getSprite, type SpriteKind } from './vfxSprites'
+import { castSpell, type SpellFlight } from './spellEffects'
+import { SpellLayer } from './spellLayer'
+import { createEntrance, landEntrance, type CanvasAct, type Entrance, type EntranceLook, type EntranceStage } from './entryEffects'
+import { createCardBreak, WISP_COLOR, type BreakBox, type CardBreak, type DeathStyle } from './cardBreak'
 
 export interface Point {
   x: number
@@ -66,29 +71,57 @@ interface CrackEffect {
   width: number
 }
 
-interface ProjectileEffect {
-  from: Point
-  ctrl: Point
-  to: Point
+/** A textured particle: unlike `Particle`, it is drawn from a pre-rendered sprite. */
+interface SpriteEffect {
+  kind: SpriteKind
+  color: VfxColorKey
+  variant: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  drag: number
+  gravity: number
+  startSize: number
+  endSize: number
+  alpha: number
   life: number
   maxLife: number
-  rgb: RgbTriplet
-  color: VfxColorKey
-  radius: number
-  trailAccum: number
-  onImpact?: () => void
-  impacted: boolean
+  rot: number
+  vRot: number
+  /** Adds light instead of covering what is behind. Each texture has its own default. */
+  additive: boolean
+  /** Colours it burns through over its life. */
+  ramp: readonly VfxColorKey[] | null
+  /** Length of a still streak, in times its width; a moving one stretches with its speed. */
+  stretch: number
 }
 
+export type SpriteMotion = Partial<Omit<SpriteEffect, 'kind' | 'color' | 'x' | 'y' | 'startSize' | 'endSize' | 'life' | 'maxLife'>>
+
+const COVERING: ReadonlySet<SpriteKind> = new Set(['puff', 'leaf', 'shard', 'petal', 'drop'])
+
 const MAX_PARTICLES = 600
+const MAX_SPRITES = 800
+const PUFF_VARIANTS = 4
+/** Beyond this many spells in the air, each one throws fewer particles. */
+const FULL_DENSITY_SPELLS = 2
+/** Beyond this many cards breaking at once, each one breaks into fewer pieces. */
+const FULL_DENSITY_BREAKS = 3
+const MIN_BREAK_DENSITY = 0.25
+/** Share of its trip a wisp waits for the card to come apart, and the gap between the lights of its trail, in px. */
+const WISP_WAIT = 0.45
+const WISP_SPACING = 9
+const RING_MIN_WEIGHT = 0.3
+
+const between = (min: number, max: number) => min + Math.random() * (max - min)
 const WHITE_CORE: RgbTriplet = [255, 255, 255]
 
-function quadBezier(p0: Point, p1: Point, p2: Point, t: number): Point {
-  const u = 1 - t
-  return {
-    x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
-    y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
-  }
+function spriteFade(kind: SpriteKind, t: number): number {
+  if (kind === 'puff') return Math.min(1, t * 6) * (1 - t)
+  if (kind === 'streak') return 1 - t * t
+  if (kind === 'glow' || kind === 'ring') return (1 - t) ** 1.6
+  return 1 - t ** 4
 }
 
 export class VfxEngine {
@@ -104,7 +137,11 @@ export class VfxEngine {
   private rings: RingEffect[] = []
   private slashes: SlashEffect[] = []
   private cracks: CrackEffect[] = []
-  private projectiles: ProjectileEffect[] = []
+  readonly sprites: SpriteEffect[] = []
+  readonly spells = new SpellLayer()
+  readonly breaks: CardBreak[] = []
+  readonly acts: CanvasAct[] = []
+  private flying = 0
 
   attach(canvas: HTMLCanvasElement): void {
     this.canvas = canvas
@@ -138,12 +175,15 @@ export class VfxEngine {
       this.rings.length > 0 ||
       this.slashes.length > 0 ||
       this.cracks.length > 0 ||
-      this.projectiles.length > 0
+      this.spells.size > 0 ||
+      this.breaks.length > 0 ||
+      this.acts.length > 0 ||
+      this.sprites.length > 0
     )
   }
 
   activeCount(): number {
-    return this.particles.length + this.rings.length + this.slashes.length + this.cracks.length + this.projectiles.length
+    return this.particles.length + this.rings.length + this.slashes.length + this.cracks.length + this.spells.size + this.breaks.length + this.acts.length + this.sprites.length
   }
 
   clear(): void {
@@ -151,7 +191,11 @@ export class VfxEngine {
     this.rings.length = 0
     this.slashes.length = 0
     this.cracks.length = 0
-    this.projectiles.length = 0
+    this.spells.clear()
+    this.breaks.length = 0
+    this.acts.length = 0
+    this.flying = 0
+    this.sprites.length = 0
     this.stopLoop()
     if (this.ctx) {
       this.ctx.clearRect(0, 0, this.width, this.height)
@@ -232,40 +276,73 @@ export class VfxEngine {
     this.ensureLoop()
   }
 
-  /** Curved mana projectile with additive particle trail and arrival impact. */
-  projectile(
-    from: Point,
-    to: Point,
-    color: VfxColorKey = 'R',
-    durationSec = 0.34,
-    onImpact?: () => void,
-  ): void {
-    if (!fxMotionAllowed()) {
-      onImpact?.()
-      return
+  /**
+   * A spell on its way to its target, drawn by its colour identity. It flies for `durationSec` and
+   * then waits: the impact starts when the caller lands it, which is when the hit shows (FX-6).
+   * A hidden tab runs timers but no frames, so nothing is drawn there: it would all play on return.
+   */
+  spell(from: Point, target: RectLike, identity: string, durationSec: number): SpellFlight {
+    if (!fxMotionAllowed() || document.hidden) return { land: () => {} }
+    const density = Math.min(1, FULL_DENSITY_SPELLS / ++this.flying)
+    let flying = true
+    const flight = castSpell(this.spells, (...sprite) => this.pushSprite(...sprite), from, target, identity, durationSec, density)
+    this.ensureLoop()
+    return {
+      land: (now) => {
+        if (flying) this.flying = Math.max(0, this.flying - 1)
+        flying = false
+        flight.land(now, !document.hidden)
+        if (this.hasActiveEffects()) this.ensureLoop()
+      },
     }
-    const dx = to.x - from.x
-    const dy = to.y - from.y
-    const dist = Math.hypot(dx, dy) || 1
-    const perpX = -dy / dist
-    const perpY = dx / dist
-    const bend = Math.min(110, dist * 0.22) * (dx >= 0 ? -1 : 1)
-    const ctrl: Point = {
-      x: (from.x + to.x) / 2 + perpX * bend,
-      y: (from.y + to.y) / 2 + perpY * bend,
-    }
-    this.projectiles.push({
-      from,
-      ctrl,
-      to,
-      life: 0,
-      maxLife: Math.max(0.12, durationSec),
-      rgb: resolveVfxRgb(color),
-      color,
-      radius: 9,
-      trailAccum: 0,
-      onImpact,
-      impacted: false,
+  }
+
+  /** A card comes apart in its own picture where it stood (FX-19). */
+  breakCard(picture: HTMLCanvasElement | null, box: BreakBox, style: DeathStyle): void {
+    if (!fxMotionAllowed() || document.hidden) return
+    const density = Math.max(MIN_BREAK_DENSITY, Math.min(1, FULL_DENSITY_BREAKS / (this.breaks.length + 1)))
+    this.breaks.push(createCardBreak(picture, box, style, (...sprite) => this.pushSprite(...sprite), density))
+    this.ensureLoop()
+  }
+
+  /** A mythic or legendary card shows itself in the centre: the table dims and light gathers behind it (FX-20). */
+  entrance(stage: EntranceStage): Entrance | null {
+    if (!fxMotionAllowed() || document.hidden) return null
+    const act = createEntrance(stage, (...sprite) => this.pushSprite(...sprite))
+    this.acts.push(act)
+    this.ensureLoop()
+    return act
+  }
+
+  /** That card hits the table at `rect`; what cracks stays under the cards in `avoid`. */
+  entranceLanding(rect: RectLike, look: EntranceLook, avoid: readonly RectLike[]): void {
+    if (!fxMotionAllowed() || document.hidden) return
+    this.acts.push(...landEntrance(rect, look, avoid, (...sprite) => this.pushSprite(...sprite)))
+    this.ensureLoop()
+  }
+
+  /** What is left of a dead card travels to its pile as a small light, once the card has begun to go. */
+  wisp(from: Point, to: Point, style: DeathStyle, durationSec: number): void {
+    if (!fxMotionAllowed() || document.hidden) return
+    const color = WISP_COLOR[style]
+    const distance = Math.hypot(to.x - from.x, to.y - from.y)
+    const lift = Math.min(90, distance * 0.22)
+    const travel = durationSec * (1 - WISP_WAIT)
+    let t = -durationSec * WISP_WAIT
+    this.spells.run((dt) => {
+      const before = t
+      t = Math.min(travel, t + dt)
+      if (t <= 0) return true
+      const steps = Math.max(1, Math.ceil((distance * (t - Math.max(0, before)) * 1.6) / travel / WISP_SPACING))
+      for (let i = 1; i <= steps; i++) {
+        const u = (Math.max(0, before) + ((t - Math.max(0, before)) * i) / steps) / travel
+        const eased = u * u * (3 - 2 * u)
+        const x = from.x + (to.x - from.x) * eased
+        const y = from.y + (to.y - from.y) * eased - Math.sin(Math.PI * eased) * lift
+        this.pushSprite('glow', color, x, y, 22, 4, 0.26, { alpha: 0.4 })
+        this.pushSprite('glow', 'light', x, y, 8, 2, 0.12, { alpha: 0.7 })
+      }
+      return t < travel
     })
     this.ensureLoop()
   }
@@ -460,6 +537,90 @@ export class VfxEngine {
     this.ensureLoop()
   }
 
+  private pushSprite(
+    kind: SpriteKind,
+    color: VfxColorKey,
+    x: number,
+    y: number,
+    startSize: number,
+    endSize: number,
+    maxLife: number,
+    motion: SpriteMotion = {},
+  ): void {
+    if (this.sprites.length >= MAX_SPRITES) this.sprites.shift()
+    this.sprites.push({
+      kind, color, x, y, startSize, endSize, maxLife,
+      variant: 0, vx: 0, vy: 0, drag: 1, gravity: 0, alpha: 1, life: 0, rot: 0, vRot: 0,
+      additive: !COVERING.has(kind), ramp: null, stretch: 1,
+      ...motion,
+    })
+  }
+
+  /** Combat impact whose light, sparks and dust follow the weight (0..1) of the hit. `angle` is the strike's. */
+  combatHit(x: number, y: number, angle: number, weight: number, lethal = false): void {
+    if (!fxMotionAllowed()) return
+    const k = weight
+    this.pushSprite('glow', 'W', x, y, 80 + 200 * k, 120 + 300 * k, 0.1 + 0.1 * k)
+    this.pushSprite('glow', 'ember', x, y, 90 + 160 * k, 130 + 320 * k, 0.22 + 0.2 * k, { alpha: 0.35 + 0.4 * k })
+    if (k > RING_MIN_WEIGHT) this.pushSprite('ring', 'gold', x, y, 40, 180 + 300 * k, 0.3 + 0.12 * k, { alpha: 0.75 * k })
+
+    const streaks = Math.round(9 + 52 * k)
+    for (let i = 0; i < streaks; i++) {
+      const a = angle + between(-1, 1) * (0.7 + 0.7 * k)
+      const speed = between(180, 420 + 680 * k)
+      this.pushSprite('streak', 'gold', x, y, between(5, 8 + 6 * k), 2, between(0.18, 0.34 + 0.34 * k), {
+        vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, drag: 0.93, gravity: 520,
+      })
+    }
+
+    const puffs = Math.round(20 * k)
+    for (let i = 0; i < puffs; i++) {
+      const a = (Math.PI * 2 * i) / puffs
+      this.pushSprite('puff', 'ash', x + Math.cos(a) * 40, y + Math.sin(a) * 55, 40, 120, between(0.5, 0.95), {
+        vx: Math.cos(a) * 260 * k, vy: Math.sin(a) * 200 * k, drag: 0.89, alpha: 0.8,
+        variant: i % PUFF_VARIANTS, rot: between(0, Math.PI * 2), vRot: between(-1, 1),
+      })
+    }
+
+    if (lethal) {
+      this.pushSprite('glow', 'blood', x, y, 220, 720, 0.75)
+      this.pushSprite('ring', 'blood', x, y, 60, 620, 0.6)
+      for (let i = 0; i < 24; i++) {
+        this.pushSprite('streak', 'ember', x + between(-70, 70), y + between(-60, 60), 7, 2, between(0.7, 1.1), {
+          vx: between(-30, 30), vy: between(-150, -50), drag: 0.98,
+        })
+      }
+    }
+    this.ensureLoop()
+  }
+
+  private drawSprites(ctx: CanvasRenderingContext2D, additive: boolean): void {
+    ctx.save()
+    ctx.globalCompositeOperation = additive ? 'lighter' : 'source-over'
+    for (const s of this.sprites) {
+      if (s.additive !== additive) continue
+      const t = Math.min(1, s.life / s.maxLife)
+      const streak = s.kind === 'streak'
+      const grown = streak ? t : 1 - (1 - t) ** 3
+      const size = s.startSize + (s.endSize - s.startSize) * grown
+      const speed = Math.hypot(s.vx, s.vy)
+      const length = streak ? size * (s.stretch + speed / 170) : size
+      ctx.save()
+      ctx.translate(s.x, s.y)
+      ctx.rotate(streak && speed > 0 ? Math.atan2(s.vy, s.vx) : s.rot)
+      const draw = (color: VfxColorKey, alpha: number) => {
+        const image = alpha > 0 ? getSprite(s.kind, color, s.variant) : null
+        if (!image) return
+        ctx.globalAlpha = Math.min(1, s.alpha * alpha)
+        ctx.drawImage(image, -length / 2, -size / 2, length, size)
+      }
+      if (s.ramp) s.ramp.forEach((color, i) => draw(color, Math.max(0, 1 - Math.abs(t * 2.4 - i)) * (1 - t * 0.6)))
+      else draw(s.color, spriteFade(s.kind, t))
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+
   private ensureLoop(): void {
     if (this.rafId != null || typeof requestAnimationFrame !== 'function') return
     this.lastTime = typeof performance !== 'undefined' ? performance.now() : Date.now()
@@ -491,39 +652,10 @@ export class VfxEngine {
 
   /** Advances simulation by `dt` seconds (exposed for deterministic unit tests). */
   step(dt: number): void {
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const pr = this.projectiles[i]!
-      pr.life += dt
-      const t = Math.min(1, pr.life / pr.maxLife)
-      const pos = quadBezier(pr.from, pr.ctrl, pr.to, t)
-
-      pr.trailAccum += dt
-      while (pr.trailAccum >= 0.012) {
-        pr.trailAccum -= 0.012
-        this.pushParticle({
-          x: pos.x + (Math.random() - 0.5) * 6,
-          y: pos.y + (Math.random() - 0.5) * 6,
-          vx: (Math.random() - 0.5) * 45,
-          vy: (Math.random() - 0.5) * 45,
-          size: pr.radius * (0.45 + Math.random() * 0.35),
-          endSize: 0.5,
-          life: 0,
-          maxLife: 0.22 + Math.random() * 0.12,
-          rgb: pr.rgb,
-          drag: 0.9,
-          gravity: 0,
-          additive: true,
-        })
-      }
-
-      if (t >= 1) {
-        this.projectiles.splice(i, 1)
-        if (!pr.impacted) {
-          pr.impacted = true
-          this.sparkBurst(pr.to.x, pr.to.y, pr.color, { count: 24, speed: 290, size: 4.5, life: 0.4 })
-          this.shockwave(pr.to.x, pr.to.y, pr.color, { startR: 10, endR: 88, lineWidth: 4, duration: 0.32 })
-          pr.onImpact?.()
-        }
+    this.spells.step(dt)
+    for (const running of [this.breaks, this.acts]) {
+      for (let i = running.length - 1; i >= 0; i--) {
+        if (!running[i]!.step(dt)) running.splice(i, 1)
       }
     }
 
@@ -554,6 +686,21 @@ export class VfxEngine {
       }
     }
 
+    for (let i = this.sprites.length - 1; i >= 0; i--) {
+      const s = this.sprites[i]!
+      s.life += dt
+      if (s.life >= s.maxLife) {
+        this.sprites.splice(i, 1)
+        continue
+      }
+      const decay = Math.pow(s.drag, dt * 60)
+      s.vx *= decay
+      s.vy = s.vy * decay + s.gravity * dt
+      s.x += s.vx * dt
+      s.y += s.vy * dt
+      s.rot += s.vRot * dt
+    }
+
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const r = this.rings[i]!
       r.life += dt
@@ -577,6 +724,12 @@ export class VfxEngine {
     const ctx = this.ctx
     if (!ctx) return
     ctx.clearRect(0, 0, this.width, this.height)
+    for (let i = this.acts.length - 1; i >= 0; i--) this.acts[i]!.draw(ctx)
+    this.drawSprites(ctx, false)
+    for (const broken of this.breaks) broken.draw(ctx)
+    this.spells.drawBody(ctx)
+    this.drawSprites(ctx, true)
+    this.spells.drawLight(ctx)
 
     // Rings
     ctx.save()
@@ -636,20 +789,6 @@ export class VfxEngine {
       ctx.stroke()
     }
 
-    // Projectiles
-    for (const pr of this.projectiles) {
-      const t = Math.min(1, pr.life / pr.maxLife)
-      const pos = quadBezier(pr.from, pr.ctrl, pr.to, t)
-      const grad = ctx.createRadialGradient(pos.x, pos.y, 1, pos.x, pos.y, pr.radius * 2.4)
-      grad.addColorStop(0, rgba(WHITE_CORE, 0.95))
-      grad.addColorStop(0.35, rgba(pr.rgb, 0.85))
-      grad.addColorStop(1, rgba(pr.rgb, 0))
-      ctx.fillStyle = grad
-      ctx.beginPath()
-      ctx.arc(pos.x, pos.y, pr.radius * 2.4, 0, Math.PI * 2)
-      ctx.fill()
-    }
-
     // Particles
     for (const p of this.particles) {
       const t = Math.min(1, p.life / p.maxLife)
@@ -671,6 +810,7 @@ export class VfxEngine {
       }
     }
     ctx.restore()
+    this.spells.drawCover(ctx)
   }
 }
 

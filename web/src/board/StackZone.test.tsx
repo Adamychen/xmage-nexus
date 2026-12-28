@@ -60,6 +60,17 @@ describe('StackZone', () => {
     expect(cards(container).map((el) => el.classList.contains('is-top'))).toEqual([true, false])
   })
 
+  it('FX-20: a mythic or legendary permanent glows while it waits, and nothing else does', () => {
+    const { container } = render(<StackZone stack={stackOf(
+      spell('a', 'Omnath, Locus of Creation', { cardTypes: ['CREATURE'], superTypes: ['LEGENDARY'] }),
+      spell('b', 'Bolt'),
+      spell('c', 'Titan', { cardTypes: ['CREATURE'], rarity: 'MYTHIC' }),
+      spell('d', 'Trigger', { cardTypes: ['CREATURE'], rarity: 'MYTHIC', mageObjectType: 'ABILITY_STACK_FROM_CARD' as never }),
+    )} />)
+    expect(container.querySelectorAll('.stack-halo')).toHaveLength(2)
+    expect(container.querySelectorAll('.stack-halo.is-mythic')).toHaveLength(1)
+  })
+
   it('STK-4: three copies of the same spell are three cards, not one with a count', () => {
     const { container } = render(
       <StackZone stack={stackOf(spell('bolt-1', 'Lightning Bolt'), spell('bolt-2', 'Lightning Bolt'), spell('bolt-3', 'Lightning Bolt'))} />,

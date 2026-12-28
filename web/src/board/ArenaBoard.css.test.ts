@@ -15,22 +15,12 @@ function blocks(selector: string): string[] {
   return out
 }
 
-describe('the own pool in the bottom row', () => {
-  it('MNA-12: the pool has a line of its own above everything else in the row', () => {
-    const pool = blocks('.arena-own-row > .arena-own-pool').join('\n')
-    expect(pool, 'the pool slot has rules of its own').not.toBe('')
-    // A full-width item wraps the rest of the row onto the next line; a negative order keeps it first.
-    expect(pool).toMatch(/flex:\s*0 0 100%/)
-    expect(pool).toMatch(/order:\s*-1/)
-    // Floating it over the row is what put the pips on the pile captions.
-    expect(pool).not.toMatch(/position:\s*absolute/)
-  })
-
-  it('MNA-12: both lines hug the bottom of the row, so the free strip is the one above the pips', () => {
-    const row = blocks('.arena-own-row').concat(blocks('.board-zone.arena-own > .arena-own-row')).join('\n')
-    expect(row).toMatch(/flex-wrap:\s*wrap/)
-    expect(row).toMatch(/align-content:\s*flex-end/)
-    expect(row).toMatch(/align-items:\s*flex-end/)
+describe('the pool of a board drawn whole that is not the player\'s own', () => {
+  it('MNA-12: the pool is laid out under the chip, which is what the creatures make room for', () => {
+    const chip = blocks('.board-zone.arena-own .arena-own-chip:has(> .arena-own-pool)').join('\n')
+    expect(chip).toMatch(/flex-direction:\s*column/)
+    expect(blocks('.arena-own-chip > .arena-own-pool').join('\n')).not.toMatch(/position:\s*absolute/)
+    expect(blocks('.arena-own-chip > .arena-own-pool .mana-inline').join('\n')).toMatch(/repeat\(3, auto\)/)
   })
 })
 
