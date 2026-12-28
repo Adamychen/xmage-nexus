@@ -41,7 +41,7 @@
 
 ## What's new in 0.9.1
 
-- **XMage 1.4.64-V1**: the server, the proxy and the desktop app's bundled engine move to the latest upstream XMage release.
+- **XMage 1.4.63-V2**: the server, the proxy and the desktop app's bundled engine move to the latest upstream XMage release.
 - **Discarding to hand size**: the discard prompt no longer stays on screen after you discard down to your maximum hand size. A target prompt takes one pick, so a quick double click cannot answer it twice.
 
 ## What's new in 0.9.0

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generatedAt": "2026-10-31T15:04:10.759Z",
+    "generatedAt": "2026-12-28T10:37:07.870Z",
     "note": "Exhaustive ServerState enumerations for the current fork version. Derived from Mage.Server/config/config.xml (canonical for this release) + MatchType Java limits. Oracle for serverStateCoverage.test.ts.",
     "configPath": "Mage.Server/config/config.xml",
     "version": "1.4.64-V1"
