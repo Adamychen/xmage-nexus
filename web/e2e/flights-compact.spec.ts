@@ -4,6 +4,7 @@ fakeOnly()
 import { quickStartGame } from './support/start-game'
 import { retryTimingSpecInCi } from './support/timing'
 import { withFakeServer } from './support/fake-backend'
+import { drawFramesUntil, freezeClock, installClock } from './support/clock'
 import { spellsScenario } from '../fixtures/scenarios/spells'
 import type { Page } from '@playwright/test'
 
@@ -34,6 +35,7 @@ interface Sample {
 
 test('an ability leaving a compact tile flies as its art crop, not the middle of the full card @flights', { tag: '@timing' }, async ({ page }) => {
   await stubCardArt(page)
+  await installClock(page)
   await withFakeServer(
     () => spellsScenario('blaze'),
     async () => {
@@ -55,6 +57,7 @@ test('an ability leaving a compact tile flies as its art crop, not the middle of
       await expect(tile.locator('img.card-art-crop')).toHaveAttribute('src', /art_crop/)
       await expect.poll(() => page.evaluate(() => (globalThis as any).__mageFlights.active().length)).toBe(0)
 
+      await freezeClock(page)
       await page.evaluate(() => {
         const w = globalThis as any
         w.__flightSamples = []
@@ -96,9 +99,9 @@ test('an ability leaving a compact tile flies as its art crop, not the middle of
         st.handleMessage({ type: 'event', method: 'GAME_UPDATE', messageId: Date.now(), objectId: gameId, data: { gameView: next } })
       }, setup)
 
-      await expect.poll(() => page.evaluate(() => (globalThis as any).__flightSamples.length), { timeout: 3_000 }).toBeGreaterThan(3)
+      await drawFramesUntil(page, 'the ability takes off', () => page.evaluate(() => (globalThis as any).__flightSamples.length > 3))
       await page.screenshot({ path: test.info().outputPath('compact-ability-flight.png') })
-      await page.waitForTimeout(700)
+      await drawFramesUntil(page, 'the ability lands', () => page.evaluate(() => (globalThis as any).__mageFlights.active().length === 0))
 
       const samples: Sample[] = await page.evaluate(() => (globalThis as any).__flightSamples)
       const first = samples[0]

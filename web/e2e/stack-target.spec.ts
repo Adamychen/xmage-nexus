@@ -33,9 +33,10 @@ test.describe('Targeting a spell on the stack', () => {
       await expect(bolt, 'pushing it aside and back keeps the object selectable').toHaveClass(/targetable/)
 
       // The Bolt is behind the front card, so what is on screen is the strip down its left edge:
-      // that is where the click has to land, the same place a player would aim at.
-      const edge = (await bolt.boundingBox())!
-      await page.mouse.click(edge.x + 6, edge.y + edge.height / 2)
+      // that is where the click has to land, the same place a player would aim at. The stack takes
+      // 0.28 s to slide back, so the click is the locator's: it waits for the card to stop.
+      const { height } = (await bolt.boundingBox())!
+      await bolt.click({ position: { x: 6, y: height / 2 } })
       // PRM-18: what the server answers is read across the board or in the bar, depending on the
       // prompt; what this test is about is that the id reached it at all.
       await expect(page.getByText('clicked:stack-bolt').first(), 'the click reaches the server with the stack object id')
