@@ -199,6 +199,7 @@
 /* The wrapper already lifts the card; the slot's own lift would drop the pointer the same way. */
 .mulligan-card-wrap .card-slot.clickable:hover {
   translate: none;
+  scale: none;
 }
 
 .mulligan-fan.is-pickable .mulligan-card-wrap {

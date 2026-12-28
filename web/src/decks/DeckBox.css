@@ -11,7 +11,7 @@
   box-shadow: 0 4px 18px var(--shade-2), 0 0 0 1px var(--veil-1) inset;
 }
 .deck-box:hover {
-  transform: translateY(-4px) scale(1.015);
+  transform: translateY(-0.5%) scale(1.015); /* CTL-6 */
   border-color: var(--veil-4);
   box-shadow: 0 10px 28px var(--shade-3), 0 0 0 1px var(--veil-2) inset;
 }

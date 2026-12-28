@@ -166,6 +166,7 @@
    the card and its cost layer stay aligned. */
 .hand-bar .hand-card-slot .hand-card.clickable:hover {
   translate: none;
+  scale: none;
 }
 
 .hand-card-cost-pips {

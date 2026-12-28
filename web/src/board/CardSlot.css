@@ -83,8 +83,15 @@
 /* `translate` (no `transform: translateY`) para que el alzado se componga con
    el giro de `.tapped` en vez de sustituirlo: una carta girada se levanta
    girada, sin necesidad de una regla aparte por cada combinación. */
+/* CTL-6: it grows by 4 % and rises by less than the growth lowers its bottom edge, upright or
+   tapped, card or compact tile, so it never leaves the pointer. In px and not in %, because
+   `restingRect` reads it. A card waiting for the server keeps its own pose. */
+.card-slot.clickable:hover:where(:not(.is-pending)) {
+  translate: 0 calc(var(--card-w, 100px) * -0.014);
+  scale: 1.04;
+}
+
 .card-slot.clickable:hover {
-  translate: 0 -6px;
   box-shadow: 0 12px 28px var(--shade-4);
   z-index: 20;
 }
