@@ -251,7 +251,7 @@ html.fx-off .floating-card-foil {
 }
 
 .floating-card-stats > .loyalty-badge:last-child {
-  margin-bottom: 13px;
+  margin-bottom: var(--sp-3);
 }
 
 .floating-card-inner > .saga-badge {
