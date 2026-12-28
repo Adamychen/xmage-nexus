@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { DeckInspectorModal } from './DeckInspectorModal'
 import type { DeckV2 } from './types'
+import { resetScryfallClient } from '../cards/scryfallClient'
 
 const deck = (): DeckV2 => ({
   id: 'c1',
@@ -36,5 +37,27 @@ describe('DeckInspectorModal cover (gallery polish)', () => {
     expect(onSelectCover).toHaveBeenCalledTimes(1)
     expect(onSelectCover.mock.calls[0][0].cardName).toBe('Mountain')
     cleanup()
+  })
+})
+
+describe('DeckInspectorModal groups', () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it('DCK-37: the deck window groups its cards with one request', async () => {
+    resetScryfallClient()
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      const { identifiers } = JSON.parse(String(init?.body)) as { identifiers: { set: string; collector_number: string }[] }
+      const data = identifiers.map((id) => ({ object: 'card', name: `Card ${id.collector_number}`, ...id, type_line: 'Instant', cmc: 1 }))
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data, not_found: [] }) }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const cards = Array.from({ length: 30 }, (_, i) => ({ cardName: `Card ${i + 1}`, setCode: 'INS', cardNumber: String(i + 1), amount: 1 }))
+    const { container } = render(<DeckInspectorModal deck={{ ...deck(), cards }} onClose={() => {}} onCopy={() => {}} onEdit={() => {}} />)
+    fireEvent.click(container.ownerDocument.querySelectorAll('.inspector-view-toggle button')[1])
+    await waitFor(() => expect(document.querySelectorAll('[data-column="instants"] .arena-stack-card[data-front="true"]')).toHaveLength(30))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
