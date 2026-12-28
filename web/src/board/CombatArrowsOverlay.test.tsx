@@ -608,10 +608,10 @@ describe('CombatArrowsOverlay — stacking', () => {
     ].flatMap(layers).filter((l) => !/ghost|overlay|preview/i.test(l.selector))
 
     // Two layers rank above an arrow and neither is resting chrome: the line the order is read on
-    // (PRM-18, an arrow across the letters makes it unreadable) and a strip or dock holding an
-    // open dropdown (DLG-15, a menu the player is reading covers the board, arrows included).
+    // (PRM-18, an arrow across the letters makes it unreadable) and a dock holding an open
+    // dropdown (DLG-15, a menu the player is reading covers the board, arrows included).
     const exception = (selector: string) =>
-      selector === '.board-order-slot' || /:has\(\.ui-popover|:has\(\.game-drawer/.test(selector)
+      selector === '.board-order-slot' || /:has\(\.ui-popover/.test(selector)
     const chrome = boardSheets.filter((l) => !exception(l.selector))
     // Anything else arriving up there is the bug this guard is for.
     expect(
@@ -620,7 +620,6 @@ describe('CombatArrowsOverlay — stacking', () => {
     ).toEqual(
       [
         '.board-order-slot',
-        '.board-shell-top-strip:has(.game-drawer)',
         '.game-dock:has(.ui-popover)',
       ].sort(),
     )

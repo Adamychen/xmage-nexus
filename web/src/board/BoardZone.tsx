@@ -7,7 +7,10 @@ import HandViewer from './HandViewer'
 import ResourceBar from '../game/ResourceBar'
 import { poolHasMana } from '../game/ManaPoolView'
 import PlayerInfoBar from '../game/PlayerInfoBar'
-import CommandZone, { commandSlotCounts, hasCommandObjects } from './CommandZone'
+import CommandZone, { commanderCount, hasCommandObjects } from './CommandZone'
+import PlaqueColumn from './PlaqueColumn'
+import { plaquesOf } from './plaques'
+import { useNarrowScreen } from '../game/useNarrowScreen'
 import { useDragScroll } from './useDragScroll'
 import { useTapFlip } from './useTapFlip'
 import { useUntapWave } from './useUntapWave'
@@ -152,8 +155,8 @@ export default function BoardZone({
   const rendered = useStore((s) => s.settings.cardRender) === 'rendered'
   const arenaBottom = arenaOwn && !isTop && !compactPod
   const pileCards = pileCardsProp && !arenaBottom
-  // BRD-32: the commander follows the hand in every chrome, so the zone on the board keeps only
-  // what a hand cannot hold (emblems, planes, dungeons).
+  // BRD-32: the commander follows the hand in every chrome; emblems, planes and dungeons are
+  // plaques at the left edge of the board (BRD-78).
   const commanderFollowsHand = useCommanderInHand()
   // BRD-34: a seat whose hand is drawn here (a watched player in the main area) carries its
   // commander at the end of that hand; my own goes with the hand the shell draws.
@@ -177,9 +180,9 @@ export default function BoardZone({
   const boardFill = useStore((s) => s.settings.boardFill) && !compactPod
   const shares = useMemo(
     () => bandShares(boardFill
-      ? bandFill(player?.battlefield, hasCommandObjects(player, effectiveControlled ? helperEmblems : undefined, statusSide))
+      ? bandFill(player?.battlefield, hasCommandObjects(player))
       : { creatures: true, permanents: true }),
-    [boardFill, player, effectiveControlled, helperEmblems, statusSide],
+    [boardFill, player],
   )
   const [zoneEl, setZoneEl] = useState<HTMLDivElement | null>(null)
   const [creaturesRowEl, setCreaturesRowEl] = useState<HTMLDivElement | null>(null)
@@ -190,8 +193,11 @@ export default function BoardZone({
     if (!zoneEl) return
     if (!arenaChipEl) {
       zoneEl.style.removeProperty('--arena-chip-w')
+      zoneEl.style.removeProperty('--arena-chip-h')
+      zoneEl.style.removeProperty('--arena-piles-h')
       return
     }
+    const pilesEl = zoneEl.querySelector<HTMLElement>(':scope > .arena-own-row > .arena-own-piles')
     let reservedFor: string | null = null
     let lastKey = ''
     let stableFrames = 0
@@ -199,6 +205,10 @@ export default function BoardZone({
     const sync = (fromFrame = false) => {
       const chipW = `${arenaChipEl.offsetWidth}px`
       if (zoneEl.style.getPropertyValue('--arena-chip-w') !== chipW) zoneEl.style.setProperty('--arena-chip-w', chipW)
+      const chipH = `${arenaChipEl.offsetHeight}px`
+      if (zoneEl.style.getPropertyValue('--arena-chip-h') !== chipH) zoneEl.style.setProperty('--arena-chip-h', chipH)
+      const pilesH = `${pilesEl ? (pilesEl.parentElement?.offsetHeight ?? 0) - pilesEl.offsetTop : 0}px`
+      if (zoneEl.style.getPropertyValue('--arena-piles-h') !== pilesH) zoneEl.style.setProperty('--arena-piles-h', pilesH)
       const row = zoneEl.querySelector<HTMLElement>(':scope > .bz-creatures-row')
       if (!row) return
       const cards = Array.from(row.querySelectorAll<HTMLElement>('.bz-band > *'))
@@ -231,6 +241,7 @@ export default function BoardZone({
     const ro = new ResizeObserver(() => sync())
     ro.observe(arenaChipEl)
     ro.observe(zoneEl)
+    if (pilesEl) ro.observe(pilesEl)
     const row = zoneEl.querySelector<HTMLElement>(':scope > .bz-creatures-row')
     if (row) {
       ro.observe(row)
@@ -444,13 +455,15 @@ export default function BoardZone({
     return targetZone === 'hand' && !targetZones.has('hand') && !effectiveControlled
   }, [handEntries, targetIds, targetZone, targetZones, effectiveControlled])
 
-  const hasCommander = useMemo(() => {
-    return hasCommandObjects(
-      player,
-      effectiveControlled ? helperEmblems : undefined,
-      statusSide
-    )
-  }, [player, effectiveControlled, helperEmblems, statusSide])
+  const hasCommander = useMemo(() => hasCommandObjects(player), [player])
+
+  const narrow = useNarrowScreen()
+  const speedLevels = useStore((s) => s.speedLevels)
+  const dungeonProgress = useStore((s) => s.dungeonProgress)
+  const plaques = useMemo(
+    () => (player ? plaquesOf({ player, game: storeGame, gameId, speedLevels, dungeonProgress, helperEmblems: effectiveControlled ? helperEmblems : undefined }) : []),
+    [player, storeGame, gameId, speedLevels, dungeonProgress, effectiveControlled, helperEmblems],
+  )
 
   // BRD-65: read before the empty-zone return, as a hook must be.
   const outReason = useOutReason(player)
@@ -704,18 +717,30 @@ export default function BoardZone({
     <CommandZone
       player={player}
       side={statusSide}
-      only={commanderToHand ? 'others' : undefined}
       onCardClick={onCardClick}
       onHover={onCardHover}
       playableIds={playableIds}
       targetIds={targetIds}
-      helperEmblems={effectiveControlled ? helperEmblems : undefined}
       compact={compactPod}
       compactCards={compactCards}
     />
   )
 
   const oppCommanderInRow = arenaOppPiles && hasCommander
+
+  const plaqueColumn = (variant: 'column' | 'row' | 'single') => (
+    <PlaqueColumn
+      key="plaques"
+      player={player}
+      plaques={plaques}
+      variant={variant}
+      onCardClick={onCardClick}
+      playableIds={playableIds}
+      targetIds={targetIds}
+    />
+  )
+  /** BRD-78: a phone and a shrunk seat have no left edge to give, so the plaques go with the chip. */
+  const plaquesWithChip = narrow || statusOnly
 
   const statusRow = (
     <div
@@ -735,6 +760,7 @@ export default function BoardZone({
           setState({ playerMenu: { playerId: player.playerId, x: e.clientX, y: e.clientY } })
         }}
       />
+      {plaquesWithChip && plaqueColumn(effectiveControlled && !statusOnly ? 'row' : 'single')}
       {seatFocus && !seatFocus.inStrip && (
         <button
           type="button"
@@ -857,10 +883,7 @@ export default function BoardZone({
     </div>
   ) : null
 
-  const arenaCommandCounts = commanderToHand ? commandSlotCounts(player, helperEmblems, statusSide) : null
-  const arenaRestCommand = !!arenaCommandCounts && arenaCommandCounts.planes + arenaCommandCounts.emblems > 0
-  /** What the board still has to draw of the command zone once the commander followed the hand. */
-  const showCommandZone = commanderToHand ? arenaRestCommand : hasCommander
+  const showCommandZone = !commanderToHand && hasCommander
 
   const arenaStatusRow = arenaBottom ? (
     <div key="status-row" className="bz-row bz-status-row pz-bottom-row arena-own-row" data-testid="arena-own-row">
@@ -1083,11 +1106,10 @@ export default function BoardZone({
       : []
   const creaturesBands: BandRegistration[] = []
   if (showCommandZone && commanderEl) {
-    const counts = commandSlotCounts(player, effectiveControlled ? helperEmblems : undefined, statusSide)
     creaturesBands.push({
       id: 'commander',
       el: commanderEl,
-      items: [{ kind: 'commander', ...counts, commanders: commanderToHand ? 0 : counts.commanders, compactPod }],
+      items: [{ kind: 'commander', commanders: commanderCount(player), compactPod }],
       maxLines: 1,
     })
   }
@@ -1144,6 +1166,7 @@ export default function BoardZone({
     noPermanents ? 'no-permanents' : '',
     !hasAnyBoardCards ? 'zone-empty' : '',
     isDefeated ? 'is-defeated' : '',
+    plaques.length > 0 && !plaquesWithChip ? 'has-plaques' : '',
     className,
   ].filter(Boolean).join(' ')
 
@@ -1183,6 +1206,7 @@ export default function BoardZone({
       {isTop ? [statusRow, permanentsRow, creaturesRow] : [creaturesRow, permanentsRow, arenaStatusRow ?? statusRow]}
       {pileCorner}
       {arenaChip}
+      {!plaquesWithChip && plaqueColumn('column')}
       <BoardLayoutSeat reg={layoutSeat} />
       {handViewerOpen && (
         <HandViewer

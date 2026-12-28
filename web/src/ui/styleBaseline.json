@@ -65,12 +65,6 @@
     "fontSizes": 0,
     "spacing": 2
   },
-  "game/MechanicsTray.css": {
-    "colors": 0,
-    "radii": 0,
-    "fontSizes": 2,
-    "spacing": 0
-  },
   "game/SideboardScreen.css": {
     "colors": 0,
     "radii": 0,

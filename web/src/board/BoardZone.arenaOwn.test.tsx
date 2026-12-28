@@ -140,12 +140,17 @@ describe('BoardZone on the own Arena board', () => {
     expect(container.querySelector('.player-info-bar.is-bare')).not.toBeNull()
   })
 
-  it('BRD-34: the uncast commander leaves the board for the hand, emblems stay in the bottom row', () => {
+  it('BRD-34, BRD-78: the uncast commander leaves the board for the hand and the emblem is a plaque', () => {
     const { container } = renderOwn(own({ commandList: [atraxa(), emblem()] }))
-    const zone = container.querySelector('[data-testid="arena-own-commander"]')!
-    expect(zone).not.toBeNull()
-    expect(zone.querySelector('[data-card-id="cmd-atraxa"]')).toBeNull()
-    expect(container.querySelector('.bz-commander [data-card-id="cmd-atraxa"]')).toBeNull()
+    expect(container.querySelector('[data-testid="arena-own-commander"]')).toBeNull()
+    expect(container.querySelector('[data-card-id="cmd-atraxa"]')).toBeNull()
+    expect(container.querySelector('.board-zone.has-plaques > .plaque-column.is-column [data-plaque="emblem"][data-card-id="emb-1"]')).not.toBeNull()
+  })
+
+  it('BRD-78: a board with nothing to show keeps its left edge', () => {
+    const { container } = renderOwn(own({ commandList: [atraxa()] }))
+    expect(container.querySelector('.board-zone.has-plaques')).toBeNull()
+    expect(container.querySelector('.plaque-column')).toBeNull()
   })
 
   it('BRD-34: the commander follows the hand, as a column or as a row, and leaves the board in both', () => {

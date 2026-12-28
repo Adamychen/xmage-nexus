@@ -2968,9 +2968,9 @@ function withCommanderDamage(game: GameView, ownerId: string, target: PlayerView
   }
 }
 
-function openDrawerTab(tab: string): void {
-  const toggle = document.querySelector<HTMLElement>(`[data-testid="drawer-tab-${tab}"]`)
-  if (toggle && toggle.getAttribute('aria-pressed') !== 'true') toggle.click()
+function openCommanderDamage(playerId: string): void {
+  const toggle = document.querySelector<HTMLElement>(`[data-testid="cmd-dmg-toggle-${playerId}"]`)
+  if (toggle && toggle.getAttribute('aria-expanded') !== 'true') toggle.click()
 }
 
 /** Closes the end screen and opens it again, so its cinematic plays from the start. */
@@ -4537,7 +4537,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
         id: 'anim:monarch-pass',
         group: 'Animaciones',
         label: 'Monarch: the crown flies to the new monarch',
-        description: 'You are the monarch. "Replay" makes the opponent the monarch: a gold crown token leaves your portrait, arcs over the board and lands on theirs, where a gold ring spreads and the crown badge pops.',
+        description: 'You are the monarch. "Replay" makes the opponent the monarch: a gold crown token leaves your plaque, arcs over the board and lands on theirs, where a gold ring spreads and the new plaque pops.',
         phase: 'game',
         game: monarchMine,
         gameId,
@@ -4548,7 +4548,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:initiative-take',
       group: 'Animaciones',
       label: 'Initiative: taken when nobody had it',
-      description: 'Nobody has the initiative. "Replay" gives it to you: the ember token drops from above onto your portrait and the initiative badge pops.',
+      description: 'Nobody has the initiative. "Replay" gives it to you: the ember token drops from above onto your new plaque, which pops.',
       phase: 'game',
       game: animBase,
       gameId,
@@ -4744,8 +4744,8 @@ export function buildGalleryEntries(): GalleryEntry[] {
     entries.push({
       id: 'anim:day-night-classic',
       group: 'Animaciones',
-      label: 'Day / night: it becomes day (classic table, badge)',
-      description: 'Classic table, where day/night is a badge on your info bar. It is night; "Replay" makes it day: the badge spins in as the sun and settles.',
+      label: 'Day / night: it becomes day (plaque)',
+      description: 'It is night, on the plaque at the left edge of your board; "Replay" makes it day: the plaque turns over to its day side and settles.',
       phase: 'game',
       game: nightBase,
       gameId,
@@ -5623,7 +5623,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:speed',
       group: 'Animaciones',
       label: 'Speed: your speed goes up',
-      description: 'Your speed is 1. "Replay" raises it to 2: the speed chip (a badge on the new table, a counter on the classic one) pops with an ember flash and a ring, and a "+1" floats up.',
+      description: 'Your speed is 1. "Replay" raises it to 2: the speed counter pops with an ember flash and a ring, and a "+1" floats up.',
       phase: 'game',
       game: speedBase,
       gameId,
@@ -5799,8 +5799,8 @@ export function buildGalleryEntries(): GalleryEntry[] {
     entries.push({
       id: 'anim:emblem',
       group: 'Animaciones',
-      label: 'Emblem: it pops into the command zone',
-      description: 'No emblem yet. "Replay" gives you Emblem Gideon, shaped as the server sends it: the command zone opens beside your creatures and the emblem pops in with a violet flash, two rings and gold sparks.',
+      label: 'Emblem: its plaque pops in',
+      description: 'No emblem yet. "Replay" gives you Emblem Gideon, shaped as the server sends it: a plaque opens at the left edge of your board and pops in with a violet flash, two rings and gold sparks.',
       phase: 'game',
       game: animBase,
       gameId,
@@ -5811,7 +5811,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:dungeon',
       group: 'Animaciones',
       label: 'Dungeon: venturing into the next room',
-      description: 'You are in Lost Mine of Phandelver, at Cave Entrance (the dungeon badge on your info bar). "Replay" ventures into Goblin Lair: the badge flares like a torch, a ring and embers rise from it and "Goblin Lair" floats up. The dungeon map in the mechanics panel lights the new room.',
+      description: 'You are in Lost Mine of Phandelver, at Cave Entrance (the dungeon plaque of your board). "Replay" ventures into Goblin Lair: the plaque flares like a torch, a ring and embers rise from it and "Goblin Lair" floats up. The map in its detail lights the new room.',
       phase: 'game',
       game: dungeonBase,
       gameId,
@@ -5821,7 +5821,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:dungeon-complete',
       group: 'Animaciones',
       label: 'Dungeon: completed',
-      description: 'You are in Lost Mine of Phandelver. "Replay" feeds the server\'s line "<you> has completed Lost Mine of Phandelver": the dungeon badge flares gold and bursts, embers rise and the dungeon\'s name floats up in a green box.',
+      description: 'You are in Lost Mine of Phandelver. "Replay" feeds the server\'s line "<you> has completed Lost Mine of Phandelver": the dungeon plaque flares gold and bursts, embers rise and the dungeon\'s name floats up in a green box.',
       phase: 'game',
       game: dungeonBase,
       gameId,
@@ -5832,7 +5832,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:planeswalk',
       group: 'Animaciones',
       label: 'Planechase: planeswalking rolls the new plane in',
-      description: 'Akoum is the plane in your command zone. "Replay" planeswalks to Academy at Tolaria West: a planar portal swirls open over the command zone and the new plane rolls down into it out of the flash.',
+      description: 'Akoum is the plane, a plaque on your board. "Replay" planeswalks to Academy at Tolaria West: a planar portal swirls open over the plaque and the new plane rolls down into it out of the flash.',
       phase: 'game',
       game: planeBase,
       gameId,
@@ -6018,14 +6018,14 @@ export function buildGalleryEntries(): GalleryEntry[] {
         id: 'anim:commander-lethal',
         group: 'Animaciones',
         label: 'Commander damage: lethal cell pulses (classic table)',
-        description: `Classic table, three-player Commander. ${cmdRival.name}'s commander has dealt you 18. "Replay" opens the Commander drawer and raises it to 21: the warning turns into a red lethal alert and the matrix cell pulses red, looping.`,
+        description: `Classic table, three-player Commander. ${cmdRival.name}'s commander has dealt you 18. "Replay" opens the commander damage panel and raises it to 21: the warning turns into a red lethal alert and the matrix cell pulses red, looping.`,
         phase: 'game',
         game: cmdBase,
         gameId: COMMANDER_FRAME.gameId,
         action: {
           label: 'Replay',
           run: () => {
-            openDrawerTab('commander')
+            openCommanderDamage(cmdMe.playerId)
             cmdReplay()
           },
         },

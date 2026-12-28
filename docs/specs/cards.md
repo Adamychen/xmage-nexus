@@ -136,7 +136,7 @@ it.
 ### CRD-16 · An emblem, a plane or a dungeon is drawn as the printing the engine chose
 The engine gives these objects, and its own cards such as The Ring, a set, a name and an image number
 but no collector number, the same way it names a token, and the client finds their printing in the same
-table. It holds in the command zone and for their abilities on the stack. An object the table does not
+table. It holds for their plaque on the board (BRD-78) and for their abilities on the stack. An object the table does not
 have is still looked up by name. An emblem made from a card carries that card's number and is drawn as
 that card.
 

@@ -56,14 +56,8 @@
   "src/game/GameScreen.tsx": {
     "react-hooks(exhaustive-deps)": 3
   },
-  "src/game/GameStrip.tsx": {
-    "react-hooks(exhaustive-deps)": 1
-  },
   "src/game/HelpWikiModal.tsx": {
     "react-hooks(exhaustive-deps)": 1
-  },
-  "src/game/MechanicsTray.tsx": {
-    "react-hooks(exhaustive-deps)": 2
   },
   "src/game/MulliganDialog.tsx": {
     "react-hooks(exhaustive-deps)": 1

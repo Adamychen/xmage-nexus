@@ -73,7 +73,7 @@ Reparto actual: `accepted` 27 · `parser-artifact` 8 · `bookkeeping` 54 · `dup
 | PermanentView | `prototyped` | nulo | bookkeeping | el server ya aplica las características prototipo; el flag no se muestra | — |
 | PermanentView | `renowned` | nulo | rendered | la línea "{this} is renowned" llega en rules y se parsea | `web/src/board/designations.ts:36` |
 | PermanentView | `rightHalfUnlocked` | bajo | accepted | Room (Duskmourn); el motor solo lo informa por chat (PermanentImpl.java:2336-2364) y el desktop tampoco lo lee; el web lo lee de ahí (`game/rooms.ts`, badge en `CardSlot`) | `web/src/board/CardSlot.tsx:253` |
-| PermanentView | `ringBearerFlag` | nulo | rendered | el portador llega en cardIcons (RINGBEARER) y se busca por el campo | `web/src/game/MechanicsTray.tsx:61` |
+| PermanentView | `ringBearerFlag` | nulo | rendered | el portador llega en cardIcons (RINGBEARER) y se busca por el campo | `web/src/game/mechanicsState.ts:28` |
 | PermanentView | `roomWasUnlockedOnCast` | bajo | accepted | Room (Duskmourn); el motor solo lo informa por chat (PermanentImpl.java:2336-2364) y el desktop tampoco lo lee; el web lo lee de ahí (`game/rooms.ts`, badge en `CardSlot`) | `web/src/board/CardSlot.tsx:253` |
 | PermanentView | `secondSideCard` | nulo | duplicado | la otra cara llega en CardView.secondCardFace | — |
 | PermanentView | `solved` | nulo | rendered | la línea "Case is solved" llega en rules y se parsea | `web/src/board/designations.ts:43` |
@@ -96,7 +96,7 @@ Reparto actual: `accepted` 27 · `parser-artifact` 8 · `bookkeeping` 54 · `dup
 | PlayerView | `canPlotFromTopOfLibrary` | bajo | accepted | la oferta de Plot viaja en canPlayObjects | — |
 | PlayerView | `commandersIds` | nulo | duplicado | los comandantes llegan en commandList y en CommanderDamageMatrix | — |
 | PlayerView | `dateLastAddedToStack` | nulo | bookkeeping | marca temporal interna de prioridad | — |
-| PlayerView | `designations` | nulo | rendered | llegan como designationNames (PlayerView.java:156-158) y se pintan en MechanicsTray/PlayerInfoBar | `web/src/game/MechanicsTray.tsx:142` |
+| PlayerView | `designations` | nulo | rendered | llegan como designationNames (PlayerView.java:156-158) y se pintan como placas (plaques.ts) | `web/src/board/plaques.ts:102` |
 | PlayerView | `draws` | nulo | bookkeeping | bandera interna de robo del turno | — |
 | PlayerView | `drawsFromBottom` | bajo | accepted | política de robo (formato); no se muestra | — |
 | PlayerView | `drawsOnOpponentsTurn` | bajo | accepted | política de robo (formato); no se muestra | — |

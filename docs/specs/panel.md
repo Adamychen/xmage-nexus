@@ -2,10 +2,9 @@
 
 Prefix: `PNL`
 
-The panels that hold the game's log, chat and mechanics. Log and chat open in a
-panel that floats over the left edge of the board (PNL-10); mechanics drop down
-from the strip's button (`GameDrawer`, with `MechanicsTray`); commander damage
-received opens from a chevron beside each player's life total (PNL-11). The
+The panels that hold the game's log and chat. They open in a panel that floats over the left edge of
+the board (PNL-10); commander damage received opens from a chevron beside each player's life total
+(PNL-11), and emblems and mechanics are plaques on the board (BRD-78). The
 Table (v2) interface and its left side panel were removed on 2026-11-23 with the one Arena layout,
 which retired the rules about that panel's header and views (PNL-1, PNL-7, PNL-8).
 
@@ -19,7 +18,7 @@ Retired 2026-11-23: the Table (v2) interface was removed when every game moved t
 
 ### PNL-2 · A player is told apart by their seat colour in every tab
 Wherever a player's name appears in the panel (the log sentence, the turn divider, a chat sender,
-the commander matrix, a mechanic's owner, the table state), it is drawn in that player's seat colour,
+the commander matrix), it is drawn in that player's seat colour,
 the colour of their avatar on the board (`seatColorVar`). There is no green "you" tag and no red
 "opponent" tag; the own player is the own seat colour.
 
@@ -71,23 +70,18 @@ Retired 2026-11-23: the Table (v2) interface was removed when every game moved t
 - Guard: none yet (retired)
 
 ### PNL-8 · Each mechanic in play is a card that names its owner
-Retired 2026-11-23: the Table (v2) interface was removed when every game moved to the one Arena layout; the mechanics drawer keeps `MechanicsTray` until mechanics become badges on the board.
+Retired 2026-11-23: the Table (v2) interface was removed when every game moved to the one Arena layout; mechanics are plaques on the board (BRD-78).
 
 - Guard: none yet (retired)
 
 ### PNL-9 · With no mechanic in play, the tab explains each one correctly
-When no table mechanic is in play the mechanics tab says so and lists, one line each,
-what the Ring tempting you, dungeons, day and night, the monarch, the initiative, the city's blessing
-and speed do, each with its own text.
+Retired 2026-12-28: the mechanics tab was removed (user decision). A mechanic in play is a plaque on the board that explains itself (BRD-78, BRD-79).
 
-- Why: the empty state's glossary reused unrelated translation keys, so it read "Day / Night: Priority —
-  respond to spells", "Monarch / Initiative: The Monarch" and "Dungeon: Dungeon active:", and its title
-  appeared twice (review of 2026-10-27).
-- Guard: `src/game/MechanicsGlossary.test.tsx` · `src/game/MechanicsTray.test.tsx`
+- Guard: none yet (retired)
 
 ### PNL-10 · Chat and log float over the left edge of the board
-The log and the chat open from two buttons in the phase strip, next to the commander and mechanics
-buttons, into one panel that floats over the left edge of the board, starting just under the phase
+The log and the chat open from two buttons in the phase strip
+into one panel that floats over the left edge of the board, starting just under the phase
 strip (wherever the strip is drawn) and ending above the hand, so it never covers the strip, the
 opponents' boards in the column mode or the action button. It has a tab for each, and opening,
 switching or closing it never resizes or moves the board: it lies over the cards like the stack
@@ -112,7 +106,7 @@ crown button and `CommanderDamageMatrix` are removed.
 - Why: commander damage is a per-player property tied to life totals; a matrix in a toolbar drawer
   forced players to look away from the seat they were attacking or defending (step 2 of
   `docs/plans/2026-11-23-arena-only-design.md`, 2026-11-25).
-- Guard: `src/game/CommanderDamageDropdown.test.tsx` · `src/game/GameDrawer.test.tsx`
+- Guard: `src/game/CommanderDamageDropdown.test.tsx` · `src/game/GameScreen.test.tsx`
 
 ### PNL-12 · The commander damage panel opens where it fits, and never off the screen
 The panel of PNL-11 opens away from the board: the own seat's upwards, an opponent's downwards.

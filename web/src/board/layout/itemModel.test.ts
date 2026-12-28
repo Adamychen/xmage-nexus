@@ -111,13 +111,7 @@ describe('itemModel: token and creature-token piles (.token-pile, --pile-edge = 
 })
 
 describe('itemModel: command zone (.command-zone, CommandZone.css)', () => {
-  const zone = (commanders: number, compactPod = false, planes = 0, emblems = 0): ItemKind => ({
-    kind: 'commander',
-    commanders,
-    compactPod,
-    planes,
-    emblems,
-  })
+  const zone = (commanders: number, compactPod = false): ItemKind => ({ kind: 'commander', commanders, compactPod })
 
   it('BRD-28: one commander is c + 14px (padding 6px, 1px border each side)', () => {
     expectLinear(zone(1), CLASSIC, 1, 14)
@@ -131,35 +125,11 @@ describe('itemModel: command zone (.command-zone, CommandZone.css)', () => {
     expectLinear(zone(2, true), COMPACT, 2 * 0.88, 14)
   })
 
-  it('BRD-28: a plane beside one commander is 2c + 20px (the plane is a full card, one 6px gap)', () => {
-    expectLinear(zone(1, false, 1), CLASSIC, 2, 14 + 6)
-  })
-
-  it('BRD-28: an emblem stack beside one commander is 2c + 20px (the whole emblem stack is one card-wide wrapper, plate CommandZone.css:108)', () => {
-    expectLinear(zone(1, false, 0, 3), CLASSIC, 2, 14 + 6)
-  })
-
-  it('BRD-28: a commander, a plane and two emblems are 3c + 26px (the emblem stack counts once, two 6px gaps after the commander)', () => {
-    expectLinear(zone(1, false, 1, 2), CLASSIC, 3, 14 + 2 * 6)
-  })
-
-  it('BRD-28: two commanders and an emblem in a compact pod are 2 x 0.88c + c + 18px (two 4px gaps, the emblem wrapper unscaled)', () => {
-    expectLinear(zone(2, true, 0, 1), COMPACT, 2 * 0.88 + 1, 2 * (4 + 1) + 2 * 4)
-  })
-
   it('CMB-14: the gap a combat column opens is part of the item it opens before', () => {
     expectLinear(card({ gapBefore: 0.34 }), CLASSIC, 1.34, 0)
     // It adds to whatever the card itself takes: a tapped card keeps its own side room.
     expectLinear(card({ tapped: true, gapBefore: 0.34 }), CLASSIC, 1.74, 0)
     // And to a card carrying attachments, whose width is a card plus pixels per attachment.
     expectLinear(card({ attachments: 2, gapBefore: 0.34 }), CLASSIC, 1.34, 56)
-  })
-
-  it('BRD-28: a plane without a commander is c + 14px (the zone is only the plane)', () => {
-    expectLinear(zone(0, false, 1), CLASSIC, 1, 14)
-  })
-
-  it('BRD-28: an emblem without a commander is c + 14px', () => {
-    expectLinear(zone(0, false, 0, 1), CLASSIC, 1, 14)
   })
 })

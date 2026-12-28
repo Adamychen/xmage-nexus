@@ -44,7 +44,7 @@ describe('game log wiring', () => {
       settings: { ...prevSettings, effects: true },
     })
     document.body.innerHTML =
-      '<div class="player-info-bar" data-player-id="p1"><span class="badge-dungeon"></span></div>'
+      '<div class="player-info-bar" data-player-id="p1"></div><div data-player-id="p1"><button data-plaque="dungeon"></button></div>'
       + '<div class="player-info-bar" data-player-id="p2"></div>'
       + '<div data-player-id="p1"><div class="library-chip"></div></div>'
       + '<div class="card-slot" data-card-id="11111111-2222-3333-4444-555555555555"></div>'
@@ -77,10 +77,10 @@ describe('game log wiring', () => {
     expect(document.querySelector('.player-info-bar[data-player-id="p2"]')?.classList.contains('fx-paid')).toBe(false)
   })
 
-  it('dungeon: bursts the dungeon badge and floats the dungeon name', async () => {
+  it('BRD-78: dungeon: bursts the dungeon plaque and floats the dungeon name', async () => {
     sniffGameLogFx(`${P('Alice')} has completed Lost Mine of Phandelver`, 'g1')
     await waitUntil(() => {
-      expect(document.querySelector('.badge-dungeon')?.classList.contains('fx-dungeon-complete')).toBe(true)
+      expect(document.querySelector('[data-plaque="dungeon"]')?.classList.contains('fx-dungeon-complete')).toBe(true)
     })
     await waitUntil(() => {
       expect(floaterTexts()).toContain('Lost Mine of Phandelver')

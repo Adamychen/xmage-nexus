@@ -22,7 +22,7 @@ test that names the decision.
 | `appearance.md` | `APR` | Light and dark appearance, which surfaces stay dark, contrast in both |
 | `cards.md` | `CRD` | Looking at a card: the card inspector's state, faces, layout and text |
 | `accessibility.md` | `ACC` | Reduce Transparency, Increase Contrast, text and touch sizes, safe areas, phone login, hover |
-| `panel.md` | `PNL` | The game's side panel: header and tabs, log, chat, deck tracker, commander damage, mechanics |
+| `panel.md` | `PNL` | The game's side panel: log, chat, commander damage |
 | `tournaments.md` | `TRN` | Creating a tournament, its bracket and standings, following it during a game |
 | `controls.md` | `CTL` | Shared controls: how a choice among values opens, looks and answers the keyboard |
 | `game.md` | `GME` | The game session: when a match ends, being eliminated, and the way out of a game |
