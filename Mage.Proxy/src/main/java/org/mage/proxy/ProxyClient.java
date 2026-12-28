@@ -787,8 +787,8 @@ public class ProxyClient implements MageClient, CommandContext {
 
     /**
      * Writes into a view the token of every seat whose account is logged in through this proxy.
-     * XMage 1.4.64 blanks {@code userIdStr} in the {@code PlayerView}s it sends, so on a server
-     * without the nexus fork (beta.xmage.today) this is the only way the choice gets across.
+     * The server blanks {@code userIdStr} in every {@code PlayerView} since XMage 1.4.64, so this
+     * is the only way the choice gets across.
      */
     private void declareAppearances(GameView view) {
         Connection live = lastConnection;

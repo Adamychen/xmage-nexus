@@ -35,7 +35,6 @@ mirarlo. Actualízala al añadir o quitar un parche.
 | `Mage.Server/.../TableController.java`, `GameOptions`, `MatchOptions` | propagación de `skipInitShuffling` / `skipStartingPlayerChoice` (testMode) | `node scripts/test.mjs self-test` (arranca partidas deterministas) |
 | `MageServer`, `Testable`, `SessionImpl`, `MageServerImpl`, `GameManager`, `GameController` | canal `cheatSetup` (P1, testMode) | `Mage.Proxy` tests + `mage_cheat_setup` del MCP |
 | `mage/view/*`, `mage/remote/Deck` (según el fork state) | campos de vista y de mazo que el contrato serializa | `node scripts/view-schema.mjs` y `engine-view-schema.mjs` |
-| `Mage/.../players/net/UserData.java` (`isAppearanceToken`, used in `copyPublicOnly`) | lets the sleeve and mat token in `userIdStr` reach the other players (APR-6); upstream drops the field since 1.4.64 | `PlayerViewAppearanceTest` in `Mage.Tests` |
 | `mage/remote/CustomThreadPool.java` | **no longer a nexus patch**: upstream ships its own fix since 1.4.63-V2 (idle threads exit after 60 s) | `jcmd <pid> Thread.print \| grep -cE '^"ThreadPool\('` is high right after `verify` (83 measured on 1.4.64) and must fall back once the proxy has been idle for a minute (10) |
 | `mage/server/.../` (commit «informar a los espectadores del fin de partida») | aviso de fin de partida a espectadores | `node scripts/test.mjs verify` (`verify-spectator-end`) |
 
