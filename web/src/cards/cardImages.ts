@@ -230,7 +230,8 @@ export function cardKey(card: CardView): string | null {
   if (isAbility) {
     const src = (card.sourceCard || card.ability) as CardView | undefined
     if (src) {
-      const srcKey = cardKey(src)
+      // CRD-17: on the stack the engine overwrites the type of the source, but not `isToken`.
+      const srcKey = cardKey(isTokenCard(src) ? { ...src, mageObjectType: 'TOKEN' } : src)
       // CRD-10: `named:` means the view carried no printing. The source is on the table, where it
       // was seen with one, and that is the card the player is looking at.
       if (srcKey && !srcKey.startsWith('named:')) return srcKey

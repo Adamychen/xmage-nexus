@@ -147,6 +147,15 @@ that card.
   and on the stack it marks the source of the ability as an ability.
 - Guard: `src/cards/commandObjectArt.test.ts`
 
+### CRD-17 · An ability of a token is drawn with the art of that token
+On the stack, the ability of a token shows the printing the token has on the board (CRD-15), the variant
+that player sees for all the tokens of that kind included. A token that copies a card shows that card.
+
+- Why: a Treasure of Ixalan was `txln/10` on the board and its ability was looked up as
+  `named:Treasure Token`, so the stack could show the Treasure of any set (28-dec-2026). The engine
+  marks the source of an ability on the stack as an ability, and the client stopped seeing the token in it.
+- Guard: `src/cards/cardImages.test.ts`
+
 ### CRD-11 · The art of a card on screen goes before every other lookup
 A card the player is looking at asks Scryfall for its art ahead of anything the client looks up for
 later, whatever was queued first; the player's hand goes before the boards. A card keeps its turn
