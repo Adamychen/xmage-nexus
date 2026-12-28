@@ -47,6 +47,13 @@ describe('itemModel: single cards (CardSlot.css)', () => {
     expectLinear(card({ tapped: true }), COMPACT_TILTED, 0.75, 0)
   })
 
+  it('BRD-81: a card that lies down is as wide as a card is tall, and tapped it stands up', () => {
+    expectLinear(card({ sideways: true }), CLASSIC, 680 / 488, 0)
+    expectLinear(card({ sideways: true, tapped: true }), CLASSIC, 1, 0)
+    expectLinear(card({ sideways: true, tapped: true }), CLASSIC_TILTED, 680 / 488, 0)
+    expectLinear(card({ sideways: true, attachments: 1 }), CLASSIC, 680 / 488, 28)
+  })
+
   it('BRD-28: a card with one attachment is c + 28px wide (.card-attachment-group, --attach-step), tapped or not', () => {
     expectLinear(card({ attachments: 1 }), CLASSIC, 1, 28)
     expectLinear(card({ attachments: 1, tapped: true }), CLASSIC, 1, 28)

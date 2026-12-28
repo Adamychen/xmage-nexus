@@ -36,6 +36,8 @@ import Icon, { type IconName } from '../ui/Icon'
 import { useEscape } from '../ui/useEscape'
 import { overlayRoot } from './overlayRoot'
 import './CardInspector.css'
+import '../cards/sidewaysCard.css'
+import { isSidewaysCard } from '../cards/sidewaysCard'
 
 function closeInspector() {
   setState({ inspectedCard: null })
@@ -180,6 +182,7 @@ export default function CardInspector() {
 
   if (!card || !source || !active) return null
 
+  const sideways = !!url && isSidewaysCard(active)
   const isAbility = isAbilityCard(active as CardView)
   const name = isAbility ? getSourceCardName(active as CardView) : cardName(active)
   const displayName = text?.name || name
@@ -216,12 +219,12 @@ export default function CardInspector() {
           onClick={closeInspector}
           title={`${t('common', 'close')} (Esc)`}
         />
-        <div className="card-inspector-art">
+        <div className={`card-inspector-art${sideways ? ' is-sideways' : ''}`}>
           {url ? (
             <img
               src={imgFailed ? url : largeUrl ?? url}
               alt={displayName}
-              className="card-inspector-img"
+              className={`card-inspector-img${sideways ? ' sideways-art' : ''}`}
               draggable={false}
               onError={() => setImgFailed(true)}
             />

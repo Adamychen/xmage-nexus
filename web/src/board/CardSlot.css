@@ -101,6 +101,27 @@
   margin: 0 calc(var(--card-w, 100px) * 0.2);
 }
 
+/* BRD-81: a battle or a Room lies down as it is printed. The slot takes the card's height as its
+   width, and its margins keep the height of a standing card, so the row does not move. The slot is
+   the one that lies down and only the image turns, so its badges stay upright. */
+.card-slot.is-sideways {
+  --lying: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.39344));
+  --lying-inset: calc((var(--lying) - var(--card-w, 100px)) / 2);
+  width: var(--lying);
+  height: var(--card-w, 100px);
+  margin-block: var(--lying-inset);
+  border-radius: 4.3% / 6%;
+}
+
+/* Tapped it stands up: another quarter turn, in the width of a standing card. */
+.card-slot.is-sideways.tapped {
+  margin-inline: calc(-1 * var(--lying-inset));
+}
+
+.board-zone.tap-tilted .card-slot.is-sideways.tapped {
+  margin-inline: 0;
+}
+
 /* Mana tap pulse (A2): a ring in the land's color plus a brief brightness
    flash, starting once the rotation has begun. The class is only added on the
    untapped to tapped edge (CardSlot `useChangeFlag`). `box-shadow` and `filter`
@@ -889,6 +910,12 @@ html.fx-off .card-slot.casting-pop {
   width: var(--plate-w);
   aspect-ratio: 822.35 / 858.84;
   filter: drop-shadow(0 2px 4px var(--shade-4));
+}
+
+/* BRD-81: lying down, the printed shield is in this corner and the plate covers it. */
+.card-slot.is-sideways > .defense-badge {
+  right: 2px;
+  bottom: 2px;
 }
 
 

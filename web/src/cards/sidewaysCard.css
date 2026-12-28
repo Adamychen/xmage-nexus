@@ -1,0 +1,12 @@
+/* BRD-81: the standing image of a card printed lying down, turned inside a box that lies down
+   (680 / 488). `rotate` and not `transform`, so an animation of the image keeps the turn. */
+img.sideways-art {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(100% * 488 / 680);
+  height: calc(100% * 680 / 488);
+  max-width: none;
+  translate: -50% -50%;
+  rotate: 90deg;
+}

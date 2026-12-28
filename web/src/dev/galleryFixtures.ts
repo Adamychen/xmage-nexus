@@ -37,6 +37,7 @@ import { STEPS } from '../game/phaseSteps'
 import { observeTurnRecap, resetTurnRecap, type TurnRecap } from '../game/turnRecap'
 import { CAST_FLIGHT_MS } from '../board/flightManager'
 import { commanderShowcaseGameView, commanderShowcasePlayableIds, SHOWCASE_GAME_ID } from '../__fixtures__/commanderShowcase'
+import { cardShapesGameView, CARD_SHAPES_GAME_ID } from '../__fixtures__/cardShapes'
 
 interface FrameModule {
   default: { gameId: string; gameView: GameView }
@@ -6741,6 +6742,17 @@ export function buildGalleryEntries(): GalleryEntry[] {
     game: showcase,
     gameId: SHOWCASE_GAME_ID,
     playableIds: commanderShowcasePlayableIds(showcase),
+  })
+  const shapes = cardShapesGameView()
+  entries.push({
+    id: 'board:card-shapes',
+    group: 'Tablero',
+    label: 'Card shapes: Class, Room, face-down, mutated, transformed, flipped, phased out',
+    description: 'Two-player table with the card shapes the Commander showcase has none of. Yours: Wizard Class on level 2, Walk-In Closet // Forgotten Cellar with only the left door unlocked, a disguised Unyielding Gatekeeper, Elvish Mystic mutated with Gemrazer, Delver of Secrets transformed, Bushi Tenderfoot flipped, and a phased-out Runeclaw Bear, which the board does not draw. The rival has a manifested card, which must not say what it is, and the last three creatures again, tapped. Every card carries what the XMage server sends: recorded permanents where there is a recording, the Java of the server for the Room and the flip card.',
+    phase: 'game',
+    game: shapes,
+    gameId: CARD_SHAPES_GAME_ID,
+    playableIds: Object.keys(shapes.canPlayObjects?.objects ?? {}),
   })
   entries.push({
     id: 'board:table-commander',

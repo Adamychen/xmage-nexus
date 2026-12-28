@@ -112,6 +112,7 @@ function destinationRotation(flight: FlightRecord): number {
   if (!flight.toSelector || typeof document === 'undefined') return 0
   const dest = document.querySelector<HTMLElement>(flight.toSelector)
   if (!dest) return 0
+  if (dest.classList.contains('is-sideways')) return 90
 
   const oppFanCard = dest.closest<HTMLElement>('.hand-back-fan-card')
   const oppHalfFan = dest.closest<HTMLElement>('.hand-back-stack.is-half-fan')
