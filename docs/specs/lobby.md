@@ -405,7 +405,10 @@ being watched: WATCHGAME names it (`currentTableId`, or `parentTableId` for a to
 and the lobby list describes it. A watch the client already holds is not sent again. With no seat
 information the room says so and draws no seat: the layout is never chosen by a seat count that can
 be zero, and the format label, the seat chip and the "Players" step stay silent rather than count
-seats nobody reported. A table of two Commander seats is still a pod, not a duel.
+seats nobody reported. A table of two Commander seats is still a pod, not a duel. When the server
+answers the watch with the board of the start of the game, which the client drops, the room says that
+the game is already in progress and that its board will appear with the next play, in a region screen
+readers announce. Until that view arrives, and in a player's waiting room, it says what it said before.
 
 - Why: `handleWatchGame` cleared `watchingTable` while putting the client in the spectator phase, so
   the room had no name, no format and no seats, and `seats.length <= 2` read that emptiness as a
@@ -413,7 +416,10 @@ seats nobody reported. A table of two Commander seats is still a pod, not a duel
   and "Players 0/0" (report of 2026-11-23). The same handler re-sent the `watchGame` of a watch it
   already held, which `GameController.watch` refuses, so a bare "Command failed" sat over that room
   while no game view ever came.
-- Guard: `src/lobby/SpectatorStagingScreen.test.tsx` · `src/state/events/game.test.ts` · `e2e/spectate-staging.spec.ts`
+- Why: the server only sends a watcher the live board when the game next updates, so on a slow turn the
+  room said "Preparing to start…" over a game that had been running for a while, with nothing to tell
+  the spectator what the wait was for (Darío, 2026-12-28). The text shortens no wait.
+- Guard: `src/lobby/SpectatorStagingScreen.test.tsx` · `src/state/events/game.test.ts` · `src/state/store.test.ts` · `e2e/spectate-staging.spec.ts`
 
 ### LBY-34 · In the waiting room the red button is the one that gives up the seat
 Of the two ways out of a table's waiting room, only one is destructive, and that is the one drawn

@@ -555,4 +555,35 @@ describe('SpectatorStagingScreen', () => {
     expect(container.querySelector('.staging-duel-roster')).not.toBeNull()
     expect(queryByTestId('staging-roster-pending')).toBeNull()
   })
+
+  describe('LBY-33: what the room says it is waiting for', () => {
+    const running = { ...MOCK_DUEL_TABLE, tableState: 'DUELING', seatsInfo: '2/2',
+      seats: MOCK_DUEL_TABLE.seats.map((s, i) => ({ ...s, playerName: ['Alice', 'Bob'][i] })) } as TableView
+    afterEach(() => setState({ gameId: null, watchedGameRunning: null }))
+
+    it('LBY-33: a running game says that the board comes with the next play, in the region already announced', () => {
+      setState({ phase: 'spectating_pending', gameId: 'g-1', watchedGameRunning: null })
+      const { getByRole } = render(<SpectatorStagingScreen table={running} />)
+      const status = getByRole('status')
+      expect(status.textContent).toContain('Preparando inicio de la partida…')
+
+      act(() => setState({ watchedGameRunning: 'g-1' }))
+      expect(getByRole('status')).toBe(status)
+      expect(status.textContent).toContain('La partida ya está en marcha')
+      expect(status.textContent).toContain('La mesa aparecerá con la próxima jugada.')
+      expect(status.textContent).not.toContain('Preparando inicio')
+    })
+
+    it('LBY-33: the proof of another game says nothing about this one', () => {
+      setState({ phase: 'spectating_pending', gameId: 'g-2', watchedGameRunning: 'g-1' })
+      const { getByRole } = render(<SpectatorStagingScreen table={running} />)
+      expect(getByRole('status').textContent).toContain('Preparando inicio de la partida…')
+    })
+
+    it('LBY-33: the waiting room of a player never says it', () => {
+      setState({ gameId: 'g-1', watchedGameRunning: 'g-1' })
+      const { queryByText } = render(<SpectatorStagingScreen table={running} mode="player" />)
+      expect(queryByText(/La partida ya está en marcha/)).toBeNull()
+    })
+  })
 })

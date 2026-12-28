@@ -26,6 +26,9 @@ export interface LobbySlice {
   tournamentChatTournamentId: string | null
   chatMessages: ChatMessageEvent[]
   watchingTable: TableView | null
+  /** Game being watched whose start-of-game view was dropped: it is running, and its
+   *  board comes with the next update (LBY-33). */
+  watchedGameRunning: string | null
   /** Resolución tableId→tournamentId del watch de torneo (callback SHOW_TOURNAMENT):
    *  el lobby la usa para abrir el cuadro de un torneo ajeno o en vivo (el server
    *  no acepta el id de mesa en getTournament). */
@@ -50,6 +53,7 @@ export const initialLobby: LobbySlice = {
   tournamentChatTournamentId: null,
   chatMessages: [],
   watchingTable: null,
+  watchedGameRunning: null,
   spectateTournament: null,
   stagingTableId: null,
   stagingIsTournament: false,

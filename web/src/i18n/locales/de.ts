@@ -681,6 +681,8 @@ export const de: TranslationSchema = {
     staging_waiting_seats: 'Warte, bis Plätze gefüllt sind…',
     staging_preparing: 'Bereite Start vor…',
     staging_auto_connect: 'Du wirst automatisch verbunden, sobald das Duell beginnt.',
+    staging_game_running: 'Die Partie läuft bereits',
+    staging_board_next_play: 'Der Tisch erscheint mit dem nächsten Spielzug.',
     staging_chat_title: 'Globaler Server-Chat',
     staging_table_chat_title: 'Tischchat',
     staging_table_chat_hint: 'Nur für diesen Tisch sichtbar',

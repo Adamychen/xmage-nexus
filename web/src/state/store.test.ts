@@ -1074,6 +1074,30 @@ describe('active game persistence in store', () => {
     expect(getState().game).toBe(live)
   })
 
+  it('LBY-33: the dropped start-of-game view is the proof that the watched game is running', () => {
+    handleWatchGame('g-spec-proof')
+    expect(getState().watchedGameRunning).toBeNull()
+
+    const cached = makeGameView({ turn: 0, phase: null, step: null })
+    handleMessage({ type: 'event', method: 'GAME_INIT', messageId: 1, objectId: 'g-spec-proof', data: cached })
+    expect(getState().game).toBeNull()
+    expect(getState().watchedGameRunning).toBe('g-spec-proof')
+
+    const live = makeGameView({ turn: 4, step: 'DECLARE_ATTACKERS' })
+    handleMessage({ type: 'event', method: 'GAME_UPDATE', messageId: 2, objectId: 'g-spec-proof', data: live })
+    expect(getState().phase).toBe('game')
+    expect(getState().watchedGameRunning).toBeNull()
+  })
+
+  it('LBY-33: leaving the room forgets the proof, so watching again starts from nothing', () => {
+    handleWatchGame('g-spec-leave')
+    handleMessage({ type: 'event', method: 'GAME_INIT', messageId: 1, objectId: 'g-spec-leave', data: makeGameView({ turn: 0, phase: null, step: null }) })
+    expect(getState().watchedGameRunning).toBe('g-spec-leave')
+
+    returnToLobby()
+    expect(getState().watchedGameRunning).toBeNull()
+  })
+
   it('espectador desde el arranque: los updates de mulligan (turn 0, no GAME_INIT) sí se aplican', () => {
     handleWatchGame('g-spec-fresh')
     expect(getState().phase).toBe('spectating_pending')

@@ -681,6 +681,8 @@ export const zhs: TranslationSchema = {
     staging_waiting_seats: '等待座位填满…',
     staging_preparing: '准备开始…',
     staging_auto_connect: '对决开始时将自动连接到游戏面板。',
+    staging_game_running: '对局已在进行中',
+    staging_board_next_play: '下一次操作后将显示牌桌。',
     staging_chat_title: '服务器全局聊天',
     staging_table_chat_title: '牌桌聊天',
     staging_table_chat_hint: '仅本牌桌可见',

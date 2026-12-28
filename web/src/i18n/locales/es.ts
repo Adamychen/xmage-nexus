@@ -681,6 +681,8 @@ export const es: TranslationSchema = {
     staging_waiting_seats: 'Esperando a que se completen las plazas de la mesa…',
     staging_preparing: 'Preparando inicio de la partida…',
     staging_auto_connect: 'Te conectarás automáticamente al tablero de juego en cuanto empiece el duelo.',
+    staging_game_running: 'La partida ya está en marcha',
+    staging_board_next_play: 'La mesa aparecerá con la próxima jugada.',
     staging_chat_title: 'Chat Global del Servidor',
     staging_table_chat_title: 'Chat de la Mesa',
     staging_table_chat_hint: 'Solo visible para esta mesa',

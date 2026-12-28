@@ -89,6 +89,7 @@ export default function SpectatorStagingScreen({
 }) {
   const { t } = useTranslation()
   const storeTable = useStore((s) => s.watchingTable)
+  const watchedRunning = useStore((s) => !!s.gameId && s.watchedGameRunning === s.gameId)
   const stagingError = useStore((s) => s.error)
   const lobby = useStore((s) => s.lobby)
   const conn = useStore((s) => s.conn)
@@ -106,6 +107,7 @@ export default function SpectatorStagingScreen({
   const isOwner = !!hostName && !!conn?.username
     && hostName.toLowerCase() === conn.username.toLowerCase()
   const isReady = activeTable?.tableState === 'READY_TO_START'
+  const gameRunning = mode === 'spectator' && watchedRunning
   const myDeck = useStore((s) => s.myDeck) as JoinDeck | null
   const users = useMemo(() => extractLobbyUsers(lobby?.users), [lobby?.users])
   const profile = useMemo(
@@ -633,9 +635,11 @@ export default function SpectatorStagingScreen({
           <div className={`staging-status tone-${statusTone}`}>
             <div className="staging-pulse-banner">
               <div className="pulse-spinner" />
-              <div className="pulse-text-group">
+              <div className="pulse-text-group" role={mode === 'spectator' ? 'status' : undefined}>
                 <span className="pulse-headline">
-                  {isReady
+                  {gameRunning
+                    ? (<><Icon name="hourglass" size={13} /> {t('lobby', 'staging_game_running')}</>)
+                    : isReady
                     ? allPlayersReady
                       ? (<><Icon name="sparkles" size={13} /> {t('lobby', 'staging_all_ready')}</>)
                       : (<><Icon name="hourglass" size={13} /> {t('lobby', 'staging_waiting_players_ready')}</>)
@@ -646,6 +650,8 @@ export default function SpectatorStagingScreen({
                 <span className="pulse-subline">
                   {mode === 'player'
                     ? t('lobby', 'staging_player_hint')
+                    : gameRunning
+                    ? t('lobby', 'staging_board_next_play')
                     : t('lobby', 'staging_auto_connect')}
                 </span>
               </div>

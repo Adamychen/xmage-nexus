@@ -681,6 +681,8 @@ export const ja: TranslationSchema = {
     staging_waiting_seats: '席が埋まるのを待機中…',
     staging_preparing: '開始準備中…',
     staging_auto_connect: 'デュエル開始時に自動的にゲーム盤に接続されます。',
+    staging_game_running: 'ゲームはすでに進行中です',
+    staging_board_next_play: '次のプレイで盤面が表示されます。',
     staging_chat_title: 'サーバー全体チャット',
     staging_table_chat_title: 'テーブルチャット',
     staging_table_chat_hint: 'このテーブルのみ表示',

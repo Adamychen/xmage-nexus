@@ -6,17 +6,20 @@
  * answers ok and fires a WATCHGAME callback carrying the table ids, nothing else. The
  * game view only follows once the watcher is registered, so the waiting room is what
  * the spectator looks at meanwhile; this scenario stops there on purpose, so the screen
- * can be inspected (LBY-33). A second `watchGame` for the same game is refused, the way
+ * can be inspected (LBY-33). With `sendCachedInit` it also sends what a game already
+ * running answers first: the board cached at the start of the game, turn 0. A second `watchGame` for the same game is refused, the way
  * `GameController.watch` refuses a watcher it already has.
  */
 
 import { makeBaseScenario, type FakeConn, type Scenario } from '../fake'
-import { playerGameView } from '../../src/__fixtures__/gameViews'
+import { playerGameView, spectatorGameView } from '../../src/__fixtures__/gameViews'
 import type { SeatView, TableView } from '../../src/net/types'
 
 export const SPECTATE_TABLE_ID = 'table-spectate-commander'
 export const SPECTATE_GAME_ID = 'game-spectate-commander'
 export const SPECTATE_TABLE_NAME = 'Commander pod'
+
+const cachedStartView = { ...spectatorGameView, turn: 0, phase: null, step: null }
 
 const SEATS: SeatView[] = [
   { playerName: 'host', seatIndex: 0, playerType: 'HUMAN' },
@@ -56,10 +59,13 @@ function runningPod(): TableView {
  *   assert that a watch the client already holds is not sent again.
  * @param repeatWatchGameEvent fires the WATCHGAME callback twice for one watch, the way
  *   the proxy replays a callback that lagged behind an update flood.
+ * @param sendCachedInit answers the watch with the start-of-game view, the way
+ *   `GameSessionWatcher` does for a game in progress.
  */
 export function spectateCommanderScenario(
   watchGameCalls: string[] = [],
   repeatWatchGameEvent = false,
+  sendCachedInit = false,
 ): Scenario {
   const table = runningPod()
   let watching = false
@@ -97,6 +103,7 @@ export function spectateCommanderScenario(
         } else {
           watching = true
           conn.ok(requestId, action, {})
+          if (sendCachedInit) conn.event('GAME_INIT', cachedStartView, SPECTATE_GAME_ID)
         }
         return true
       }
