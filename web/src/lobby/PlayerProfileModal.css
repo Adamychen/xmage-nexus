@@ -33,12 +33,20 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
   background: rgb(var(--brand-rgb) / 0.15);
   border: 1px solid rgb(var(--brand-rgb) / 0.35);
   border-radius: var(--r-base);
   padding: var(--sp-2) var(--sp-4);
   font-size: var(--fs-xs);
   color: var(--fg-1);
+}
+
+.profile-inspect-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
 }
 
 .profile-card {
@@ -253,7 +261,10 @@
 
 .profile-ignored-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  max-width: 100%;
+  box-sizing: border-box;
   gap: var(--sp-2);
   background: rgb(var(--err-rgb) / 0.1);
   border: 1px solid rgb(var(--err-rgb) / 0.35);
@@ -262,6 +273,7 @@
 }
 
 .ignored-item-name {
+  white-space: nowrap;
   font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--err);
@@ -274,3 +286,22 @@
   color: var(--fg-3);
   font-style: italic;
 }
+
+.profile-friends-box { border-color: rgb(var(--ok-rgb) / 0.25); }
+
+.profile-friends-box :is(h4, .ignored-item-name) { color: var(--ok); }
+
+.profile-friends-box .profile-ignored-item {
+  background: var(--ok-soft);
+  border-color: var(--ok-line);
+}
+
+.profile-friends-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.profile-friends-form .ui-input { flex: 1 1 14em; }
+
+.profile-friends-form .ui-btn { flex-shrink: 0; }

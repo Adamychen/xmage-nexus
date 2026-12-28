@@ -1,10 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import UserActionModal from './UserActionModal'
+import { getPlayerLists, resetPlayerListsForTest } from './playerLists'
 import type { UsersView, TableView } from '../net/types'
 
 describe('UserActionModal', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    resetPlayerListsForTest()
+  })
   const mockUser: UsersView = {
     flagName: 'es',
     userName: 'Chandra_Fan',
@@ -121,5 +125,40 @@ describe('UserActionModal', () => {
 
     fireEvent.click(screen.getByText('Ignorar / Silenciar Usuario'))
     expect(onClose).toHaveBeenCalled()
+  })
+  it('LBY-36: the menu moves a player between friends and ignored, and says so', () => {
+    const open = (currentUsername = 'JaceHero') => {
+      cleanup()
+      render(
+        <UserActionModal
+          user={mockUser}
+          currentUsername={currentUsername}
+          onWhisper={vi.fn()}
+          onViewLeaderboard={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      )
+    }
+
+    open()
+    fireEvent.click(screen.getByText('Añadir a amigos'))
+    expect(getPlayerLists()).toEqual({ friends: ['Chandra_Fan'], ignored: [] })
+
+    open()
+    expect(screen.getByText('Bloquear chat y quitar de tus amigos (/ignore)')).toBeDefined()
+    fireEvent.click(screen.getByText('Ignorar / Silenciar Usuario'))
+    expect(getPlayerLists()).toEqual({ friends: [], ignored: ['Chandra_Fan'] })
+
+    open()
+    expect(screen.getByText('Dejará de estar en tu lista de ignorados')).toBeDefined()
+    fireEvent.click(screen.getByText('Añadir a amigos'))
+    expect(getPlayerLists()).toEqual({ friends: ['Chandra_Fan'], ignored: [] })
+
+    open()
+    fireEvent.click(screen.getByText('Quitar de amigos'))
+    expect(getPlayerLists()).toEqual({ friends: [], ignored: [] })
+
+    open('chandra_fan')
+    expect(screen.queryByText('Añadir a amigos')).toBeNull()
   })
 })

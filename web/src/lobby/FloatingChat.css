@@ -51,6 +51,13 @@
   min-height: 0;
 }
 
+.floating-users-filter {
+  display: flex;
+  gap: var(--sp-1h);
+  padding: var(--sp-2) var(--sp-2) 0;
+  flex-shrink: 0;
+}
+
 .floating-users-list {
   flex: 1;
   min-height: 0;

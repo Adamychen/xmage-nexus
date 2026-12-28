@@ -32,12 +32,16 @@ interface Props {
   onOpenWiki: () => void
   hasNews: boolean
   onNewsSeen: () => void
+  onlineFriendCount: number
+  friendsOpen: boolean
+  onToggleFriends: () => void
 }
 
 export default function LobbyHeader({
   conn, myUser, onlineCount, confirmDisconnect, onConfirmDisconnect,
   onOpenSettings, onOpenReport, onOpenProfile, activeTab, onTabChange,
   tableCount, activeTableCount = 0, onGoToActiveTable, onOpenAbout, onOpenWiki, hasNews, onNewsSeen,
+  onlineFriendCount, friendsOpen, onToggleFriends,
 }: Props) {
   const { t, lang } = useTranslation()
   const navRef = useRef<HTMLElement>(null)
@@ -161,6 +165,13 @@ export default function LobbyHeader({
             <RankBadge elo={myUser?.constructedRating ?? 1500} compact />
           </div>
         </button>
+        <IconButton label={t('lobby', 'friends_button', { count: onlineFriendCount })} icon="heart" size="lg"
+          className="lobby-appearance-btn"
+          aria-expanded={friendsOpen}
+          onClick={onToggleFriends}
+          data-testid="open-friends">
+          {onlineFriendCount > 0 && <span className="lobby-friend-count" aria-hidden="true">{onlineFriendCount > 9 ? '9+' : onlineFriendCount}</span>}
+        </IconButton>
         <WhatsNewButton unseen={hasNews} onSeen={onNewsSeen} className="lobby-appearance-btn" />
         <IconButton label={t('common', 'settings')} icon="settings" size="lg"
           className="lobby-appearance-btn"

@@ -50,8 +50,9 @@ password travels with `createTable` and `joinTable`.
 By default the list shows the player's own unfinished tables first, then tables with a free
 seat, then the newest; "newest" and "oldest" are explicit choices. The filters are the desktop
 client's (rated or unrated, open or passworded, constructed or limited tournaments, hide tables of
-ignored players) plus a text search the desktop lacks, matching table name, host, game type,
-format, notes and seated players. Tables of ignored players stay listed until that toggle is on.
+ignored players, only tables with a friend in a seat) plus a text search the desktop lacks, matching
+table name, host, game type, format, notes and seated players. Tables of ignored players stay listed
+until that toggle is on.
 Saved filters come back on the next visit; a saved contradictory pair ("hide passworded" with
 "passworded only") resolves to the "only" filter, and unreadable saved filters do not break the
 lobby. The search, the status (all, open seats, in game), the mode and the popular formats are always
@@ -436,3 +437,41 @@ waiting for players.
   and listed the table as "Your table waiting (2/2)", so every retry looked like a broken button
   (report of 2026-12-02).
 - Guard: `src/state/store.test.ts` · `src/lobby/ActiveTablesBar.test.tsx`
+
+### LBY-36 · A player is a friend or ignored, never both
+The player menu adds and removes a friend next to where it ignores one, and the player's own profile
+manages both lists: friends can also be added there by name, so a friend does not have to be online.
+Another player's profile has the same friend button. Adding a player to one list takes them off the
+other, and the menu says so before the click. Names match whatever their case, and a name found in both
+saved lists counts as ignored. Both lists live in this browser only: nothing is sent to the server, and
+the other player is not told.
+
+- Why: XMage 1.4.64 added a friends list to its desktop client (magefree/mage#17015) and Nexus had only
+  the ignored one. A player who is both would be marked as a friend while their messages are hidden, so
+  one store (`lobby/playerLists.ts`) holds the two lists and every change goes through it. Ignored wins
+  a conflict, as on the desktop, because it is the list that protects the player.
+- Guard: `src/lobby/playerLists.test.ts` · `src/lobby/UserActionModal.test.tsx` · `src/lobby/PlayerProfileModal.test.tsx` · `e2e/friends.spec.ts`
+
+### LBY-37 · A friend carries the same mark wherever the lobby lists them
+A friend has a green heart beside their name in the player list and in their seat on a table card. A
+table shown as one line has no seats to mark, so it names the friend who sits there and counts the
+others. The player list switches between everybody and friends, each with how many are online, and says
+whether the list is empty because no friend is online or because there are no friends yet. The mark has a
+text label, so it never depends on the colour alone, and it changes at once when the lists do. An AI seat
+is never a friend, whatever its name.
+
+- Why: the point of the list is to find people to play with, so the lobby has to answer "who is here" and
+  "where are they sitting" without opening each player. On a card the seat already carries the mark, and a
+  second chip in the header would repeat it (LBY-20).
+- Guard: `src/lobby/FloatingChat.test.tsx` · `src/lobby/TableCard.test.tsx` · `e2e/friends.spec.ts`
+
+### LBY-38 · The friends online are one press away from the header
+A heart button in the header carries the number of friends online and opens the player list already
+showing only friends; pressing it again closes the list. With no friend online it shows no number, and
+the list says why it is empty. The chat buttons still open the chat, whatever the friends button
+showed last, and whispering to somebody from the player list switches to the chat with the message
+started. On a phone the button fits beside the others without cutting the brand name, down to 360 px.
+
+- Why: the player list is the second tab of the chat panel, so seeing who is online took three presses
+  and nothing in the lobby hinted that the list existed (review of 2026-12-28).
+- Guard: `src/lobby/LobbyScreen.render.test.tsx` · `e2e/friends.spec.ts`

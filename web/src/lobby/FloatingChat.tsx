@@ -1,18 +1,23 @@
 import Tabs from '../ui/Tabs'
 import IconButton from '../ui/IconButton'
 import Chip from '../ui/Chip'
+import ChipButton from '../ui/ChipButton'
 import EmptyState from '../ui/EmptyState'
 import { useEffect, useRef, useState } from 'react'
 import type { UsersView } from '../net/types'
 import ChatBox from './ChatBox'
 import AvatarImage from './AvatarImage'
 import CountryFlag from './CountryFlag'
+import FriendMark from './FriendMark'
 import RankBadge from './RankBadge'
 import PingBadge from './PingBadge'
 import Icon from '../ui/Icon'
 import { useTranslation } from '../i18n'
 import { fallbackActionUser, isUserInGame } from './lobbyUtils'
+import { listHas, usePlayerLists } from './playerLists'
 import './FloatingChat.css'
+
+export type ChatView = 'chat' | 'users' | 'friends'
 
 interface Props {
   users: UsersView[]
@@ -22,6 +27,8 @@ interface Props {
   onMessageRead: () => void
   onSelectUser: (u: UsersView) => void
   onOpenRanking: () => void
+  view: ChatView
+  onViewChange: (view: ChatView) => void
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -45,10 +52,13 @@ function loadPos(): Pos | null {
 
 export default function FloatingChat({
   users, chatPrefill, onPrefillUsed, unreadChat, onMessageRead,
-  onSelectUser, onOpenRanking, open, onOpenChange,
+  onSelectUser, onOpenRanking, view, onViewChange, open, onOpenChange,
 }: Props) {
   const { t } = useTranslation()
-  const [tab, setTab] = useState<'chat' | 'users'>('chat')
+  const friendsOnly = view === 'friends'
+  const { friends } = usePlayerLists()
+  const onlineFriends = users.filter((u) => listHas(friends, u.userName))
+  const shownUsers = friendsOnly ? onlineFriends : users
   const [pos, setPos] = useState<Pos | null>(null)
   // Espejo síncrono de `pos`: endDrag corre en el mismo gesto que el último
   // pointermove y el estado aún no se ha volcado (stale) → se persistía la
@@ -178,8 +188,8 @@ export default function FloatingChat({
         <Tabs
           size="sm"
           className="floating-chat-tabs"
-          value={tab}
-          onChange={setTab}
+          value={view === 'chat' ? 'chat' : 'users'}
+          onChange={onViewChange}
           items={[
             {
               id: 'chat',
@@ -204,7 +214,18 @@ export default function FloatingChat({
         </div>
       </div>
 
-      {tab === 'chat' ? (
+      {view !== 'chat' && (
+        <div className="floating-users-filter" role="group" aria-label={t('lobby', 'users_filter_label')}>
+          <ChipButton active={!friendsOnly} onClick={() => onViewChange('users')}>
+            {t('common', 'all')} <Chip size="xs">{users.length}</Chip>
+          </ChipButton>
+          <ChipButton icon="heart" activeTone="ok" active={friendsOnly} onClick={() => onViewChange('friends')}>
+            {t('lobby', 'users_filter_friends')} <Chip size="xs">{onlineFriends.length}</Chip>
+          </ChipButton>
+        </div>
+      )}
+
+      {view === 'chat' ? (
         <div className="aside-chat-body floating-chat-body">
           <ChatBox
             prefill={chatPrefill}
@@ -218,7 +239,7 @@ export default function FloatingChat({
         </div>
       ) : (
         <ul className="users-list aside-users-list floating-users-list">
-          {users.map((u) => (
+          {shownUsers.map((u) => (
             <li
               key={u.userName}
               className="user-list-item interactive"
@@ -231,6 +252,7 @@ export default function FloatingChat({
                 <div className="user-name-row">
                   {u.flagName && <CountryFlag flagName={u.flagName} className="user-list-flag" showTextFallback />}
                   <span className="user-name-text">{u.userName}</span>
+                  {listHas(friends, u.userName) && <FriendMark />}
                 </div>
                 <div className="user-name-row">
                   <RankBadge elo={u.constructedRating} compact />
@@ -244,8 +266,14 @@ export default function FloatingChat({
               )}
             </li>
           ))}
-          {users.length === 0 && (
-            <li><EmptyState size="sm">{t('lobby.waiting_players')}</EmptyState></li>
+          {shownUsers.length === 0 && (
+            <li>
+              <EmptyState size="sm">
+                {!friendsOnly
+                  ? t('lobby.waiting_players')
+                  : t('lobby', friends.length === 0 ? 'friends_empty' : 'friends_none_online')}
+              </EmptyState>
+            </li>
           )}
         </ul>
       )}

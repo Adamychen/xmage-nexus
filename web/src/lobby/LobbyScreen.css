@@ -829,6 +829,27 @@ html:lang(zh) .conn-info {
   position: relative;
 }
 
+.lobby-appearance-btn[aria-expanded="true"] {
+  border-color: rgb(var(--gold-rgb) / 0.4);
+  color: var(--gold-300);
+}
+
+.lobby-friend-count {
+  position: absolute;
+  top: calc(-1 * var(--sp-1));
+  right: calc(-1 * var(--sp-1));
+  min-width: 1.6em;
+  box-sizing: border-box;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-pill);
+  background: var(--ok);
+  color: var(--ink-0);
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  line-height: 1.6;
+  text-align: center;
+}
+
 .lobby-disconnect-btn {
   background: var(--err-surface);
   border-color: var(--err-line);
@@ -1303,7 +1324,16 @@ html.fx-off .table-card:hover::after { opacity: 0; }
   color: var(--gold-300);
 }
 
+.friend-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--ok);
+}
+
 .seat-rank { flex-shrink: 0; }
+
+/* A card marks the friend's own seat; a row has no roster, so it names them. */
+.table-friends { display: none; }
 
 .seat-ai-icon {
   display: inline-grid;
@@ -1419,6 +1449,7 @@ html.fx-off .table-card:hover::after { opacity: 0; }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) :is(.table-badges, .table-facts) { flex-wrap: nowrap; flex-shrink: 0; }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-facts { flex-shrink: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(to right, black calc(100% - var(--sp-5)), transparent); }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-seats-roster { display: none; }
+:is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-friends { display: inline-flex; flex-shrink: 0; }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-seat-pips { display: flex; grid-area: pips; }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-actions { grid-area: actions; padding: 0; margin: 0; }
 :is(.tables-grid.is-rows, .tables-list.is-compact .tables-grid) .table-actions .table-primary-action { flex: none; }
@@ -1714,10 +1745,17 @@ html.fx-off .table-card:hover::after { opacity: 0; }
 /* Phone: the header is one row (brand, avatar, settings, more); the tabs live
    in the bottom bar. After the base rules so it wins over them. */
 @media (max-width: 600px) {
-  .lobby-user-actions { flex-wrap: nowrap; gap: var(--sp-1h); }
+  .lobby-user-actions { flex-wrap: nowrap; flex-shrink: 0; gap: var(--sp-1); }
+  .lobby-appearance-btn { padding-inline: var(--sp-1h); }
   .lobby-user-col,
   .top-nav-active-label { display: none; }
   .lobby-user-badge { padding: var(--sp-0h); }
+}
+
+/* The narrowest phones: a smaller brand name instead of a cut one. */
+@media (max-width: 380px) {
+  .lobby-brand-col { gap: var(--sp-2); }
+  .lobby-main-heading { font-size: var(--fs-xs); }
 }
 
 /* Between tablet and desktop the user chip keeps only its avatar, so the

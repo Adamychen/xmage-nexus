@@ -21,7 +21,7 @@ import { useTranslation, plural } from '../i18n'
 import { setState } from '../state/state'
 import LobbyHeader from './LobbyHeader'
 import { LobbyMobileNav } from './LobbySidebar'
-import FloatingChat from './FloatingChat'
+import FloatingChat, { type ChatView } from './FloatingChat'
 import TableCard from './TableCard'
 import EndedMatchesBar from './EndedMatchesBar'
 import ActiveTablesBar from './ActiveTablesBar'
@@ -31,7 +31,7 @@ import { useTableActions } from './useTableActions'
 import { useInviteLink } from './useInviteLink'
 import { useTournamentBracket } from './useTournamentBracket'
 import { extractLobbyUsers, getMyActiveTables, tableGroup, withTimeout, type LobbyTab, type TableGroup } from './lobbyUtils'
-import { getIgnoredUsers } from './ignoreList'
+import { listHas, usePlayerLists } from './playerLists'
 import SettingsModal from '../settings/SettingsModal'
 import AboutModal from '../system/AboutModal'
 import HelpWikiModal from '../game/HelpWikiModal'
@@ -85,6 +85,14 @@ export default function LobbyScreen() {
   useEffect(() => {
     try { localStorage.setItem('floating_chat_open', mobileChatOpen ? '1' : '0') } catch {}
   }, [mobileChatOpen])
+  const [chatView, setChatView] = useState<ChatView>('chat')
+  const openChat = (view: ChatView) => {
+    setChatView(view)
+    setMobileChatOpen(true)
+  }
+  const friendsOpen = mobileChatOpen && chatView === 'friends'
+  // The chat buttons open the chat even when the friends button was the last one used.
+  const setChatOpen = (open: boolean) => (open && chatView === 'friends' ? openChat('chat') : setMobileChatOpen(open))
   const [showSettings, setShowSettings] = useState(false)
   const [compactTables, setCompactTables] = useState(() => {
     try { return localStorage.getItem('tables_density') === 'compact' } catch { return false }
@@ -137,11 +145,10 @@ export default function LobbyScreen() {
     void bracket.openBracket(table, spectateTournament.tournamentId)
   }, [spectateTournament, tables, bracket.bracketTournamentId, bracket.openBracket])
 
+  const playerLists = usePlayerLists()
   const filteredTables = useMemo(() => {
-    let ignored: string[] = []
-    try { ignored = getIgnoredUsers() } catch { ignored = [] }
-    return filterTables(tables, filters, ignored, conn?.username, stagingTableId)
-  }, [tables, filters, conn?.username, stagingTableId, selectedUser])
+    return filterTables(tables, filters, playerLists.ignored, conn?.username, stagingTableId, playerLists.friends)
+  }, [tables, filters, conn?.username, stagingTableId, playerLists])
 
   const tableGroups = useMemo(() => {
     const order: TableGroup[] = ['waiting', 'playing', 'finished']
@@ -192,6 +199,9 @@ export default function LobbyScreen() {
         onOpenWiki={() => setShowWiki(true)}
         hasNews={unseenNews}
         onNewsSeen={refreshNews}
+        onlineFriendCount={users.filter((u) => listHas(playerLists.friends, u.userName)).length}
+        friendsOpen={friendsOpen}
+        onToggleFriends={() => (friendsOpen ? setMobileChatOpen(false) : openChat('friends'))}
       />
 
       <ErrorBanner
@@ -397,15 +407,17 @@ export default function LobbyScreen() {
             setMobileChatOpen(false)
             changeTab('ranking')
           }}
+          view={chatView}
+          onViewChange={setChatView}
           open={mobileChatOpen}
-          onOpenChange={setMobileChatOpen}
+          onOpenChange={setChatOpen}
         />
 
         <LobbyMobileNav
           activeTab={activeTab}
           onTabChange={changeTab}
           mobileChatOpen={mobileChatOpen}
-          onToggleChat={() => setMobileChatOpen((v) => !v)}
+          onToggleChat={() => setChatOpen(!mobileChatOpen || friendsOpen)}
           onCloseChat={() => setMobileChatOpen(false)}
           unreadChat={unreadChat}
         />
@@ -467,7 +479,7 @@ export default function LobbyScreen() {
           currentUsername={conn?.username ?? ''}
           tables={tables}
           onWhisper={(username) => {
-            setMobileChatOpen(true)
+            openChat('chat')
             setChatPrefill(`/w ${username} `)
           }}
           onViewLeaderboard={openProfile}

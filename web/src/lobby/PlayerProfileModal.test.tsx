@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import PlayerProfileModal from './PlayerProfileModal'
-import { addIgnoredUser, resetIgnoredUsersForTest } from './ignoreList'
+import { addIgnoredUser } from './ignoreList'
+import { addToPlayerList, getPlayerLists, resetPlayerListsForTest } from './playerLists'
 import type { UsersView } from '../net/types'
 
 const mockUsers: UsersView[] = [
@@ -35,7 +36,7 @@ const mockUsers: UsersView[] = [
 
 describe('PlayerProfileModal Component', () => {
   beforeEach(() => {
-    resetIgnoredUsersForTest()
+    resetPlayerListsForTest()
   })
 
   afterEach(() => {
@@ -128,8 +129,40 @@ describe('PlayerProfileModal Component', () => {
     expect(screen.getByText(/No tienes a ningún jugador en tu lista/i)).toBeDefined()
   })
 
+  it('LBY-36: adds a friend by name and removes them in my profile', () => {
+    addIgnoredUser('Bora')
+    render(<PlayerProfileModal users={mockUsers} currentUsername="player1" onClose={vi.fn()} />)
+
+    const name = screen.getByLabelText('Nombre del jugador') as HTMLInputElement
+    const add = screen.getByRole('button', { name: 'Añadir amigo' }) as HTMLButtonElement
+    expect(add.disabled).toBe(true)
+    fireEvent.change(name, { target: { value: 'PLAYER1' } })
+    expect(add.disabled).toBe(true)
+
+    fireEvent.change(name, { target: { value: ' bora ' } })
+    fireEvent.click(add)
+    expect(getPlayerLists()).toEqual({ friends: ['bora'], ignored: [] })
+    expect(name.value).toBe('')
+    expect(screen.getByText('Amigos (1)')).toBeDefined()
+
+    fireEvent.change(name, { target: { value: 'BORA' } })
+    expect(add.disabled).toBe(true)
+
+    fireEvent.click(screen.getByTitle('Quitar bora'))
+    expect(getPlayerLists().friends).toEqual([])
+  })
+
+  it('LBY-36: another player profile adds and removes them as a friend', () => {
+    render(<PlayerProfileModal users={mockUsers} currentUsername="player1" targetUsername="mythic_player" onClose={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir a amigos' }))
+    expect(getPlayerLists().friends).toEqual(['mythic_player'])
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar de amigos' }))
+    expect(getPlayerLists().friends).toEqual([])
+  })
+
   it('does not show the ignore list on someone else profile', () => {
     addIgnoredUser('annoying_guy')
+    addToPlayerList('friends', 'bora')
     const onClose = vi.fn()
     render(
       <PlayerProfileModal
@@ -141,5 +174,6 @@ describe('PlayerProfileModal Component', () => {
     )
 
     expect(screen.queryByText(/Jugadores Ignorados/i)).toBeNull()
+    expect(screen.queryByText('bora')).toBeNull()
   })
 })

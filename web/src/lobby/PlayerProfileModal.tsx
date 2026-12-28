@@ -1,10 +1,14 @@
 import Button from '../ui/Button'
 import CloseButton from '../ui/CloseButton'
-import { useState, useMemo } from 'react'
+import Input from '../ui/Input'
+import { useState, useMemo, type FormEvent } from 'react'
 import type { UsersView } from '../net/types'
-import { getIgnoredUsers, removeIgnoredUser } from './ignoreList'
+import { removeIgnoredUser } from './ignoreList'
+import { addFriend, removeFriend } from './friendsList'
+import { listHas, usePlayerLists } from './playerLists'
 import { appendLocalChatMessage } from '../state/store'
 import CountryFlag from './CountryFlag'
+import FriendMark from './FriendMark'
 import AvatarImage from './AvatarImage'
 import Icon from '../ui/Icon'
 import DialogShell from '../ui/DialogShell'
@@ -31,12 +35,28 @@ export default function PlayerProfileModal({
 }: PlayerProfileModalProps) {
   const { t } = useTranslation()
   const [viewingUsername, setViewingUsername] = useState<string>(targetUsername || currentUsername)
-  const [ignoredList, setIgnoredList] = useState<string[]>(() => getIgnoredUsers())
+  const { friends, ignored: ignoredList } = usePlayerLists()
+  const [friendName, setFriendName] = useState('')
 
   const handleUnignore = (username: string) => {
     const res = removeIgnoredUser(username)
-    setIgnoredList(getIgnoredUsers())
     appendLocalChatMessage(res.message)
+  }
+
+  const newFriend = friendName.trim()
+  const canAddFriend = !!newFriend
+    && newFriend.toLowerCase() !== currentUsername.toLowerCase()
+    && !listHas(friends, newFriend)
+
+  const handleAddFriend = (e: FormEvent) => {
+    e.preventDefault()
+    if (!canAddFriend) return
+    appendLocalChatMessage(addFriend(newFriend))
+    setFriendName('')
+  }
+
+  const toggleFriend = (username: string) => {
+    appendLocalChatMessage(listHas(friends, username) ? removeFriend(username) : addFriend(username))
   }
 
   const targetUser = useMemo(() => {
@@ -74,9 +94,16 @@ export default function PlayerProfileModal({
             <span>
               {t('lobby', 'leaderboard_inspecting', { username: targetUser?.userName ?? '' })}
             </span>
-            <Button variant="subtle" size="sm" onClick={() => setViewingUsername(currentUsername)}>
-              <Icon name="user" size={12} /> {t('lobby', 'leaderboard_view_own')}
-            </Button>
+            <div className="profile-inspect-actions">
+              {targetUser && (
+                <Button variant="subtle" size="sm" icon="heart" onClick={() => toggleFriend(targetUser.userName)}>
+                  {t('lobby', listHas(friends, targetUser.userName) ? 'useraction_friend_remove' : 'useraction_friend_add')}
+                </Button>
+              )}
+              <Button variant="subtle" size="sm" onClick={() => setViewingUsername(currentUsername)}>
+                <Icon name="user" size={12} /> {t('lobby', 'leaderboard_view_own')}
+              </Button>
+            </div>
           </div>
         )}
 
@@ -91,6 +118,7 @@ export default function PlayerProfileModal({
               <div className="profile-name-row">
                 {targetUser?.flagName && <CountryFlag flagName={targetUser.flagName} />}
                 <h3 className="profile-username">{targetUser?.userName}</h3>
+                {listHas(friends, targetUser?.userName) && <FriendMark size={14} />}
                 {isMyProfile && <span className="me-badge">{t('game', 'you')}</span>}
                 {targetUser?.infoPing && <PingBadge infoPing={targetUser.infoPing} compact />}
               </div>
@@ -185,6 +213,43 @@ export default function PlayerProfileModal({
             <span className="stat-label">{t('lobby', 'leaderboard_stat_winrate')}</span>
           </div>
         </div>
+
+        {isMyProfile && (
+          <div className="profile-ignored-box profile-friends-box">
+            <div className="profile-ignored-header">
+              <h4><Icon name="heart" size={14} /> {t('lobby', 'friends_title', { count: String(friends.length) })}</h4>
+              <span className="profile-ignored-hint">{t('lobby', 'friends_hint')}</span>
+            </div>
+            <form className="profile-friends-form" onSubmit={handleAddFriend}>
+              <Input
+                size="sm"
+                value={friendName}
+                maxLength={14}
+                autoComplete="off"
+                placeholder={t('lobby', 'friends_add_placeholder')}
+                aria-label={t('lobby', 'friends_add_placeholder')}
+                onChange={(e) => setFriendName(e.target.value)}
+              />
+              <Button type="submit" size="sm" icon="plus" disabled={!canAddFriend}>{t('lobby', 'friends_add')}</Button>
+            </form>
+            {friends.length > 0 ? (
+              <div className="profile-ignored-list">
+                {friends.map((name) => (
+                  <div key={name} className="profile-ignored-item">
+                    <span className="ignored-item-name"><Icon name="heart" size={12} /> {name}</span>
+                    <Button variant="subtle" size="sm"
+                      onClick={() => toggleFriend(name)}
+                      title={t('lobby', 'friends_remove') + ' ' + name}>
+                      <Icon name="x" size={12} /> {t('lobby', 'friends_remove')}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="profile-ignored-empty">{t('lobby', 'friends_empty')}</p>
+            )}
+          </div>
+        )}
 
         {isMyProfile && (
           <div className="profile-ignored-box">

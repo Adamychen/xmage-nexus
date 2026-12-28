@@ -1,12 +1,14 @@
 import CloseButton from '../ui/CloseButton'
 import Chip from '../ui/Chip'
-import { useState } from 'react'
 import type { UsersView, TableView } from '../net/types'
-import { isUserIgnored, addIgnoredUser, removeIgnoredUser } from './ignoreList'
-import Icon from '../ui/Icon'
+import { addIgnoredUser, removeIgnoredUser } from './ignoreList'
+import { addFriend, removeFriend } from './friendsList'
+import { listHas, usePlayerLists } from './playerLists'
+import Icon, { type IconName } from '../ui/Icon'
 import { appendLocalChatMessage } from '../state/store'
 import RankBadge from './RankBadge'
 import CountryFlag from './CountryFlag'
+import FriendMark from './FriendMark'
 import AvatarImage from './AvatarImage'
 import PingBadge from './PingBadge'
 import { isUserInGame } from './lobbyUtils'
@@ -23,6 +25,26 @@ interface UserActionModalProps {
   onClose: () => void
 }
 
+interface ActionButtonProps {
+  icon: IconName
+  title: string
+  desc: string
+  className?: string
+  onClick: () => void
+}
+
+function ActionButton({ icon, title, desc, className = '', onClick }: ActionButtonProps) {
+  return (
+    <button type="button" className={`user-action-btn ${className}`.trim()} onClick={onClick}>
+      <span className="action-btn-icon"><Icon name={icon} size={16} /></span>
+      <div className="action-btn-text">
+        <span className="action-btn-title">{title}</span>
+        <span className="action-btn-desc">{desc}</span>
+      </div>
+    </button>
+  )
+}
+
 export default function UserActionModal({
   user,
   currentUsername,
@@ -33,7 +55,9 @@ export default function UserActionModal({
   onClose,
 }: UserActionModalProps) {
   const { t } = useTranslation()
-  const [isIgnored, setIsIgnored] = useState(() => isUserIgnored(user.userName))
+  const { friends, ignored } = usePlayerLists()
+  const isIgnored = listHas(ignored, user.userName)
+  const isFriend = listHas(friends, user.userName)
   const isMe = user.userName.toLowerCase() === currentUsername.toLowerCase()
 
   // Find table where player is currently playing, if any
@@ -47,15 +71,13 @@ export default function UserActionModal({
   }
 
   const handleToggleIgnore = () => {
-    if (isIgnored) {
-      const res = removeIgnoredUser(user.userName)
-      appendLocalChatMessage(res.message)
-      setIsIgnored(false)
-    } else {
-      const res = addIgnoredUser(user.userName)
-      appendLocalChatMessage(res.message)
-      setIsIgnored(true)
-    }
+    const res = isIgnored ? removeIgnoredUser(user.userName) : addIgnoredUser(user.userName)
+    appendLocalChatMessage(res.message)
+    onClose()
+  }
+
+  const handleToggleFriend = () => {
+    appendLocalChatMessage(isFriend ? removeFriend(user.userName) : addFriend(user.userName))
     onClose()
   }
 
@@ -83,6 +105,7 @@ export default function UserActionModal({
             <div className="user-action-title-row">
               <CountryFlag flagName={user.flagName} />
               <h3 className="user-action-name">{user.userName}</h3>
+              {isFriend && <FriendMark size={14} />}
               {isMe && <span className="me-badge">{t('game', 'you')}</span>}
             </div>
 
@@ -109,58 +132,61 @@ export default function UserActionModal({
         {/* Action Buttons Grid */}
         <div className="user-action-body">
           {!isMe && (
-            <button type="button" className="user-action-btn is-primary" onClick={handleWhisper}>
-              <span className="action-btn-icon"><Icon name="chat" size={16} /></span>
-              <div className="action-btn-text">
-                <span className="action-btn-title">{t('lobby', 'useraction_whisper')}</span>
-                <span className="action-btn-desc">{t('lobby', 'useraction_whisper_hint', { username: user.userName })}</span>
-              </div>
-            </button>
+            <ActionButton
+              className="is-primary"
+              icon="chat"
+              title={t('lobby', 'useraction_whisper')}
+              desc={t('lobby', 'useraction_whisper_hint', { username: user.userName })}
+              onClick={handleWhisper}
+            />
           )}
 
           {currentTable && currentTable.spectatorsAllowed && onWatchTable && (
-            <button type="button" className="user-action-btn spectate-btn" onClick={handleWatchGame}>
-              <span className="action-btn-icon"><Icon name="eye" size={16} /></span>
-              <div className="action-btn-text">
-                <span className="action-btn-title">{t('lobby', 'useraction_spectate')}</span>
-                <span className="action-btn-desc">{t('lobby', 'useraction_spectate_hint', { tableName: currentTable.tableName })}</span>
-              </div>
-            </button>
+            <ActionButton
+              className="spectate-btn"
+              icon="eye"
+              title={t('lobby', 'useraction_spectate')}
+              desc={t('lobby', 'useraction_spectate_hint', { tableName: currentTable.tableName })}
+              onClick={handleWatchGame}
+            />
           )}
 
-          <button
-            type="button"
-            className="user-action-btn"
+          <ActionButton
+            icon="trophy"
+            title={t('lobby', 'useraction_profile_title')}
+            desc={t('lobby', 'useraction_profile_desc')}
             onClick={() => {
               onViewLeaderboard(user.userName)
               onClose()
             }}
-          >
-            <span className="action-btn-icon"><Icon name="trophy" size={16} /></span>
-            <div className="action-btn-text">
-              <span className="action-btn-title">{t('lobby', 'useraction_profile_title')}</span>
-              <span className="action-btn-desc">{t('lobby', 'useraction_profile_desc')}</span>
-            </div>
-          </button>
+          />
 
           {!isMe && (
-            <button
-              type="button"
-              className={`user-action-btn ${isIgnored ? 'unignore-btn' : 'ignore-btn'}`}
+            <ActionButton
+              className={isFriend ? 'unfriend-btn' : 'friend-btn'}
+              icon="heart"
+              title={isFriend ? t('lobby', 'useraction_friend_remove') : t('lobby', 'useraction_friend_add')}
+              desc={isFriend
+                ? t('lobby', 'useraction_friend_remove_desc')
+                : isIgnored
+                ? t('lobby', 'useraction_friend_add_ignored_desc')
+                : t('lobby', 'useraction_friend_add_desc')}
+              onClick={handleToggleFriend}
+            />
+          )}
+
+          {!isMe && (
+            <ActionButton
+              className={isIgnored ? 'unignore-btn' : 'ignore-btn'}
+              icon={isIgnored ? 'unlock' : 'ban'}
+              title={isIgnored ? t('lobby', 'useraction_unignore_title') : t('lobby', 'useraction_ignore_full')}
+              desc={isIgnored
+                ? t('lobby', 'useraction_unignore_desc')
+                : isFriend
+                ? t('lobby', 'useraction_ignore_friend_desc')
+                : t('lobby', 'useraction_ignore_desc')}
               onClick={handleToggleIgnore}
-            >
-              <span className="action-btn-icon"><Icon name={isIgnored ? 'unlock' : 'ban'} size={16} /></span>
-              <div className="action-btn-text">
-                <span className="action-btn-title">
-                  {isIgnored ? t('lobby', 'useraction_unignore_title') : t('lobby', 'useraction_ignore_full')}
-                </span>
-                <span className="action-btn-desc">
-                  {isIgnored
-                    ? t('lobby', 'useraction_unignore_desc')
-                    : t('lobby', 'useraction_ignore_desc')}
-                </span>
-              </div>
-            </button>
+            />
           )}
         </div>
       </div>

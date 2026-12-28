@@ -234,6 +234,25 @@ describe('filterTables logic', () => {
     expect(hidden.map((t) => t.tableId)).toEqual(['t-3', 't-1'])
   })
 
+  it('LBY-4: shows only the tables with a friend in a seat when the toggle is on', () => {
+    const friendsOnly = { ...INITIAL_TABLE_FILTERS, friendsOnly: true }
+    const ids = (friends: string[], filters = friendsOnly) =>
+      filterTables(MOCK_TABLES, filters, [], undefined, null, friends).map((t) => t.tableId)
+    expect(ids(['BOB'])).toEqual(['t-2'])
+    expect(ids(['nobody'])).toEqual([])
+    expect(ids([])).toEqual([])
+    expect(ids(['BOB'], INITIAL_TABLE_FILTERS)).toHaveLength(MOCK_TABLES.length)
+
+    const onChange = vi.fn()
+    const { getByText, container } = render(
+      <TableFilterBar tables={MOCK_TABLES} filters={friendsOnly} onChange={onChange} onReset={vi.fn()} />,
+    )
+    expect(container.querySelector('.tfb-active-badge')?.textContent).toBe('1')
+    fireEvent.click(container.querySelector('.tfb-advanced-trigger')!)
+    fireEvent.click(getByText('Con amigos'))
+    expect(onChange).toHaveBeenCalledWith(INITIAL_TABLE_FILTERS)
+  })
+
   it('LBY-4: splits tournaments into constructed vs limited like the desktop', () => {
     const base: TableView = {
       ...MOCK_TABLES[0],
