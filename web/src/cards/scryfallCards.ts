@@ -93,6 +93,24 @@ export async function fetchCardJson(card: CardRef, opts: FetchCardJsonOptions = 
   return scryfallJson<ScryfallCardJson>(namedCardUrl(card.cardName), fetchOpts)
 }
 
+/**
+ * What `fetchCardJson` with `fallbackToName` would answer from the cache alone: the card, null when
+ * Scryfall is known not to have it, or undefined when it would have to be asked.
+ */
+export async function cachedCardJson(card: CardRef, lang?: string): Promise<ScryfallCardJson | null | undefined> {
+  const urls: string[] = []
+  if (hasPrinting(card)) {
+    if (lang && lang !== 'en') urls.push(printingUrl(card, lang))
+    urls.push(printingUrl(card))
+  }
+  if (card.cardName) urls.push(namedCardUrl(card.cardName))
+  for (const url of urls) {
+    const hit = await scryfallCachedJson<ScryfallCardJson>(url, { persist: true })
+    if (hit !== null) return hit
+  }
+  return null
+}
+
 export function localizedPrintingJsonUrl(setCode: string, cardNumber: string, lang: string): string {
   return printingUrl({ setCode, cardNumber }, lang)
 }

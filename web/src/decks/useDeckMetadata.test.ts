@@ -189,7 +189,7 @@ describe('DCK-11 deck metadata when Scryfall is busy or unavailable', () => {
     const requested: string[] = []
     vi.stubGlobal('fetch', vi.fn((url: string) => {
       requested.push(url)
-      return Promise.resolve(jsonResponse(scryfallCard('https://img.test/swiftspear.jpg')))
+      return new Promise((answer) => setTimeout(() => answer(jsonResponse(scryfallCard('https://img.test/swiftspear.jpg')))))
     }))
     for (let i = 0; i < 20; i++) {
       void fetchCardJson({ cardName: `Catalogue ${i}`, setCode: 'M10', cardNumber: String(i + 1) }, { fallbackToName: true })
@@ -295,3 +295,231 @@ describe('DCK-11 deck metadata when Scryfall is busy or unavailable', () => {
   })
 })
 
+
+interface Identifier { name?: string; set?: string; collector_number?: string }
+
+const img = (path: string) => ({ image_uris: { normal: `https://img.test/${path}.jpg` } })
+const deckOf = (count: number, setCode = 'TST'): DeckCard[] =>
+  Array.from({ length: count }, (_, i) => ({ cardName: `${setCode} ${i + 1}`, setCode, cardNumber: String(i + 1), amount: 1 }))
+
+function englishCard(set: string, number: string) {
+  const odd = Number(number) % 2 === 1
+  return {
+    object: 'card', name: `${set.toUpperCase()} ${number}`, lang: 'en', set, collector_number: number,
+    type_line: odd ? 'Creature — Elf' : 'Instant', cmc: Number(number) % 5, colors: odd ? ['G'] : ['U'], ...img(`en/${number}`),
+  }
+}
+
+/** Scryfall with every printing in English and in Spanish; `answer` can take over a request. */
+function stubScryfall(answer: (url: string, ids: Identifier[]) => unknown = () => undefined) {
+  const batches: Identifier[][] = []
+  const singles: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    const ids = init?.body ? (JSON.parse(String(init.body)) as { identifiers: Identifier[] }).identifiers : []
+    if (ids.length > 0) batches.push(ids)
+    else singles.push(url)
+    const own = await answer(url, ids)
+    if (own !== undefined) return own
+    if (ids.length > 0) {
+      const data = ids.map((id) => (id.set ? englishCard(id.set, id.collector_number!) : { ...englishCard('nam', '1'), name: id.name }))
+      return jsonResponse({ data, not_found: [] })
+    }
+    const [, set, number, lang] = /\/cards\/([^/]+)\/([^/?]+)(?:\/(\w+))?\?/.exec(url) ?? []
+    if (!set) return jsonResponse({}, 404)
+    if (!lang) return jsonResponse(englishCard(set, number))
+    return jsonResponse({ ...englishCard(set, number), lang, printed_name: `Carta ${set} ${number}`, ...img(`${lang}/${number}`) })
+  }))
+  return { batches, singles }
+}
+
+describe('DCK-37 a deck is grouped as soon as it opens', () => {
+  const pending = new Promise<never>(() => {})
+  beforeEach(() => {
+    setCardLanguage('en')
+    vi.unstubAllGlobals()
+    resetCardArtPreferences()
+    resetScryfallClient()
+    setScryfallPacing({ spacingMs: 0, limitedSpacingMs: 0, maxConcurrent: 3 })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    setCardLanguage('en')
+  })
+
+  const open = (cards: DeckCard[]) => {
+    const hook = renderHook(() => useDeckMetadata())
+    act(() => hook.result.current.updateMetaForDeck(cards))
+    const metaOf = (c: DeckCard) => hook.result.current.metaMap.get(`${c.setCode}/${c.cardNumber}`)
+    return { ...hook, metaOf, grouped: () => cards.filter((c) => isMetaLoaded(metaOf(c))).length }
+  }
+
+  it('DCK-37: a deck of 100 different cards takes two requests', async () => {
+    const { batches, singles } = stubScryfall()
+    const { grouped } = open(deckOf(100))
+    await waitFor(() => expect(grouped()).toBe(100))
+    expect(batches.map((ids) => ids.length)).toEqual([75, 25])
+    expect(singles).toEqual([])
+  })
+
+  it('DCK-37: in another language the cards are grouped before any translation, which then keeps their group', async () => {
+    setCardLanguage('es')
+    let translate!: () => void
+    const translated = new Promise<void>((resolve) => { translate = resolve })
+    const { batches, singles } = stubScryfall(async (url) => {
+      if (!url.includes('/es?')) return undefined
+      await translated
+      return jsonResponse({ ...englishCard('late', '9'), name: 'LATE 1', printed_name: 'Carta tardía', type_line: 'Land', cmc: 9, colors: [], ...img('es/late') })
+    })
+    const cards = deckOf(100, 'LATE')
+    const { grouped, metaOf } = open(cards)
+    await waitFor(() => expect(grouped()).toBe(100))
+    expect(batches).toHaveLength(2)
+    expect(singles.every((url) => url.includes('/es?'))).toBe(true)
+    expect(metaOf(cards[0])).toMatchObject({ typeLine: 'Creature — Elf', cmc: 1, colors: ['G'], imageUrl: 'https://img.test/en/1.jpg' })
+    expect(getCachedCardName('LATE 1', 'es')).toBeNull()
+
+    await act(async () => translate())
+    await waitFor(() => expect(cards.every((c) => metaOf(c)?.imageUrl === 'https://img.test/es/late.jpg')).toBe(true))
+    expect(metaOf(cards[0])).toMatchObject({ typeLine: 'Creature — Elf', cmc: 1, colors: ['G'] })
+    expect(getCachedCardName('LATE 1', 'es')).toBe('Carta tardía')
+    expect(singles).toHaveLength(100)
+  })
+
+  it('DCK-37: a card with no localized printing keeps its English one, without another request for it', async () => {
+    setCardLanguage('es')
+    const { singles } = stubScryfall((url) => (url.includes('/es?') ? jsonResponse({}, 404) : undefined))
+    const cards = deckOf(10, 'ENG')
+    const { grouped, metaOf } = open(cards)
+    await waitFor(() => expect(singles).toHaveLength(10))
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+    expect(grouped()).toBe(10)
+    expect(metaOf(cards[3])?.imageUrl).toBe('https://img.test/en/4.jpg')
+    expect(singles).toHaveLength(10)
+  })
+
+  it('DCK-37: the translations of one deck do not hold back the groups of the next one', async () => {
+    setCardLanguage('es')
+    stubScryfall((url) => (url.includes('/one/') && url.includes('/es?') ? new Promise((r) => setTimeout(() => r(jsonResponse({}, 404)), 30)) : undefined))
+    setScryfallPacing({ maxConcurrent: 1 })
+    const first = open(deckOf(60, 'ONE'))
+    await waitFor(() => expect(first.grouped()).toBe(60))
+    first.unmount()
+    const next = open(deckOf(60, 'TWO'))
+    await waitFor(() => expect(next.grouped()).toBe(60), { timeout: 600 })
+  })
+
+  it('DCK-37: cards already cached are grouped without waiting for the ones that are not', async () => {
+    const cards = deckOf(20, 'MIX')
+    stubScryfall()
+    const first = open(cards.slice(0, 10))
+    await waitFor(() => expect(first.grouped()).toBe(10))
+    first.unmount()
+
+    const { batches } = stubScryfall(() => pending)
+    const second = open(cards)
+    await waitFor(() => expect(second.grouped()).toBe(10))
+    expect(batches.map((ids) => ids.length)).toEqual([10])
+  })
+
+  it('DCK-37: a deck that is all cached asks Scryfall for nothing', async () => {
+    const cards = deckOf(12, 'HIT')
+    stubScryfall()
+    const first = open(cards)
+    await waitFor(() => expect(first.grouped()).toBe(12))
+    first.unmount()
+
+    const { batches, singles } = stubScryfall(() => pending)
+    const second = open(cards)
+    await waitFor(() => expect(second.grouped()).toBe(12))
+    expect([batches.length, singles.length]).toEqual([0, 0])
+  })
+
+  it('DCK-37: cards without a printing are asked for by name in one request, a double-faced one by its front', async () => {
+    const { batches, singles } = stubScryfall((_url, ids) => jsonResponse({
+      data: ids.map((id) => (id.name === 'Delver of Secrets'
+        ? { name: 'Delver of Secrets // Insectile Aberration', type_line: 'Creature — Human Wizard // Creature — Human Insect', cmc: 1, card_faces: [{ name: 'Delver of Secrets', colors: ['U'], ...img('front') }, { name: 'Insectile Aberration', ...img('back') }] }
+        : { ...englishCard('nam', '2'), name: id.name })),
+      not_found: [],
+    }))
+    const names = ['Delver of Secrets // Insectile Aberration', 'Plain Name A', 'Plain Name B', 'Plain Name C']
+    const { result } = open(names.map((cardName) => ({ cardName, setCode: '', cardNumber: '', amount: 1 })))
+    await waitFor(() => expect(names.every((n) => isMetaLoaded(result.current.metaMap.get(n.toLowerCase())))).toBe(true))
+    expect(batches).toHaveLength(1)
+    expect(singles).toEqual([])
+    expect(result.current.metaMap.get(names[0].toLowerCase())).toMatchObject({ imageUrl: 'https://img.test/front.jpg', backImageUrl: 'https://img.test/back.jpg' })
+  })
+
+  it('DCK-37: the batch asks for the printing the player prefers', async () => {
+    setCardArtPreference('ART 2', 'ZEN', '246')
+    const { batches } = stubScryfall()
+    const cards = deckOf(6, 'ART')
+    const { grouped, metaOf } = open(cards)
+    await waitFor(() => expect(grouped()).toBe(6))
+    expect(batches[0][1]).toEqual({ set: 'zen', collector_number: '246' })
+    expect(metaOf(cards[1])?.imageUrl).toBe('https://img.test/en/246.jpg')
+  })
+
+  it('DCK-37: a card the batch does not find is looked up on its own', async () => {
+    const { singles } = stubScryfall((url, ids) => {
+      if (ids.length > 0) return jsonResponse({ data: ids.slice(1).map((id) => englishCard(id.set!, id.collector_number!)), not_found: [ids[0]] })
+      return url.includes('/cards/named') ? jsonResponse(englishCard('nam', '1')) : jsonResponse({}, 404)
+    })
+    const { grouped } = open(deckOf(8, 'GAP'))
+    await waitFor(() => expect(grouped()).toBe(8))
+    expect(singles).toHaveLength(2)
+  })
+
+  it('DCK-37: when only the batch is refused every card still loads on its own', async () => {
+    const { singles } = stubScryfall((_url, ids) => (ids.length > 0 ? jsonResponse({}, 400) : undefined))
+    const { grouped } = open(deckOf(8, 'REF'))
+    await waitFor(() => expect(grouped()).toBe(8))
+    expect(singles).toHaveLength(8)
+  })
+
+  it('DCK-11, DCK-37: while Scryfall does not answer a deck costs two requests per try, and loads when it does', async () => {
+    vi.useFakeTimers()
+    const opensAt = Date.now() + 25_000
+    const { batches, singles } = stubScryfall(() => {
+      if (Date.now() < opensAt) throw new TypeError('Failed to fetch')
+    })
+    const { grouped, metaOf } = open(deckOf(60, 'OFF'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000) })
+    expect([batches.length, singles.length]).toEqual([3, 3])
+    expect(metaOf(deckOf(1, 'OFF')[0])).toBeUndefined()
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
+    expect(grouped()).toBe(60)
+    expect(batches).toHaveLength(4)
+  })
+
+  it('DCK-37: a translation that failed is asked for again, with the card in its group meanwhile', async () => {
+    vi.useFakeTimers()
+    setCardLanguage('es')
+    const opensAt = Date.now() + 5000
+    stubScryfall((url) => {
+      if (url.includes('/es?') && Date.now() < opensAt) throw new TypeError('Failed to fetch')
+    })
+    const cards = deckOf(5, 'AGN')
+    const { grouped, metaOf } = open(cards)
+    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    expect(grouped()).toBe(5)
+    expect(metaOf(cards[0])?.imageUrl).toBe('https://img.test/en/1.jpg')
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    expect(cards.map((c) => metaOf(c)?.imageUrl)).toEqual(cards.map((c) => `https://img.test/es/${c.cardNumber}.jpg`))
+  })
+
+  it('DCK-37: a late translation does not put back a printing the player has changed', async () => {
+    setCardLanguage('es')
+    let translate!: () => void
+    const translated = new Promise<void>((resolve) => { translate = resolve })
+    stubScryfall(async (url) => { if (url.includes('/old/') && url.includes('/es?')) await translated })
+    const card = (setCode: string): DeckCard => ({ cardName: 'Swapped', setCode, cardNumber: '7', amount: 1 })
+    const { result, metaOf } = open([card('OLD')])
+    await waitFor(() => expect(metaOf(card('OLD'))).toBeDefined())
+    act(() => result.current.updateMetaForDeck([{ ...card('NEW'), cardNumber: '8' }]))
+    await waitFor(() => expect(result.current.metaMap.get('swapped')?.imageUrl).toBe('https://img.test/es/8.jpg'))
+    await act(async () => translate())
+    await waitFor(() => expect(metaOf(card('OLD'))?.imageUrl).toBe('https://img.test/es/7.jpg'))
+    expect(result.current.metaMap.get('swapped')?.imageUrl).toBe('https://img.test/es/8.jpg')
+  })
+})

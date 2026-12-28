@@ -6,18 +6,16 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import type { DeckCard } from '../lobby/decks'
 import type { MetaDeckItem } from './metaDeckCatalog'
 import type { DeckV2 } from './types'
-import { ArenaCardStrip, type CardStripMeta } from './ArenaCardStrip'
+import { ArenaCardStrip } from './ArenaCardStrip'
 import { ArenaCardStacks } from './ArenaCardStacks'
 import { buildTypeColumns } from './stackColumns'
 import { useTypeLabels } from './useTypeLabels'
+import { useDeckMetadata } from './useDeckMetadata'
 import { aggregateCards } from './deckCardOps'
 import CurveChart from './CurveChart'
 import Icon from '../ui/Icon'
 import DialogShell from '../ui/DialogShell'
 import { useTranslation } from '../i18n'
-import { getEffectiveCardLang, setCachedCardName } from '../cards/cardLocalization'
-import { fetchCardJson } from '../cards/scryfallCards'
-import { cardImageMeta } from '../cards/cardImageUris'
 import './DeckInspectorModal.css'
 
 export function DeckInspectorModal({
@@ -34,7 +32,7 @@ export function DeckInspectorModal({
   onSelectCover?: (card: DeckV2['cards'][number]) => void
 }) {
   const [copied, setCopied] = useState(false)
-  const [metaMap, setMetaMap] = useState<Map<string, CardStripMeta>>(new Map())
+  const { metaMap, updateMetaForDeck } = useDeckMetadata()
   const [view, setView] = useState<'list' | 'stacks'>('list')
   const metaDesc = 'description' in deck ? (deck as MetaDeckItem).description : undefined
   const archetype = 'archetype' in deck ? (deck as MetaDeckItem).archetype : undefined
@@ -54,35 +52,7 @@ export function DeckInspectorModal({
   const sideStacks = useMemo(() => buildTypeColumns(deck.sideboard, metaOf, typeLabels), [deck.sideboard, metaOf, typeLabels])
 
   useEffect(() => {
-    const all = [...displayCards, ...displaySideboard]
-    const cardLang = getEffectiveCardLang()
-    for (const c of all) {
-      const hasSetAndNum = c.setCode && c.cardNumber && c.cardNumber !== '0'
-
-      fetchCardJson(c, { lang: cardLang })
-        .then((data) => {
-          if (!data) return
-          const printedName = data.printed_name || data.card_faces?.[0]?.printed_name
-          if (printedName && cardLang && cardLang !== 'en') {
-            setCachedCardName(data.name ?? c.cardName, printedName, cardLang)
-          }
-          const meta: CardStripMeta = {
-            ...cardImageMeta(data),
-            manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? '',
-            cmc: data.cmc ?? 0,
-            typeLine: data.type_line ?? data.printed_type_line ?? data.card_faces?.[0]?.type_line ?? '',
-            colors: data.colors ?? data.color_identity ?? [],
-            legalities: data.legalities,
-          }
-          setMetaMap((prev) => {
-            const nxt = new Map(prev)
-            if (hasSetAndNum) nxt.set(`${c.setCode}/${c.cardNumber}`, meta)
-            nxt.set(c.cardName.toLowerCase(), meta)
-            return nxt
-          })
-        })
-        .catch(() => {})
-    }
+    updateMetaForDeck([...deck.cards, ...deck.sideboard])
   }, [deck.id])
 
   const handleCopy = async () => {

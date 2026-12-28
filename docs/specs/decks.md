@@ -165,7 +165,7 @@ Until a card's Scryfall data arrives it is drawn as a card-shaped placeholder wi
 "Loading…" pile that comes first in every grouping except Free, where the card keeps its own pile
 (or "Unsorted") and waits there as a placeholder; it never goes to "Other", which holds only cards whose type
 line is known and fits no other pile. A card counts as loaded once its type line is known. Deck
-cards are fetched ahead of catalogue images, in the order they are listed. A failed fetch is retried
+cards are fetched ahead of catalogue images, in the order they are listed and in batches (DCK-37). A failed fetch is retried
 for about a minute (after 1, 10, 20 and 30 s), which covers a Scryfall rate-limit window. A rejected
 Scryfall request (a TypeError: the browser reports a throttled answer as a network error) opens a pause
 that holds background requests only: one window at a time, 2 s, doubling to 30 s while requests keep
@@ -611,3 +611,28 @@ why:
   the name but no number, so a plain list with `(LEA) 161` would lose the card, and the .dek this
   client writes follows `MtgOnlineDeckExporter`: an amount and a name.
 - Guard: `src/decks/exportPrintings.test.ts` · `src/decks/DeckExportDialog.test.tsx` · `src/state/persistence.test.ts`
+
+### DCK-37 · A deck is grouped as soon as it opens, and translated afterwards
+The deck editor and the deck window of the gallery ask Scryfall for the cards they do not know in
+`/cards/collection` requests of up to 75, with the printing the player prefers, or by name for a card
+with no printing. The English answer is enough to put a card in its group, so every card leaves the
+"Loading…" pile (DCK-11) with its batch, whatever the card language.
+
+- Cards already in the browser's cache are grouped at once and do not wait for the others. A deck that
+  is all cached asks for nothing. Fewer than four unknown cards are looked up one by one, as quick as a
+  batch.
+- In another card language the name and the images in that language arrive afterwards, card by card,
+  and replace the English ones. They never change the type, mana value or colours of a card, so no card
+  moves to another group. These lookups wait in the background of the queue: an import, or the next deck
+  the player opens, goes ahead of them. A card with no printing in that language stays in English.
+- A card the batch does not bring is looked up on its own, by its printing and then by its name. When a
+  batch brings nothing, one card is asked for alone: if Scryfall answers, the rest are looked up one by
+  one too, and if it does not, the whole batch is tried again with the delays of DCK-11.
+- The server's validation of the deck has no part in this: the cards are grouped before it answers.
+
+- Why: every card had a request of its own, two in a language it was not printed in, and they start
+  150 ms apart. Measured against Scryfall with a deck of 100 different cards and an empty cache, the last
+  card was grouped 16.4 s after opening the deck in English (98 requests) and 19.3 s in Spanish (118);
+  in batches it is 1.9 s and 2.1 s, with two requests to wait for (report of 2026-12-28). The collection
+  has only the English cards, which is why the translations come on their own.
+- Guard: `src/decks/useDeckMetadata.test.ts` · `src/decks/DeckInspectorModal.test.tsx`
