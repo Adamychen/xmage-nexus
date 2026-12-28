@@ -349,10 +349,13 @@ async function runConnect(
     // the other tab/device). The raw server detail stays in the log for bug reports.
     const sessionInUse = /already connected|already logged in/i.test(res.error ?? '')
     const mismatch = versionMismatchOf(res)
-    if ((sessionInUse || mismatch) && res.error) addLog('conexión', `login rechazado: ${res.error}`)
+    const notAllowed = res.errorCode === 'SERVER_NOT_ALLOWED'
+    if ((sessionInUse || mismatch || notAllowed) && res.error) addLog('conexión', `login rechazado: ${res.error}`)
     setState({
       phase: 'idle', connecting: false, loginRetry: null,
-      error: mismatch ? versionMismatchMessage(mismatch) : sessionInUse ? t('errors', 'session_in_use') : (res.error ?? 'login fallido'),
+      error: mismatch ? versionMismatchMessage(mismatch)
+        : notAllowed ? t('errors', 'server_not_allowed', { server: `${serverHost}:${port}` })
+        : sessionInUse ? t('errors', 'session_in_use') : (res.error ?? 'login fallido'),
     })
   }
 }

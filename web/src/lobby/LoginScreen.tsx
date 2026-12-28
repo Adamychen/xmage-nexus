@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import Tabs from '../ui/Tabs'
 import IconButton from '../ui/IconButton'
 import CloseButton from '../ui/CloseButton'
 import { clearError, doConnect, useStore, loadConn, clearActiveGame, clearActiveDraft, clearActiveConstruct, isSameAccount, setStoreError } from '../state/store'
@@ -16,6 +15,8 @@ import { clickableProps } from '../ui/clickable'
 import { useTranslation } from '../i18n'
 import { SETUP_CONN_EVENT, openSetupWizard } from '../setup/setupFlag'
 import { parseAutoConnect } from './autoConnect'
+import ServerPicker from './ServerPicker'
+import { OFFICIAL_HOST, draftOf, parsePort, problemOf, rememberCustomServer, withAddress, withLink, type ServerDraft, type ServerProblem } from './serverPresets'
 import { PUBLIC_RANKING_HASH } from './publicRankingRoute'
 import type { ConnectionInfo } from '../state/persistence'
 import ManaPips from './ManaPips'
@@ -45,34 +46,11 @@ function usePrefersReducedMotion() {
   return reduced
 }
 
-import { sortedFlags, countryName, type ServerPreset } from './flags'
+import { sortedFlags, countryName } from './flags'
 import Button from '../ui/Button'
 import Field from '../ui/Field'
 import Select from '../ui/Select'
 import WhatsNewButton from '../system/WhatsNew'
-
-// Deployment defaults baked at build time. When a public/hosted build bakes a
-// remote proxy host, a stale "local" connection saved in localStorage must not
-// override it (otherwise the browser tries ws://localhost:8787 and fails).
-const BAKED_PROXY_HOST = (import.meta.env.VITE_DEFAULT_PROXY_HOST as string | undefined) ?? ''
-const BAKED_PROXY_PORT = Number(import.meta.env.VITE_DEFAULT_PROXY_PORT) || 8787
-const BAKED_SERVER_HOST = (import.meta.env.VITE_DEFAULT_SERVER_HOST as string | undefined) ?? 'localhost'
-// XDHS flavor: hosted deployments expose the second proxy on its own tunnel
-// (or the same host with another port); launcher/local builds use localhost.
-const BAKED_XDHS_PROXY_HOST = (import.meta.env.VITE_DEFAULT_XDHS_PROXY_HOST as string | undefined) ?? ''
-const BAKED_XDHS_PROXY_PORT = Number(import.meta.env.VITE_DEFAULT_XDHS_PROXY_PORT) || 8797
-const XDHS_SERVER_HOST = 'mage.xdhs.net'
-const isLoopbackHost = (h: string) => h === 'localhost' || h === '127.0.0.1' || h === '::1'
-const REMOTE_PROXY = !!BAKED_PROXY_HOST && !isLoopbackHost(BAKED_PROXY_HOST)
-function parsePort(raw: string): number | null {
-  const value = raw.trim()
-  if (!/^\d+$/.test(value)) return null
-  const port = Number(value)
-  return port >= 1 && port <= 65535 ? port : null
-}
-
-const presetOf = (host: string): ServerPreset =>
-  host === 'beta.xmage.today' ? 'official' : host === XDHS_SERVER_HOST ? 'xdhs' : isLoopbackHost(host) ? 'local' : 'custom'
 
 /**
  * LBY-16: who has worked on the client, with the commits each one has in this repository. The
@@ -107,10 +85,8 @@ export default function LoginScreen() {
   const { t, tError, lang } = useTranslation()
   const phase = useStore((s) => s.phase)
   const error = useStore((s) => s.error)
-  const [proxyHost, setProxyHost] = useState(import.meta.env.VITE_DEFAULT_PROXY_HOST ?? 'localhost')
-  const [proxyPort, setProxyPort] = useState(String(Number(import.meta.env.VITE_DEFAULT_PROXY_PORT) || 8787))
-  const [serverHost, setServerHost] = useState(BAKED_SERVER_HOST)
-  const [port, setPort] = useState(import.meta.env.VITE_DEFAULT_SERVER_PORT ?? '17171')
+  const [server, setServer] = useState<ServerDraft>(() => draftOf(null))
+  const [problem, setProblem] = useState<ServerProblem | null>(null)
   const [username, setUsername] = useState(import.meta.env.DEV ? 'player1' : '')
   const [password, setPassword] = useState(import.meta.env.DEV ? 'password' : '')
   const [flagName, setFlagName] = useState(() => loadConn()?.flagName ?? guessDefaultFlag())
@@ -119,7 +95,6 @@ export default function LoginScreen() {
   const [showSettings, setShowSettings] = useState(false)
   const [showAbout, setShowAbout] = useState(false)
   const { unseen: unseenNews, refresh: refreshNews } = useNewsBadge()
-  const [preset, setPreset] = useState<ServerPreset>(() => presetOf(BAKED_SERVER_HOST))
   const pendingDeepLink = useStore((s) => s.pendingDeepLink)
   const wrapRef = useRef<HTMLDivElement>(null)
   const avatarRef = useRef<HTMLDivElement>(null)
@@ -139,36 +114,10 @@ export default function LoginScreen() {
   useEffect(() => {
     const url = parseAutoConnect(window.location.search)
     const saved = loadConn()
-    const staleLocalConn = !!saved && REMOTE_PROXY && isLoopbackHost(saved.wsHost)
-    if (saved && !staleLocalConn) {
-      setProxyHost(url.proxyHost ?? saved.wsHost)
-      setProxyPort(String(url.proxyPort ?? saved.proxyPort))
-      setServerHost(url.serverHost ?? saved.serverHost)
-      setPort(String(url.serverPort ?? saved.port))
-      setUsername(url.username ?? saved.username)
-      if (saved.flagName) setFlagName(saved.flagName)
-      if (saved.avatarId) setAvatarId(saved.avatarId)
-
-      const target = url.serverHost ?? saved.serverHost
-      if (target === 'beta.xmage.today') {
-        setPreset('official')
-      } else if (target === XDHS_SERVER_HOST) {
-        setPreset('xdhs')
-      } else if (target === 'localhost' || target === '127.0.0.1') {
-        setPreset('local')
-      } else {
-        setPreset('custom')
-      }
-    } else {
-      if (url.proxyHost) setProxyHost(url.proxyHost)
-      if (url.proxyPort != null) setProxyPort(String(url.proxyPort))
-      if (url.serverHost) setServerHost(url.serverHost)
-      if (url.serverPort != null) setPort(String(url.serverPort))
-      if (url.username) setUsername(url.username)
-      if (url.serverHost === 'beta.xmage.today') setPreset('official')
-      else if (url.serverHost === XDHS_SERVER_HOST) setPreset('xdhs')
-      else if (url.proxyHost || url.serverHost) setPreset('custom')
-    }
+    setServer(withLink(draftOf(saved), url))
+    if (saved || url.username) setUsername(url.username ?? saved?.username ?? '')
+    if (saved?.flagName) setFlagName(saved.flagName)
+    if (saved?.avatarId) setAvatarId(saved.avatarId)
     const applySetupConn = (e: Event) => {
       const conn = (e as CustomEvent<ConnectionInfo>).detail
       if (!conn) return
@@ -177,53 +126,20 @@ export default function LoginScreen() {
       // names a proxy is a link meant to reach that proxy (the e2e use it for the FixtureServer,
       // and a shared link for a server someone else is on).
       const url = parseAutoConnect(window.location.search)
-      setProxyHost(url.proxyHost ?? conn.wsHost)
-      setProxyPort(String(url.proxyPort ?? conn.proxyPort))
-      setServerHost(url.serverHost ?? conn.serverHost)
-      setPort(String(url.serverPort ?? conn.port))
+      setServer(withLink(draftOf(conn), url))
       setUsername(url.username ?? conn.username)
       setPassword(conn.password)
       if (conn.flagName) setFlagName(conn.flagName)
       if (conn.avatarId) setAvatarId(conn.avatarId)
-      const target = url.serverHost ?? conn.serverHost
-      if (target === 'beta.xmage.today') {
-        setPreset('official')
-      } else if (target === XDHS_SERVER_HOST) {
-        setPreset('xdhs')
-      } else if (target === 'localhost' || target === '127.0.0.1') {
-        setPreset('local')
-      } else {
-        setPreset('custom')
-      }
     }
     window.addEventListener(SETUP_CONN_EVENT, applySetupConn)
     return () => window.removeEventListener(SETUP_CONN_EVENT, applySetupConn)
   }, [])
 
-  const handleSelectPreset = (nextPreset: ServerPreset) => {
-    setPreset(nextPreset)
-    if (nextPreset === 'local') {
-      setProxyHost('localhost')
-      setProxyPort('8787')
-      setServerHost('localhost')
-      setPort('17171')
-    } else if (nextPreset === 'official') {
-      setProxyHost(REMOTE_PROXY ? BAKED_PROXY_HOST : 'localhost')
-      setProxyPort(String(REMOTE_PROXY ? BAKED_PROXY_PORT : 8787))
-      setServerHost('beta.xmage.today')
-      setPort('17171')
-    } else if (nextPreset === 'xdhs') {
-      setProxyHost(REMOTE_PROXY ? BAKED_XDHS_PROXY_HOST || BAKED_PROXY_HOST : 'localhost')
-      setProxyPort(String(REMOTE_PROXY ? BAKED_XDHS_PROXY_PORT : 8797))
-      setServerHost(XDHS_SERVER_HOST)
-      setPort('17171')
-    }
-  }
-
   const busy = phase === 'connecting'
   // U4-2: el servidor público (beta) no comprueba contraseñas (authenticationActivated=false):
   // el campo se deshabilita y no se envía nada.
-  const passwordDisabledOnBeta = serverHost.trim() === 'beta.xmage.today'
+  const passwordDisabledOnBeta = server.serverHost.trim() === OFFICIAL_HOST
   const passwordValue = passwordDisabledOnBeta ? '' : password
 
   useEffect(() => {
@@ -233,22 +149,28 @@ export default function LoginScreen() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (busy) return
-    const wsPort = parsePort(proxyPort)
-    const serverPort = parsePort(port)
-    if (wsPort === null || serverPort === null) {
-      setStoreError(t('errors', 'invalid_port'))
+    const target = server.preset === 'custom' ? withAddress(server, server.serverHost) : server
+    const wsPort = parsePort(target.proxyPort)
+    const serverPort = parsePort(target.port)
+    const wrong = problemOf(target)
+    setServer(target)
+    setProblem(wrong)
+    if (wrong || wsPort === null || serverPort === null) {
+      setStoreError(t('errors', wrong === 'address' ? 'server_address_required' : 'invalid_port'))
       return
     }
+    rememberCustomServer(target)
+    const serverHost = target.serverHost.trim()
     // the same account logging in again (its session was lost) resumes its game
-    if (!isSameAccount(loadConn(), serverHost.trim() || proxyHost.trim(), serverPort, username.trim())) {
+    if (!isSameAccount(loadConn(), serverHost, serverPort, username.trim())) {
       clearActiveGame()
       clearActiveDraft()
       clearActiveConstruct()
     }
     void doConnect(
-      proxyHost.trim(),
+      target.proxyHost.trim(),
       wsPort,
-      serverHost.trim() || proxyHost.trim(),
+      serverHost,
       serverPort,
       username.trim(),
       passwordValue,
@@ -322,17 +244,14 @@ export default function LoginScreen() {
           {/* Server Preset Selector */}
           <div className="login-presets-container">
             <span className="login-presets-title">{t('login.server_target')}</span>
-            <Tabs
-              variant="segmented"
-              className="login-presets-row"
-              value={preset}
-              onChange={handleSelectPreset}
-              items={[
-                { id: 'local', icon: 'home', label: t('login.server_local'), title: t('login.server_local') },
-                { id: 'official', icon: 'globe', label: t('login.server_official'), title: t('login.server_official') },
-                { id: 'xdhs', icon: 'users', label: t('login.server_xdhs'), title: t('login.server_xdhs') },
-                { id: 'custom', icon: 'settings', label: t('login.server_custom'), title: t('login.server_custom') },
-              ]}
+            <ServerPicker
+              idPrefix="login"
+              value={server}
+              problem={problem}
+              onChange={(next) => {
+                setServer(next)
+                setProblem(null)
+              }}
             />
           </div>
   
@@ -385,58 +304,6 @@ export default function LoginScreen() {
               </Field>
             </div>
           </div>
-  
-          {/* Network Connection Configuration Box */}
-          <details className="login-network-box">
-            <summary className="login-network-header">
-              <span className="network-box-title" title={t('login.network_config')}>{t('login.network_config')}</span>
-              <span className="network-box-hint">{serverHost}:{port}</span>
-            </summary>
-            <div className="login-network-fields">
-              <div className="network-field-row">
-                <Field className="network-field-proxy" label={t('login.proxy')}>
-                  <input
-                    value={proxyHost}
-                    onChange={(e) => {
-                      setProxyHost(e.target.value)
-                      setPreset('custom')
-                    }}
-                  />
-                </Field>
-                <Field className="network-field-port" label={t('login.proxy_port')}>
-                  <input
-                    value={proxyPort}
-                    onChange={(e) => {
-                      setProxyPort(e.target.value)
-                      setPreset('custom')
-                    }}
-                    type="number"
-                  />
-                </Field>
-              </div>
-              <div className="network-field-row">
-                <Field className="network-field-host" label={t('login.xmage_server')}>
-                  <input
-                    value={serverHost}
-                    onChange={(e) => {
-                      setServerHost(e.target.value)
-                      setPreset('custom')
-                    }}
-                  />
-                </Field>
-                <Field className="network-field-port" label={t('login.port')}>
-                  <input
-                    value={port}
-                    onChange={(e) => {
-                      setPort(e.target.value)
-                      setPreset('custom')
-                    }}
-                    type="number"
-                  />
-                </Field>
-              </div>
-            </div>
-          </details>
   
           {error && (
             <div className="error-box">

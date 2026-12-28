@@ -97,14 +97,14 @@ export async function login(page: Page, username: string, opts: LoginOptions = {
   await seedSuiteStops(page)
   await page.goto(`/?proxyPort=${FAKE_MODE ? getFakePort() : 8787}`)
   await dismissSetupWizard(page)
-  if (await page.locator('details.login-network-box:not([open])').count() > 0) {
-    await page.locator('summary.login-network-header').click()
-  }
-  await page.getByLabel(/^Proxy WS:/).fill('localhost')
+  await page.getByTestId('login-server-current').click()
+  await page.getByTestId('login-preset-custom').click()
   // en fake el FixtureServer ignora el target, pero fijar localhost evita que
   // una regresión de enrutado lance los tests contra el XMage real (beta)
-  await page.getByLabel(/^(Servidor XMage|XMage Server):/).fill(process.env.E2E_SERVER_HOST || (FAKE_MODE ? 'localhost' : 'beta.xmage.today'))
-  await page.getByLabel(/^(Puerto|Port):/).fill(process.env.E2E_SERVER_PORT || '17171')
+  await page.getByTestId('login-server-host').fill(process.env.E2E_SERVER_HOST || (FAKE_MODE ? 'localhost' : 'beta.xmage.today'))
+  await page.getByTestId('login-port').fill(process.env.E2E_SERVER_PORT || '17171')
+  await page.getByTestId('login-proxy').locator('summary').click()
+  await page.getByTestId('login-proxy-host').fill('localhost')
   await page.getByLabel(/Nombre de usuario|Usuario|Username/i).fill(username)
   // Contra beta el campo va deshabilitado (el servidor público no usa
   // contraseña); rellenarlo a ciegas agota el timeout del test.

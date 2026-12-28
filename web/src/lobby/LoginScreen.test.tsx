@@ -11,9 +11,33 @@ vi.mock('../state/gateway', async (importOriginal) => ({
   doConnect: vi.fn(() => Promise.resolve()),
 }))
 
-function portInputs(container: HTMLElement) {
-  const [proxy, server] = Array.from(container.querySelectorAll<HTMLInputElement>('.network-field-port input'))
-  return { proxy, server }
+function memoryStorage(): Storage {
+  const m = new Map<string, string>()
+  return {
+    get length() { return m.size },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => { m.set(k, String(v)) },
+    removeItem: (k) => { m.delete(k) },
+    key: (i) => [...m.keys()][i] ?? null,
+  }
+}
+
+beforeEach(() => { vi.stubGlobal('localStorage', memoryStorage()) })
+afterEach(() => { vi.unstubAllGlobals() })
+
+function customServer(address = 'mage.example.com') {
+  fireEvent.click(screen.getByTestId('login-server-current'))
+  fireEvent.click(screen.getByTestId('login-preset-custom'))
+  fireEvent.change(field('login-server-host'), { target: { value: address } })
+  return { proxy: field('login-proxy-port'), server: field('login-port') }
+}
+
+const field = (id: string) => screen.getByTestId(id) as HTMLInputElement
+
+function choose(preset: string) {
+  fireEvent.click(screen.getByTestId('login-server-current'))
+  fireEvent.click(screen.getByTestId(`login-preset-${preset}`))
 }
 
 function submit(container: HTMLElement) {
@@ -32,7 +56,7 @@ describe('LoginScreen ports', () => {
 
   it('LBY-1: an empty server port is not replaced by 17171: it warns and does not connect', () => {
     const { container } = render(<LoginScreen />)
-    const { server } = portInputs(container)
+    const { server } = customServer()
     fireEvent.change(server, { target: { value: '' } })
     expect(server.value).toBe('')
     submit(container)
@@ -41,8 +65,8 @@ describe('LoginScreen ports', () => {
   })
 
   it('LBY-1: the proxy port can be cleared and retyped (does not snap back to 8787)', () => {
-    const { container } = render(<LoginScreen />)
-    const { proxy } = portInputs(container)
+    render(<LoginScreen />)
+    const { proxy } = customServer()
     fireEvent.change(proxy, { target: { value: '' } })
     expect(proxy.value).toBe('')
     fireEvent.change(proxy, { target: { value: '9000' } })
@@ -51,7 +75,7 @@ describe('LoginScreen ports', () => {
 
   it('LBY-1: rejects ports outside 1-65535 without connecting', () => {
     const { container } = render(<LoginScreen />)
-    const { proxy, server } = portInputs(container)
+    const { proxy, server } = customServer()
     fireEvent.change(server, { target: { value: '70000' } })
     submit(container)
     expect(doConnect).not.toHaveBeenCalled()
@@ -65,11 +89,150 @@ describe('LoginScreen ports', () => {
 
   it('LBY-1: valid ports connect with those ports', () => {
     const { container } = render(<LoginScreen />)
-    const { proxy, server } = portInputs(container)
+    const { proxy, server } = customServer()
     fireEvent.change(proxy, { target: { value: '8790' } })
     fireEvent.change(server, { target: { value: '17172' } })
     submit(container)
     expect(doConnect).toHaveBeenCalledWith(expect.any(String), 8790, expect.any(String), 17172, expect.any(String), expect.any(String), expect.anything(), expect.anything())
+  })
+})
+
+describe('LoginScreen server picker', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setState({ phase: 'idle', error: null } as never)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllEnvs()
+    window.history.replaceState(null, '', '/')
+  })
+
+  const target = () => vi.mocked(doConnect).mock.calls.at(-1)?.slice(0, 4)
+
+  it('LBY-39: only the chosen server shows, and "Change" lists every one with a line that explains it', () => {
+    render(<LoginScreen />)
+    expect(screen.queryByTestId('login-preset-official')).toBeNull()
+    fireEvent.click(screen.getByTestId('login-server-current'))
+    for (const id of ['official', 'xdhs', 'custom', 'local']) {
+      const option = screen.getByTestId(`login-preset-${id}`)
+      expect(option.querySelector('.server-option-name')?.textContent).toBeTruthy()
+      expect(option.querySelector('.server-option-desc')?.textContent).toBeTruthy()
+    }
+    fireEvent.click(screen.getByTestId('login-preset-official'))
+    expect(screen.queryByTestId('login-preset-xdhs')).toBeNull()
+    expect(screen.getByTestId('login-server-current').textContent).toContain('xmage.today')
+    expect(document.activeElement).toBe(screen.getByTestId('login-server-current'))
+  })
+
+  it('LBY-39: Escape folds the list without changing the server', () => {
+    render(<LoginScreen />)
+    choose('official')
+    fireEvent.click(screen.getByTestId('login-server-current'))
+    fireEvent.keyDown(screen.getByTestId('login-preset-official'), { key: 'Escape' })
+    expect(screen.getByTestId('login-server').dataset.preset).toBe('official')
+    expect(screen.queryByTestId('login-preset-xdhs')).toBeNull()
+  })
+
+  it('LBY-39: another server opens its address in place and puts the cursor there', () => {
+    render(<LoginScreen />)
+    choose('custom')
+    expect(document.activeElement).toBe(field('login-server-host'))
+    expect(field('login-server-host').value).toBe('')
+  })
+
+  it('LBY-39: pasting host:port fills the address and the port', () => {
+    const { container } = render(<LoginScreen />)
+    choose('custom')
+    fireEvent.paste(field('login-server-host'), { clipboardData: { getData: () => ' mage.example.com:13370 ' } })
+    expect(field('login-server-host').value).toBe('mage.example.com')
+    expect(field('login-port').value).toBe('13370')
+    submit(container)
+    expect(target()).toEqual(['localhost', 8787, 'mage.example.com', 13370])
+  })
+
+  it('LBY-39: host:port typed by hand is split when connecting with Enter', () => {
+    const { container } = render(<LoginScreen />)
+    customServer('mage.example.com:13370')
+    submit(container)
+    expect(target()).toEqual(['localhost', 8787, 'mage.example.com', 13370])
+  })
+
+  it('LBY-39: without an address it says so and does not connect to the proxy host instead', () => {
+    const { container } = render(<LoginScreen />)
+    choose('custom')
+    submit(container)
+    expect(doConnect).not.toHaveBeenCalled()
+    expect(field('login-server-host').getAttribute('aria-invalid')).toBe('true')
+    expect(container.querySelector('.error-box')?.textContent).toBeTruthy()
+  })
+
+  it('LBY-39: the last other server comes back after playing on another one', () => {
+    const first = render(<LoginScreen />)
+    customServer('mage.example.com:13370')
+    submit(first.container)
+    choose('official')
+    submit(first.container)
+    first.unmount()
+    render(<LoginScreen />)
+    choose('custom')
+    expect(field('login-server-host').value).toBe('mage.example.com')
+    expect(field('login-port').value).toBe('13370')
+  })
+
+  it('LBY-40: the proxy is out of sight unless the server is another one or the proxy is not the usual', () => {
+    render(<LoginScreen />)
+    choose('official')
+    expect(screen.queryByTestId('login-proxy')).toBeNull()
+    choose('custom')
+    expect(screen.getByTestId('login-proxy')).toBeTruthy()
+    cleanup()
+    window.history.replaceState(null, '', '/?proxy=proxy.example.com:9000&server=beta.xmage.today:17171')
+    render(<LoginScreen />)
+    expect(screen.getByTestId('login-server').dataset.preset).toBe('official')
+    expect(screen.getByTestId('login-proxy').textContent).toContain('proxy.example.com:9000')
+  })
+
+  it('LBY-40: a proxy named by the link stays when choosing another server', () => {
+    window.history.replaceState(null, '', '/?proxyPort=8789')
+    const { container } = render(<LoginScreen />)
+    customServer()
+    submit(container)
+    expect(target()).toEqual(['localhost', 8789, 'mage.example.com', 17171])
+  })
+
+  it('LBY-40: the proxy fields stay while they are edited back to the usual ones', () => {
+    window.history.replaceState(null, '', '/?proxyPort=8789&server=beta.xmage.today')
+    render(<LoginScreen />)
+    fireEvent.change(field('login-proxy-port'), { target: { value: '8787' } })
+    expect(field('login-proxy-port').value).toBe('8787')
+  })
+
+  it('LBY-41: the public web does not offer this computer and reaches every server through its own proxies', () => {
+    vi.stubEnv('VITE_DEFAULT_PROXY_HOST', 'wss://ws.example.com')
+    vi.stubEnv('VITE_DEFAULT_PROXY_PORT', '443')
+    vi.stubEnv('VITE_DEFAULT_XDHS_PROXY_HOST', 'wss://xdhs.example.com')
+    vi.stubEnv('VITE_DEFAULT_XDHS_PROXY_PORT', '443')
+    vi.stubEnv('VITE_DEFAULT_SERVER_HOST', 'beta.xmage.today')
+    const { container } = render(<LoginScreen />)
+    expect(screen.getByTestId('login-server').dataset.preset).toBe('official')
+    fireEvent.click(screen.getByTestId('login-server-current'))
+    expect(screen.queryByTestId('login-preset-local')).toBeNull()
+    fireEvent.click(screen.getByTestId('login-preset-xdhs'))
+    submit(container)
+    expect(target()).toEqual(['wss://xdhs.example.com', 443, 'mage.xdhs.net', 17171])
+    customServer()
+    submit(container)
+    expect(target()).toEqual(['wss://ws.example.com', 443, 'mage.example.com', 17171])
+  })
+
+  it('LBY-3: the official server disables the account password and sends none', () => {
+    const { container } = render(<LoginScreen />)
+    choose('official')
+    expect(field('login-password').disabled).toBe(true)
+    submit(container)
+    expect(vi.mocked(doConnect).mock.calls.at(-1)?.[5]).toBe('')
   })
 })
 

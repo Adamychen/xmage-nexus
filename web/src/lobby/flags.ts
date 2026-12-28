@@ -1,7 +1,5 @@
 import { t } from '../i18n'
 
-export type ServerPreset = 'local' | 'official' | 'xdhs' | 'custom'
-
 const FLAG_CODES = [
   'es', 'us', 'mx', 'ar', 'cl', 'co', 'de', 'fr', 'gb', 'it', 'jp', 'br', 'ca', 'au',
   'at', 'be', 'bg', 'bo', 'by', 'ch', 'cn', 'cr', 'cu', 'cz', 'dk', 'do', 'ec', 'ee',

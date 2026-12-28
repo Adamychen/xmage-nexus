@@ -26,6 +26,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 function next(times = 1) {
@@ -126,6 +127,7 @@ describe('SetupWizard', () => {
     render(<SetupWizard onClose={() => {}} />)
     next(2)
     fireEvent.click(screen.getByTestId('setup-preset-custom'))
+    fireEvent.change(screen.getByTestId('setup-server-host'), { target: { value: 'mage.example.com' } })
     fireEvent.change(screen.getByTestId('setup-proxy-port'), { target: { value: '8800' } })
     next(3)
     fireEvent.click(screen.getByTestId('setup-enter'))
@@ -136,6 +138,7 @@ describe('SetupWizard', () => {
     render(<SetupWizard onClose={() => {}} />)
     next(2)
     fireEvent.click(screen.getByTestId('setup-preset-custom'))
+    fireEvent.change(screen.getByTestId('setup-server-host'), { target: { value: 'mage.example.com' } })
     fireEvent.change(screen.getByTestId('setup-port'), { target: { value: '99999' } })
     next()
     expect(screen.getByTestId('setup-preset-custom')).toBeTruthy()
@@ -147,10 +150,45 @@ describe('SetupWizard', () => {
     render(<SetupWizard onClose={() => {}} />)
     next(2)
     fireEvent.click(screen.getByTestId('setup-preset-custom'))
+    fireEvent.change(screen.getByTestId('setup-server-host'), { target: { value: 'mage.example.com' } })
     fireEvent.change(screen.getByTestId('setup-proxy-port'), { target: { value: 'abc' } })
     next()
     expect(screen.getByTestId('setup-proxy-port-error')).toBeTruthy()
     expect(screen.getByTestId('setup-counter').textContent).toContain('3')
+  })
+
+  it('LBY-39: another server without an address does not leave the step', () => {
+    render(<SetupWizard onClose={() => {}} />)
+    next(2)
+    fireEvent.click(screen.getByTestId('setup-preset-custom'))
+    next()
+    expect(screen.getByTestId('setup-server-host-error')).toBeTruthy()
+    expect(screen.getByTestId('setup-counter').textContent).toContain('3')
+  })
+
+  it('LBY-39: an address typed as host:port is saved as both and shown in the summary', () => {
+    render(<SetupWizard onClose={() => {}} />)
+    next(2)
+    fireEvent.click(screen.getByTestId('setup-preset-custom'))
+    fireEvent.change(screen.getByTestId('setup-server-host'), { target: { value: 'mage.example.com:13370' } })
+    next(3)
+    expect(screen.getByTestId('setup-body').textContent).toContain('mage.example.com:13370')
+    fireEvent.click(screen.getByTestId('setup-enter'))
+    expect(loadConn()).toMatchObject({ serverHost: 'mage.example.com', port: 13370 })
+  })
+
+  it('LBY-41: on the public web the official server is reached through the web\'s proxy, not this computer', () => {
+    vi.stubEnv('VITE_DEFAULT_PROXY_HOST', 'wss://ws.example.com')
+    vi.stubEnv('VITE_DEFAULT_PROXY_PORT', '443')
+    vi.stubEnv('VITE_DEFAULT_SERVER_HOST', 'beta.xmage.today')
+    render(<SetupWizard onClose={() => {}} />)
+    next(2)
+    expect(screen.queryByTestId('setup-preset-local')).toBeNull()
+    expect(screen.getByTestId('setup-preset-official').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByTestId('setup-preset-official'))
+    next(3)
+    fireEvent.click(screen.getByTestId('setup-enter'))
+    expect(loadConn()).toMatchObject({ wsHost: 'wss://ws.example.com', proxyPort: 443, serverHost: 'beta.xmage.today' })
   })
 
   it('✕ close button closes without saving or marking setup done', () => {
