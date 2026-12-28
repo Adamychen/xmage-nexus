@@ -4,10 +4,10 @@ The web client implements the full XMage experience in the browser: no install, 
 
 ## Login
 
-The login screen has two independent sections:
+Choose where to play with **Change**: the official server, XDHS, another server, or this computer (desktop app and development only).
 
-- **Proxy** (host/port, default `127.0.0.1:8787`): the WebSocket bridge. For zero-install play, point this at a shared proxy.
-- **XMage Server** (host/port, default `localhost:17171` or `beta.xmage.today:17171`): the target game server.
+- **Another server**: type its address and port, or paste `host:port` into the address. The last one is remembered.
+- **Advanced connection (proxy)**: the WebSocket bridge the client talks to. Each server brings its own, so it only shows for another server, or when a link or a saved connection uses a different proxy.
 
 Note: anonymous login to the public server (`beta.xmage.today`) **works** — it was measured at 17/17 logins (~1.6 s each). If a login is refused there, it is not a handshake flake: the server rejects any username longer than `maxUserNameLength` (**14**), and the `Can't receive server state before other data` line in the logs is only the symptom of a refused login. The login form caps the name at 14 characters for that reason.
 
@@ -46,7 +46,7 @@ Note: anonymous login to the public server (`beta.xmage.today`) **works** — it
 
 ## Troubleshooting for players
 
-- Stuck login: check proxy address first, then server address. A refusal on the public server is a real rejection, not a flake — check the username length (≤ 14) and whether the server moved to a newer XMage release than the proxy (the client says so explicitly when that happens).
+- Stuck login: check the server address first, then the proxy under **Advanced connection** if it shows. A refusal on the public server is a real rejection, not a flake — check the username length (≤ 14) and whether the server moved to a newer XMage release than the proxy (the client says so explicitly when that happens).
 - "Card not found" on join: use the suggested printing or remove the card; the server matches by (set, number), not by name.
 - Table disappeared after create: re-enter from the table card ("go to table"); if the owner left before start, the server deletes it.
 - No sound: browsers require a first click before audio unlocks; check Master/SFX sliders.

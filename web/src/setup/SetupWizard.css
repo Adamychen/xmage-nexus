@@ -69,49 +69,6 @@
   padding: var(--sp-2) var(--sp-2h);
 }
 
-.setup-presets {
-  display: flex;
-  gap: var(--sp-2);
-}
-
-.setup-preset {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-2);
-  background: var(--veil-1);
-  border: 1px solid var(--veil-3);
-  border-radius: var(--r-md);
-  color: var(--fg-1);
-  cursor: pointer;
-  font-size: var(--fs-sm);
-  padding: var(--sp-2h) var(--sp-2);
-}
-
-.setup-preset.selected {
-  border-color: rgb(var(--brand-rgb) / 0.7);
-  background: rgb(var(--brand-rgb) / 0.12);
-  color: var(--fg-hi);
-}
-
-.setup-network {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2h);
-}
-
-.setup-network-row {
-  display: flex;
-  gap: var(--sp-2h);
-}
-
-.setup-network-row .setup-field { flex: 1; }
-
-.setup-network-row .setup-field-port {
-  flex: 0 0 90px;
-}
-
 /* The wizard is always narrower than the side-by-side board layout: the choice first, its preview under it. */
 .setup-body .settings-board-body { flex-direction: column; }
 
@@ -142,8 +99,7 @@
 }
 
 @media (max-width: 560px) {
-.setup-identity,
-.setup-presets { flex-direction: column; }
+  .setup-identity { flex-direction: column; }
   .setup-footer { flex-direction: column-reverse; align-items: stretch; }
   .setup-nav { justify-content: flex-end; }
 }

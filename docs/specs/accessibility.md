@@ -70,7 +70,7 @@ the offset is unchanged.
 
 ### ACC-7 · The login screen at phone width shows one attribution, no overlap, no truncated labels
 At 390 px wide the login screen shows its attribution once. The footer does not overlap any login control.
-A label such as the network label wraps to a second line instead of ending in an ellipsis. The check is
+A label such as the advanced connection label (LBY-40) wraps to a second line instead of ending in an ellipsis. The check is
 made on element boxes and computed text overflow, never on pixels.
 
 - Why: the review screenshot at 390 px showed the fixed Scryfall pill (`.app-attribution`) over the

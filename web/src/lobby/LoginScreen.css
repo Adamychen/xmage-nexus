@@ -48,9 +48,6 @@
   .login-card { width: 100%; max-width: 100%; padding: var(--sp-4h) var(--sp-4); gap: var(--sp-3); }
   .login-logo-img { width: 96px; height: 96px; }
   .user-name-and-flag-grid { grid-template-columns: 1fr; }
-  .login-presets-row { gap: var(--sp-1h); }
-
-  .network-field-row { grid-template-columns: 1fr; }
   .login-user-section { flex-direction: column; align-items: stretch; }
   .user-avatar-preview { align-self: center; }
 }
@@ -194,8 +191,6 @@
   letter-spacing: 0.1em;
 }
 
-.login-presets-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-
 /* User Identity Section */
 .login-user-section {
   display: flex;
@@ -288,74 +283,6 @@
   text-transform: none;
   letter-spacing: normal;
   font-weight: 500;
-}
-
-/* Network Connection Configuration Box */
-.login-network-box {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  padding: 0;
-  background: rgb(var(--ink-rgb) / 0.45);
-  border-radius: var(--r-lg);
-  border: 1px solid var(--line-1);
-  box-sizing: border-box;
-  width: 100%;
-}
-
-.login-network-header {
-  cursor: pointer;
-  padding: var(--sp-2h) var(--sp-3);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--sp-2);
-  user-select: none;
-  min-width: 0;
-}
-
-.network-box-title {
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--fg-3);
-  letter-spacing: 0.08em;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (max-width: 600px) {
-  .network-box-title {
-    overflow: visible;
-    text-overflow: clip;
-    white-space: normal;
-  }
-}
-
-.network-box-hint {
-  font-size: var(--fs-2xs);
-  color: var(--ok);
-  font-family: var(--font-mono, monospace);
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.login-network-fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.network-field-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 95px;
-  gap: var(--sp-2h);
-  width: 100%;
-  box-sizing: border-box;
 }
 
 /* Error Box */
@@ -555,18 +482,6 @@
     width: 100%;
     margin: var(--sp-4) 0 calc(var(--sp-6) * 2);
   }
-}
-
-details.login-network-box summary {
-  cursor: pointer;
-  list-style: none;
-}
-details.login-network-box summary::-webkit-details-marker { display: none; }
-details.login-network-box .login-network-fields {
-  padding: 0 var(--sp-3) var(--sp-2h);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
 }
 
 /* U4-2: contraseña deshabilitada en el servidor público (beta) */

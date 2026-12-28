@@ -3,13 +3,14 @@ import Button from '../ui/Button'
 import Select from '../ui/Select'
 import { useTranslation } from '../i18n'
 import DialogShell from '../ui/DialogShell'
-import Icon from '../ui/Icon'
 import { LanguageSection, InterfaceSection, BoardSection, SoundSection, GameplayQuickSection } from '../settings/sections'
 import AvatarImage from '../lobby/AvatarImage'
 import AvatarPickerModal from '../lobby/AvatarPickerModal'
 import CountryFlag from '../lobby/CountryFlag'
 import { guessDefaultFlag } from '../lobby/defaultFlag'
-import { sortedFlags, countryName, type ServerPreset } from '../lobby/flags'
+import { sortedFlags, countryName } from '../lobby/flags'
+import ServerPicker from '../lobby/ServerPicker'
+import { OFFICIAL_HOST, draftOf, parsePort, problemOf, rememberCustomServer, withAddress, type ServerDraft } from '../lobby/serverPresets'
 import { loadConn, saveConn, type ConnectionInfo } from '../state/persistence'
 import { markSetupDone, SETUP_CONN_EVENT } from './setupFlag'
 import './SetupWizard.css'
@@ -19,51 +20,6 @@ type StepId = 'language' | 'identity' | 'server' | 'board' | 'soundplay' | 'done
 
 const STEPS: StepId[] = ['language', 'identity', 'server', 'board', 'soundplay', 'done']
 
-interface ServerDraft {
-  preset: ServerPreset
-  proxyHost: string
-  proxyPort: string
-  serverHost: string
-  port: string
-}
-
-function parsePort(raw: string): number | null {
-  const value = raw.trim()
-  if (!/^\d+$/.test(value)) return null
-  const port = Number(value)
-  return port >= 1 && port <= 65535 ? port : null
-}
-
-function initialServerDraft(): ServerDraft {
-  const saved = loadConn()
-  const base: ServerDraft = {
-    preset: 'local',
-    proxyHost: import.meta.env.VITE_DEFAULT_PROXY_HOST ?? 'localhost',
-    proxyPort: String(Number(import.meta.env.VITE_DEFAULT_PROXY_PORT) || 8787),
-    serverHost: import.meta.env.VITE_DEFAULT_SERVER_HOST ?? 'localhost',
-    port: import.meta.env.VITE_DEFAULT_SERVER_PORT ?? '17171',
-  }
-  if (!saved) return base
-  const draft: ServerDraft = {
-    preset: 'custom',
-    proxyHost: saved.wsHost,
-    proxyPort: String(saved.proxyPort),
-    serverHost: saved.serverHost,
-    port: String(saved.port),
-  }
-  if (saved.serverHost === 'beta.xmage.today') draft.preset = 'official'
-  else if (saved.serverHost === 'mage.xdhs.net') draft.preset = 'xdhs'
-  else if (saved.serverHost === 'localhost' || saved.serverHost === '127.0.0.1') draft.preset = 'local'
-  return draft
-}
-
-function applyPreset(p: ServerPreset, prev: ServerDraft): ServerDraft {
-  if (p === 'local') return { ...prev, preset: p, proxyHost: 'localhost', proxyPort: '8787', serverHost: 'localhost', port: '17171' }
-  if (p === 'official') return { ...prev, preset: p, proxyHost: 'localhost', proxyPort: '8787', serverHost: 'beta.xmage.today', port: '17171' }
-  if (p === 'xdhs') return { ...prev, preset: p, proxyHost: 'localhost', proxyPort: '8797', serverHost: 'mage.xdhs.net', port: '17171' }
-  return { ...prev, preset: p }
-}
-
 export default function SetupWizard({ onClose }: { onClose: () => void }) {
   const { t, lang } = useTranslation()
   const [step, setStep] = useState(0)
@@ -72,30 +28,34 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
   const [flagName, setFlagName] = useState(() => loadConn()?.flagName ?? guessDefaultFlag())
   const [avatarId, setAvatarId] = useState(() => loadConn()?.avatarId ?? 10)
   const [showAvatarPicker, setShowAvatarPicker] = useState(false)
-  const [server, setServer] = useState<ServerDraft>(initialServerDraft)
+  const [server, setServer] = useState<ServerDraft>(() => draftOf(loadConn()))
   const [identityError, setIdentityError] = useState(false)
-  const [portError, setPortError] = useState(false)
+  const [showProblem, setShowProblem] = useState(false)
 
   const stepId = STEPS[step]
   const isLast = stepId === 'done'
   // U4-2: el servidor público (beta) no usa contraseñas; el campo se
   // deshabilita, se limpia y no viaja en la conexión guardada.
-  const passwordDisabledOnBeta = server.serverHost.trim() === 'beta.xmage.today'
-  const customPortsValid = parsePort(server.proxyPort) !== null && parsePort(server.port) !== null
+  const passwordDisabledOnBeta = server.serverHost.trim() === OFFICIAL_HOST
 
   useEffect(() => {
     if (passwordDisabledOnBeta && password) setPassword('')
   }, [passwordDisabledOnBeta, password])
+
+  const checkServer = (): boolean => {
+    const target = server.preset === 'custom' ? withAddress(server, server.serverHost) : server
+    const wrong = problemOf(target) !== null
+    setServer(target)
+    setShowProblem(wrong)
+    return !wrong
+  }
 
   const goNext = () => {
     if (stepId === 'identity' && !username.trim()) {
       setIdentityError(true)
       return
     }
-    if (stepId === 'server' && server.preset === 'custom' && !customPortsValid) {
-      setPortError(true)
-      return
-    }
+    if (stepId === 'server' && !checkServer()) return
     setIdentityError(false)
     setStep(step + 1)
   }
@@ -103,7 +63,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
   const buildConn = (): ConnectionInfo => ({
     wsHost: server.proxyHost.trim() || 'localhost',
     proxyPort: parsePort(server.proxyPort) ?? 8787,
-    serverHost: server.serverHost.trim() || server.proxyHost.trim() || 'localhost',
+    serverHost: server.serverHost.trim(),
     port: parsePort(server.port) ?? 17171,
     username: username.trim(),
     password: passwordDisabledOnBeta ? '' : password,
@@ -117,11 +77,11 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
       setIdentityError(true)
       return
     }
-    if (server.preset === 'custom' && !customPortsValid) {
+    if (!checkServer()) {
       setStep(STEPS.indexOf('server'))
-      setPortError(true)
       return
     }
+    rememberCustomServer(server)
     const conn = buildConn()
     saveConn(conn)
     window.dispatchEvent(new CustomEvent(SETUP_CONN_EVENT, { detail: conn }))
@@ -138,11 +98,7 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
     onClose()
   }
 
-  const serverLabel = server.preset === 'official'
-    ? t('login', 'server_official')
-    : server.preset === 'xdhs'
-      ? t('login', 'server_xdhs')
-      : server.preset === 'local' ? t('login', 'server_local') : `${server.serverHost}:${server.port}`
+  const serverLabel = server.preset === 'custom' ? `${server.serverHost}:${server.port}` : t('login', `server_${server.preset}`)
 
   return (
     <DialogShell
@@ -211,49 +167,17 @@ export default function SetupWizard({ onClose }: { onClose: () => void }) {
         {stepId === 'server' && (
           <>
             <p className="setup-lead">{t('setup', 'step_server_desc')}</p>
-            <div className="setup-presets" role="group" aria-label={t('login', 'server_target')}>
-              {(['local', 'official', 'xdhs', 'custom'] as ServerPreset[]).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  className={`setup-preset ${server.preset === p ? 'selected' : ''}`}
-                  aria-pressed={server.preset === p}
-                  onClick={() => setServer((s) => applyPreset(p, s))}
-                  data-testid={`setup-preset-${p}`}
-                >
-                  <Icon name={p === 'local' ? 'home' : p === 'official' ? 'globe' : p === 'xdhs' ? 'users' : 'settings'} size={15} />
-                  <span>{t('login', p === 'local' ? 'server_local' : p === 'official' ? 'server_official' : p === 'xdhs' ? 'server_xdhs' : 'server_custom')}</span>
-                </button>
-              ))}
-            </div>
-            {server.preset === 'custom' && (
-              <div className="setup-network">
-                <div className="setup-network-row">
-                  <Field className="setup-field" label={t('login', 'proxy')}>
-                    <input value={server.proxyHost} onChange={(e) => setServer((s) => ({ ...s, proxyHost: e.target.value }))} data-testid="setup-proxy-host" />
-                  </Field>
-                  <Field
-                    className="setup-field setup-field-port"
-                    label={t('login', 'port')}
-                    error={portError && parsePort(server.proxyPort) === null && <span data-testid="setup-proxy-port-error">{t('errors', 'invalid_port')}</span>}
-                  >
-                    <input value={server.proxyPort} onChange={(e) => { setServer((s) => ({ ...s, proxyPort: e.target.value })); setPortError(false) }} type="number" data-testid="setup-proxy-port" />
-                  </Field>
-                </div>
-                <div className="setup-network-row">
-                  <Field className="setup-field" label={t('login', 'xmage_server')}>
-                    <input value={server.serverHost} onChange={(e) => setServer((s) => ({ ...s, serverHost: e.target.value }))} data-testid="setup-server-host" />
-                  </Field>
-                  <Field
-                    className="setup-field setup-field-port"
-                    label={t('login', 'port')}
-                    error={portError && parsePort(server.port) === null && <span data-testid="setup-server-port-error">{t('errors', 'invalid_port')}</span>}
-                  >
-                    <input value={server.port} onChange={(e) => { setServer((s) => ({ ...s, port: e.target.value })); setPortError(false) }} type="number" data-testid="setup-port" />
-                  </Field>
-                </div>
-              </div>
-            )}
+            <ServerPicker
+              idPrefix="setup"
+              expanded
+              explainProblem
+              value={server}
+              problem={showProblem ? problemOf(server) : null}
+              onChange={(next) => {
+                setServer(next)
+                setShowProblem(false)
+              }}
+            />
           </>
         )}
         {stepId === 'board' && (

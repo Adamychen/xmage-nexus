@@ -23,13 +23,16 @@ async function openNarrowLogin(page: Page) {
 async function expectNarrowLoginRules(page: Page) {
   await openNarrowLogin(page)
 
+  await page.getByTestId('login-server-current').click()
+  await page.getByTestId('login-preset-custom').click()
+
   const attributions = page.locator('.login-attribution, .app-attribution').filter({ visible: true })
   await expect(attributions).toHaveCount(1)
 
   const attribution = await boxOf(attributions.first())
   const controls = {
     'sign-in button': page.locator('.login-submit-btn'),
-    'server selector': page.locator('.login-presets-row'),
+    'server selector': page.getByTestId('login-server'),
     'username input': page.locator('.login-field-username input'),
   }
   for (const [name, control] of Object.entries(controls)) {
@@ -37,7 +40,7 @@ async function expectNarrowLoginRules(page: Page) {
     expect(intersects(attribution, box), `attribution overlaps the ${name}`).toBe(false)
   }
 
-  const label = page.locator('.network-box-title')
+  const label = page.locator('.server-proxy-title')
   await boxOf(label)
   const overflow = await label.evaluate((el) => ({
     scrollWidth: el.scrollWidth,

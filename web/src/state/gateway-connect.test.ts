@@ -160,6 +160,16 @@ describe('doConnect — intentos concurrentes', () => {
     expect(getState().error).toBe(t('errors', 'server_version_mismatch', { server: '1.4.62-V1', proxy: '1.4.61-V1' }))
   })
 
+  it('LBY-40: a server the proxy does not allow is explained by name, once', async () => {
+    vi.mocked(cmds.connect).mockResolvedValue({ ok: false, error: 'This proxy does not connect to mage.example.com:13370', errorCode: 'SERVER_NOT_ALLOWED' } as never)
+    const done = doConnect('localhost', 8787, 'mage.example.com', 13370, 'u', 'p')
+    FakeWebSocket.instances[0].triggerOpen()
+    await vi.advanceTimersByTimeAsync(100)
+    await done
+    expect(cmds.connect).toHaveBeenCalledTimes(1)
+    expect(getState().error).toBe(t('errors', 'server_not_allowed', { server: 'mage.example.com:13370' }))
+  })
+
   it('announces the wait before retrying a login the server refused as already connected', async () => {
     vi.mocked(cmds.connect)
       .mockResolvedValueOnce({ ok: false, error: 'User u already connected or your IP address changed' } as never)

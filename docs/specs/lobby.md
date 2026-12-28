@@ -12,15 +12,16 @@ the history tab (`FinishedMatchesPanel.tsx`), the public ranking opened from the
 How their dialogs open, stack and close is `dialogs.md` (DLG-1 to DLG-4).
 
 ### LBY-1 · The proxy and the XMage server are two addresses, and a port is never guessed
-The login screen and the setup wizard ask separately for the proxy (the WebSocket bridge the
-browser talks to) and the XMage server it plays on; the URL parameters `?proxy=host:port` and
-`?server=host:port` fill them separately too. A port that is empty, not a number or outside
+The proxy (the WebSocket bridge the browser talks to) and the XMage server it plays on are separate
+fields in the login screen and the setup wizard (where each one is shown: LBY-39, LBY-40), and the
+URL parameters `?proxy=host:port` and `?server=host:port` fill them separately too. A link that names
+only a server keeps a proxy the player set and otherwise uses the one that serves it. A port that is empty, not a number or outside
 1–65535 stops the connection with a warning; it is never silently replaced by 8787 or 17171.
 
 - Why: the proxy is multi-tenant, so one deployed proxy serves players of any server
   (`AGENTS.md`, "Multi-tenant proxy"). Port fields validate 1–65535 since `8fbb005e7b`, so that a
   mistyped port fails where the player can see it instead of connecting somewhere else.
-- Guard: `src/lobby/LoginScreen.test.tsx` · `src/setup/SetupWizard.test.tsx` · `src/lobby/autoConnect.test.ts`
+- Guard: `src/lobby/LoginScreen.test.tsx` · `src/setup/SetupWizard.test.tsx` · `src/lobby/autoConnect.test.ts` · `src/lobby/serverPresets.test.ts`
 
 ### LBY-2 · A username has at most 14 characters
 Both username fields (login screen and setup wizard) stop at 14 characters, the server's
@@ -43,8 +44,7 @@ password travels with `createTable` and `joinTable`.
   (`2a64edb91f`). The same disable was applied to table passwords (`dfa2fbe3b4`) and reverted on
   2026-09-20 (`web/COMPONENT_PARITY.md` U3/U4): the engine always checks a table password
   (`TableController.joinTable`, `Wrong password.`), verified live with a private table on beta.
-- Guard: `src/setup/SetupWizard.test.tsx` · `src/lobby/CreateTableDialog.test.tsx` · `src/lobby/JoinTableDialog.test.tsx`
-  (the login screen's own disable is not asserted)
+- Guard: `src/lobby/LoginScreen.test.tsx` · `src/setup/SetupWizard.test.tsx` · `src/lobby/CreateTableDialog.test.tsx` · `src/lobby/JoinTableDialog.test.tsx`
 
 ### LBY-4 · The table list sorts like the desktop client and filters further
 By default the list shows the player's own unfinished tables first, then tables with a free
@@ -475,3 +475,45 @@ started. On a phone the button fits beside the others without cutting the brand 
 - Why: the player list is the second tab of the chat panel, so seeing who is online took three presses
   and nothing in the lobby hinted that the list existed (review of 2026-12-28).
 - Guard: `src/lobby/LobbyScreen.render.test.tsx` · `e2e/friends.spec.ts`
+
+### LBY-39 · The server is chosen by name, and another server asks for its address right there
+Each server has a name and one line that says what it is: the official server, XDHS, another server
+and this computer. The login screen shows the chosen one with "Change", which unfolds the list; the
+setup wizard shows the list open. Choosing another server opens its address and port in place with the
+cursor in the address. An address given as `host:port` fills both fields when it is pasted, and also
+when it is typed. An empty address stops the connection with a message. The last other server used is
+remembered on the device and comes back when the player chooses it again. A known server on a port
+that is not 17171 counts as another server, so the port is always in view. At desktop and phone width
+no option, highlighted or not, is painted outside the list's outline.
+
+- Why: the options were "Local", "Official", "XDHS" and "Custom", with no word on what each one is,
+  and choosing "Custom" changed nothing on screen: the address was folded under the network settings
+  next to the proxy. A player who was given a host and a port could not tell where to enter them
+  (report of 2026-12-28). The same report showed the highlight sticking out: the four options were a
+  segmented control, whose pill outline is made for one row, wrapped onto two.
+- Guard: `src/lobby/LoginScreen.test.tsx` · `src/setup/SetupWizard.test.tsx` · `src/lobby/serverPresets.test.ts` · `e2e/login-server.spec.ts`
+
+### LBY-40 · The proxy is set by the server, and shows only when it matters
+Choosing a server also chooses the proxy that serves it, so the proxy is not on screen for the
+official server, XDHS or this computer. It is a folded line, "Advanced connection (proxy)", in two
+cases: when the player chooses another server, and whenever the proxy in use is not the usual one for
+the chosen server (a link or a saved connection named it), so nobody connects through a proxy they
+cannot see. Choosing another server keeps such a proxy. When the proxy refuses a server that is not on
+its list (`SERVER_NOT_ALLOWED`), the message names the server and says who can add it.
+
+- Why: almost no player needs the proxy, and next to the server fields it was read as one more thing
+  to fill in (2026-12-28). A public proxy may limit the servers it reaches (`Mage.Proxy/README.md`,
+  "Servers"), and its refusal reached the player as raw English text.
+- Guard: `src/lobby/LoginScreen.test.tsx` · `src/lobby/serverPresets.test.ts` · `src/state/gateway-connect.test.ts`
+
+### LBY-41 · The public web offers only servers a visitor can reach
+"This computer" is offered in the desktop app and in development, and not on the public web (a build
+whose default proxy is remote). There, the login screen and the setup wizard reach every server
+through the web's own proxies, and a leftover connection to a proxy on the visitor's computer is
+dropped.
+
+- Why: playing on this computer needs XMage and a proxy running on it, which a visitor of the web does
+  not have (decision of 2026-12-28). The wizard kept its own copy of the servers with the proxy fixed
+  at `localhost`, so a new player who chose the official server or XDHS there could not connect. Both
+  screens now read one list (`serverPresets.ts`).
+- Guard: `src/lobby/LoginScreen.test.tsx` · `src/setup/SetupWizard.test.tsx` · `src/lobby/serverPresets.test.ts`
