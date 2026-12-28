@@ -125,12 +125,14 @@
 }
 
 .plaque-list-name {
-  flex: 1 1 0;
+  flex: 1 1 50%;
   min-width: 0;
 }
 
 .plaque-list-status {
   flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
   font-size: var(--fs-xs);
   color: var(--fg-2);
   text-align: right;

@@ -3,7 +3,7 @@ import {
   announceBanner,
   clearFeedbackFx,
   getFeedbackFxState,
-  spawnFloater,
+  spawnFloater, spawnPlaqueLabel,
 } from './feedbackFx'
 import { setState, getState } from '../state/state'
 
@@ -36,6 +36,15 @@ describe('feedbackFx', () => {
     vi.useRealTimers()
     clearFeedbackFx()
     setEffects(true)
+  })
+
+  it('BRD-79: the name of a plaque starts at its right, not over it', () => {
+    const plaque = rect()
+    spawnPlaqueLabel('dungeon:p1', plaque, 'Lost Mine of Phandelver', 'mixed')
+    const [label] = getFeedbackFxState().floaters
+    expect(label.beside).toBe(true)
+    expect(label.x).toBeGreaterThan(plaque.right)
+    expect(label.y).toBeGreaterThan(plaque.top)
   })
 
   it('spawns a floater at the element position', () => {

@@ -4,7 +4,7 @@ import { startCardFlight, clearFlights, noteFlightEvent, CAST_FLIGHT_MS, ENTER_F
 import { enqueueStackResolve, forgetStackHold } from './stackHold'
 import { releaseHeldHit } from './damageHold'
 import { blindCardPositions, getPreviousCardImage, getPreviousCardPosition, getPreviousCardSize, clearCardPositionRegistry, type CardSourceSize } from './cardPositionRegistry'
-import { announceBanner, spawnFloater } from './feedbackFx'
+import { announceBanner, spawnFloater, spawnPlaqueLabel } from './feedbackFx'
 import { t } from '../i18n'
 import { isAbilityCard } from '../cards/cardImages'
 import { fxDuration, fxMotionAllowed, fxMotionDuration, fxOpacityAllowed } from './fx'
@@ -475,7 +475,7 @@ function animateCommandArrivals(prevGame: GameView, nextGame: GameView): void {
       if (badge) replayClass(badge, 'fx-dungeon-advance', fxDuration(DUNGEON_PULSE_MS) + 40)
       spawnImpact('dungeon', rect)
       const label = entered ? dungeon.name : dungeon.room
-      if (label && rect) spawnFloater(`dungeon:${playerId}`, new DOMRect(rect.left, rect.top - PT_FLOAT_GAP, rect.width, 1), label, 'mixed', true)
+      if (label && rect) spawnPlaqueLabel(`dungeon:${playerId}`, rect, label, 'mixed')
     }
   })
 }

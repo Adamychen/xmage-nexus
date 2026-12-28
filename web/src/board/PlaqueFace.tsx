@@ -35,7 +35,7 @@ function SpeedGauge({ level }: { level?: number }) {
   )
 }
 
-/** BRD-78: the drawing of one plaque. Its art comes from the object itself, or from its token. */
+/** BRD-78: the drawing of one plaque. Its art comes from the object itself, or from its token, and covers the icon once it has loaded. */
 export default function PlaqueFace({ plaque }: { plaque: Plaque }) {
   const clip = useId().replace(/\W/g, '')
   const url = useCardImageUrl(plaque.art)
@@ -48,12 +48,12 @@ export default function PlaqueFace({ plaque }: { plaque: Plaque }) {
         <clipPath id={clip}><path d={shape} /></clipPath>
         <g clipPath={`url(#${clip})`}>
           <rect className="plaque-ground" width="56" height="39" />
+          {plaque.kind !== 'speed' && <Icon name={plaque.icon} className="plaque-glyph" size={18} x={19} y={plaque.shape === 'shield' ? 8 : 10.5} />}
           {art && <image href={art} width="56" height="39" preserveAspectRatio="xMidYMid slice" />}
           {plaque.kind === 'speed' && <SpeedGauge level={plaque.level} />}
         </g>
         <Outline shape={shape} />
       </svg>
-      {!art && plaque.kind !== 'speed' && <span className="plaque-glyph"><Icon name={plaque.icon} size={18} /></span>}
       {corner != null && <span className="plaque-corner">{corner}</span>}
     </span>
   )
@@ -67,7 +67,7 @@ export function PlaqueCountFace({ label }: { label: string }) {
         <path className="plaque-ground" d={PLATE} />
         <Outline shape={PLATE} />
       </svg>
-      <span className="plaque-glyph plaque-count">{label}</span>
+      <span className="plaque-count">{label}</span>
     </span>
   )
 }

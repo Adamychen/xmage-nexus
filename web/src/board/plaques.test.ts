@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CardView, GameView, PlayerView } from '../net/types'
-import { cardKey } from '../cards/cardImages'
+import { cardKey, peekImageUrl } from '../cards/cardImages'
 import { findRingBearer } from '../game/mechanicsState'
 import { makePermanent } from '../__fixtures__/gameViews'
 import dayNightFrame from '../../fixtures/recorded/day-night.json'
@@ -52,6 +52,20 @@ describe('plaquesOf', () => {
       ['emblem', 'shield'], ['ring', 'shield'], ['speed', 'plate'], ['blessing', 'plate'], ['daynight', 'plate'],
       ['monarch', 'plate'], ['initiative', 'plate'], ['dungeon', 'plate'], ['plane', 'plate'], ['designation', 'plate'],
     ])
+  })
+
+  it('CRD-19: every mechanic that is always the same has its art before anything is asked', () => {
+    const dungeon = (name: string, set: string) => ({ id: name, name, cardTypes: ['Dungeon'], expansionSetCode: set })
+    const everything = (day: string, speed: number) => ['Lost Mine of Phandelver', 'Tomb of Annihilation', 'Dungeon of the Mad Mage', 'Undercity'].flatMap((name) => {
+      const p = player({
+        monarch: true, initiative: true, designationNames: ["City's Blessing", 'Speed', 'Enduring Story'],
+        commandList: [{ id: 'r', name: 'The Ring', rules: ['One'] }, dungeon(name, name === 'Undercity' ? 'CLB' : 'AFR')],
+      })
+      return read(p, { game: { ...table(p), myHelperEmblems: { d: { ...night.d, rules: [`It's currently ${day}`] } } } as GameView, speedLevels: { 'g‖alice': speed } })
+    })
+    const plaques = [...everything('day', 1), ...everything('night', 4)]
+    expect(new Set(kinds(plaques))).toEqual(new Set(['ring', 'speed', 'blessing', 'daynight', 'monarch', 'initiative', 'dungeon', 'designation']))
+    expect(plaques.filter((p) => !peekImageUrl(cardKey(p.art))).map((p) => `${p.kind} ${p.art.name}`)).toEqual([])
   })
 
   it('BRD-78: equal emblems share one plaque with their count, different ones do not', () => {

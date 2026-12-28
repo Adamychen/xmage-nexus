@@ -147,6 +147,17 @@ that card.
   and on the stack it marks the source of the ability as an ability.
 - Guard: `src/cards/commandObjectArt.test.ts`
 
+### CRD-19 · The art of emblems and mechanics does not wait
+The pieces every game shares (the Ring, both sides of speed, of day and night, the city's blessing, the
+monarch, the initiative, the dungeons and Enduring Story) have the address of their picture in the
+client (`src/data/mechanicArt.ts`), so they are drawn without asking Scryfall for anything. An emblem, a
+plane or any other object of the command zone asks ahead of the boards, like the player's hand
+(CRD-11). An emblem Scryfall has no picture of is drawn with the art of its planeswalker.
+
+- Why: there are a few of them and each stands for a rule in force, but they waited behind every card of
+  the table and showed an icon for seconds. The user asked for the picture always (2026-12-28).
+- Guard: `src/cards/cardImages.test.ts` · `src/board/plaques.test.ts`
+
 ### CRD-17 · An ability of a token is drawn with the art of that token
 On the stack, the ability of a token shows the printing the token has on the board (CRD-15), the variant
 that player sees for all the tokens of that kind included. A token that copies a card shows that card.

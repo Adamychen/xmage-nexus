@@ -6,7 +6,8 @@ import PlaqueColumn, { plaquesThatFit } from './PlaqueColumn'
 import { placePlaqueDetail } from './plaquePlacement'
 import { plaquesOf } from './plaques'
 
-vi.mock('../cards/useCardImageUrl', () => ({ useCardImageUrl: () => null }))
+let artUrl: string | null = null
+vi.mock('../cards/useCardImageUrl', () => ({ useCardImageUrl: () => artUrl }))
 
 const alice = (over: Record<string, unknown> = {}): PlayerView => ({ playerId: 'p1', name: 'Alice', controlled: true, life: 20, ...over }) as unknown as PlayerView
 
@@ -39,6 +40,17 @@ describe('PlaqueColumn', () => {
     expect(plaque('emblem').textContent).toBe('×2')
     expect(plaque('monarch').textContent).toBe('')
     expect(plaque('dungeon').textContent).toBe('')
+  })
+
+  it('BRD-78: the icon is drawn inside the frame, under the picture that covers it', () => {
+    artUrl = 'https://cards.scryfall.io/grid/front/a/b/ab.webp'
+    column(alice({ monarch: true, commandList: [EMBLEM] }))
+    artUrl = null
+    for (const kind of ['emblem', 'monarch']) {
+      const inFrame = [...plaque(kind).querySelector('[clip-path]')!.children].map((el) => el.classList.contains('plaque-glyph') ? 'icon' : el.tagName)
+      expect(inFrame).toEqual(['rect', 'icon', 'image'])
+      expect(plaque(kind).querySelectorAll('.plaque-glyph')).toHaveLength(1)
+    }
   })
 
   it('BRD-79: pointing at a plaque reads it and leaving closes it', () => {

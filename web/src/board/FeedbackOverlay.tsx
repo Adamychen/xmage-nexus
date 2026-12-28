@@ -57,6 +57,7 @@ function FloaterItem({ floater }: { floater: FeedbackFloater }) {
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
+    if (floater.beside) el.style.left = `${floater.x + el.offsetWidth / 2}px`
     const durS = Math.max(0.35, floater.duration / 1000)
     const tl = fxTimeline(undefined, { allowReducedMotion: true })
     if (!tl) return

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useState, type FocusEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import type { PlayerView } from '../net/types'
 import { useChangeFlag } from '../game/useChangeFlag'
 import { useTranslation } from '../i18n'
@@ -36,10 +36,9 @@ export function plaquesThatFit(room: number, plaque: number, gap: number): numbe
 }
 
 function useCapacity(variant: PlaqueColumnProps['variant']) {
-  const ref = useRef<HTMLDivElement>(null)
+  const [el, ref] = useState<HTMLDivElement | null>(null)
   const [capacity, setCapacity] = useState(Number.POSITIVE_INFINITY)
   useLayoutEffect(() => {
-    const el = ref.current
     if (!el || variant === 'single') {
       setCapacity(Number.POSITIVE_INFINITY)
       return
@@ -54,7 +53,7 @@ function useCapacity(variant: PlaqueColumnProps['variant']) {
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [variant])
+  }, [el, variant])
   return { ref, capacity }
 }
 

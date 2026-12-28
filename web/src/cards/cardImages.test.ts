@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { awaitImageUrl, resetCardImageCache, cardKey, hasVigilance, hiddenFaceDownName, stableCardName, visibleCardName } from './cardImages'
+import { awaitImageUrl, peekImageUrl, resetCardImageCache, cardKey, hasVigilance, hiddenFaceDownName, stableCardName, visibleCardName } from './cardImages'
 import { resetCardArtPreferences, setCardArtPreference } from './artPreferences'
 import { noteGameForArt } from './foreignCards'
 import type { CardView, GameView } from '../net/types'
@@ -666,6 +666,29 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
     noteGameForArt(null)
     expect(Math.max(...times.slice(40))).toBeLessThan(2500)
     expect(Math.max(...times.slice(0, 40))).toBeGreaterThan(5000)
+  })
+
+  it('CRD-19: an emblem goes before the boards too', async () => {
+    scryfall((url) => (url === COLLECTION ? 'missing' : 'ok'))
+    const board = Array.from({ length: 40 }, (_, i) => ofSet('BLB', i))
+    const gideon = { id: 'e', name: 'Emblem Gideon', expansionSetCode: 'AKH', cardNumber: '' } as unknown as CardView
+    const times = await waits([...board, gideon])
+    expect(times[40]).toBeLessThan(2500)
+    expect(Math.max(...times.slice(0, 40))).toBeGreaterThan(5000)
+  })
+
+  it('CRD-19: the Ring has its art at once, without asking Scryfall', async () => {
+    scryfall(() => 'network')
+    const ring = { id: 'r', name: 'The Ring', expansionSetCode: 'XMAGE', cardNumber: '', imageNumber: 1 } as unknown as CardView
+    expect(peekImageUrl(cardKey(ring))).toMatch(/^https:\/\/cards\.scryfall\.io\/grid\/front\/.+\.webp$/)
+    expect(await waits([ring])).toEqual([0])
+    expect(asked).toEqual([])
+  })
+
+  it('CRD-19: an emblem Scryfall has no picture of takes the art of its planeswalker', async () => {
+    scryfall((url) => (url.includes('t:planeswalker+name:%22Karn%22') ? 'ok' : 'missing'))
+    const karn = { id: 'e', name: 'Emblem Karn', expansionSetCode: 'DMU', cardNumber: '' } as unknown as CardView
+    expect((await waits([karn]))[0]).toBeLessThan(Infinity)
   })
 
   it('CRD-11: what the deck editor already looked up is not asked again in the game', async () => {

@@ -1605,8 +1605,9 @@ None of this is drawn anywhere else: not as a badge on the chip, which keeps cou
 not as a card in the command zone, which keeps commanders and companions, and not in a panel.
 
 The shape says what it is. A shield is a planeswalker's emblem or the Ring; everything else is a
-rectangle. Its picture is the art of its own token or card, day and night included, each with its
-side of the token. A number appears only where there is something to count: the level of the Ring,
+rectangle. Its picture is always the art of its own token or card (CRD-19), day and night included, each with its
+side of the token. Only while that art loads, or when there is none, does it show an icon, which
+never leaves the frame. A number appears only where there is something to count: the level of the Ring,
 the speed (no number while the client has not been told it), and `×N` on equal emblems, which share
 one plaque. When the column has no room for all of them, the last place says `+N` and opens the
 whole list. A plaque the prompt can pick is lit and is picked with a click, like a card.
@@ -1625,10 +1626,11 @@ detail open until a click outside, another click on the plaque or Escape. It is 
 size whatever the scale of the board under it, inside the window, and never under the chip or the
 stack. In a side panel copy (BRD-39) the column has the scale of the copy, and a click on a plaque
 reads it: it does not bring that board to the main area.
+The name an animation shows for a plaque (a dungeon entered, its next room) floats beside it, whole.
 
 - Why: a badge showed the card, an emblem opened the card preview, and the dungeon map was two clicks
   away in a tab. The user asked for the map on hover or right click of its own plaque (2026-12-28).
-- Guard: `src/board/PlaqueColumn.test.tsx` · `e2e/plaques.spec.ts` · `e2e/mechanics.spec.ts`
+- Guard: `src/board/PlaqueColumn.test.tsx` · `src/board/feedbackFx.test.ts` · `e2e/plaques.spec.ts` · `e2e/mechanics.spec.ts`
 
 ### BRD-80 · On a phone the plaques are a row over the own chip and one by each photo
 At phone width (600 px or less) there is no column. The own plaques are a row over the own chip, and

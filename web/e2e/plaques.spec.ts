@@ -14,7 +14,7 @@ type Rec = Record<string, unknown>
 const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'shots', 'plaques')
 
 /** The rich table with everything a plaque can say on the own seat; the rivals keep a dungeon, the monarch and the initiative. */
-function table(seats: number, bare = false): Rec {
+function table(seats: number, bare = false, everything = false): Rec {
   const base = richCommanderGame() as { players: Rec[] }
   const players = base.players.slice(0, seats).map((p, i) => {
     const commander = (p.commandList as Rec[]).filter((c) => c.mageObjectType === 'COMMANDER')
@@ -22,11 +22,13 @@ function table(seats: number, bare = false): Rec {
     if (i !== 0) return p
     return {
       ...p,
+      ...(everything ? { monarch: true, initiative: true } : null),
       designationNames: ["City's Blessing", 'Speed'],
       commandList: [
         ...(p.commandList as Rec[]),
         { id: 'emb-adam-2', name: 'Emblem - Chandra', mageObjectType: 'EMBLEM', cardTypes: ['EMBLEM'], manaValue: 0, rules: ['At the beginning of your upkeep, this emblem deals 1 damage.'] },
         { id: 'emb-adam-3', name: 'Emblem - Chandra', mageObjectType: 'EMBLEM', cardTypes: ['EMBLEM'], manaValue: 0, rules: ['At the beginning of your upkeep, this emblem deals 1 damage.'] },
+        ...(everything ? [{ id: 'dun-adam', name: 'Lost Mine of Phandelver', mageObjectType: 'DUNGEON', cardTypes: ['DUNGEON'], manaValue: 0, rules: ['(Currently in Dark Pool)'] }] : []),
       ],
     }
   })
@@ -103,6 +105,33 @@ test('BRD-78: a board with no plaques keeps the room of the column for its cards
   await showGame(page, table(2), { boardSpotlight: false })
   await expect(page.getByTestId('plaque-column').first()).toBeVisible()
   await expect.poll(firstLand).toBeGreaterThan(bare + 40)
+})
+
+test('BRD-78: a column that appears in the middle of a game stops at the piles, with the rest in its list @board', async ({ page }) => {
+  await open(page, 1366, 768, table(2, true))
+  await expect(page.getByTestId('plaque-column')).toHaveCount(0)
+  await showGame(page, table(2, false, true), { boardSpotlight: false })
+  await expect.poll(() => kindsOf(page, 'p-adam')).toContain('more')
+  await expect.poll(() => misplaced(page)).toEqual([])
+  const outside = await page.locator('.plaque-glyph').evaluateAll((icons) => icons.filter((icon) => {
+    const i = icon.getBoundingClientRect()
+    const f = icon.closest('.plaque-face')!.getBoundingClientRect()
+    return i.width > f.width / 2 || i.top < f.top || i.bottom > f.bottom
+  }).length)
+  expect(outside, 'icons that leave their frame').toBe(0)
+
+  await page.locator('.board-zone[data-player-id="p-adam"] [data-plaque="more"]').click()
+  await expect(page.locator('.plaque-list-row')).toHaveCount(8)
+  const overlaps = await page.locator('.plaque-list-row').evaluateAll((rows) => rows.flatMap((row) => {
+    const texts = [...row.querySelectorAll('.plaque-list-name, .plaque-list-status')].map((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getBoundingClientRect()
+    })
+    return texts.length === 2 && texts[0].right > texts[1].left ? [row.textContent] : []
+  }))
+  expect(overlaps, 'rows whose name runs into their status').toEqual([])
+  await shot(page, 'list-of-everything')
 })
 
 test('BRD-79: the dungeon map opens on hover and stays with a right click, inside the window @board', async ({ page }) => {
