@@ -49,6 +49,7 @@ import SagaTrack from './SagaTrack'
 import { DefensePlate, LoyaltyPlate } from './StatPlate'
 import { manaPoolElement, spawnManaParticle, type ManaSide } from './manaParticle'
 import './CardSlot.css'
+import '../cards/sidewaysCard.css'
 import './KeywordAura.css'
 import './manaParticle.css'
 
@@ -71,6 +72,8 @@ interface CardSlotProps {
   /** Solo para `onClick` con semántica de selección (toggle) — aria-pressed en el elemento interactivo. */
   ariaPressed?: boolean
   tapped?: boolean
+  /** BRD-81: the slot lies down and its image is turned to read straight. The board decides it. */
+  sideways?: boolean
   attacking?: boolean
   blocking?: boolean
   faceDown?: boolean
@@ -99,6 +102,7 @@ export default function CardSlot({
   isChosen = false,
   ariaPressed,
   tapped = false,
+  sideways = false,
   attacking = false,
   blocking = false,
   faceDown = false,
@@ -295,7 +299,8 @@ export default function CardSlot({
           effectiveId,
           el.getBoundingClientRect(),
           zoneClass,
-          { w: el.offsetWidth, h: el.offsetHeight, compact: el.classList.contains('is-compact') },
+          // BRD-81: without a size the flight reads the wide box as a turned card, which is how it was seen.
+          el.classList.contains('is-sideways') ? undefined : { w: el.offsetWidth, h: el.offsetHeight, compact: el.classList.contains('is-compact') },
           el.querySelector('img')?.currentSrc || undefined,
         )
       }
@@ -517,6 +522,7 @@ const showPtBadge =
       className={[
         'card-slot',
         tapped ? 'tapped' : '',
+        sideways ? 'is-sideways' : '',
         attacking ? 'attacking' : '',
         blocking ? 'blocking' : '',
         isTarget ? 'targetable' : '',
@@ -571,7 +577,7 @@ const showPtBadge =
           <img
             src={compact && tileArt ? tileArt : imgUrl}
             alt={visibleCardName(card)}
-            className={compact ? (tileArt ? 'card-image card-art-crop' : 'card-image card-art-fallback') : 'card-image'}
+            className={compact ? (tileArt ? 'card-image card-art-crop' : 'card-image card-art-fallback') : sideways ? 'card-image sideways-art' : 'card-image'}
             draggable={false}
             onError={tileArt ? () => setCropFailed(tileArt) : undefined}
           />

@@ -26,6 +26,7 @@ import { groupStackables, TOKEN_PILE_FAN_DELAY_MS } from './stackGroups'
 import type { StackGroup } from './stackGroups'
 import StackPile from './StackPile'
 import { isMarqueePermanent } from './marquee'
+import { CARD_RATIO, isSidewaysCard } from '../cards/sidewaysCard'
 import { cardsStillMoving, chipReserve, chipSignature } from './chipReserve'
 import { combatArrangement, combatOrder, combatPileKeys } from './combatColumns'
 import { bandFill, bandShares, permanentKind } from './bandWeights'
@@ -495,12 +496,16 @@ export default function BoardZone({
   const restOthers = others.filter(([id]) => !marqueeIds.has(id))
 
 
+  /** BRD-81: only the printed image reads sideways; a compact tile and a rendered card read straight. */
+  const liesDown = (perm: PermanentView) => !compactCards && !rendered && !perm.mutated && isSidewaysCard(perm)
+
   const renderCardItem = (id: string, perm: PermanentView, isCreature: boolean, noPreview = false, extraClass = '') => {
     const isSelectable = combatSelectableSet.has(id)
     const isChosen = combatChosenSet.has(id)
     const isAttacking = attackingSet.has(id)
     const isBlocking = blockingSet.has(id) || (isChosen && combatMode === 'block')
     const isTapped = perm.tapped === true || (isAttacking && !hasVigilance(perm))
+    const isSideways = liesDown(perm)
     const attachments = (perm.attachments ?? []).filter((attId) => battlefield[attId])
     const mutateParts = perm.mutated
       ? Object.entries(perm.mutateView?.cards ?? {}).filter(([partId, part]) => part && partId !== id).map(([, part]) => part as CardView)
@@ -523,7 +528,7 @@ export default function BoardZone({
               compact={compactCards}
               showManaSource={showManaSource}
               keywordAura
-              style={{ left: `calc(${offsetPx}px + ${ai + 1} * var(--attach-step))`, zIndex: attachments.length - ai }}
+              style={{ left: `calc(${offsetPx}px${isSideways ? ` + var(--card-w, 100px) * ${CARD_RATIO - 1}` : ''} + ${ai + 1} * var(--attach-step))`, zIndex: attachments.length - ai }}
             />
           )
         })}
@@ -564,6 +569,7 @@ export default function BoardZone({
             isPlayable={isPlayable}
             isChosen={isChosen || promptChosenSet.has(id)}
             tapped={isTapped}
+            sideways={isSideways}
             attacking={isAttacking}
             blocking={isBlocking}
             showPt={isCreature}
@@ -583,7 +589,7 @@ export default function BoardZone({
           key={id}
           className="card-attachment-group"
           data-attachment-host={id}
-          style={{ width: `calc(var(--card-w, 100px) + ${attachments.length} * var(--attach-step))` }}
+          style={{ width: `calc(var(--card-w, 100px)${isSideways ? ` * ${CARD_RATIO}` : ''} + ${attachments.length} * var(--attach-step))` }}
         >
           {renderAttachments()}
           <CardSlot
@@ -595,6 +601,7 @@ export default function BoardZone({
             isPlayable={isPlayable}
             isChosen={isChosen || promptChosenSet.has(id)}
             tapped={isTapped}
+            sideways={isSideways}
             attacking={isAttacking}
             blocking={isBlocking}
             showPt={isCreature}
@@ -620,6 +627,7 @@ export default function BoardZone({
         isPlayable={isPlayable}
         isChosen={isChosen || promptChosenSet.has(id)}
         tapped={isTapped}
+        sideways={isSideways}
         attacking={isAttacking}
         blocking={isBlocking}
         showPt={isCreature}
@@ -1063,6 +1071,7 @@ export default function BoardZone({
   const cardItem = (id: string, perm: PermanentView, gapBefore = 0): ItemKind => ({
     kind: 'card',
     tapped: isTappedPerm(id, perm),
+    ...(liesDown(perm) ? { sideways: true } : null),
     attachments: (perm.attachments ?? []).filter((attId) => battlefield[attId]).length,
     mutateParts: perm.mutated ? Object.entries(perm.mutateView?.cards ?? {}).filter(([partId, part]) => part && partId !== id).length : 0,
     ...(gapBefore ? { gapBefore } : null),
