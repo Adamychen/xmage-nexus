@@ -1,26 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { CardView } from '../net/types'
-import { artCropUrl, cardAspectFor, manaSourceSymbols, normalizeCardStyle, normalizeTapStyle, primaryCardType } from './compactCard'
+import { cardAspectFor, manaSourceSymbols, normalizeCardStyle, normalizeTapStyle, primaryCardType } from './compactCard'
 
 const card = (over: Partial<CardView>): CardView =>
   ({ id: 'c1', name: 'X', manaValue: 0, expansionSetCode: 'DMU', cardNumber: '1', ...over }) as CardView
-
-describe('artCropUrl', () => {
-  it('rewrites Scryfall CDN image sizes to the art crop', () => {
-    expect(artCropUrl('https://cards.scryfall.io/normal/front/6/d/6da0.jpg?1562')).toBe(
-      'https://cards.scryfall.io/art_crop/front/6/d/6da0.jpg?1562',
-    )
-    expect(artCropUrl('https://cards.scryfall.io/small/back/a/b/ab.jpg')).toBe(
-      'https://cards.scryfall.io/art_crop/back/a/b/ab.jpg',
-    )
-  })
-
-  it('returns null for images it cannot crop', () => {
-    expect(artCropUrl('https://img.test/art.jpg')).toBeNull()
-    expect(artCropUrl('https://cards.scryfall.io/png/front/a/b/ab.png')).toBeNull()
-    expect(artCropUrl(null)).toBeNull()
-  })
-})
 
 describe('manaSourceSymbols', () => {
   it('reads the colors from the Add clauses of the rules', () => {

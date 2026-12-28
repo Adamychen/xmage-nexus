@@ -4,6 +4,7 @@ import { scryfallCardImage, type ScryfallSearchCard } from './scryfallSearch'
 import Icon from '../ui/Icon'
 import DialogShell from '../ui/DialogShell'
 import { useTranslation } from '../i18n'
+import { cardImageMeta } from '../cards/cardImageUris'
 import { scryfallFetch } from '../cards/scryfallClient'
 import { CustomCardArtSection } from './CustomCardArtSection'
 import { xmagePrintingsOf } from './xmageCatalog'
@@ -34,7 +35,7 @@ export function parseScryfallPrints(json: unknown): CardPrinting[] {
     releasedAt: item.released_at || '',
     rarity: item.rarity || 'common',
     imageUrl: scryfallCardImage(item),
-    artCropUrl: item.image_uris?.art_crop || item.card_faces?.[0]?.image_uris?.art_crop,
+    artCropUrl: cardImageMeta(item).artCropUrl ?? undefined,
   }))
 }
 

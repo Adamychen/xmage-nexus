@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react'
 import { cardArtPreference } from '../cards/artPreferences'
+import { cardImageMeta } from '../cards/cardImageUris'
 import { useCustomCardArt } from '../cards/customCardArt'
 import { fetchCardJson, hasPrinting, type CardRef, type ScryfallCardJson } from '../cards/scryfallCards'
 
 export function artUrlFromCardJson(data: ScryfallCardJson | null): string | null {
   if (!data) return null
-  return data.image_uris?.art_crop
-    ?? data.card_faces?.[0]?.image_uris?.art_crop
-    ?? data.image_uris?.normal
-    ?? data.card_faces?.[0]?.image_uris?.normal
-    ?? null
+  const images = cardImageMeta(data)
+  return images.artCropUrl ?? images.imageUrl
 }
 
 /**

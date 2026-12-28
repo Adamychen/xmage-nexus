@@ -14,6 +14,7 @@ import { mergeIntoList, replaceBasicLands, type SuggestedLand } from '../decks/d
 import Icon from '../ui/Icon'
 import ErrorBanner from '../ui/ErrorBanner'
 import { fetchCardJson } from '../cards/scryfallCards'
+import { cardImageMeta } from '../cards/cardImageUris'
 import DeckHoverPreview, { hoverPreviewPosition, type HoverPreview } from '../decks/DeckHoverPreview'
 import type { CardStripMeta } from '../decks/ArenaCardStrip'
 import { validateDeckForFormat, type DeckValidationReport } from '../decks/formatRules'
@@ -177,9 +178,7 @@ export default function ConstructScreen() {
         .then((data) => {
           if (!data) return
           const meta: CardStripMeta = {
-            artCropUrl: data.image_uris?.art_crop ?? data.card_faces?.[0]?.image_uris?.art_crop ?? null,
-            imageUrl: data.image_uris?.normal ?? data.card_faces?.[0]?.image_uris?.normal ?? null,
-            backImageUrl: data.card_faces?.[1]?.image_uris?.normal ?? null,
+            ...cardImageMeta(data),
             manaCost: data.mana_cost ?? data.card_faces?.[0]?.mana_cost ?? '',
             cmc: data.cmc ?? 0,
             typeLine: data.type_line ?? data.card_faces?.[0]?.type_line ?? '',
