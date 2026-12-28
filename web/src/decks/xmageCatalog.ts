@@ -31,6 +31,7 @@ export async function xmagePrintingsFor(
     if (!report?.ready || !Array.isArray(report.results)) return null
     const out = new Map<string, XmagePrinting>()
     for (const r of report.results) {
+      implementedCache.set(key(r.name), r.found)
       if (!r.found || !r.setCode || !r.cardNumber) continue
       out.set(key(r.name), { cardName: r.cardName ?? r.name, setCode: r.setCode, cardNumber: r.cardNumber })
     }
@@ -51,8 +52,28 @@ export async function xmagePrintingsOf(name: string): Promise<{ setCode: string;
   }
 }
 
+/** Implemented printings of many cards, by lower-case name ([] = not implemented); null without a proxy. */
+export async function xmagePrintingsByName(names: string[]): Promise<Map<string, { setCode: string; cardNumber: string }[]> | null> {
+  if (names.length === 0) return new Map()
+  try {
+    const report = await cardPrintings(names)
+    if (!report?.ready || !Array.isArray(report.results)) return null
+    return new Map(report.results.map((r) => [key(r.name), r.printings]))
+  } catch {
+    return null
+  }
+}
+
 // La lista de cartas de una release no cambia durante la sesión: se cachea.
 const implementedCache = new Map<string, boolean>()
+
+/**
+ * Records names another answer of the proxy already said it does not have. Looking up a name it
+ * lacks scans its whole card table (about a second), so no answer is asked for twice.
+ */
+export function noteUnimplemented(names: string[]): void {
+  for (const name of names) implementedCache.set(key(name), false)
+}
 
 /**
  * ¿Está implementada cada carta en la release de XMage del proxy? Mapa por

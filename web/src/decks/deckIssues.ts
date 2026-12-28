@@ -1,5 +1,6 @@
 import { validateDeck, validateDeckFormat } from '../net/commands'
 import { prepareDeckForXMage } from './deckNormalize'
+import { noteUnimplemented } from './xmageCatalog'
 import type { DeckFormatValidationResult, DeckMismatchCard, DeckMissingCard, DeckValidationResult } from '../net/types'
 import type { DeckFormat } from './types'
 
@@ -45,7 +46,13 @@ export async function fetchDeckIssues(deck: DeckLike, format?: DeckFormat): Prom
   try {
     const deckType = format ? xmageDeckTypeFor(format) ?? undefined : undefined
     const report = await validateDeck(prepareDeckForXMage(deck, deckType) as never)
-    return report && report.ready ? report : null
+    if (!report?.ready) return null
+    const unknown = [
+      ...report.missing.filter((c) => c.reason === 'UNIMPLEMENTED'),
+      ...report.mismatches.filter((c) => c.suggestions?.length === 0),
+    ]
+    noteUnimplemented(unknown.map((c) => c.cardName))
+    return report
   } catch (e) {
     console.warn('[deckIssues] validateDeck no disponible:', e instanceof Error ? e.message : e)
     return null
@@ -196,6 +203,11 @@ export function autoResolveFixes(report: DeckValidationResult): DeckFix[] {
     const s = c.suggestions?.[0]
     return s ? fixesForIssue(c, s) : []
   })
+}
+
+/** Whether the report may be about names XMage does not know, which can be alternate names (DCK-35). */
+export function hasUnknownNames(report: DeckValidationResult): boolean {
+  return report.mismatches.length > 0 || report.missing.some((c) => c.reason === 'UNIMPLEMENTED')
 }
 
 /** Índice de la entrada con ese nombre marcada como problemática por el servidor (-1 si no hay). */

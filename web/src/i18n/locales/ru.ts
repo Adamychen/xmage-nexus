@@ -2084,6 +2084,8 @@ export const ru: TranslationSchema = {
     import_review_size: '{main} основных · {side} сайдборд',
     import_review_resolved: '{count} карт сопоставлено с изданием',
     import_review_commander: 'Командир: {name}',
+    import_review_renamed: 'Переименовано в настоящее название ({count})',
+    import_review_renamed_hint: 'В списке было альтернативное название с карты. XMage знает её под собственным.',
     import_review_fallback: '{count} карт получили издание по умолчанию (нет в выбранном сете)',
     import_review_unresolved: 'Не найдено ({count})',
     import_review_unanswered: 'Scryfall не ответил ({count})',

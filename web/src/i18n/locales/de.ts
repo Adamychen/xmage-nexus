@@ -2084,6 +2084,8 @@ export const de: TranslationSchema = {
     import_review_size: '{main} Hauptdeck · {side} Sideboard',
     import_review_resolved: '{count} Karten einem Druck zugeordnet',
     import_review_commander: 'Commander: {name}',
+    import_review_renamed: 'Auf den echten Namen umbenannt ({count})',
+    import_review_renamed_hint: 'Die Liste nutzte den alternativen Namen auf der Karte. XMage kennt sie unter ihrem eigenen.',
     import_review_fallback: '{count} Karten nutzten den Standarddruck (nicht im gewählten Set)',
     import_review_unresolved: 'Nicht gefunden ({count})',
     import_review_unanswered: 'Scryfall hat nicht geantwortet ({count})',

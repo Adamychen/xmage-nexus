@@ -7,7 +7,11 @@ vi.mock('../cards/scryfallClient', async (importOriginal) => ({
   scryfallFetch: async () => { throw new TypeError('offline') },
 }))
 const xmagePrintingsFor = vi.hoisted(() => vi.fn())
-vi.mock('./xmageCatalog', () => ({ xmagePrintingsFor }))
+vi.mock('./xmageCatalog', () => ({
+  xmagePrintingsFor,
+  xmageImplemented: async () => null,
+  xmagePrintingsByName: async () => null,
+}))
 
 import { applyPrintingsByName, countUnresolved, isCommanderDeckFormat, resolveDeckPrintings, suggestFormat } from './importResolve'
 import type { DeckCard } from '../lobby/decks'

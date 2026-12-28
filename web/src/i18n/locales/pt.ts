@@ -2084,6 +2084,8 @@ export const pt: TranslationSchema = {
     import_review_size: '{main} principais · {side} sideboard',
     import_review_resolved: '{count} cartas associadas a uma edição',
     import_review_commander: 'Comandante: {name}',
+    import_review_renamed: 'Renomeadas para o nome real ({count})',
+    import_review_renamed_hint: 'A lista usava o nome alternativo impresso na carta. O XMage a conhece pelo nome próprio.',
     import_review_fallback: '{count} cartas usaram a edição padrão (não estão no set escolhido)',
     import_review_unresolved: 'Não encontradas ({count})',
     import_review_unanswered: 'O Scryfall não respondeu ({count})',

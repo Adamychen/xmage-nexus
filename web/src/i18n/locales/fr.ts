@@ -2084,6 +2084,8 @@ export const fr: TranslationSchema = {
     import_review_size: '{main} principal · {side} réserve',
     import_review_resolved: '{count} cartes associées à une édition',
     import_review_commander: 'Commandant : {name}',
+    import_review_renamed: 'Renommées avec leur vrai nom ({count})',
+    import_review_renamed_hint: 'La liste utilisait le nom alternatif imprimé sur la carte. XMage la connaît sous son propre nom.',
     import_review_fallback: '{count} cartes ont utilisé l’édition par défaut (absentes de l’extension choisie)',
     import_review_unresolved: 'Introuvables ({count})',
     import_review_unanswered: 'Scryfall n’a pas répondu ({count})',

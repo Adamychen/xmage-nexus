@@ -2084,6 +2084,8 @@ export const ja: TranslationSchema = {
     import_review_size: 'メイン {main} · サイド {side}',
     import_review_resolved: '{count}枚を版に対応付けました',
     import_review_commander: '統率者: {name}',
+    import_review_renamed: '本来のカード名に変更（{count}）',
+    import_review_renamed_hint: 'リストにはカードに印刷された別名が使われていました。XMage は本来のカード名で認識します。',
     import_review_fallback: '{count}枚は既定の版を使用（選択したセットに無し）',
     import_review_unresolved: '見つかりません（{count}）',
     import_review_unanswered: 'Scryfall から応答がありません（{count}）',

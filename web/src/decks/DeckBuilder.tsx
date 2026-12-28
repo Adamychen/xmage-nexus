@@ -20,7 +20,8 @@ import { DeckInspectorModal } from './DeckInspectorModal'
 import { DeckImportModal } from './DeckImportModal'
 import { exportTxt } from './parseDck'
 import type { CardStripMeta } from './ArenaCardStrip'
-import { applySuggestions, deckIssueKey, fetchDeckIssues, fetchFormatIssues, type DeckFix } from './deckIssues'
+import { alternateNameFixes, applyRealNames } from './alternateNames'
+import { applySuggestions, deckIssueKey, fetchDeckIssues, fetchFormatIssues, hasUnknownNames, type DeckFix } from './deckIssues'
 import { aggregateCards, deckCardKey } from './deckCardOps'
 import { commanderCardsFor, derivePartnerCard } from './deckUtils'
 import { FORMAT_CONFIGS } from './formatRules'
@@ -239,14 +240,26 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
 
   const lastValidatedRef = useRef<DeckV2 | null>(null)
   const validationSeqRef = useRef(0)
+  /** DCK-35: a deck saved with alternate names is renamed in place, without asking. */
+  const renameToRealCards = useEventCallback(async (d: DeckV2, seq: number) => {
+    const { fixes } = await alternateNameFixes(d, { strategy: 'default' })
+    // a bundled deck is not the player's: renaming it would save a copy nobody asked for
+    if (fixes.length === 0 || !(await storage.get(deckId).catch(() => null))) return
+    const latest = deckRef.current
+    if (!latest || seq !== validationSeqRef.current) return
+    repairDeck(applyRealNames(latest, fixes), fixes)
+  })
+
   const validateNow = useCallback((d: DeckV2) => {
     const seq = ++validationSeqRef.current
     void Promise.all([fetchDeckIssues(d, d.format), fetchFormatIssues(d, d.format)]).then(([report, formatReport]) => {
       if (seq !== validationSeqRef.current) return
       setServerIssues(report)
       setFormatIssues(formatReport)
+      if (report && hasUnknownNames(report)) void renameToRealCards(d, seq)
     })
-  }, [])
+  }, [renameToRealCards])
+
   useEffect(() => {
     setServerIssues(null)
     setFormatIssues(null)
@@ -405,8 +418,10 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
   const stableLeave = useEventCallback(handleLeaveCard)
 
   const handleRepairIssue = (fixes: DeckFix[]) => {
-    if (!deck) return
-    const next = applySuggestions(deck, fixes)
+    if (deck) repairDeck(applySuggestions(deck, fixes), fixes)
+  }
+
+  const repairDeck = (next: DeckV2, fixes: DeckFix[]) => {
     schedulePersist(next)
     updateMetaForDeck([...next.cards, ...next.sideboard])
     setServerIssues((prev) => {

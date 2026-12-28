@@ -12,6 +12,7 @@ import { loadDeckFromOnlineSource } from '../decks/onlineDeckService'
 import { getDeckStorage } from '../decks/storage'
 import { setMyDeck, useStore } from '../state/store'
 import { requestDeckValidation } from './DeckIssuesDialog'
+import { withRealCardNames } from '../decks/alternateNames'
 import Icon from '../ui/Icon'
 import ErrorBanner from '../ui/ErrorBanner'
 import DialogShell from '../ui/DialogShell'
@@ -225,11 +226,12 @@ export default function JoinTableDialog({
     setImporting(true)
     try {
       const name = importName.trim() || t('decks', 'import_placeholder')
-      const imported = await loadDeckFromOnlineSource(importText, name)
-      if (!imported) {
+      const listed = await loadDeckFromOnlineSource(importText, name)
+      if (!listed) {
         setImportError(t('errors', 'deck_parse_failed'))
         return
       }
+      const imported = await withRealCardNames(listed)
       await getDeckStorage().put(imported)
       setAllDecks((prev) => [...prev.filter((d) => !sameDeck(d, imported)), imported])
       pick(imported)
