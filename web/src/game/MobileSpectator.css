@@ -90,6 +90,10 @@
   gap: var(--sp-1);
 }
 
+.mspec-counts .mspec-top-card {
+  color: var(--gold-300);
+}
+
 .mspec-pane {
   flex: 1;
   min-height: 0;

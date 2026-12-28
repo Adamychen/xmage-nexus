@@ -613,6 +613,18 @@
   transform: rotate(180deg);
 }
 
+/* BRD-77: a revealed top card is there to be read, so it is the one that is not turned round. Its
+   lower half would then hang over the caption, so the tile cuts it. */
+.arena-opp-piles .resource-pile-cards.has-labels .pile-card.has-top-revealed {
+  overflow: clip;
+  overflow-clip-margin: 2px;
+}
+
+.arena-opp-piles .resource-pile-cards.has-labels .pile-card.has-top-revealed > .pile-card-face {
+  inset: 0 0 auto 0;
+  transform: none;
+}
+
 /* BRD-32: on smaller screens (1366 px wide and the like) the own piles shrink to three quarters
    of a board card, leaving the hand more room. */
 @media (max-width: 1500px) {
@@ -769,8 +781,39 @@
   }
 
   /* Every pixel of that row is spoken for, so the empty mana pool gives up its padding too. */
-  .arena-opp-cell .bz-status-row > .resource-bar:not(.arena-opp-piles):has(.mana-inline.is-empty) {
+  .arena-opp-cell .bz-status-row > .resource-bar:not(.arena-opp-piles):has(.mana-inline.is-empty):not(:has(.has-top-revealed)) {
     display: none;
+  }
+
+  /* BRD-77: a revealed top card is the one thing that brings the bar back, alone. */
+  .arena-opp-cell .bz-status-row > .resource-bar:has(.has-top-revealed):has(.mana-inline.is-empty) :is(.resource-mana-wrap, .graveyard-chip, .exile-chip) {
+    display: none;
+  }
+}
+
+/* BRD-77: with three opponents on a phone the row has room for the card and nothing else: the count
+   goes, and the chip and the hand close up to let it in. */
+@container (max-width: 220px) {
+  .arena-opp-cell .bz-status-row .library-chip.has-top-revealed {
+    padding: 1px;
+  }
+
+  .arena-opp-cell .bz-status-row .library-chip.has-top-revealed :is(.chip-count, .chip-indicator) {
+    display: none;
+  }
+
+  .arena-opp-cell .bz-status-row:has(.library-chip.has-top-revealed) > :is(.hand-zone, .resource-bar) {
+    margin-left: 0;
+    padding: 0;
+  }
+
+  .arena-opp-cell .bz-status-row:has(.library-chip.has-top-revealed) > .player-info-bar {
+    padding-inline: var(--sp-0h);
+  }
+
+  .arena-opp-cell .bz-status-row:has(.library-chip.has-top-revealed) .avatar-image {
+    width: 30px;
+    height: 30px;
   }
 }
 

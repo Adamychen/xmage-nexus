@@ -401,6 +401,25 @@
   box-shadow: 0 0 14px rgb(var(--gold-rgb) / 0.4), 0 6px 16px var(--shade-3);
 }
 
+.library-chip.has-top-revealed {
+  height: auto;
+  padding: 2px var(--sp-1h) 2px 2px;
+  border-color: var(--gold-300);
+}
+
+.library-chip .chip-top-card {
+  --card-w: 22px;
+  width: var(--card-w) !important;
+  height: calc(var(--card-w) * 88 / 63) !important;
+  border: none !important;
+  border-radius: var(--r-xs);
+  pointer-events: none;
+}
+
+.resource-bar.stats .library-chip .chip-top-card {
+  --card-w: 34px;
+}
+
 .library-top-card {
   width: 100% !important;
   height: 100% !important;
@@ -717,6 +736,31 @@ html.fx-off .library-chip.library-cracking::after {
   box-shadow: 0 2px 6px var(--shade-4);
   pointer-events: none;
   z-index: 2;
+}
+
+/* BRD-77: a ring outside the card and a mark on it tell the revealed top of a library from the
+   graveyard's top card beside it. */
+.pile-card.has-top-revealed:not(.has-playable) {
+  box-shadow: 0 0 0 2px var(--gold-300), 0 0 12px rgb(var(--gold-rgb) / 0.5);
+}
+
+.pile-card-revealed {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  display: flex;
+  width: clamp(8px, calc(var(--pile-card-w, 56px) * 0.18), 18px);
+  padding: 1px;
+  border-radius: 50%;
+  background: rgb(var(--ink-rgb) / 0.88);
+  color: var(--gold-300);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pile-card-revealed svg {
+  width: 100%;
+  height: auto;
 }
 
 .pile-card.has-playable {
