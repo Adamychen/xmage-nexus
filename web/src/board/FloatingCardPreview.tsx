@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { CardView, PermanentView } from '../net/types'
 import { cardName, getSourceCardName, hiddenFaceDownName, isAbilityCard } from '../cards/cardImages'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
+import { isSidewaysCard } from '../cards/sidewaysCard'
 import { activeCardFace } from './cardFaces'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
@@ -19,8 +20,9 @@ import { useStore, useSettings, isBlockingModal } from '../state/store'
 import RenderedCard from '../cards/rendered/RenderedCard'
 import Icon from '../ui/Icon'
 import { fxEnabled } from './fx'
-import { CARD_PREVIEW_SCALE_MIN, KEYWORDS_BASE_WIDTH, PREVIEW_BASE_HEIGHT, PREVIEW_BASE_WIDTH, fitPreviewScale, normalizeCardPreviewScale, previewWidthAt } from './cardPreviewScale'
+import { CARD_PREVIEW_SCALE_MIN, KEYWORDS_BASE_WIDTH, fitPreviewScale, normalizeCardPreviewScale, previewBase, previewWidthAt } from './cardPreviewScale'
 import './FloatingCardPreview.css'
+import '../cards/sidewaysCard.css'
 
 interface FloatingCardPreviewProps {
   card: CardView | PermanentView | null
@@ -124,6 +126,8 @@ export default function FloatingCardPreview({
     return null
   }
 
+  const sideways = cardRender !== 'rendered' && isSidewaysCard(activeCard)
+  const base = previewBase(sideways)
   let style: React.CSSProperties = {}
   const hasKeywords = keywords.length > 0
   const chosenScale = normalizeCardPreviewScale(cardPreviewScale)
@@ -141,11 +145,11 @@ export default function FloatingCardPreview({
 
     if (isHandCard) {
       const aboveHeight = relTop - EDGE * 2
-      const floorHeight = Math.min(availableHeight, PREVIEW_BASE_HEIGHT * CARD_PREVIEW_SCALE_MIN)
-      scale = fitPreviewScale(chosenScale, availableWidth, Math.max(aboveHeight, floorHeight), hasKeywords)
-      const previewWidth = PREVIEW_BASE_WIDTH * scale
-      const previewHeight = PREVIEW_BASE_HEIGHT * scale
-      const totalWidth = previewWidthAt(scale, hasKeywords)
+      const floorHeight = Math.min(availableHeight, base.height * CARD_PREVIEW_SCALE_MIN)
+      scale = fitPreviewScale(chosenScale, availableWidth, Math.max(aboveHeight, floorHeight), hasKeywords, sideways)
+      const previewWidth = base.width * scale
+      const previewHeight = base.height * scale
+      const totalWidth = previewWidthAt(scale, hasKeywords, sideways)
       const left = Math.max(
         EDGE,
         Math.min(boardRect.width - totalWidth - EDGE, relLeft + anchorRect.width / 2 - previewWidth / 2)
@@ -158,9 +162,9 @@ export default function FloatingCardPreview({
         height: `${previewHeight}px`,
       }
     } else {
-      scale = fitPreviewScale(chosenScale, availableWidth, availableHeight, hasKeywords)
-      const previewHeight = PREVIEW_BASE_HEIGHT * scale
-      const totalWidth = previewWidthAt(scale, hasKeywords)
+      scale = fitPreviewScale(chosenScale, availableWidth, availableHeight, hasKeywords, sideways)
+      const previewHeight = base.height * scale
+      const totalWidth = previewWidthAt(scale, hasKeywords, sideways)
       const fitsRight = relRight + ANCHOR_GAP + totalWidth <= boardRect.width - EDGE
       const left = fitsRight
         ? relRight + ANCHOR_GAP
@@ -182,9 +186,9 @@ export default function FloatingCardPreview({
       }
     }
   } else {
-    scale = fitPreviewScale(chosenScale, window.innerWidth - EDGE * 2, window.innerHeight - EDGE * 2, hasKeywords)
-    const previewHeight = PREVIEW_BASE_HEIGHT * scale
-    const totalWidth = previewWidthAt(scale, hasKeywords)
+    scale = fitPreviewScale(chosenScale, window.innerWidth - EDGE * 2, window.innerHeight - EDGE * 2, hasKeywords, sideways)
+    const previewHeight = base.height * scale
+    const totalWidth = previewWidthAt(scale, hasKeywords, sideways)
     const fitsLeft = anchorRect.left - totalWidth - ANCHOR_GAP >= EDGE
     const left = fixedSide === 'left' || fitsLeft
       ? Math.max(EDGE, anchorRect.left - totalWidth - ANCHOR_GAP)
@@ -224,11 +228,11 @@ export default function FloatingCardPreview({
     .filter((c) => !plusMinus.includes(c))
     .reduce((sum, c) => sum + c.count, 0)
 
-  const isNearRightEdge = style.left ? parseInt(String(style.left), 10) + (PREVIEW_BASE_WIDTH + KEYWORDS_BASE_WIDTH) * scale > (boardRect?.width ?? window.innerWidth) - 20 : false
+  const isNearRightEdge = style.left ? parseInt(String(style.left), 10) + (base.width + KEYWORDS_BASE_WIDTH) * scale > (boardRect?.width ?? window.innerWidth) - 20 : false
 
   return (
     <div
-      className={`floating-card-preview ${isNearRightEdge ? 'flip-keywords' : ''}${leaving ? ' is-leaving' : ''}`}
+      className={`floating-card-preview ${isNearRightEdge ? 'flip-keywords' : ''}${sideways ? ' is-sideways' : ''}${leaving ? ' is-leaving' : ''}`}
       style={style}
       data-preview-scale={scale}
     >
@@ -246,7 +250,7 @@ export default function FloatingCardPreview({
             <RenderedCard card={activeCard} />
           ) : imgUrl ? (
             <>
-              <img src={imgUrl} alt={name} className="floating-card-img" draggable={false} />
+              <img src={imgUrl} alt={name} className={`floating-card-img${sideways ? ' sideways-art' : ''}`} draggable={false} />
               <div className="floating-card-foil" aria-hidden="true" />
               <div className="floating-card-glare" aria-hidden="true" />
             </>

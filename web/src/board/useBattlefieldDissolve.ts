@@ -109,7 +109,10 @@ function spawnGhost(id: string, node: HTMLElement, box: Box, host: HTMLElement |
   ghost.style.top = `${top}px`
   ghost.style.width = `${box.width}px`
   ghost.style.height = `${box.height}px`
-  ghost.style.setProperty('--card-w', `${box.width}px`)
+  // BRD-81: a card that lies down is as wide as a card is tall, and its margins belong to the row.
+  const lying = node.classList.contains('is-sideways')
+  ghost.style.setProperty('--card-w', `${lying ? box.height : box.width}px`)
+  if (lying) ghost.style.margin = '0'
   ghost.style.transform = box.transform
   if (delayMs > 0) ghost.style.animationDelay = `${delayMs}ms`
   ;(inHost && host ? host : document.body).appendChild(ghost)

@@ -52,10 +52,14 @@ function ownBattlefield(): Record<string, Rec> {
       mutated: true,
       mutateView: { cards: { 'mutant-p1': perm('mutant-p1', 'Mutant Part One', ['CREATURE']), 'mutant-p2': perm('mutant-p2', 'Mutant Part Two', ['CREATURE']) } },
     }),
+    perm('room-u', 'Room Untapped', ['ENCHANTMENT'], { subTypes: ['ROOM'] }),
+    perm('room-t', 'Room Tapped', ['ENCHANTMENT'], { subTypes: ['ROOM'], tapped: true }),
+    perm('room-a', 'Room With Aura', ['ENCHANTMENT'], { subTypes: ['ROOM'], attachments: ['aura-5'] }),
     perm('aura-1', 'Rancor', ['ENCHANTMENT']),
     perm('aura-2', 'Pacifism', ['ENCHANTMENT']),
     perm('aura-3', 'Journey to Nowhere', ['ENCHANTMENT']),
     perm('aura-4', 'Ghostly Prison', ['ENCHANTMENT']),
+    perm('aura-5', 'Imprisoned in the Moon', ['ENCHANTMENT']),
   ]
   const lands: [string, number, number][] = [
     ['Forest', 3, 0],
@@ -150,6 +154,7 @@ async function measure(page: Page): Promise<Measured[]> {
       return el.offsetWidth + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0)
     }
     const isTapped = (el: Element) => el.classList.contains('tapped')
+    const lying = (el: Element | null) => (el?.classList.contains('is-sideways') ? { sideways: true } : null)
     const items = [
       ...document.querySelectorAll<HTMLElement>('.bz-band > *'),
       ...document.querySelectorAll<HTMLElement>('.bz-commander > .command-zone'),
@@ -190,13 +195,14 @@ async function measure(page: Page): Promise<Measured[]> {
             tapped: host ? isTapped(host) : false,
             attachments: el.querySelectorAll(':scope > .attachments-list > .attachment-subcard').length,
             mutateParts: el.querySelectorAll(':scope > .mutate-parts > .mutate-part').length,
+            ...lying(host),
           },
           footprint: footprint(el),
         })
       } else if (el.matches('.card-slot')) {
         out.push({
           label: el.dataset.cardName ?? '?',
-          kind: { kind: 'card', tapped: isTapped(el), attachments: 0, mutateParts: 0 },
+          kind: { kind: 'card', tapped: isTapped(el), attachments: 0, mutateParts: 0, ...lying(el) },
           footprint: footprint(el),
         })
       } else {
@@ -214,6 +220,10 @@ function predicted(item: ItemKind, opts: ItemOpts, c: number): number {
 
 const card = (tapped: boolean, attachments: number, mutateParts = 0): ItemKind => ({ kind: 'card', tapped, attachments, mutateParts })
 const pile = (pileKind: 'land' | 'token', count: number, tapped: number): ItemKind => ({ kind: 'pile', pile: pileKind, count, tapped })
+
+/** BRD-81: the three Rooms lie down, except as compact tiles. */
+const roomKinds = (compact: boolean): ItemKind[] =>
+  [card(false, 0), card(true, 0), card(false, 1)].map((item) => (compact ? item : { ...item, sideways: true }) as ItemKind)
 
 const BOARD_KINDS: ItemKind[] = [
   card(false, 0),
@@ -258,7 +268,7 @@ for (const { cardStyle, tapStyle } of STYLE_CASES) {
     for (const width of WIDTHS) {
       await setCardWidth(page, width)
       const measured = (await measure(page)).filter((m) => m.kind.kind !== 'commander')
-      expect(sortedJson(measured.map((m) => m.kind)), `${title}: items drawn at ${width}px`).toEqual(sortedJson([...BOARD_KINDS]))
+      expect(sortedJson(measured.map((m) => m.kind)), `${title}: items drawn at ${width}px`).toEqual(sortedJson([...BOARD_KINDS, ...roomKinds(compact)]))
       for (const m of measured) {
         const want = predicted(m.kind, opts, width)
         const deviation = Math.abs(m.footprint - want)

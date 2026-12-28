@@ -27,6 +27,12 @@
   zoom: var(--card-preview-zoom, 1);
 }
 
+/* BRD-81: a battle or a Room lies down as it is printed. */
+.floating-card-preview.is-sideways .floating-card-main {
+  width: 448px;
+  height: 320px;
+}
+
 .floating-card-main .floating-card-inner {
   transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
   transition: transform 0.14s ease-out;
@@ -252,6 +258,16 @@ html.fx-off .floating-card-foil {
 
 .floating-card-stats > .loyalty-badge:last-child {
   margin-bottom: var(--sp-3);
+}
+
+/* BRD-81: the shield a battle prints is in this corner once the card lies down. */
+.floating-card-preview.is-sideways .floating-card-stats {
+  right: 5px;
+  bottom: 2px;
+}
+
+.floating-card-preview.is-sideways .floating-card-stats > .defense-badge {
+  --plate-w: 42px;
 }
 
 .floating-card-inner > .saga-badge {

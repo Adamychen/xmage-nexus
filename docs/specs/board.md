@@ -546,8 +546,8 @@ on the board. A band that overflows in several lines keeps them, with the same c
 - Guard: `src/board/layout/layoutEngine.test.ts` · `src/board/useDragScroll.test.tsx` · `e2e/board-resize.spec.ts` · `e2e/band-clip.spec.ts`
 
 ### BRD-28 · The board's size model matches what the browser draws
-`solveBoardLayout` predicts each item's width from the card size (a card, a tapped card, a pile of
-lands or tokens, tapped or not, a permanent with attachments, both card styles, upright or tilted
+`solveBoardLayout` predicts each item's width from the card size (a card, a tapped card, a card that
+lies down (BRD-81), a pile of lands or tokens, tapped or not, a permanent with attachments, both card styles, upright or tilted
 tapped cards) without measuring it. Those predictions match the width Chromium lays out for the
 same item at two card sizes within one pixel, so a CSS change to a card's margins or a pile's
 overlap that the model does not follow fails a test instead of overflowing a band. The command zone
@@ -1580,3 +1580,23 @@ on another seat.
   the rule that hides an empty mana pool in a narrow column hides the whole bar, chips included
   (checked on 15 layouts, 2026-12-28).
 - Guard: `src/game/ResourceBar.test.tsx` · `src/game/MobileSpectator.test.tsx` · `e2e/revealed-top-card.spec.ts`
+
+### BRD-81 · A battle and a Room lie down, as they are printed
+Their image comes standing up like every other card's, with the text running up the side. On the
+battlefield, in the hover preview and in the inspector the card lies down, turned a quarter to the
+right, so its name, art and rules read straight. On the battlefield the slot itself lies down: it is
+as wide as a card is tall and keeps the height of a standing card in the row, so no other card
+moves up or down for it. The badges are not turned: the defense reads upright, and its plate covers the
+one the card prints, on the board and in the preview. Tapped, the card turns another quarter and
+stands up. In the inspector it is drawn at the size of any other card. An aura attached to it peeks
+from its right edge, as with any host.
+
+A compact tile and a rendered card already read straight, so they do not lie down, and neither does a
+face-down card or the back of a battle, which is a card of its own. In the hand, on the stack and in
+the piles the card stands as the others do, and its preview reads straight. Identical tokens in a pile
+(BRD-20) stand too, so the pile keeps its edges.
+
+- Why: a battle and a Room had to be read with the head on one side, on the board and in the preview
+  that is there to read them, and the preview showed the defense twice. The user chose to lie them
+  down (28-dec-2026).
+- Guard: `src/cards/sidewaysCard.test.ts` · `src/board/layout/itemModel.test.ts` · `src/board/FloatingCardPreview.test.tsx` · `e2e/sideways-cards.spec.ts`
