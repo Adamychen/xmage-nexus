@@ -21,6 +21,7 @@
 
 ## What's new in 0.11.0
 
+- **XMage 1.4.64-V1**: the proxy moves to the latest upstream XMage release, the one beta.xmage.today runs now, so you can log in there again.
 - **Hits with weight**: a combat hit looks as strong as the damage it deals. A small creature taps, a big one slams, shakes the board and leaves a mark.
 - **Every colour has its own magic**: red burns, blue flows, black withers, green grows and white shines. Each two-colour pair and the larger combinations have a look of their own.
 - **Cards die in their own picture**: a creature that dies comes apart in pieces of its own art, in a way that fits how it died.
