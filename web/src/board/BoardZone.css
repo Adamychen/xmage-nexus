@@ -752,6 +752,15 @@
   }
 }
 
+/* BRD-74: a seat that wears a frame, the gold of the turn or the blue of priority, has the same
+   rounded corners whichever it wears, so they do not change shape as priority moves. The radius is
+   the one the turn's line is given, so gold and blue share their corners. */
+.board-zone[data-turn],
+.board-zone[data-priority] {
+  --sweep-r: var(--r-xl);
+  border-radius: var(--sweep-r);
+}
+
 /* Priority frame: the whole seat glows gold while its player holds priority,
    so the holder reads at a glance instead of only through the info-bar border.
    Own outline/box-shadow only, so `overflow: hidden` never clips it and no
@@ -763,8 +772,15 @@
   outline: 2px solid rgb(var(--priority-rgb) / 0.8);
   outline-offset: -2px;
   box-shadow: inset 0 0 24px rgb(var(--priority-rgb) / 0.28);
-  border-radius: var(--r-xl);
   animation: zonePriorityGlow 1.8s ease-in-out infinite;
+}
+
+/* BRD-74: under the gold line the blue one is left out, since the two share the same edge and the
+   blue came through as a fringe round the corners. The turn order strip settles it the same way: gold
+   on the seat with both, and its dot says that it holds priority. A copy in the panel keeps its blue
+   line, because there the gold goes round the cell and not the seat. */
+.board-zone[data-turn][data-priority]:not(.spotlight-copy-slot *) {
+  outline-color: transparent;
 }
 
 @keyframes zonePriorityGlow {

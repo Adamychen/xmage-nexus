@@ -59,7 +59,7 @@ export function resetCardArtPreferences(): void {
   } catch {}
 }
 
-function withPreferredPrinting(entry: DeckCardEntry): DeckCardEntry {
+export function withPreferredPrinting<T extends DeckCardEntry>(entry: T): T {
   const pref = cardArtPreference(entry.cardName)
   if (!pref?.onServer) return entry
   if (pref.setCode === entry.setCode && pref.cardNumber === entry.cardNumber) return entry

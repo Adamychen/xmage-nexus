@@ -27,7 +27,7 @@ function openMenu(container: HTMLElement) {
   const btn = container.querySelector('[data-testid="game-menu-btn"]')
   expect(btn).not.toBeNull()
   fireEvent.click(btn!)
-  return container.querySelector('[data-testid="game-menu"]')
+  return document.querySelector('[data-testid="game-menu"]')
 }
 
 describe('GameMenu', () => {
@@ -40,7 +40,7 @@ describe('GameMenu', () => {
   it('renders closed with only the ⋯ button', () => {
     const { container } = render(<GameMenu />)
     expect(container.querySelector('[data-testid="game-menu-btn"]')).not.toBeNull()
-    expect(container.querySelector('[data-testid="game-menu"]')).toBeNull()
+    expect(document.querySelector('[data-testid="game-menu"]')).toBeNull()
   })
 
   it('opens a menu with leave, settings, help and fullscreen (no stops/views/appearance/about)', () => {
@@ -87,26 +87,36 @@ describe('GameMenu', () => {
       const menu = openMenu(container)
       fireEvent.click(menu!.querySelector(`[data-testid="game-menu-${item}"]`)!)
       expect(getState().gameModal, item).toBe(modal)
-      expect(container.querySelector('[data-testid="game-menu"]'), 'the menu closes behind it').toBeNull()
+      expect(document.querySelector('[data-testid="game-menu"]'), 'the menu closes behind it').toBeNull()
       // The window hangs from the screen, never from the menu: the board swaps under it when the
       // side panel is switched, and it used to take the open window with it.
       expect(document.body.querySelector('[data-testid="settings-modal"]')).toBeNull()
     }
   })
 
+  it('DLG-15: the menu is drawn on the body beside its sheet, so no layer of the board can rank it under it', () => {
+    const { container } = render(<GameMenu />)
+    const menu = openMenu(container)!
+    const sheet = document.querySelector('[data-testid="game-menu-overlay"]')!
+    expect(menu.parentElement).toBe(document.body)
+    expect(sheet.parentElement).toBe(document.body)
+    fireEvent.click(sheet)
+    expect(document.querySelector('[data-testid="game-menu"]')).toBeNull()
+  })
+
   it('CTL-5: the arrows open the menu on its first item, a click leaves the focus where it was, and Escape closes it', () => {
     const { container } = render(<GameMenu />)
     const btn = container.querySelector<HTMLButtonElement>('[data-testid="game-menu-btn"]')!
     fireEvent.click(btn)
-    const menu = container.querySelector('[data-testid="game-menu"]')!
+    const menu = document.querySelector('[data-testid="game-menu"]')!
     expect(menu.classList.contains('ui-popover')).toBe(true)
     expect(menu.contains(document.activeElement)).toBe(false)
     fireEvent.click(btn)
     btn.focus()
     fireEvent.keyDown(btn, { key: 'ArrowDown' })
-    expect(container.querySelector('[data-testid="game-menu"]')?.contains(document.activeElement)).toBe(true)
+    expect(document.querySelector('[data-testid="game-menu"]')?.contains(document.activeElement)).toBe(true)
     fireEvent.keyDown(window, { key: 'Escape' })
-    expect(container.querySelector('[data-testid="game-menu"]')).toBeNull()
+    expect(document.querySelector('[data-testid="game-menu"]')).toBeNull()
     expect(document.activeElement).toBe(btn)
   })
 

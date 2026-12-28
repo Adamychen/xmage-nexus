@@ -561,7 +561,7 @@ export function exportTxt(deck: ExportDeck): string {
  * Export MTGO .dek (paridad con MtgOnlineDeckExporter): `N Nombre` por línea,
  * banquillo tras línea en blanco SIN prefijo SB:.
  */
-export function exportDek(deck: Deck): string {
+export function exportDek(deck: ExportDeck): string {
   const out: string[] = []
   for (const c of deck.cards) out.push(`${c.amount} ${c.cardName}`)
   if (deck.sideboard.length > 0) {

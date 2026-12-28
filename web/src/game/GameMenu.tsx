@@ -27,8 +27,11 @@ import { clearAutoAnswers, removeAutoAnswer } from './autoAnswers'
 import { clearChoiceMemory, removeChoiceMemory } from './choiceMemory'
 import { confirmDialog } from '../ui/confirmDialog'
 import { useEscape } from '../ui/useEscape'
-import { menuKeyDown, useMenuFocus } from '../ui/anchoredPanel'
+import { menuKeyDown, useAnchoredPanel, useMenuFocus } from '../ui/anchoredPanel'
+import { inverseZoom } from '../appearance/zoom'
 import './GameMenu.css'
+
+const MENU_MAX_HEIGHT = 420
 
 export default function GameMenu() {
   const { t } = useTranslation()
@@ -86,6 +89,7 @@ export default function GameMenu() {
     triggerRef.current?.focus()
   }, [])
   useEscape(closeAndFocus, open)
+  useAnchoredPanel(open, triggerRef, panelRef, { align: 'end', matchWidth: false, maxHeight: MENU_MAX_HEIGHT })
   useMenuFocus(open && openedByKey, panelRef)
 
   const toggleMenu = () => {
@@ -117,15 +121,20 @@ export default function GameMenu() {
       >
         ⋯
       </button>
-      {open && (
+      {/* DLG-15: the menu and the sheet that closes it are drawn on the body, together. Left in the
+          strip, the panel is ranked inside whatever layer the board happens to be: a filter or a
+          shake on any box above it is enough to put the sheet over the menu's own items. */}
+      {open && createPortal(
         <>
-          {/* DLG-15: the strip's pill blurs its backdrop, which makes it the containing block of
-              anything fixed inside it, so this sheet came out the size of the pill and a click on
-              the board never reached it. It belongs to the window, so it is drawn on the body. */}
-          {typeof document === 'undefined'
-            ? <div className="game-menu-overlay" onClick={close} />
-            : createPortal(<div className="game-menu-overlay" data-testid="game-menu-overlay" onClick={close} />, document.body)}
-          <div ref={panelRef} className="ui-popover ui-menu-panel game-menu-panel" role="menu" data-testid="game-menu" onKeyDown={(e) => menuKeyDown(e, panelRef.current, close)}>
+          <div className="game-menu-overlay" data-testid="game-menu-overlay" onClick={close} />
+          <div
+            ref={panelRef}
+            className="ui-popover ui-popover--fixed ui-menu-panel game-menu-panel board-surface"
+            role="menu"
+            data-testid="game-menu"
+            style={{ zoom: inverseZoom(settings.uiScale) }}
+            onKeyDown={(e) => menuKeyDown(e, panelRef.current, closeAndFocus)}
+          >
             {me && !matchOver && (
               <MenuItem
                 data-testid="game-menu-lobby"
@@ -323,7 +332,8 @@ export default function GameMenu() {
               <Icon name="maximize" size={13} /> {isFullscreenActive ? t('game', 'exit_fullscreen') : t('game', 'enter_fullscreen')}
             </MenuItem>
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </div>
   )

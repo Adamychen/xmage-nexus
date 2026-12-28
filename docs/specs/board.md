@@ -1484,15 +1484,19 @@ The seat whose turn it is carries a gold hairline around the whole edge of its m
 light of that same gold that travels that edge without stopping, told apart by how lit it is and
 never by its colour. The line is drawn whole and not cut against the box it is painted on, so it is
 one width the whole way round, its corners following the ones it frames; in the panel the head of
-that seat carries no gold of its own. It is drawn inside the seat, so wherever that seat is
-drawn, the main area or a copy in the side panel (BRD-6), it carries the light with it, and a seat
-that is out of the game (BRD-30) never does. In the panel the frame goes round the copy's whole
-cell, the life and the name included, and follows its corners, so the seat that is playing is
-ringed as one piece; a copy draws the line wider than the main area does, so the same edge reads
-on a cell a third of the size. Gold now says whose turn it is, so the frame that marks who holds
-priority is blue, the colour the turn order ring has used for priority since BRD-37. With the effects off (FX-1) or when the system asks
-for reduced motion (FX-2) nothing travels and the hairline alone stays lit, which is the same news;
-the loop divides by the animation speed (FX-3) like every other.
+that seat carries no gold of its own. In the main area the seat is rounded while it has the turn or
+priority, by one radius for both, so its corners keep their shape as priority comes and goes; a seat
+with neither frame keeps its mat square. A seat there with both draws the gold line alone, and the
+dot of its pill in the turn order strip says that it holds priority too. It is drawn inside the
+seat, so wherever that seat is drawn, the main area or a copy in the side panel (BRD-6), it carries
+the light with it, and a seat that is out of the game (BRD-30) never does. In the panel the frame
+goes round the copy's whole cell, the life and the name included, and follows its corners, so the
+seat that is playing is ringed as one piece; a copy draws the line wider than the main area does, so
+the same edge reads on a cell a third of the size. Gold now says whose turn it is, so the frame that
+marks who holds priority is blue, the colour the turn order ring has used for priority since BRD-37.
+With the effects off (FX-1) or when the system asks for reduced motion (FX-2) nothing travels and
+the hairline alone stays lit, which is the same news; the loop divides by the animation speed (FX-3)
+like every other.
 
 - Why: whose turn it is was only written in the strip, at the top of the screen, while the player
   is reading the mats; the user asked for a yellow animation running along the border of the active
@@ -1503,7 +1507,12 @@ the loop divides by the animation speed (FX-3) like every other.
   the stroke fell outside the drawing, which clipped it, and the rounded corners came out cut flat;
   the line was the amber token at half strength next to the pale gold of the light, and the active
   head tinted two of its borders in a third gold, so the user read the frame as two yellows
-  (12-dec-2026).
+  (12-dec-2026). The rule already asked for matching corners, but only the panel gave the line its
+  radius: in the main area the line was square, the seat was rounded only while it held priority, and
+  its corners cut the gold off and left the blue frame showing there (user report, 28-dec-2026). With
+  the radius matched the blue line still came through as a fringe round the curve on ordinary
+  screens, so the two are no longer drawn one over the other. The guard measured the straight edges
+  and never the corners.
 - Guard: `src/board/TurnSweep.css.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts`
 
 ### BRD-75 · The turn recap is read and closed over the board's chrome
