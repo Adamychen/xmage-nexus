@@ -6,7 +6,7 @@ import { buildGalleryEntries, type GalleryAction, type GalleryEntry } from './ga
 import { galleryDraftPick } from './galleryDraft'
 import { getLanguage, setLanguage, t } from '../i18n'
 import { forgetPreviousView } from '../board/gameTransitionEngine'
-import GameScreen from '../game/GameScreen'
+import GameScreen from '../game/gameChunk'
 import GameEndDialog from '../game/GameEndDialog'
 import HelpWikiModal from '../game/HelpWikiModal'
 import LoginScreen from '../lobby/LoginScreen'

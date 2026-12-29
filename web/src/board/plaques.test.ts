@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CardView, GameView, PlayerView } from '../net/types'
 import { cardKey, peekImageUrl } from '../cards/cardImages'
+import '../cards/tokenTable'
 import { findRingBearer } from '../game/mechanicsState'
 import { makePermanent } from '../__fixtures__/gameViews'
 import dayNightFrame from '../../fixtures/recorded/day-night.json'

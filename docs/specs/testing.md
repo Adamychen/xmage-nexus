@@ -134,3 +134,17 @@ with the fields a recorded permanent has.
   things a real game never does, such as a stack label the server does not send, so a fixture that only
   looks right is worse than none. Vehicles are left out on purpose.
 - Guard: `fixtures/cardShapes.test.ts` · `e2e/card-shapes.spec.ts`
+
+### TST-11 · The page opens without the data of screens nobody has opened yet
+CI fails when the entry chunk goes over 470 KB gzip (`scripts/check-bundle-size.mjs`). A large table
+that one screen needs loads with that screen, and the lobby fetches it ahead of time so opening the
+screen does not wait: the token table comes with the game (CRD-21) and the deck catalogue with the deck
+browser. The three starter decks stay in the entry chunk (`src/decks/starterDeckCatalog.ts`), because
+joining or creating a table reads them at once. Code that only moves to another chunk the page also
+opens with is not a saving, even if the check goes down.
+
+- Why: the entry chunk had grown to 469.8 KB, so almost any pull request turned the check red
+  (29-dec-2026). Raising the budget would only have made every first visit slower. Loading the
+  whole deck browser on demand looked like 88 KB less, but the bundler had moved 60 of them to a shared
+  chunk that `index.html` asks for as well, so only its data is loaded on demand.
+- Guard: `src/entryChunk.test.ts`

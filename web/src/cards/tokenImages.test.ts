@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CardView } from '../net/types'
 import { cardKey } from './cardImages'
+import './tokenTable'
 import tokenImages from '../data/tokenImages.generated.json'
 
 const table = tokenImages as Record<string, string>

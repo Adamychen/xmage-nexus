@@ -6,7 +6,7 @@ import MenuItem from '../ui/MenuItem'
 import CloseButton from '../ui/CloseButton'
 import IconButton from '../ui/IconButton'
 import ChipButton from '../ui/ChipButton'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { DeckBox, DeckBoxCreate } from './DeckBox'
 import { useDeckLegality } from './deckLegality'
 import { fetchCardJson } from '../cards/scryfallCards'
@@ -568,10 +568,12 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
         </>
       ) : (
         <div className="decks-browser-pane">
-          <DeckBrowser
-            onCloneDeck={handleCloneFromBrowser}
-            onOpenBuilder={(deckId) => onEdit(deckId)}
-          />
+          <Suspense fallback={null}>
+            <DeckBrowser
+              onCloneDeck={handleCloneFromBrowser}
+              onOpenBuilder={(deckId) => onEdit(deckId)}
+            />
+          </Suspense>
         </div>
       )}
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { awaitImageUrl, peekImageUrl, resetCardImageCache, cardKey, hasVigilance, hiddenFaceDownName, stableCardName, visibleCardName } from './cardImages'
+import './tokenTable'
 import { resetCardArtPreferences, setCardArtPreference } from './artPreferences'
 import { noteGameForArt } from './foreignCards'
 import type { CardView, GameView } from '../net/types'

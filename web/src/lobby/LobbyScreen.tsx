@@ -165,7 +165,10 @@ export default function LobbyScreen() {
   }, [conn?.username, conn?.avatarId])
 
   useEffect(() => {
-    const timer = setTimeout(() => { void import('../decks/DeckBuilder') }, 1500)
+    const timer = setTimeout(() => {
+      void import('../decks/DeckBuilder')
+      void import('../decks/metaDeckCatalog')
+    }, 1500)
     return () => clearTimeout(timer)
   }, [])
 
