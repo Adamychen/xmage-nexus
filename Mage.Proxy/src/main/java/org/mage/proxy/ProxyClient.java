@@ -138,7 +138,7 @@ public class ProxyClient implements MageClient, CommandContext {
 
     private final CallbackSequencer<ClientCallback> sequencer = new CallbackSequencer<>(
             ClientCallback::getMessageId,
-            cb -> callbackExecutor.execute(() -> processCallback(cb)),
+            this::queueCallback,
             sequencerTimer,
             CallbackSequencer.GAP_TIMEOUT_MS);
 
@@ -576,7 +576,7 @@ public class ProxyClient implements MageClient, CommandContext {
             handshakeBuffer.clear();
         }
         for (ClientCallback cb : toFlush) {
-            callbackExecutor.execute(() -> processCallback(cb));
+            queueCallback(cb);
         }
     }
 
@@ -824,7 +824,27 @@ public class ProxyClient implements MageClient, CommandContext {
 
     @Override
     public void onCallback(ClientCallback callback) {
+        // SessionImpl waits up to 3 s for the server state before it calls this, so a failed login
+        // or a player who left can be released by now. The sequencer's timer is down as well.
+        if (released) {
+            logger.fine("callback dropped, session released: " + callback.getInfo());
+            return;
+        }
         sequencer.offer(callback);
+    }
+
+    private void queueCallback(ClientCallback callback) {
+        try {
+            callbackExecutor.execute(() -> processCallback(callback));
+        } catch (java.util.concurrent.RejectedExecutionException ex) {
+            if (released) {
+                logger.fine("callback dropped, session released: " + callback.getInfo());
+                return;
+            }
+            // logged here and not rethrown: the sequencer's gap timer would swallow it. The swap in
+            // resetSessionState() ends before the new login starts, so it never refuses one of its callbacks.
+            logger.log(Level.SEVERE, "Callback refused by a live session: " + callback.getInfo(), ex);
+        }
     }
 
     private void tryCaptureFromCallback(ClientCallback callback) {
