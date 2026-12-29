@@ -82,6 +82,37 @@ and then restarts `xmage-proxy.service`.
   `releases/latest`), unless a newer version already is. A tag that `release.yml` opens by
   itself is still born as a draft, as before.
 
+## Desktop release (`.github/workflows/release.yml`)
+
+Dispatched by hand once the version is out: `gh workflow run release.yml --ref <ref> -f tag=vX.Y.Z`. It builds
+the components (`modules.yml`) and the installers (`bundle.yml`, one system per call), and completes the release
+that the deploy opened.
+
+- **Every job builds the ref the run is dispatched from, not the tag.** When `master` already has changes of the
+  next version, cut a branch from the tag and dispatch from it.
+- **Linux and Windows are required, the Mac is not.** GitHub often has no Mac to give and cancels the job after 15
+  minutes (<https://github.com/actions/runner-images/issues/15291>). Without it the release goes out all the same,
+  as Latest: the updater and the download page read `releases/latest`, so holding the flag back would keep the
+  version from Windows and Linux. So "Latest" means the newest version with its Linux and Windows installers.
+- **What a Mac gets meanwhile.** The app that is already installed finds no Mac entry in `latest.json`, so it
+  does not update and starts as usual. It does take the new components, whose manifest always covers the Mac: a
+  launcher whose system is missing from it cannot start, and the installed ones cannot be fixed from here. The
+  download page offers the newest `.dmg` of an earlier release and says so; so does the release body.
+- **Adding the Mac later:** the same command, from the same ref, with `-f mac_only=true`. It builds only the Mac
+  app, uploads it, adds it to `latest.json` and rewrites the download guide. The components and the other
+  installers are left alone.
+- **Only the app needs a Mac.** The Linux machine packs the Mac components: the server and the proxy are the same
+  Java files on every system, and `jlink` links the runtime from the `jmods` of an arm64 macOS JDK.
+  `scripts/check-mac-runtime.mjs` then checks that its binaries are arm64 and that their signature is intact (an
+  Apple Silicon Mac kills them otherwise).
+- **The app is an arm64 one, cross-compiled on an Intel Mac** (`macos-15-intel`). Intel ones run short too, only
+  less often. That machine cannot open the app, so `scripts/check-mac-arm64.sh` checks the architecture and the
+  signature in the updater archive and in the disk image. Opening it on a real Mac is a check to do by hand.
+- **Trying a change of these workflows:** `-f dry_run=true` from the branch builds, checks and assembles
+  everything, writes the release body in the run summary and publishes nothing.
+- Guard: in `scripts/`, `workflows.test.mjs`, `gen-manifest.test.mjs`, `gen-latest.test.mjs`,
+  `gen-release-body.test.mjs` and `check-mac-runtime.test.mjs`; `web/e2e/site-downloads.spec.ts`.
+
 ## Dev site: branch previews (`dev.xmage-nexus.com`)
 
 `Deploy dev` (`.github/workflows/deploy-dev.yml`) publishes the **web client of any branch or tag** to
