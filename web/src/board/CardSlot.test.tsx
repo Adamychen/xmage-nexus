@@ -1,7 +1,9 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { act, StrictMode } from 'react'
+import { act, StrictMode, type ReactElement } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import CardSlot from './CardSlot'
+import HintPlate from './HintPlate'
+import { HintPlateContext } from './hintPlateContext'
 import type { PermanentView } from '../net/types'
 import type { FeedbackPrompt } from '../game/feedback'
 import { getState, setState, setSetting } from '../state/store'
@@ -1199,22 +1201,28 @@ describe('BRD-82: the number of a condition on the card', () => {
       rules: ['Vigilance', '<br/><hintstart/>', 'Lands you control: 4'],
       ...over,
     }) as unknown as PermanentView
+  const renderInGame = (card: ReactElement) =>
+    render(<HintPlateContext.Provider value={(props) => <HintPlate {...props} />}>{card}</HintPlateContext.Provider>)
   const plate = (c: HTMLElement) => c.querySelector<HTMLElement>('.hint-value')
 
   it('BRD-82: draws the number over the power and toughness and says what it counts', () => {
-    const { container } = render(<CardSlot card={stomper()} showPt />)
+    const { container } = renderInGame(<CardSlot card={stomper()} showPt />)
     expect(plate(container)?.textContent).toBe('4')
     expect(plate(container)?.getAttribute('aria-label')).toBe('Lands you control: 4')
     expect(plate(container)?.className).toContain('over-stat')
   })
 
+  it('BRD-82: only a game gives the number, not the draft nor the settings', () => {
+    expect(plate(render(<CardSlot card={stomper()} showPt />).container)).toBeNull()
+  })
+
   it('BRD-82: takes the corner itself on a card that prints nothing there', () => {
-    const { container } = render(<CardSlot card={stomper({ cardTypes: ['Enchantment'], power: undefined, toughness: undefined })} />)
+    const { container } = renderInGame(<CardSlot card={stomper({ cardTypes: ['Enchantment'], power: undefined, toughness: undefined })} />)
     expect(plate(container)?.className).not.toContain('over-stat')
   })
 
   it('BRD-82: draws the first of several numbers and lists them all in the tooltip', () => {
-    const { container } = render(
+    const { container } = renderInGame(
       <CardSlot card={stomper({ rules: ['<br/><hintstart/>', 'Lands you control: 4', 'Creatures you control: 9'] })} showPt />,
     )
     expect(container.querySelectorAll('.hint-value')).toHaveLength(1)
@@ -1223,19 +1231,19 @@ describe('BRD-82: the number of a condition on the card', () => {
   })
 
   it('BRD-82: marks a zero, so it can be drawn dimmed', () => {
-    const { container } = render(<CardSlot card={stomper({ rules: ['<br/><hintstart/>', 'Devotion to red: 0'] })} showPt />)
+    const { container } = renderInGame(<CardSlot card={stomper({ rules: ['<br/><hintstart/>', 'Devotion to red: 0'] })} showPt />)
     expect(plate(container)?.textContent).toBe('0')
     expect(plate(container)?.className).toContain('is-zero')
   })
 
   it('BRD-82: says nothing on a card with no count, nor on a face-down one', () => {
-    expect(plate(render(<CardSlot card={stomper({ rules: ['Vigilance'] })} showPt />).container)).toBeNull()
-    expect(plate(render(<CardSlot card={stomper({ faceDown: true, morphed: true })} showPt />).container)).toBeNull()
+    expect(plate(renderInGame(<CardSlot card={stomper({ rules: ['Vigilance'] })} showPt />).container)).toBeNull()
+    expect(plate(renderInGame(<CardSlot card={stomper({ faceDown: true, morphed: true })} showPt />).container)).toBeNull()
   })
 
   it("BRD-82: a count of a hand is not drawn on another player's card", () => {
     const rules = ['<br/><hintstart/>', 'Land cards in your hand: 2']
-    expect(plate(render(<CardSlot card={stomper({ rules, controllerId: 'somebody-else' })} showPt />).container)).toBeNull()
-    expect(plate(render(<CardSlot card={stomper({ rules })} showPt />).container)?.textContent).toBe('2')
+    expect(plate(renderInGame(<CardSlot card={stomper({ rules, controllerId: 'somebody-else' })} showPt />).container)).toBeNull()
+    expect(plate(renderInGame(<CardSlot card={stomper({ rules })} showPt />).container)?.textContent).toBe('2')
   })
 })

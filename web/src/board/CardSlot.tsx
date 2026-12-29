@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CardView, PermanentView } from '../net/types'
 import { cardKey, cardName, hiddenFaceDownName, stableCardName, visibleCardName } from '../cards/cardImages'
 import { artDebugOn, printedAs } from '../cards/artDebug'
@@ -27,8 +27,7 @@ import BadgeTip from '../ui/BadgeTip'
 import { mergeBadgeKeywords } from './cardBadges'
 import { useBadgeFit } from './useBadgeFit'
 import { useBadgeLayout } from './useBadgeLayout'
-import { cardHintValues } from './hintValues'
-import { useHintRoom } from './useHintRoom'
+import { HintPlateContext } from './hintPlateContext'
 import { basePtValue, ptTrend } from './ptTrend'
 import Icon from '../ui/Icon'
 import { clickableProps } from '../ui/clickable'
@@ -390,13 +389,7 @@ export default function CardSlot({
     ? dominantAuraKeyword(allKeywords.map((kw) => kw.id))
     : null
 
-  // BRD-82: what a condition of the card counts; what it says of a hand is only its owner's to read.
-  const hintMine = !card.controllerId || card.controllerId === localPlayerId
-  const hintValues = useMemo(
-    () => (isFaceDownCard || showBack ? [] : cardHintValues(card.rules, { mine: hintMine, name: card.name, id: card.id })),
-    [isFaceDownCard, showBack, card.rules, hintMine, card.name, card.id],
-  )
-  useHintRoom(slotRef, hintValues.length > 0, keywordBadges.length, compact)
+  const drawHintPlate = useContext(HintPlateContext)
   const badgeRowRef = useRef<HTMLDivElement>(null)
   const shownBadges = useBadgeFit(badgeRowRef, keywordBadges.length)
   const hiddenBadges = allKeywords.slice(shownBadges)
@@ -438,8 +431,6 @@ const showPtBadge =
     && (ptBadgeMode !== 'hidden' || damaged)
     && isRealCreature && perm.power != null && perm.toughness != null
     && (damaged || ptBadgeMode === 'always' || !ptBaseKnown || pt.power !== 'same' || pt.toughness !== 'same')
-  // BRD-82: over the number of the corner, drawn as a badge or only printed.
-  const hintOverStat = isRealCreature || isPlaneswalker || isBattle
   const hasCornerStat = showPtBadge || (isPlaneswalker && loyaltyVal > 0) || (isBattle && defenseVal > 0)
   const tileArt = cropUrl && cropFailed !== cropUrl ? cropUrl : null
   // BRD-42: the loyalty, the defense and the chapter already have their own
@@ -819,15 +810,13 @@ const showPtBadge =
         </BadgeTip>
       )}
 
-      {hintValues.length > 0 && (
-        <BadgeTip
-          className={`hint-value${hintOverStat ? ' over-stat' : ''}${hintValues[0].value === 0 ? ' is-zero' : ''}`}
-          data-badge-zone="hint"
-          tip={{ title: hintValues[0].text, body: hintValues.slice(1).map((v) => v.text).join('\n') || undefined }}
-        >
-          <span className="hint-value-number">{hintValues[0].value}</span>
-        </BadgeTip>
-      )}
+      {!isFaceDownCard && !showBack && drawHintPlate?.({
+        card,
+        mine: !card.controllerId || card.controllerId === localPlayerId,
+        overStat: isRealCreature || isPlaneswalker || isBattle,
+        keywords: keywordBadges.length,
+        compact,
+      })}
 
       <CardIcons icons={hideFaceDownKeywords ? undefined : card.cardIcons} cardId={card.id} />
 

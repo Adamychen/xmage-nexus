@@ -16,9 +16,9 @@ export function hintFits(height: number, keywords: number, compact: boolean): bo
  * BRD-82: a card too short for the number and the keywords over it gives the number up, which the
  * preview still says, and keeps its power and toughness and its keywords.
  */
-export function useHintRoom(slotRef: RefObject<HTMLElement | null>, hasHint: boolean, keywords: number, compact: boolean): void {
+export function useHintRoom(plateRef: RefObject<HTMLElement | null>, hasHint: boolean, keywords: number, compact: boolean): void {
   useLayoutEffect(() => {
-    const slot = slotRef.current
+    const slot = plateRef.current?.closest<HTMLElement>('.card-slot')
     if (!slot || !hasHint) return
     const measure = () => {
       const height = slot.offsetHeight
@@ -32,5 +32,5 @@ export function useHintRoom(slotRef: RefObject<HTMLElement | null>, hasHint: boo
       observer.disconnect()
       slot.removeAttribute('data-hint-short')
     }
-  }, [slotRef, hasHint, keywords, compact])
+  }, [plateRef, hasHint, keywords, compact])
 }

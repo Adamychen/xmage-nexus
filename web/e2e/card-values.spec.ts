@@ -95,6 +95,10 @@ test('BRD-82: in hand the number is in the part of the card that shows, and says
   const plate = page.locator('.hand-card > .hint-value').first()
   const box = (await plate.boundingBox())!
   expect(box.y + box.height).toBeLessThan(900)
+  // The card grows under the pointer and takes its number along, so the pointer follows it.
+  const small = box.width
+  await plate.hover()
+  await expect.poll(async () => (await plate.boundingBox())!.width).toBeGreaterThan(small)
   await plate.hover()
   await expect(page.getByRole('tooltip')).toContainText('Devotion to red: 7')
 })

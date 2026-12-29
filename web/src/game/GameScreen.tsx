@@ -4,6 +4,8 @@ import ArenaBoard from '../board/ArenaBoard'
 import SpotlightBoard from '../board/SpotlightBoard'
 import { spotlightActive, useSpotlight } from '../board/spotlight'
 import { DividerSlotContext } from '../board/BoardShell'
+import HintPlate, { type HintPlateProps } from '../board/HintPlate'
+import { HintPlateContext } from '../board/hintPlateContext'
 import TurnOrderRing from '../board/TurnOrderRing'
 import { liveOpponentIds, useSeatFocus } from '../board/seatFocus'
 import * as cmds from '../net/commands'
@@ -113,7 +115,17 @@ export function mouseFocusedGameControl(target: EventTarget | null, root: HTMLEl
   return control
 }
 
+const drawHintPlate = (props: HintPlateProps) => <HintPlate {...props} />
+
 export default function GameScreen() {
+  return (
+    <HintPlateContext.Provider value={drawHintPlate}>
+      <GameTable />
+    </HintPlateContext.Provider>
+  )
+}
+
+function GameTable() {
   const { t } = useTranslation()
   const liveGame = useGame()
   const rewind = useRewind()
