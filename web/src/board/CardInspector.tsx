@@ -299,13 +299,13 @@ export default function CardInspector() {
                             </span>
                           )}
                           <span className="card-inspector-ability-text">
-                            <FormattedText text={row.text} cardName={displayName} />
+                            <FormattedText text={row.text} cardName={displayName} cardId={source.id} />
                           </span>
                         </div>
                       ))
                     : rules.map((line, i) => (
                         <p key={i} className="card-inspector-rule">
-                          <FormattedText text={line} cardName={displayName} />
+                          <FormattedText text={line} cardName={displayName} cardId={source.id} />
                         </p>
                       ))}
                 </div>

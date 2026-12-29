@@ -15,6 +15,10 @@ export function useBadgeFit(ref: RefObject<HTMLElement | null>, count: number): 
     const el = ref.current
     if (!el) return
     const measure = () => {
+      // Measured at the size the card gives them, not at the one of the last fit: a badge that shrank
+      // once would be its own ceiling and never grow back.
+      const fitted = el.style.getPropertyValue('--kw-fit')
+      if (fitted) el.style.removeProperty('--kw-fit')
       const first = el.firstElementChild as HTMLElement | null
       const style = getComputedStyle(el)
       const column = style.flexDirection.startsWith('column')
@@ -29,8 +33,10 @@ export function useBadgeFit(ref: RefObject<HTMLElement | null>, count: number): 
       const base = parseFloat(style.getPropertyValue('--badge-size')) || first?.offsetHeight || 0
       const room = host ? host.clientHeight - (parseFloat(style.top) || 0) - (parseFloat(style.bottom) || 0) : el.clientHeight
       // The column holds its whole group of badges whatever the card's size, so a card too short
-      // for them draws them smaller instead of breaking the group into another column.
-      const size = base > 0 && room > 0 ? Math.max(8, Math.min(base, Math.floor((room - (rows - 1) * gap) / rows))) : base
+      // for them draws them smaller instead of breaking the group into another column. A card with
+      // a number under its column (BRD-82) measures the badges it has instead of the whole group.
+      const filled = style.getPropertyValue('--badge-fill').trim() === 'count' ? Math.min(rows, Math.max(1, count)) : rows
+      const size = base > 0 && room > 0 ? Math.max(8, Math.min(base, Math.floor((room - (filled - 1) * gap) / filled))) : base
       const fit = `${size}px`
       if (el.style.getPropertyValue('--kw-fit') !== fit) el.style.setProperty('--kw-fit', fit)
       const across = host ? host.clientWidth - (parseFloat(style.right) || 0) * 2 : el.clientWidth

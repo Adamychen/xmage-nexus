@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { getState, listeners } from '../state/state'
 import type { CardView, RevealedView } from '../net/types'
 import { TOP_CARD_PEEK_NAME } from './topCardPeek'
+import { plainEngineText } from '../utils/textRefs'
 
 /** The `t(category, key, params)` overload, so this module needs no runtime import of i18n. */
 type Translate = (category: string, key: string, params?: Record<string, string | number>) => string
@@ -50,7 +51,8 @@ const INFO_WINDOW_TITLE_KEY_PLAIN: Record<InfoWindowKind, 'looked_at_window_plai
  * nullable) used to render "Reveladas (undefined)" right in the dialog header.
  */
 export function infoWindowTitle(t: Translate, kind: InfoWindowKind, name?: string | null): string {
-  return name ? t('game', INFO_WINDOW_TITLE_KEY[kind], { name }) : t('game', INFO_WINDOW_TITLE_KEY_PLAIN[kind])
+  const shown = plainEngineText(name)
+  return shown ? t('game', INFO_WINDOW_TITLE_KEY[kind], { name: shown }) : t('game', INFO_WINDOW_TITLE_KEY_PLAIN[kind])
 }
 export const EMPTY_INFO_WINDOWS: InfoWindowState = { open: [], seen: {}, dismissed: {} }
 

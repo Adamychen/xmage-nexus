@@ -1,4 +1,5 @@
 import type { TranslationSchema } from '../i18n/types'
+import { plainEngineText } from '../utils/textRefs'
 
 export type ActionFeedType =
   | 'turn'
@@ -103,17 +104,9 @@ export function toFeedItem(parsed: ParsedGameEvent, t: FeedT): ActionFeedItem {
   }
 }
 
-/** Strip XML/HTML tags, object ID suffixes [abc], and normalize spaces */
+/** A log line as plain text: no HTML, no object ids. */
 export function cleanMageText(text: string): string {
-  return text
-    .replace(/<[^>]*>/g, '') // remove HTML tags (<font...>)
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
-    .replace(/\s*\[[0-9a-fA-F]{2,8}\]/g, '') // remove XMage object IDs like [dcf], [a1b], [373], [9b4]
-    .replace(/\s+/g, ' ')
-    .trim()
+  return plainEngineText(text)
 }
 
 /** Noise patterns that should not appear as visual action cards */

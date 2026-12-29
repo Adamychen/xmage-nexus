@@ -1,6 +1,6 @@
 import type { GameView } from '../net/types'
 
-export function resolveTargetSourceId(game: GameView, sourceName: string | undefined): string | undefined {
+export function resolveTargetSourceId(game: GameView, sourceName: string | undefined, sourceId?: string): string | undefined {
   if (!sourceName) return undefined
   for (const [key, card] of Object.entries(game.stack ?? {})) {
     if (
@@ -11,6 +11,7 @@ export function resolveTargetSourceId(game: GameView, sourceName: string | undef
       return card.id ?? card.parentId ?? key
     }
   }
+  if (sourceId && (game.players ?? []).some((player) => player.battlefield?.[sourceId])) return sourceId
   for (const player of game.players ?? []) {
     for (const [permId, perm] of Object.entries(player.battlefield ?? {})) {
       if (perm.name === sourceName || perm.displayName === sourceName) {

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { act, StrictMode } from 'react'
+import { act, StrictMode, type ReactElement } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import CardSlot from './CardSlot'
+import HintPlate from './HintPlate'
+import { HintPlateContext } from './hintPlateContext'
 import type { PermanentView } from '../net/types'
 import type { FeedbackPrompt } from '../game/feedback'
 import { getState, setState, setSetting } from '../state/store'
@@ -1189,5 +1191,59 @@ describe("the badge of a battle's defense", () => {
     const tip = badge?.getAttribute('title') ?? badge?.getAttribute('aria-label') ?? badge?.textContent ?? ''
     expect(tip, 'the badge names the defense, in whichever language the suite runs').toMatch(/^(Defensa|Defense): 4$/)
     expect(tip).not.toMatch(/Da[ñn]o|Damage/)
+  })
+})
+
+describe('BRD-82: the number of a condition on the card', () => {
+  const stomper = (over: Record<string, unknown> = {}) =>
+    ({
+      id: '5b2f0000', name: 'Topiary Stomper', cardTypes: ['Creature'], power: '4', toughness: '4',
+      rules: ['Vigilance', '<br/><hintstart/>', 'Lands you control: 4'],
+      ...over,
+    }) as unknown as PermanentView
+  const renderInGame = (card: ReactElement) =>
+    render(<HintPlateContext.Provider value={(props) => <HintPlate {...props} />}>{card}</HintPlateContext.Provider>)
+  const plate = (c: HTMLElement) => c.querySelector<HTMLElement>('.hint-value')
+
+  it('BRD-82: draws the number over the power and toughness and says what it counts', () => {
+    const { container } = renderInGame(<CardSlot card={stomper()} showPt />)
+    expect(plate(container)?.textContent).toBe('4')
+    expect(plate(container)?.getAttribute('aria-label')).toBe('Lands you control: 4')
+    expect(plate(container)?.className).toContain('over-stat')
+  })
+
+  it('BRD-82: only a game gives the number, not the draft nor the settings', () => {
+    expect(plate(render(<CardSlot card={stomper()} showPt />).container)).toBeNull()
+  })
+
+  it('BRD-82: takes the corner itself on a card that prints nothing there', () => {
+    const { container } = renderInGame(<CardSlot card={stomper({ cardTypes: ['Enchantment'], power: undefined, toughness: undefined })} />)
+    expect(plate(container)?.className).not.toContain('over-stat')
+  })
+
+  it('BRD-82: draws the first of several numbers and lists them all in the tooltip', () => {
+    const { container } = renderInGame(
+      <CardSlot card={stomper({ rules: ['<br/><hintstart/>', 'Lands you control: 4', 'Creatures you control: 9'] })} showPt />,
+    )
+    expect(container.querySelectorAll('.hint-value')).toHaveLength(1)
+    expect(plate(container)?.textContent).toBe('4')
+    expect(plate(container)?.getAttribute('aria-label')).toBe('Lands you control: 4: Creatures you control: 9')
+  })
+
+  it('BRD-82: marks a zero, so it can be drawn dimmed', () => {
+    const { container } = renderInGame(<CardSlot card={stomper({ rules: ['<br/><hintstart/>', 'Devotion to red: 0'] })} showPt />)
+    expect(plate(container)?.textContent).toBe('0')
+    expect(plate(container)?.className).toContain('is-zero')
+  })
+
+  it('BRD-82: says nothing on a card with no count, nor on a face-down one', () => {
+    expect(plate(renderInGame(<CardSlot card={stomper({ rules: ['Vigilance'] })} showPt />).container)).toBeNull()
+    expect(plate(renderInGame(<CardSlot card={stomper({ faceDown: true, morphed: true })} showPt />).container)).toBeNull()
+  })
+
+  it("BRD-82: a count of a hand is not drawn on another player's card", () => {
+    const rules = ['<br/><hintstart/>', 'Land cards in your hand: 2']
+    expect(plate(renderInGame(<CardSlot card={stomper({ rules, controllerId: 'somebody-else' })} showPt />).container)).toBeNull()
+    expect(plate(renderInGame(<CardSlot card={stomper({ rules })} showPt />).container)?.textContent).toBe('2')
   })
 })

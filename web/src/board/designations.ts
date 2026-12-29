@@ -120,13 +120,6 @@ export function classLevelOf(rules?: readonly string[] | null): number | null {
 }
 
 /**
- * Makes raw server rules readable: `{this}` → card name (otherwise the mana
- * tokenizer renders it as a bogus mana badge) and the desktop hint markers
- * `ICON_GOOD` / `ICON_BAD` → ✓ / ✗.
- */
-export { substituteCardRefs } from '../utils/textRefs'
-
-/**
  * The mode a permanent was given when it entered, from the engine's `_modeChoice` info line
  * ("<font color='blue'>Chosen mode: Mardu</font>"), or null. Only the table knew it before: the
  * line is in the card's rules, so the inspector showed it and the board did not (BRD-61).

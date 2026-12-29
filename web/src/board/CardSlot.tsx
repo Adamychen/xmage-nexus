@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CardView, PermanentView } from '../net/types'
 import { cardKey, cardName, hiddenFaceDownName, stableCardName, visibleCardName } from '../cards/cardImages'
 import { artDebugOn, printedAs } from '../cards/artDebug'
@@ -27,6 +27,7 @@ import BadgeTip from '../ui/BadgeTip'
 import { mergeBadgeKeywords } from './cardBadges'
 import { useBadgeFit } from './useBadgeFit'
 import { useBadgeLayout } from './useBadgeLayout'
+import { HintPlateContext } from './hintPlateContext'
 import { basePtValue, ptTrend } from './ptTrend'
 import Icon from '../ui/Icon'
 import { clickableProps } from '../ui/clickable'
@@ -388,6 +389,7 @@ export default function CardSlot({
     ? dominantAuraKeyword(allKeywords.map((kw) => kw.id))
     : null
 
+  const drawHintPlate = useContext(HintPlateContext)
   const badgeRowRef = useRef<HTMLDivElement>(null)
   const shownBadges = useBadgeFit(badgeRowRef, keywordBadges.length)
   const hiddenBadges = allKeywords.slice(shownBadges)
@@ -808,7 +810,15 @@ const showPtBadge =
         </BadgeTip>
       )}
 
-      <CardIcons icons={hideFaceDownKeywords ? undefined : card.cardIcons} />
+      {!isFaceDownCard && !showBack && drawHintPlate?.({
+        card,
+        mine: !card.controllerId || card.controllerId === localPlayerId,
+        overStat: isRealCreature || isPlaneswalker || isBattle,
+        keywords: keywordBadges.length,
+        compact,
+      })}
+
+      <CardIcons icons={hideFaceDownKeywords ? undefined : card.cardIcons} cardId={card.id} />
 
       {(designations.length > 0 || roomSides !== '') && (
         <div className="designation-badges" data-badge-zone="designation">

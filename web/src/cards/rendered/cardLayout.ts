@@ -1,5 +1,6 @@
 import type { CardView } from '../../net/types'
 import { getSourceCardName, isAbilityCard } from '../cardImages'
+import { HINT_SIGNS } from '../../utils/textRefs'
 
 export type CardLayoutKind =
   | 'hidden'
@@ -123,7 +124,7 @@ export function parseDungeonRows(rules: string[]): RuleRow[] {
   return rules.map((rule) => {
     const m = DUNGEON_MARK.exec(rule)
     if (!m) return { label: null, text: rule }
-    return { label: m[1] === 'CURRENT' ? '\u25CF' : '\u2192', text: m[2] }
+    return { label: HINT_SIGNS[`ICON_DUNGEON_ROOM_${m[1]}`], text: m[2] }
   })
 }
 

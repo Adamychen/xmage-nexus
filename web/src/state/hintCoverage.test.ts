@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path'
 // @ts-expect-error no type declarations for the oracle script (plain node .mjs)
 import { computeHintSchema } from '../../../scripts/hint-schema.mjs'
 import { hintRegistry, type HintKind, type HintRegistryRow } from '../board/hintRegistry'
+import { HINT_SIGNS } from '../utils/textRefs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const BASELINE = resolve(here, '../../fixtures/hint-schema.json')
@@ -69,6 +70,18 @@ describe('engine hint coverage (no untriaged hint source)', () => {
       mismatched.map((r) => `${r.id} (registry ${r.kind}, schema ${kindById.get(r.id)})`),
       'kind incorrecto en hintRegistry.ts para las claves listadas',
     ).toEqual([])
+  })
+
+  it('CRD-20: every marker of the engine has a sign, and its row points at that sign', () => {
+    const markers = baseline.hintIcons as Record<string, string>
+    expect(Object.keys(HINT_SIGNS).sort()).toEqual(Object.values(markers).sort())
+    for (const [constant, marker] of Object.entries(markers)) {
+      const row = hintRegistry.find((r) => r.id === `icon:${constant}`)
+      const [, path, line] = /^web\/(.+):(\d+)$/.exec(row?.ref ?? '') ?? []
+      expect(path, `${constant}: no ref`).toBeTruthy()
+      const source = readFileSync(resolve(here, '../..', path), 'utf8').split('\n')[Number(line) - 1]
+      expect(source, `${constant}: ${row?.ref} is not where ${marker} becomes a sign`).toContain(`${marker}: '`)
+    }
   })
 
   it('rendered rows carry a path:line ref and known-unrendered rows carry a causa', () => {

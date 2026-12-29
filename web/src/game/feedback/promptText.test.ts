@@ -30,12 +30,12 @@ describe('sanitizePromptText', () => {
   })
 
   it('sustituye ICON_REQUIRE / ICON_RESTRICT / ICON_GOOD / ICON_BAD', () => {
-    expect(sanitizePromptText('ICON_REQUIREGoaded by Bob (must attack)')).toBe('⚠Goaded by Bob (must attack)')
-    expect(sanitizePromptText("ICON_RESTRICTThis creature can't attack")).toBe("⊘This creature can't attack")
-    expect(sanitizePromptText('ICON_GOOD{this} is monstrous', 'Bear')).toBe('✓Bear is monstrous')
-    expect(sanitizePromptText("ICON_BAD{this} isn't renowned", 'Bear')).toBe("✗Bear isn't renowned")
+    expect(sanitizePromptText('ICON_REQUIREGoaded by Bob (must attack)')).toBe('⚠ Goaded by Bob (must attack)')
+    expect(sanitizePromptText("ICON_RESTRICTThis creature can't attack")).toBe("⊘ This creature can't attack")
+    expect(sanitizePromptText('ICON_GOOD{this} is monstrous', 'Bear')).toBe('✓ Bear is monstrous')
+    expect(sanitizePromptText("ICON_BAD{this} isn't renowned", 'Bear')).toBe("✗ Bear isn't renowned")
     expect(sanitizePromptText("ICON_REQUIREGoaded by <font color='#20B2AA'>uslice20kjn3r</font> (must attack)"))
-      .toBe('⚠Goaded by uslice20kjn3r (must attack)')
+      .toBe('⚠ Goaded by uslice20kjn3r (must attack)')
   })
 
   it('quita la marca del motor <br/><hintstart/>', () => {
