@@ -8,7 +8,6 @@ import { cardImageUrl, type ScryfallImageUris } from './cardImageUris'
 import { isForeignCard, isInMyHand } from './foreignCards'
 import { seenPrintOf } from './seenPrints'
 import { MECHANIC_ART } from '../data/mechanicArt'
-import tokenImageData from '../data/tokenImages.generated.json'
 
 const memory = new Map<string, string | null>()
 const inflight = new Map<string, Promise<string | null>>()
@@ -68,7 +67,13 @@ export interface ScryfallCardInfo {
   imageUrl: string | null
 }
 
-const TOKEN_TABLE = tokenImageData as Record<string, string>
+/** CRD-21: empty until the chunk of the game fills it (`tokenTable.ts`), before any card is drawn. */
+let TOKEN_TABLE: Record<string, string> = {}
+
+export function setTokenTable(table: Record<string, string>) {
+  TOKEN_TABLE = table
+}
+
 const tokenPins = new Map<string, string>()
 
 const metaMemory = new Map<string, ScryfallCardInfo>()

@@ -246,6 +246,18 @@ a token is missing, or when a line of the engine's table cannot be read.
   silence the addresses written with a slash before the question mark, which is all of TLA and ECL.
 - Guard: `src/cards/tokenImages.test.ts`
 
+### CRD-21 · The token table arrives with the game, before any card is drawn
+The table of CRD-15 is not part of what the page opens with: it is in the chunk of the game screen
+(`src/game/gameChunk.ts`), which the lobby and the waiting room fetch ahead of time. No token on the
+board is ever asked for without it, so none is drawn with a stand-in first. If that chunk cannot be
+downloaded there is no board either, and the player gets the recovery screen with its reload button, the same as before the table moved.
+
+- Why: the table is 19 KB gzip that only a game reads, and the entry chunk had no room left (TST-11).
+  A request of its own was the other way, and was not taken: the address of a picture is asked for
+  while drawing, so a token drawn before the table would have been looked up by name, which gives the
+  wrong printing when a set has several.
+- Guard: `src/entryChunk.test.ts`
+
 ### CRD-18 · A click on a card counts even if its art arrives in the middle of it
 A card takes the click wherever it is pressed, on the board, in hand or on the stack, whatever happens
 to its picture between pressing and releasing the button.

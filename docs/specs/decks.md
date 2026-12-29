@@ -434,7 +434,8 @@ Commander: a pair still needs a legal Partner or Background.
 - Guard: `src/decks/deckUtils.test.ts` · `src/decks/formatRules.test.ts` · `src/decks/useDeckMutations.test.ts`
 
 ### DCK-29 · A catalogue deck names the cards the server will actually load
-Every entry of the deck catalogue (`web/src/decks/metaDeckCatalog.ts`), the starter decks among them,
+Every entry of the deck catalogue (`web/src/decks/metaDeckCatalog.ts`), the starter decks
+(`starterDeckCatalog.ts`) among them,
 names the card the target server loads for that `(setCode, cardNumber)` pair. The pair is what counts:
 XMage resolves a deck entry strictly by set and collector number and ignores the name, so an entry
 with the wrong number is not a cosmetic slip, it puts another card in the deck. The pairs are checked

@@ -1,7 +1,6 @@
-import { useState, useMemo, type ReactNode } from 'react'
+import { use, useState, useMemo, type ReactNode } from 'react'
 import Chip from '../ui/Chip'
 import type { MetaDeckItem } from './metaDeckCatalog'
-import { META_DECK_CATALOG } from './metaDeckCatalog'
 import { DeckInspectorModal } from './DeckInspectorModal'
 import type { DeckV2 } from './types'
 import { ALL_FORMATS } from './formatRules'
@@ -14,6 +13,13 @@ import type { DeckCard } from '../lobby/decks'
 import './DeckBrowser.css'
 import Button from '../ui/Button'
 import Select from '../ui/Select'
+
+let catalogLoad: Promise<MetaDeckItem[]> | undefined
+
+/** TST-11: the catalogue is not part of what the page opens with. */
+function loadDeckCatalog(): Promise<MetaDeckItem[]> {
+  return (catalogLoad ??= import('./metaDeckCatalog').then((m) => m.META_DECK_CATALOG))
+}
 
 function BrowserDeckArt({ cover, children }: { cover: DeckCard; children: ReactNode }) {
   const artUrl = useCardArtUrl(cover)
@@ -32,6 +38,7 @@ export function DeckBrowser({
   onOpenBuilder: (deckId: string) => void
 }) {
   const { t } = useTranslation()
+  const catalog = use(loadDeckCatalog())
   const [search, setSearch] = useState('')
   const [formatFilter, setFormatFilter] = useState<string>('All Formats')
   const [archetypeFilter, setArchetypeFilter] = useState<string>('All Archetypes')
@@ -46,7 +53,7 @@ export function DeckBrowser({
   }
 
   const filteredCatalog = useMemo(() => {
-    return META_DECK_CATALOG.filter((d) => {
+    return catalog.filter((d) => {
       if (formatFilter !== 'All Formats' && d.format !== formatFilter) return false
       if (archetypeFilter !== 'All Archetypes' && d.archetype !== archetypeFilter) return false
 
@@ -64,7 +71,7 @@ export function DeckBrowser({
 
       return true
     })
-  }, [search, formatFilter, archetypeFilter, colorFilter])
+  }, [catalog, search, formatFilter, archetypeFilter, colorFilter])
 
   const handleCopy = async (deck: MetaDeckItem | DeckV2) => {
     await onCloneDeck(deck)

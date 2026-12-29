@@ -36,7 +36,7 @@ import LoginRetryHint from './system/LoginRetryHint'
 // P3: galería de estados (solo dev). El import dinámico queda tras
 // `import.meta.env.DEV`, así el build de producción no incluye los frames.
 const GalleryScreen = import.meta.env.DEV ? lazy(() => import('./dev/GalleryScreen')) : null
-const GameScreen = lazy(() => import('./game/GameScreen'))
+const GameScreen = lazy(() => import('./game/gameChunk'))
 
 export default function App() {
   const { t, lang } = useTranslation()
@@ -163,7 +163,7 @@ export default function App() {
   }, [settings.uiScale])
 
   useEffect(() => {
-    if (phase === 'lobby' || phase === 'staging' || phase === 'spectating_pending') void import('./game/GameScreen')
+    if (phase === 'lobby' || phase === 'staging' || phase === 'spectating_pending') void import('./game/gameChunk')
   }, [phase])
 
   const banner = linkBanner({ connecting, wsAlive, link, linkAttempt })

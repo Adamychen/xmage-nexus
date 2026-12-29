@@ -2,13 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { catalogEntries, printingKey, sameName, unverified } from "./check-deck-catalog.mjs";
+import { CATALOG_SOURCES, catalogEntries, printingKey, sameName, unverified } from "./check-deck-catalog.mjs";
 
-const CATALOG = fileURLToPath(new URL("../web/src/decks/metaDeckCatalog.ts", import.meta.url));
 const TABLE = fileURLToPath(new URL("./deck-catalog-printings.json", import.meta.url));
 
 test("DCK-29: every catalogue printing names the card the server loads for that set and number", () => {
-  const entries = catalogEntries(fs.readFileSync(CATALOG, "utf8"));
+  const entries = CATALOG_SOURCES.flatMap((file) => catalogEntries(fs.readFileSync(file, "utf8")));
   const table = JSON.parse(fs.readFileSync(TABLE, "utf8"));
   assert.ok(entries.length > 100, `only ${entries.length} entries parsed out of the catalogue`);
   const bad = unverified(entries, table).map(
