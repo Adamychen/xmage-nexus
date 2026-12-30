@@ -9,6 +9,10 @@ import type { FeedbackPrompt } from '../game/feedback'
 import { getState, setState, setSetting } from '../state/store'
 import { perfClear, perfEntries } from '../system/perfProbe'
 import '../cards/tokenTable'
+import { cardShapesGameView } from '../__fixtures__/cardShapes'
+
+const shape = (name: string): PermanentView =>
+  Object.values(cardShapesGameView().players![0].battlefield!).find((p) => p.name === name)!
 
 vi.mock('./cardPositionRegistry', () => ({
   getPreviousCardPosition: vi.fn(() => undefined),
@@ -268,36 +272,27 @@ describe('CardSlot', () => {
     expect(badge?.getAttribute('aria-label')).toContain('Grizzly Bears')
   })
 
-  it('renders a room-door badge from sniffed unlock broadcasts', () => {
-    const card = {
-      id: 'r1',
-      name: 'Dollhouse of Horrors',
-      cardTypes: ['Enchantment'],
-      subTypes: ['Room'],
-    } as unknown as PermanentView
-    setState({ gameId: 'g-room', roomDoors: {} })
-    const { container, rerender } = render(<CardSlot card={card} />)
+  it('BRD-83: a Room lying down has its locked door under a lock, and no badge or face mark over it', () => {
+    const { container } = render(<CardSlot card={shape('Walk-In Closet')} sideways />)
+    expect([...container.querySelectorAll('.room-lock')].map((el) => el.getAttribute('data-room-lock'))).toEqual(['right'])
     expect(container.querySelector('.designation-badge.is-room')).toBeNull()
-    act(() => {
-      setState({ roomDoors: { 'g-room‖dollhouse of horrors': { left: true, right: false } } })
-    })
-    rerender(<CardSlot card={card} />)
-    const badge = container.querySelector('.designation-badge.is-room')
-    expect(badge).not.toBeNull()
-    expect(badge?.textContent).toBe('L')
-    expect(badge?.getAttribute('aria-label')).toContain('L')
+    expect(container.querySelector('.card-transform-badge')).toBeNull()
   })
 
-  it('renders no room-door badge on non-Room cards with a colliding name', () => {
-    const card = {
-      id: 'r2',
-      name: 'Dollhouse of Horrors',
-      cardTypes: ['Enchantment'],
-      subTypes: ['Saga'],
-    } as unknown as PermanentView
-    setState({ gameId: 'g-room', roomDoors: { 'g-room‖dollhouse of horrors': { left: true, right: true } } })
-    const { container } = render(<CardSlot card={card} />)
-    expect(container.querySelector('.designation-badge.is-room')).toBeNull()
+  it('BRD-83: a Room that stands, compact or rendered, tells its two doors on a badge', () => {
+    const { container } = render(<CardSlot card={shape('Walk-In Closet')} compact />)
+    const badge = container.querySelector('.designation-badge.is-room')!
+    expect([...badge.querySelectorAll('.room-door')].map((el) => el.getAttribute('data-open'))).toEqual(['true', 'false'])
+    expect(badge.getAttribute('aria-label')).toBe('Puerta izquierda abierta, derecha cerrada')
+    expect(container.querySelector('.room-lock')).toBeNull()
+  })
+
+  it('BRD-83: a Room in hand and a card that is not a Room say nothing of doors', () => {
+    for (const card of [shape('Walk-In Closet').original as unknown as PermanentView, shape('Wizard Class')]) {
+      const { container, unmount } = render(<CardSlot card={card} />)
+      expect(container.querySelector('.is-room, .room-lock')).toBeNull()
+      unmount()
+    }
   })
 
   it('BRD-64: a token on the table carries its tag; a copy of a real card does not', () => {
@@ -784,6 +779,27 @@ describe('CardSlot hidden name (art branch)', () => {
     const card = { id: 'fd1', name: 'Secret Plans' } as unknown as PermanentView
     const { container } = render(<CardSlot card={card} faceDown />)
     expect(container.querySelector('.visually-hidden')).toBeNull()
+  })
+})
+
+it('BRD-42: a Class says its level once, on its badge', () => {
+  const { container } = render(<CardSlot card={shape('Wizard Class')} />)
+  expect(container.querySelector('.designation-badge.is-classlevel')?.textContent).toContain('2')
+  expect(container.querySelector('.card-icon.ability')).toBeNull()
+})
+
+describe('CRD-24: a flipped flip card', () => {
+  afterEach(cleanup)
+
+  it('CRD-24: shows its printed 3/4 with no bonus and no sun or moon, for it has one face', () => {
+    const { container } = render(<CardSlot card={shape('Kenzo the Hardhearted')} showPt />)
+    expect([...container.querySelectorAll('.pt-value')].map((el) => [el.textContent, el.getAttribute('data-trend')])).toEqual([['3', 'same'], ['4', 'same']])
+    expect(container.querySelector('.card-transform-badge')).toBeNull()
+  })
+
+  it('CRD-24: a bonus over the printed 3/4 still reads as one', () => {
+    const { container } = render(<CardSlot card={{ ...shape('Kenzo the Hardhearted'), power: '5' }} showPt />)
+    expect([...container.querySelectorAll('.pt-value')].map((el) => el.getAttribute('data-trend'))).toEqual(['up', 'same'])
   })
 })
 

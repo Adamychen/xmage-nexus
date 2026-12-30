@@ -362,9 +362,35 @@ html.fx-off .player-info-bar.gained-life {
   z-index: 15;
 }
 
-/* Phasing in: the permanent fades up from translucent, scan lines sliding off it. */
+/* Phasing (BRD-84): the permanent fades in its place, scan lines and all, and fades back up. */
+@keyframes phaseOut {
+  30% { filter: hue-rotate(40deg) saturate(1.4); translate: 3px 0; }
+  45% { translate: -3px 0; }
+  70% { filter: hue-rotate(80deg) blur(1px) brightness(1.4); translate: 0 0; }
+}
+
+@keyframes phaseOutCard {
+  from { opacity: 1; filter: none; }
+}
+
+@keyframes phaseOutVeil {
+  from { opacity: 0; }
+}
+
+.card-slot.fx-phase-out {
+  animation: phaseOut calc(0.6s / var(--fx-speed, 1)) ease-in;
+}
+
+.card-slot.fx-phase-out > :not(.phased-out-veil) {
+  animation: phaseOutCard calc(0.6s / var(--fx-speed, 1)) ease-in;
+}
+
+.card-slot.fx-phase-out > .phased-out-veil {
+  animation: phaseOutVeil calc(0.6s / var(--fx-speed, 1)) ease-in;
+}
+
 @keyframes phaseIn {
-  0% { opacity: 0; filter: hue-rotate(80deg) blur(2px) brightness(1.6); translate: 0 0; }
+  0% { opacity: 0.35; filter: hue-rotate(80deg) blur(2px) brightness(1.6); translate: 0 0; }
   35% { opacity: 0.45; translate: -3px 0; }
   50% { translate: 3px 0; }
   100% { opacity: 1; filter: none; translate: 0 0; }
@@ -463,6 +489,8 @@ html.fx-off .card-slot.fx-unflip-card .card-image,
 html.fx-off .card-slot.fx-attach-glow,
 html.fx-off .card-slot.fx-mutate-merge,
 html.fx-off .card-slot.fx-flicker,
+html.fx-off .card-slot.fx-phase-out,
+html.fx-off .card-slot.fx-phase-out > *,
 html.fx-off .card-slot.fx-phase-in,
 html.fx-off .card-slot.fx-transform-flip,
 html.fx-off .card-slot.fx-face-up,
@@ -487,6 +515,8 @@ html.fx-off .fx-countered-shake {
     animation: none;
   }
 
+  .card-slot.fx-phase-out,
+  .card-slot.fx-phase-out > *,
   .card-slot.fx-phase-in {
     animation: none;
   }
@@ -1445,6 +1475,43 @@ html.fx-off .card-icon.icon-gained {
   to { opacity: 1; }
 }
 
+/* BRD-84: a phased-out permanent. The card fades under a ripple; its ring and its ghost stay bright. */
+.card-slot.is-phased-out > :not(.phased-out-veil),
+.card-mutate-pile:has(> .is-phased-out) .mutate-part {
+  opacity: 0.38;
+  filter: saturate(0.25);
+}
+
+.phased-out-veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 6;
+  border-radius: inherit;
+  background: repeating-radial-gradient(circle at center, transparent 0 11%, rgb(var(--mana-u-rgb) / 0.32) 13%, transparent 16% 22%);
+  box-shadow: inset 0 0 0 2px rgb(var(--mana-u-rgb) / 0.75), inset 0 0 16px rgb(var(--mana-u-rgb) / 0.5);
+}
+
+.phased-out-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--badge-size) * 1.5);
+  height: calc(var(--badge-size) * 1.5);
+  color: var(--fg-hi);
+  background: rgb(var(--ink-2-rgb) / 0.8);
+  border: 1px solid rgb(var(--mana-u-rgb) / 0.9);
+  border-radius: 50%;
+}
+
+.phased-out-mark svg {
+  width: 66%;
+  height: 66%;
+}
+
 /* Face-down Special Type Badges */
 .facedown-badges {
   position: absolute;
@@ -1523,6 +1590,9 @@ html.fx-off .card-icon.icon-gained {
 .designation-badge.is-prepared { border-color: var(--brand-fg); color: var(--fg-1); }
 .designation-badge.is-protector { border-color: var(--ok); color: var(--ok); }
 .designation-badge.is-chosenmode { border-color: var(--brand); color: var(--brand-fg); }
+.designation-badge.is-room { display: flex; gap: var(--sp-0h); padding: var(--sp-0h) var(--sp-1); border-color: var(--line-3); }
+.room-door { display: inline-flex; color: var(--gold); }
+.room-door[data-open='false'] { color: var(--fg-3); }
 
 /* A designation gained between views pops in and glows in its own colour. */
 .designation-badge.designation-gained {
@@ -1624,13 +1694,25 @@ html.fx-off .card-slot.fx-designation-swell {
 }
 
 /* Mutated Permanent Badge (Mutate pile) */
-/* Mutated Permanent Pile: stacked constituent cards behind the top */
+/* Mutated Permanent Pile: stacked constituent cards behind the top. BRD-85: the pile is as wide as its
+   top card, upright or tapped, plus `--pile-peek`, what the cards behind it show. */
 .card-mutate-pile {
   position: relative;
   display: inline-flex;
+  padding-right: var(--pile-peek);
   flex-shrink: 0;
   overflow: visible;
   height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.39344));
+}
+
+.card-mutate-pile.has-attachments {
+  min-width: calc(var(--card-w, 100px) + var(--pile-peek));
+}
+
+.card-mutate-pile > .attachments-list {
+  left: auto;
+  right: 0;
+  width: calc(var(--card-w, 100px) + var(--pile-peek));
 }
 
 .mutate-parts {

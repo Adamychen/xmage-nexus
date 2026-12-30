@@ -408,7 +408,7 @@ describe('gameTransitionEngine — stack resolution and feedback', () => {
     clearConceded()
   })
 
-  it('a permanent that phases out leaves as a ghost; one phasing in fades up', async () => {
+  it('BRD-84: a permanent that phases out fades in place; one phasing in fades up', async () => {
     document.body.innerHTML = '<div data-player-id="p1"><div class="card-slot" data-card-id="c1"></div></div>'
     clearImpacts()
     const bears = { id: 'c1', name: 'Grizzly Bears', cardTypes: ['Creature'], phasedIn: true }
@@ -419,7 +419,8 @@ describe('gameTransitionEngine — stack resolution and feedback', () => {
       baseGame({ players: [player({ battlefield: { c1: bears as never } })] }),
       baseGame({ players: [player({ battlefield: { c1: phasedOut as never } })] }),
     )
-    await vi.waitFor(() => expect(hasFlightFor('c1')).toBe(true), { timeout: 3000, interval: 25 })
+    await vi.waitFor(() => expect(document.querySelector('.card-slot[data-card-id="c1"]')?.classList.contains('fx-phase-out')).toBe(true), { timeout: 3000, interval: 25 })
+    expect(hasFlightFor('c1')).toBe(false)
     expect(getImpacts().some((fx) => fx.kind === 'phase')).toBe(true)
 
     clearImpacts()

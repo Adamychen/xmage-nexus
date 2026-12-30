@@ -47,6 +47,11 @@ function sicknessFlag(perm: PermanentView): string {
   return perm.summoningSickness === true ? 's' : 'r'
 }
 
+/** BRD-84: a phased-out copy is not here, so it does not stand in the pile of the ones that are. */
+function phasedFlag(perm: PermanentView): string {
+  return perm.phasedIn === false ? ':out' : ''
+}
+
 export function stackGroupKeyOf(
   id: string,
   perm: PermanentView,
@@ -58,18 +63,18 @@ export function stackGroupKeyOf(
   if (excludeIds?.has(id)) return null
   if ((perm.attachments ?? []).length > 0 || perm.mutated === true) return null
   if (kind === 'lands') {
-    return { key: `land:${name}:${tappedFlag(perm)}`, name, groupKind: 'land' }
+    return { key: `land:${name}:${tappedFlag(perm)}${phasedFlag(perm)}`, name, groupKind: 'land' }
   }
   if (!isTokenCard(perm)) return null
   if (hasAlteredFace(perm)) return null
   if (hasCounters(perm)) return null
   if ((perm.damage ?? 0) > 0) return null
   if (kind === 'other') {
-    return { key: `token:${name}:${tappedFlag(perm)}`, name, groupKind: 'token' }
+    return { key: `token:${name}:${tappedFlag(perm)}${phasedFlag(perm)}`, name, groupKind: 'token' }
   }
   const pt = `${perm.power ?? ''}/${perm.toughness ?? ''}`
   const combat = combatKey ? `:${combatKey}` : ''
-  return { key: `ctoken:${name}:${tappedFlag(perm)}:${sicknessFlag(perm)}:${pt}${combat}`, name, groupKind: 'creature-token' }
+  return { key: `ctoken:${name}:${tappedFlag(perm)}:${sicknessFlag(perm)}:${pt}${combat}${phasedFlag(perm)}`, name, groupKind: 'creature-token' }
 }
 
 export function groupStackables(

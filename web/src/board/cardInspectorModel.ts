@@ -96,8 +96,8 @@ export function inspectorState(perm: PermanentView | null, game: GameView | null
   const isCreature = hasType(perm, 'CREATURE')
   const isPlaneswalker = hasType(perm, 'PLANESWALKER')
   const isBattle = hasType(perm, 'BATTLE')
-  const basePower = basePtValue(perm.originalPower)
-  const baseToughness = basePtValue(perm.originalToughness)
+  const basePower = basePtValue(perm.originalPower, perm.flipped)
+  const baseToughness = basePtValue(perm.originalToughness, perm.flipped)
   const damage = isCreature ? Math.max(0, toInt(perm.damage) ?? 0) : 0
   const toughness = toInt(perm.toughness)
   const loyalty = isPlaneswalker ? toInt(perm.loyalty) : null

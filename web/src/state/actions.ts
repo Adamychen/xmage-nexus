@@ -4,7 +4,6 @@ import * as cmds from '../net/commands'
 import { cleanMageText } from '../game/gameEventParser'
 import type { ChatMessageEvent, DeckJson, GameView } from '../net/types'
 import { advanceProgress, dungeonProgressKey, findDungeonGraph, parseDungeonEntry } from '../game/dungeons'
-import { parseRoomDoor, roomDoorKey, mergeRoomDoor } from '../game/rooms'
 import { parseSpeedLevel, speedLevelKey } from '../game/speed'
 import { pushServerPreferences } from './serverPreferences'
 import { priorityWindowStop } from './automaticReply'
@@ -96,15 +95,6 @@ export function sniffOutReason(message: string, gameId: string | null | undefine
   if (alreadyOut && current) return
   const next = mergeOutReason(current, hit.reason)
   if (next !== current) setState({ outReasons: { ...s.outReasons, [key]: next } })
-}
-
-/** Sniff server Room-door broadcasts (`PermanentImpl.unlockDoor`). */
-export function sniffRoomDoor(message: string, gameId: string | null) {
-  if (!gameId) return
-  const hit = parseRoomDoor(message)
-  if (!hit) return
-  const key = roomDoorKey(gameId, hit.card)
-  setState({ roomDoors: { ...getState().roomDoors, [key]: mergeRoomDoor(getState().roomDoors[key], hit.side) } })
 }
 
 /** Mensajes del servidor que sacan al jugador de la partida sin acabarla

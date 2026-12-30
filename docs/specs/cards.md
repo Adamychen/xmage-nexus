@@ -306,3 +306,35 @@ floating preview, the drawn card, the inspector, the stack, the turn recap and t
   cards in another hand but not look at them (CR 402.3), and "your" on a card with no controller means
   its owner (CR 108.4a).
 - Guard: `src/game/hiddenHandHints.test.tsx` · `e2e/hidden-hand-hints.spec.ts`
+
+### CRD-23 · A transformed permanent reads as the face in play
+Over a permanent that has transformed, the hover preview and the inspector give the name, the power and
+toughness, the rules and the image of the face it shows on the battlefield, and the switch says it is the
+back. Shift or F turns it over to the front (KEY-9). It holds for the player's own permanents and for a
+rival's.
+
+- Why: over Insectile Aberration the preview wrote the 1/1 of Delver of Secrets on the picture of the
+  insect, and as a rendered card its name and rules too (found on the card shapes table, 28-dec-2026). The
+  server sends the other face in `secondCardFace` (`CardView`, `getOtherFace`), which on a transformed
+  permanent is the front, and the client took it for the back.
+- Guard: `src/board/cardFaces.test.ts` · `src/board/FloatingCardPreview.test.tsx` · `src/board/CardInspector.test.tsx`
+
+### CRD-24 · A flipped Kamigawa card reads as the half in play
+A flip card has two halves on one picture, the second one upside down. Once it has flipped, the
+battlefield, the hover preview and the inspector turn the picture half a circle, so the half in play is
+the one that reads straight, with its name, power, toughness and rules. Its printed 3/4 is its base: it
+is drawn as unchanged, and only what goes over or under it counts as a bonus or a loss.
+
+Shift or F turns the picture to the other half, and the switch calls each half by its name, not front and
+back. The unflipped half of the player's own card comes whole. Of a card that has not flipped only the
+name of the other half is known, so no numbers or rules are written on it. A rival's flipped card has
+nothing to turn to, because the server does not send its other half. On the battlefield a flip card
+carries no sun or moon: it has one face.
+
+- An effect that gives a flipped card a new base power or toughness is drawn as unchanged, because the
+  engine sends it in the same field as the printed value of that half.
+
+- Why: a flipped Kenzo the Hardhearted showed its printed 3/4 in green, as a bonus over the 1/1 of Bushi
+  Tenderfoot, and its preview showed the card the wrong way up (28-dec-2026). The desktop client turns the
+  card half a circle too.
+- Guard: `src/board/cardFaces.test.ts` · `src/board/FloatingCardPreview.test.tsx` · `src/board/CardInspector.test.tsx` · `src/board/CardSlot.test.tsx`

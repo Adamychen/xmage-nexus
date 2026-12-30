@@ -14,12 +14,12 @@ export interface BandFill {
   permanents: boolean
 }
 
-/** Which of the two bands of a zone holds anything (attachments ride on their host, phased-out permanents do not exist). */
+/** Which of the two bands of a zone holds anything (attachments ride on their host). */
 export function bandFill(
   battlefield: Record<string, PermanentView> | null | undefined,
   commander: boolean,
 ): BandFill {
-  const perms = Object.entries(battlefield ?? {}).filter(([, p]) => p.phasedIn !== false)
+  const perms = Object.entries(battlefield ?? {})
   const attached = new Set<string>()
   for (const [, p] of perms) for (const id of p.attachments ?? []) attached.add(id)
   let creatures = commander

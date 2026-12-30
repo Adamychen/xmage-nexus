@@ -28,10 +28,28 @@ describe('BoardZone phasedIn (G12-4)', () => {
     return render(<BoardZone player={player} />)
   }
 
-  it('oculta el permanente faseado y muestra el resto', () => {
-    const { queryByText } = zone(false)
-    expect(queryByText('Phased Out Guy')).toBeNull()
-    expect(queryByText('Steady Guy')).not.toBeNull()
+  it('BRD-84: a phased-out permanent stays on the board, marked as phased out', () => {
+    const { container, getByText } = zone(false)
+    const away = container.querySelector('.card-slot[data-card-id="ph-1"]')
+    expect(away?.classList.contains('is-phased-out')).toBe(true)
+    expect(away?.querySelector('.phased-out-mark')).not.toBeNull()
+    expect(getByText('Steady Guy').closest('.card-slot')?.classList.contains('is-phased-out')).toBe(false)
+  })
+
+  it('BRD-84: an Aura that phased out with its creature stays on it', () => {
+    const player = makePlayer({
+      playerId: 'p1',
+      name: 'Alice',
+      controlled: false,
+      battlefield: {
+        host: makePermanent({ name: 'Host', parentId: 'host', phasedIn: false, attachments: ['aura'] }),
+        aura: makePermanent({ name: 'Aura', parentId: 'aura', cardTypes: ['ENCHANTMENT'], phasedIn: false }),
+      },
+    })
+    setState({ game: makeGameView({ players: [player] }) as never })
+    const { container } = render(<BoardZone player={player} />)
+    expect(container.querySelectorAll('.card-slot[data-card-id="aura"]')).toHaveLength(1)
+    expect(container.querySelector('.card-attachment-group .card-slot[data-card-id="aura"]')?.classList.contains('is-phased-out')).toBe(true)
   })
 
   it('sin flag (undefined) se muestra como faseado-dentro', () => {

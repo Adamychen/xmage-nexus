@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import { cardDesignations, pairedPartnerName, evidenceCounts, protectorName, classLevelOf } from './designations'
 import { commanderPlaysCount, commanderTax } from './commanders'
 import { parseSpeedLevel } from '../game/speed'
-import { parseRoomDoor } from '../game/rooms'
 
 function rng(seed: number) {
   let s = seed >>> 0
@@ -46,7 +45,6 @@ describe('rules-text parsers never throw and keep their contracts on noisy input
         expect(commanderTax(plays)).toBe(plays * 2)
         const sp = parseSpeedLevel(msg)
         if (sp !== null) expect([0, 1, 2, 3, 4]).toContain(sp)
-        parseRoomDoor(msg)
       } catch (e) {
         bad.push(`${JSON.stringify(rules).slice(0, 140)} | ${JSON.stringify(msg).slice(0, 100)} -> ${String(e).slice(0, 120)}`)
         if (bad.length > 5) break

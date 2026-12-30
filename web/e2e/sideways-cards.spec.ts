@@ -55,6 +55,25 @@ test('BRD-81: a Room lies down in the height of its row, and tapped it stands up
   }
 })
 
+test('BRD-83: the locked door of a Room is covered on its own half, on the board and in the preview @board', async ({ page }) => {
+  const room = await openEntry(page, 'board:card-shapes', 'Walk-In Closet')
+  await expect(room).toHaveClass(/is-sideways/)
+  await room.hover()
+  const preview = page.locator('.floating-card-main')
+  await expect(preview).toBeVisible()
+  await page.locator('.floating-card-preview').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  for (const card of [room, preview]) {
+    await expect(card.locator('.room-lock')).toHaveCount(1)
+    const box = (await card.boundingBox())!
+    const lock = (await card.locator('.room-lock').boundingBox())!
+    const mark = (await card.locator('.room-lock-mark').boundingBox())!
+    expect(lock.x).toBeGreaterThan(box.x + box.width / 2)
+    expect(lock.x + lock.width).toBeLessThanOrEqual(box.x + box.width + 1)
+    // The name and the cost of the door are printed in the top 13 % of the card.
+    expect(mark.y).toBeGreaterThan(box.y + box.height * 0.13)
+  }
+})
+
 test('BRD-81: the preview of a battle lies down and its plate covers the printed defense @board', async ({ page }) => {
   const battle = await openEntry(page, 'board:commander-showcase', 'Invasion of Zendikar')
   await battle.hover()

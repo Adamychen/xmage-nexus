@@ -939,13 +939,14 @@ copies, with the side panel and without it, and in both card styles.
 A planeswalker's loyalty, a battle's defense and a saga's chapter have their own badge, so the
 counter the server sends for them ("loyalty 7", "defense 3", "lore 2") is left out of the counter
 badges, whatever the card style is. Every other counter (+1/+1, charge, poison, oil, stun…) keeps
-its badge.
+its badge. The level of a Class is on its "Lv. 2" badge, so the icon the server sends with the same
+number is left out.
 
 - Why: the board drew "+7" beside the loyalty shield and "3" beside the defense, the same number
   twice, on a card that has little room for badges. The filter existed for the compact tiles only,
   so the full board, which is where the player looks, was the one place that showed the pair
   (13-nov-2026).
-- Guard: `src/board/CardSlot.compact.test.tsx`
+- Guard: `src/board/CardSlot.compact.test.tsx` · `src/board/CardSlot.test.tsx`
 
 ### BRD-43 · Loyalty and defense are printed on their own plates
 Like BRD-42, this is the card and not the board: it holds in every layout and card style, and in the
@@ -1703,3 +1704,38 @@ gives the number up, and the preview still says it.
   chose the place over the power and toughness from three mockups (28-dec-2026). Arena uses the opposite
   corner, which here belongs to the counters.
 - Guard: `src/board/hintValues.test.ts` · `src/board/useHintRoom.test.ts` · `src/board/CardSlot.test.tsx` · `src/game/hiddenHandHints.test.tsx` · `e2e/card-values.spec.ts`
+
+### BRD-83 · A Room shows which of its doors are open
+Where the Room lies down as it is printed (BRD-81), on the battlefield and in its preview, the half of a
+locked door is darkened under a lock, which stays clear of its name and of the cost that opens it. An
+open door is drawn as printed, so a Room with both open has no mark. A compact tile and a rendered card
+show one half or none, so they carry a badge with a lock for each door, open or closed, that says it in
+words under the pointer. A rival's Room says the same. In the hand and in the piles a Room has no doors
+to tell. A Room has one face: no sun or moon, and nothing to turn over with Shift or F.
+
+- Why: a Room looked the same with one door open or two. The badge there was waited for a line of the
+  chat and matched it by name, but the server writes the line before the Room has the name of the door it
+  opens, so it never came out in a game (28-dec-2026). The doors are read from the view: the ability that
+  unlocks a half is in the rules only while it is locked, and both names are joined only when both are open.
+- Guard: `src/game/rooms.test.ts` · `src/board/CardSlot.test.tsx` · `src/board/CardInspector.test.tsx` · `e2e/sideways-cards.spec.ts`
+
+### BRD-84 · A phased-out permanent stays in its place, out of play
+A permanent that phases out stays where it stood, on its controller's side and on a rival's, faded under
+a blue ripple with a ghost on it that says "Phased out" and what that means under the pointer. Its
+attachments, and the cards under a mutated one, fade with it. It has no summoning sickness and no keyword
+aura, and a phased-out copy never stands in the pile of the ones that are in play. It still opens its
+preview and its inspector. Phasing out and in is a fade in the same place.
+
+- Why: the card vanished, as in the desktop client, and the player had to remember that it was coming back
+  and with what on it (28-dec-2026). MTG Arena keeps it on the battlefield under a ripple and says that it
+  is phased out.
+- Guard: `src/board/BoardZone.phased.test.tsx` · `src/board/bandWeights.test.ts` · `src/board/stackGroups.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/card-shapes.spec.ts`
+
+### BRD-85 · A mutated pile taps whole
+When a mutated permanent taps, every card of its pile turns with it, a quarter turn or tilted as the
+setting says, and each one keeps showing the same edge behind the top card. The row gives the pile the
+room of a tapped card plus those edges, so it never lies over its neighbour, on either side of the table.
+An attachment stays upright behind it, as behind any tapped card.
+
+- Why: only the top card turned, so the pile was a cross drawn over the next card (28-dec-2026).
+- Guard: `src/board/layout/itemModel.test.ts` · `src/board/BoardZone.battlefield.test.tsx` · `e2e/board-item-model.spec.ts` · `e2e/card-shapes.spec.ts`

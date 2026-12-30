@@ -155,8 +155,6 @@ export interface GameSlice {
   dungeonProgress: Record<string, string[]>
   /** Speed level 1-4 by `speedLevelKey(gameId, player)` (chat sniff, engine field not in DTO). */
   speedLevels: Record<string, number>
-  /** Unlocked Room doors by `roomDoorKey(gameId, cardName)` (chat sniff, engine fields not in DTO). */
-  roomDoors: Record<string, { left: boolean; right: boolean }>
   /** Why each player left the game by `outReasonKey(gameId, player)` (log sniff, the view only has `hasLeft`). */
   outReasons: Record<string, OutReason>
   turnRecap: TurnRecap | null
@@ -198,7 +196,6 @@ export const initialGame: GameSlice = {
   gameModal: null,
   dungeonProgress: {},
   speedLevels: {},
-  roomDoors: {},
   outReasons: {},
   turnRecap: null,
   enteredThisTurn: {},

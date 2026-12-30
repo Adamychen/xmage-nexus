@@ -20,7 +20,9 @@ import { counterTip } from './counterName'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
 import { cardDesignations, gainedDesignations, pairedPartnerName, classLevelOf, evidenceCounts, protectorName, chosenModeOf, type Designation } from './designations'
-import { roomDoorKey, roomSidesLabel } from '../game/rooms'
+import { roomDoorsOf } from '../game/rooms'
+import { hasOtherFace, isFlipCard } from './cardFaces'
+import RoomLocks from './RoomLocks'
 import { useChangeFlag } from '../game/useChangeFlag'
 import CardIcons from './CardIcons'
 import BadgeTip from '../ui/BadgeTip'
@@ -340,7 +342,8 @@ export default function CardSlot({
   const loyaltyPulse = useCounterPulse(loyaltySamples).loyalty
   const defenseVal = perm.defense ? parseInt(String(perm.defense), 10) : 0
 
-  const hasSummoningSickness = isRealCreature && !tapped && perm.summoningSickness === true
+  const isPhasedOut = perm.phasedIn === false
+  const hasSummoningSickness = isRealCreature && !tapped && !isPhasedOut && perm.summoningSickness === true
   // BRD-64: a token, not a copy of a real card, which is a card like any other.
   const isTokenPermanent =
     (perm.isToken === true || String(card.mageObjectType ?? '').toUpperCase() === 'TOKEN') && perm.copy !== true
@@ -349,8 +352,8 @@ export default function CardSlot({
   const toughnessNumber = Number(perm.toughness)
   const damaged = showDamage && isRealCreature && shownDamage > 0 && Number.isFinite(toughnessNumber)
   const liveToughness = damaged ? Math.max(0, toughnessNumber - shownDamage) : perm.toughness
-  const basePower = basePtValue(perm.originalPower)
-  const baseToughness = basePtValue(perm.originalToughness)
+  const basePower = basePtValue(perm.originalPower, perm.flipped)
+  const baseToughness = basePtValue(perm.originalToughness, perm.flipped)
   const ptTitle = (pt.power !== 'same' || pt.toughness !== 'same') && basePower != null && baseToughness != null
     ? t('game', 'pt_base', { pt: `${basePower}/${baseToughness}` })
     : undefined
@@ -385,7 +388,7 @@ export default function CardSlot({
     const expire = setTimeout(() => setGainedKeywords([]), KEYWORD_GAIN_MS)
     return () => clearTimeout(expire)
   }, [gainedKeywords])
-  const auraKeyword = keywordAura && auraMode !== 'off' && !showBack && !isFaceDownCard
+  const auraKeyword = keywordAura && auraMode !== 'off' && !showBack && !isFaceDownCard && !isPhasedOut
     ? dominantAuraKeyword(allKeywords.map((kw) => kw.id))
     : null
 
@@ -406,14 +409,7 @@ export default function CardSlot({
     setGainedDes([...gainedDes.filter((d) => designations.includes(d) && !fresh.includes(d)), ...fresh])
     if (fresh.includes('monstrous') || fresh.includes('renowned')) setSwell(true)
   }
-  // Duskmourn Room doors never travel in the DTO; the unlocked sides are
-  // sniffed from the server chat (`sniffRoomDoor`), keyed by card name.
-  const roomSides = useStore((s) => {
-    const rawSubs = (card as CardView).subTypes
-    const subs = Array.isArray(rawSubs) ? rawSubs : []
-    if (!subs.some((x) => String(x).toLowerCase() === 'room') || !s.gameId) return ''
-    return roomSidesLabel(s.roomDoors[roomDoorKey(s.gameId, cardName(card))])
-  })
+  const roomDoors = useMemo(() => roomDoorsOf(card), [card])
   const pairPartner = useMemo(() => pairedPartnerName(card.rules), [card.rules])
   const classLevel = useMemo(() => classLevelOf(card.rules), [card.rules])
   const evidence = useMemo(() => evidenceCounts(card.rules), [card.rules])
@@ -539,6 +535,7 @@ const showPtBadge =
         castPhase === 'pop' ? 'casting-pop' : '',
         isFaceDownCard ? 'face-down' : '',
         isFlipped ? 'is-flipped-card' : '',
+        isPhasedOut ? 'is-phased-out' : '',
         compact ? 'is-compact' : '',
         showManaPill && !compact ? 'has-mana-pill' : '',
         onClick ? 'clickable' : '',
@@ -593,6 +590,8 @@ const showPtBadge =
           {!compact && <span className="card-placeholder-name">{visibleCardName(card)}</span>}
         </div>
       )}
+
+      {sideways && roomDoors && <RoomLocks doors={roomDoors} />}
 
       {artDebugOn() && <span className="art-debug" data-art-where="board">{cardKey(card) ?? 'none'} · {printedAs(card)}</span>}
 
@@ -745,6 +744,14 @@ const showPtBadge =
         </div>
       )}
 
+      {isPhasedOut && (
+        <div className="phased-out-veil">
+          <BadgeTip className="phased-out-mark" tip={{ title: t('dialogs', 'card_inspect_phased_out'), body: t('dialogs', 'phased_out_tip') }}>
+            <KeywordGlyph id="phasing" category="static" />
+          </BadgeTip>
+        </div>
+      )}
+
       {enteredThisTurn && <span className="entered-glow" aria-hidden="true" />}
 
       {auraKeyword && (
@@ -800,7 +807,7 @@ const showPtBadge =
         </div>
       )}
 
-      {(card.transformable || card.secondCardFace != null || card.alternateName != null) && !isFaceDownCard && (
+      {hasOtherFace(card) && !isFlipCard(card) && !isFaceDownCard && (
         <BadgeTip
           className={`card-transform-badge ${perm.transformed ? 'is-transformed' : ''}`}
           data-badge-zone="transform"
@@ -819,7 +826,7 @@ const showPtBadge =
 
       <CardIcons icons={hideFaceDownKeywords ? undefined : card.cardIcons} cardId={card.id} />
 
-      {(designations.length > 0 || roomSides !== '') && (
+      {(designations.length > 0 || (roomDoors && !sideways)) && (
         <div className="designation-badges" data-badge-zone="designation">
           {designations.map((d) => {
             const texts = designationTexts(d)
@@ -833,9 +840,16 @@ const showPtBadge =
               </BadgeTip>
             )
           })}
-          {roomSides !== '' && (
-            <BadgeTip className="designation-badge is-room" tip={{ title: t('board', 'designation_room_title', { sides: roomSides }) }}>
-              {roomSides}
+          {roomDoors && !sideways && (
+            <BadgeTip
+              className="designation-badge is-room"
+              tip={{ title: t('board', `designation_room_${roomDoors.left ? (roomDoors.right ? 'both' : 'left') : roomDoors.right ? 'right' : 'none'}`) }}
+            >
+              {(['left', 'right'] as const).map((side) => (
+                <span key={side} className="room-door" data-door={side} data-open={roomDoors[side]}>
+                  <Icon name={roomDoors[side] ? 'unlock' : 'lock'} size={12} />
+                </span>
+              ))}
             </BadgeTip>
           )}
         </div>

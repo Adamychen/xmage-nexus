@@ -44,6 +44,13 @@ function ownBattlefield(): Record<string, Rec> {
       mutated: true,
       mutateView: { cards: { 'mutant-p1': perm('mutant-p1', 'Mutant Part One', ['CREATURE']), 'mutant-p2': perm('mutant-p2', 'Mutant Part Two', ['CREATURE']) } },
     }),
+    ...[['mutant-t', []], ['mutant-at', ['aura-6']]].map(([id, attachments]) => perm(id as string, 'Tapped Mutant', ['CREATURE'], {
+      ...creature,
+      tapped: true,
+      mutated: true,
+      attachments,
+      mutateView: { cards: { [`${id}-p1`]: perm(`${id}-p1`, 'Mutant Part One', ['CREATURE']) } },
+    })),
     perm('room-u', 'Room Untapped', ['ENCHANTMENT'], { subTypes: ['ROOM'] }),
     perm('room-t', 'Room Tapped', ['ENCHANTMENT'], { subTypes: ['ROOM'], tapped: true }),
     perm('room-a', 'Room With Aura', ['ENCHANTMENT'], { subTypes: ['ROOM'], attachments: ['aura-5'] }),
@@ -52,6 +59,7 @@ function ownBattlefield(): Record<string, Rec> {
     perm('aura-3', 'Journey to Nowhere', ['ENCHANTMENT']),
     perm('aura-4', 'Ghostly Prison', ['ENCHANTMENT']),
     perm('aura-5', 'Imprisoned in the Moon', ['ENCHANTMENT']),
+    perm('aura-6', 'Rancor', ['ENCHANTMENT']),
   ]
   const lands: [string, number, number][] = [
     ['Forest', 3, 0],
@@ -219,6 +227,8 @@ const BOARD_KINDS: ItemKind[] = [
   card(true, 1),
   card(false, 2),
   card(false, 0, 2),
+  card(true, 0, 1),
+  card(true, 1, 1),
   pile('land', 3, 0),
   pile('land', 4, 0),
   pile('land', 5, 0),
@@ -244,7 +254,7 @@ for (const { cardStyle, tapStyle } of STYLE_CASES) {
   const compact = cardStyle === 'compact'
   const tilted = tapStyle === 'tilted'
   const title = `${cardStyle} cards with ${tapStyle} tapped cards`
-  test(`BRD-28: ${title}: every battlefield item and command zone is as wide as itemModel predicts`, async ({ page }) => {
+  test(`BRD-28, BRD-85: ${title}: every battlefield item and command zone is as wide as itemModel predicts`, async ({ page }) => {
     const settings = { boardSpotlight: false, cardStyle, tapStyle }
     await showBoard(page, boardGame(2), settings)
     await expect(page.locator('.board-zone.card-style-compact')).toHaveCount(compact ? 2 : 0)
