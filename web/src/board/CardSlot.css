@@ -1641,17 +1641,22 @@ html.fx-off .card-slot.fx-designation-swell {
 
 /* Attached Auras & Equipment: el anfitrión va delante y entero; cada anexo
    queda detrás y asoma a la derecha enseñando su propia carta (BRD-41). */
+/* BRD-85, BRD-88: as wide as its top card, upright or tapped, plus `--pile-peek`, what the cards behind
+   it show. */
 .card-attachment-group,
 .card-mutate-pile {
   --attach-step: 28px;
-}
-
-.card-attachment-group {
   position: relative;
   display: inline-flex;
+  padding-right: var(--pile-peek);
   flex-shrink: 0;
   overflow: visible;
   height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.39344));
+}
+
+.card-attachment-group,
+.card-mutate-pile.has-attachments {
+  min-width: calc(var(--card-w, 100px) + var(--pile-peek));
 }
 
 .card-attachment-group > .card-slot,
@@ -1662,9 +1667,9 @@ html.fx-off .card-slot.fx-designation-swell {
 .attachments-list {
   position: absolute;
   top: 0;
-  left: 0;
+  right: 0;
   height: 100%;
-  width: 100%;
+  width: calc(var(--card-w, 100px) + var(--pile-peek));
   pointer-events: none;
   z-index: 1;
 }
@@ -1694,27 +1699,7 @@ html.fx-off .card-slot.fx-designation-swell {
 }
 
 /* Mutated Permanent Badge (Mutate pile) */
-/* Mutated Permanent Pile: stacked constituent cards behind the top. BRD-85: the pile is as wide as its
-   top card, upright or tapped, plus `--pile-peek`, what the cards behind it show. */
-.card-mutate-pile {
-  position: relative;
-  display: inline-flex;
-  padding-right: var(--pile-peek);
-  flex-shrink: 0;
-  overflow: visible;
-  height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.39344));
-}
-
-.card-mutate-pile.has-attachments {
-  min-width: calc(var(--card-w, 100px) + var(--pile-peek));
-}
-
-.card-mutate-pile > .attachments-list {
-  left: auto;
-  right: 0;
-  width: calc(var(--card-w, 100px) + var(--pile-peek));
-}
-
+/* Mutated Permanent Pile: stacked constituent cards behind the top. */
 .mutate-parts {
   position: absolute;
   top: 0;

@@ -564,7 +564,7 @@ on the board. A band that overflows in several lines keeps them, with the same c
 
 ### BRD-28 · The board's size model matches what the browser draws
 `solveBoardLayout` predicts each item's width from the card size (a card, a tapped card, a card that
-lies down (BRD-81), a pile of lands or tokens, tapped or not, a permanent with attachments, both card styles, upright or tilted
+lies down (BRD-81), a pile of lands or tokens, tapped or not, a permanent with attachments, tapped or not (BRD-88), both card styles, upright or tilted
 tapped cards) without measuring it. Those predictions match the width Chromium lays out for the
 same item at two card sizes within one pixel, so a CSS change to a card's margins or a pile's
 overlap that the model does not follow fails a test instead of overflowing a band. The command zone
@@ -918,7 +918,8 @@ holds its command zone in its bottom row (BRD-39), and the own board puts the co
 
 ### BRD-41 · An attached card shows itself, not a tab with its name
 A permanent that carries auras or equipment keeps them behind it, each one
-peeking 28 px to the right, which is what the row reserves for it (BRD-28).
+peeking 28 px to the right, which is what the row reserves for it (BRD-28), also while the card it is
+on is tapped (BRD-88).
 What shows in that strip is the card: its edge, its mana cost and a slice of
 its art, and nothing else, because the art of each card is what tells one
 attachment from the next. Pointing at a strip slides that card a little further
@@ -1740,7 +1741,7 @@ preview and its inspector. Phasing out and in is a fade in the same place.
 When a mutated permanent taps, every card of its pile turns with it, a quarter turn or tilted as the
 setting says, and each one keeps showing the same edge behind the top card. The row gives the pile the
 room of a tapped card plus those edges, so it never lies over its neighbour, on either side of the table.
-An attachment stays upright behind it, as behind any tapped card.
+An attachment stays upright behind it, as behind any tapped card (BRD-88).
 
 - Why: only the top card turned, so the pile was a cross drawn over the next card (28-dec-2026).
 - Guard: `src/board/layout/itemModel.test.ts` · `src/board/BoardZone.battlefield.test.tsx` · `e2e/board-item-model.spec.ts` · `e2e/card-shapes.spec.ts`
@@ -1768,3 +1769,14 @@ text keeps clear of them. A compact tile has its name at the bottom, so its cloc
 - Why: the clock sat on the corner where the name starts, so a creature that had just arrived read "ver of
   Secrets" (30-dec-2026), and with the mana pill in that corner it moved to the middle of the name.
 - Guard: `e2e/card-marks.spec.ts`
+
+### BRD-88 · A tapped card with attachments has the room of a tapped card
+When a permanent that carries auras or equipment taps, the row gives it the width of a tapped card plus
+the strips of its attachments (BRD-41). The attachments stay upright behind it and move out with its edge,
+so each one peeks as much as before and nothing lies over the next card, on either side of the table and in
+a full row, where every card shrinks to fit. A compact tile gets narrower when it taps, so there the
+upright attachment sets the width.
+
+- Why: the row kept the width of the upright card, so a tapped creature with one aura lay 29 px over its
+  neighbour (30-dec-2026). BRD-28 had that width written down only because it was what the CSS drew.
+- Guard: `src/board/layout/itemModel.test.ts` · `e2e/board-item-model.spec.ts`

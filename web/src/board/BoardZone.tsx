@@ -29,7 +29,7 @@ import { groupStackables, TOKEN_PILE_FAN_DELAY_MS } from './stackGroups'
 import type { StackGroup } from './stackGroups'
 import StackPile from './StackPile'
 import { isMarqueePermanent } from './marquee'
-import { CARD_RATIO, isSidewaysCard } from '../cards/sidewaysCard'
+import { isSidewaysCard } from '../cards/sidewaysCard'
 import { chipReserve, chipSignature, restingTop } from './chipReserve'
 import { combatArrangement, combatOrder, combatPileKeys } from './combatColumns'
 import { bandFill, bandShares, permanentKind } from './bandWeights'
@@ -533,7 +533,7 @@ export default function BoardZone({
               compact={compactCards}
               showManaSource={showManaSource}
               keywordAura
-              style={{ left: `calc(${offsetPx}px${isSideways ? ` + var(--card-w, 100px) * ${CARD_RATIO - 1}` : ''} + ${ai + 1} * var(--attach-step))`, zIndex: attachments.length - ai }}
+              style={{ left: `calc(${offsetPx}px + ${ai + 1} * var(--attach-step))`, zIndex: attachments.length - ai }}
             />
           )
         })}
@@ -595,7 +595,7 @@ export default function BoardZone({
           key={id}
           className="card-attachment-group"
           data-attachment-host={id}
-          style={{ width: `calc(var(--card-w, 100px)${isSideways ? ` * ${CARD_RATIO}` : ''} + ${attachments.length} * var(--attach-step))` }}
+          style={{ '--pile-peek': `calc(${attachments.length} * var(--attach-step))` } as React.CSSProperties}
         >
           {renderAttachments()}
           <CardSlot

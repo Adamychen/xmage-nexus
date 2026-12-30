@@ -54,10 +54,18 @@ describe('itemModel: single cards (CardSlot.css)', () => {
     expectLinear(card({ sideways: true, attachments: 1 }), CLASSIC, 680 / 488, 28)
   })
 
-  it('BRD-28: a card with one attachment is c + 28px wide (.card-attachment-group, --attach-step), tapped or not', () => {
+  it('BRD-28: a card with one attachment is c + 28px wide (.card-attachment-group, --attach-step)', () => {
     expectLinear(card({ attachments: 1 }), CLASSIC, 1, 28)
-    expectLinear(card({ attachments: 1, tapped: true }), CLASSIC, 1, 28)
     expectLinear(card({ attachments: 1 }), COMPACT_TILTED, 1, 28)
+  })
+
+  it('BRD-88: a tapped card with attachments takes the width of a tapped card, never less than the upright one behind it', () => {
+    expectLinear(card({ attachments: 1, tapped: true }), CLASSIC, 1.4, 28)
+    expectLinear(card({ attachments: 2, tapped: true }), CLASSIC_TILTED, 1.4, 56)
+    expectLinear(card({ attachments: 1, tapped: true }), COMPACT, 1, 28)
+    expectLinear(card({ attachments: 1, tapped: true }), COMPACT_TILTED, 1, 28)
+    expectLinear(card({ sideways: true, tapped: true, attachments: 1 }), CLASSIC, 1, 28)
+    expectLinear(card({ sideways: true, tapped: true, attachments: 1 }), CLASSIC_TILTED, 680 / 488, 28)
   })
 
   it('BRD-28: a card with two attachments is c + 56px wide', () => {
