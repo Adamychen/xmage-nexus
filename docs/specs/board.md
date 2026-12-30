@@ -1628,12 +1628,15 @@ side of the token. Only while that art loads, or when there is none, does it sho
 never leaves the frame. A number appears only where there is something to count: the level of the Ring,
 the speed (no number while the client has not been told it), and `×N` on equal emblems, which share
 one plaque. When the column has no room for all of them, the last place says `+N` and opens the
-whole list. A plaque the prompt can pick is lit and is picked with a click, like a card.
+whole list. The plane is the first of the column: its planar die is rolled with a click on it, which
+the list does not offer, so it must not be one of those left in the `+N`. A plaque the prompt can pick
+is lit and is picked with a click, like a card.
 
 - Why: each of these looked different and only some had a number: square badges on the chip, whole
   cards in the bottom row for emblems, a tab for the rest. Emblems took the room of cards nobody can
   play. The user asked for MTG Arena's arrangement, the left edge and each player's in their own
-  half, and for the mechanics tab to go (2026-12-28).
+  half, and for the mechanics tab to go (2026-12-28). The plane was near the end of the column, and a
+  full one hid it with no way to roll the die; the user asked for it first (2026-12-30).
 - Guard: `src/board/plaques.test.ts` · `src/board/PlaqueColumn.test.tsx` · `src/board/BoardZone.arenaOwn.test.tsx` · `src/board/CommandZone.test.tsx` · `src/game/PlayerInfoBar.test.tsx` · `src/game/GameScreen.test.tsx` · `src/board/gameLogFx.wiring.test.ts` · `e2e/plaques.spec.ts` · `e2e/mechanics.spec.ts`
 
 ### BRD-79 · Every plaque is read the same way

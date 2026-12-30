@@ -137,6 +137,30 @@ describe('PlaqueColumn', () => {
     }
   })
 
+  it('BRD-78: a full column still has the plane, lit and picked with a click while its die can be rolled', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(125)
+    const each = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(39)
+    const onCardClick = vi.fn()
+    const full = alice({ monarch: true, initiative: true, designationNames: ["City's Blessing", 'Speed'], commandList: [RING, EMBLEM, UNDERCITY, { id: 'plane-1', name: 'Plane - Akoum', rules: ['Chaos.'] }] })
+    try {
+      column(full, { onCardClick, playableIds: new Set(['plane-1']) })
+      expect(plaque('more')).not.toBeNull()
+      expect(plaque('plane').classList.contains('is-playable')).toBe(true)
+      fireEvent.click(plaque('plane'))
+      expect(onCardClick).toHaveBeenCalledWith('plane-1')
+      cleanup()
+      onCardClick.mockClear()
+      column(full, { onCardClick })
+      expect(plaque('plane').classList.contains('is-playable')).toBe(false)
+      fireEvent.click(plaque('plane'))
+      expect(onCardClick).not.toHaveBeenCalled()
+      expect(detail()?.textContent).toContain('Chaos.')
+    } finally {
+      height.mockRestore()
+      each.mockRestore()
+    }
+  })
+
   it('BRD-80: beside a photo there is one plaque, or their count when there are more', () => {
     const { unmount } = column(alice({ monarch: true }), { variant: 'single' })
     expect([...document.querySelectorAll('.plaque')].map((el) => el.getAttribute('data-plaque'))).toEqual(['monarch'])

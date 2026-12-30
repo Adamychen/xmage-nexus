@@ -84,9 +84,18 @@ function emblemPlaques(cards: readonly { id: string; card: CardView }[]): Plaque
 export function plaquesOf({ player, game, gameId, speedLevels, dungeonProgress, helperEmblems }: PlaqueSource): Plaque[] {
   const forTheTable = game ? tableSeatId(game) === player.playerId : !!player.controlled
   const objects = parseCommandList(player.commandList, { ...(player.helperCards ?? {}), ...(helperEmblems ?? {}) })
-  const out = emblemPlaques(objects.filter((o) => o.isEmblem))
+  const out: Plaque[] = []
   const plate = (kind: PlaqueKind, art: CardView, icon: IconName, rest: Partial<Plaque> = {}) =>
     out.push({ key: kind, kind, shape: 'plate', ids: [], name: '', art, icon, count: 1, rules: [], ...rest })
+
+  if (forTheTable) {
+    for (const { id, card } of objects.filter((o) => o.isPlane)) {
+      const name = (card.displayName || card.name || '').replace(/^plane\s*-\s*/i, '')
+      plate('plane', card, 'globe', { key: `plane:${id}`, ids: [id], name, rules: cleanRules(card.rules) })
+    }
+  }
+
+  out.push(...emblemPlaques(objects.filter((o) => o.isEmblem)))
 
   const ring = ringStateOf(player)
   if (ring) {
@@ -115,13 +124,6 @@ export function plaquesOf({ player, game, gameId, speedLevels, dungeonProgress, 
     const id = dungeonOf(player)?.id
     const card = commandItems(player).find((c) => c?.name === dungeon.name) as CardView | undefined
     plate('dungeon', card ?? tokenArt(dungeon.name, '', ''), 'book', { ids: id ? [id] : [], name: dungeon.name, dungeon })
-  }
-
-  if (forTheTable) {
-    for (const { id, card } of objects.filter((o) => o.isPlane)) {
-      const name = (card.displayName || card.name || '').replace(/^plane\s*-\s*/i, '')
-      plate('plane', card, 'globe', { key: `plane:${id}`, ids: [id], name, rules: cleanRules(card.rules) })
-    }
   }
 
   for (const name of new Set(player.designationNames ?? [])) {
