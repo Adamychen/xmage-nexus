@@ -812,7 +812,6 @@ const showPtBadge =
 
       {!isFaceDownCard && !showBack && drawHintPlate?.({
         card,
-        mine: !card.controllerId || card.controllerId === localPlayerId,
         overStat: isRealCreature || isPlaneswalker || isBattle,
         keywords: keywordBadges.length,
         compact,

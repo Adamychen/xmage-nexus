@@ -1,6 +1,7 @@
 import * as cmds from '../net/commands'
 import type { GameEndInfo, GameView, TableView } from '../net/types'
 import { raiseAttention } from '../game/attentionAlerts'
+import { hideHandHints } from '../game/hiddenHandHints'
 import { soundManager } from '../audio/soundManager'
 import { t as tStatic, translateError } from '../i18n'
 import { automaticReply, sendAutomaticReply } from './automaticReply'
@@ -150,7 +151,7 @@ export function holdSideboardOffScreen(screen: SideboardScreenState): boolean {
 function updateView(entry: MatchEntry, method: string, view: GameView, messageId?: number): void {
   if (gameEventOrder(entry.gameId, messageId) === 'older') return
   noteGameEvent(entry.gameId, messageId, method === 'GAME_INIT')
-  const patch: Partial<MatchEntry> = { view }
+  const patch: Partial<MatchEntry> = { view: hideHandHints(view, view) }
   const me = view.players?.find((p) => p.controlled)
   if (!entry.view && me?.hasLeft && (view.players?.length ?? 0) > 2) {
     removeMatch(entry.gameId)

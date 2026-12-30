@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cardHintValues } from './hintValues'
 
 const MARK = '<br/><hintstart/>'
-const values = (hints: string[], over: Parameters<typeof cardHintValues>[1] = { mine: true }) =>
+const values = (hints: string[], over?: Parameters<typeof cardHintValues>[1]) =>
   cardHintValues(['Vigilance', MARK, ...hints], over)
 
 describe('BRD-82: the numbers the engine counts for a card', () => {
@@ -26,11 +26,11 @@ describe('BRD-82: the numbers the engine counts for a card', () => {
   })
 
   it('BRD-82: names the card in its own hint', () => {
-    expect(values(['Damage dealt to {this} this turn: 3'], { mine: true, name: 'Mogg' })[0].text).toBe('Damage dealt to Mogg this turn: 3')
+    expect(values(['Damage dealt to {this} this turn: 3'], { name: 'Mogg' })[0].text).toBe('Damage dealt to Mogg this turn: 3')
   })
 
   it('BRD-82: takes no number from the printed text, nor from a hint that counts nothing', () => {
-    expect(cardHintValues(['Choose one: 3', "<font color='blue'>Chosen Number: 5</font>"], { mine: true })).toEqual([])
+    expect(cardHintValues(['Choose one: 3', "<font color='blue'>Chosen Number: 5</font>"])).toEqual([])
     expect(
       values([
         "ICON_RESTRICTCan't attack (Topiary Stomper [5b2])",
@@ -39,16 +39,10 @@ describe('BRD-82: the numbers the engine counts for a card', () => {
         'Lost life this turn: Ana, Luis',
       ]),
     ).toEqual([])
-    expect(cardHintValues(undefined, { mine: true })).toEqual([])
+    expect(cardHintValues(undefined)).toEqual([])
   })
 
   it('BRD-82: leaves out what the table already shows with a mark of its own', () => {
     expect(values(['Class level: 2', 'Your current speed: 3'])).toEqual([])
-  })
-
-  it("BRD-82: does not tell a player what is in somebody else's hand or sideboard", () => {
-    const hints = ['Land cards in your hand: 2', 'Cards in your sideboard: 4', 'Lands you control: 5']
-    expect(values(hints).map((v) => v.value)).toEqual([2, 4, 5])
-    expect(values(hints, { mine: false }).map((v) => v.value)).toEqual([5])
   })
 })

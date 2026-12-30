@@ -1241,10 +1241,4 @@ describe('BRD-82: the number of a condition on the card', () => {
     expect(plate(renderInGame(<CardSlot card={stomper({ rules: ['Vigilance'] })} showPt />).container)).toBeNull()
     expect(plate(renderInGame(<CardSlot card={stomper({ faceDown: true, morphed: true })} showPt />).container)).toBeNull()
   })
-
-  it("BRD-82: a count of a hand is not drawn on another player's card", () => {
-    const rules = ['<br/><hintstart/>', 'Land cards in your hand: 2']
-    expect(plate(renderInGame(<CardSlot card={stomper({ rules, controllerId: 'somebody-else' })} showPt />).container)).toBeNull()
-    expect(plate(renderInGame(<CardSlot card={stomper({ rules })} showPt />).container)?.textContent).toBe('2')
-  })
 })
