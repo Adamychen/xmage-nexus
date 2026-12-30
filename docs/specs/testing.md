@@ -59,7 +59,7 @@ Every spec tagged `@real` (a spec that exercises a server round-trip the fake se
 faithfully reproduce) must be in that set, and every spec in the set must be tagged `@real`.
 
 - Why: the nightly real-mode job covers eleven of ~330 specs; the set is the bound of what the
-  real protocol proves, so it must be explicit and drift-checked (`ROADMAP.md` §4.4).
+  real protocol proves, so it must be explicit and drift-checked (`docs/history/roadmap-resolved-2026-12.md` §4.4).
 - Guard: `scripts/integration-report.test.mjs`
 
 ### TST-6 · Each guard has a verified fail mode

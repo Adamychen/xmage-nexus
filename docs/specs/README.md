@@ -28,7 +28,7 @@ test that names the decision.
 | `game.md` | `GME` | The game session: when a match ends, being eliminated, and the way out of a game |
 
 Areas without a file yet are written the first time someone changes them (see `ROADMAP.md` §4.12).
-Candidates: stack, draft, spectating.
+Candidates: draft, spectating.
 
 ## What goes where
 

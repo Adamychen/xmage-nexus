@@ -77,7 +77,7 @@ that option (the number counts in the filtered list when the grid has a search).
 while focus is inside the options. The trigger-order dialog has no digit shortcuts.
 
 - Why: the keyboard audit added arrows and digits to the grids (`ecef5aa497`); the trigger-order
-  redesign left digits out on purpose (`ROADMAP.md` §4, 2026-09-29 trigger-order row).
+  redesign left digits out on purpose (`docs/history/roadmap-resolved-2026-10.md`, 2026-09-29 trigger-order row).
 - Guard: `src/game/feedbackModes/AskBar.test.tsx` · `src/game/feedbackModes/GenericDialog.test.tsx`
 
 ### KEY-8 · Shortcuts are fixed and shown where they act
