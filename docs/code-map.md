@@ -26,7 +26,7 @@ left below is a locator, not a to-do list.
 | `net/` | 10 | `types.ts` (protocol truth: envelopes + `EVENT_METHODS`), `types.generated.ts` (generated, do not hand-edit), `Gateway.ts` (WS + reconnect), `commands.ts` (action wrappers) |
 | `settings/` | 8 | Gameplay presets (`gameplayPresets.ts`) and the settings screens |
 | `cards/` | 14 | `cardImages.ts` (Scryfall resolution + IndexedDB cache), `cardLocalization.ts`, custom card images |
-| `data/` | 6 | `mtgKeywords.ts` (2 951, generated via `scripts/extract-keywords.mjs`), extractor |
+| `data/` | 6 | `mtgKeywords.ts` (2 415, generated via `scripts/extract-keywords.mjs`), extractor |
 | `utils/` | 6 | Timer, fullscreen, misc |
 | `dev/` | 5 | `#/gallery` harness + `galleryFixtures.ts` (1 485, dev-only) |
 | `setup/` | 4 | First-run SetupWizard (its `skip()` persists no connection on purpose — see `AGENTS.md`) |
@@ -34,7 +34,7 @@ left below is a locator, not a to-do list.
 
 ## Biggest files today (context, not a queue)
 
-Test files and generated data dominate: `data/mtgKeywords.ts` (2 951, generated) and the 9 locales
+Test files and generated data dominate: `data/mtgKeywords.ts` (2 415, generated) and the 9 locales
 (~2 284 each) are generated/data. The largest hand-written sources are `dev/galleryFixtures.ts` (1 485,
 dev-only), `decks/metaDeckCatalog.ts` (1 033, data), `lobby/SpectatorStagingScreen.tsx` (726),
 `lobby/CreateTable/useCreateTableForm.ts` (662), `state/persistence.ts` (635), `decks/formatRules.ts` (627),
