@@ -192,15 +192,23 @@ Six or more cards that come on screen at the same time with no art known yet (an
 boards of a Commander table, a game rejoined) are asked for by set and number in one
 `/cards/collection` request, 75 at a time, and their answers are stored where each single lookup would
 have stored its own. Fewer than six keep their own lookups, which answer sooner. A card already known
-does not wait for the others, a printing the batch does not bring is looked up on its own, and a batch
-with no answer in 3 s gives way to single lookups. In a card language other than English every card is
-still asked for one by one, because the collection only has the English cards; the batch then answers
-for the ones with no translation.
+does not wait for the others, nor does a card wait for a request that does not carry it, and the
+player's hand is in the first one. A printing the batch does not bring is looked up on its own, and a
+batch with no answer in 3 s gives way to single lookups.
+
+In a card language other than English the batch is a search instead, 45 cards to a request, that brings
+each card in that language and in English in the same answer. A card that comes in English alone has no
+translation, and is drawn in English with no request of its own.
 
 - Why: one lookup per card starts every 150 ms, so the 60 cards of a full Commander table took 9.3 s to
   show their art with nothing failing, and 18.4 s in a language they were not printed in. One batch
   brings the 60 in 0.9 s (simulated Scryfall: 250 ms per lookup, 650 ms per batch, 250 ms per image; the
   batch time is the one measured on 25-dec-2026).
+- Why a search: the collection only has the English cards, so a full Commander table in Spanish was still
+  asked for one by one, 95 requests and 15.4 s. With the same simulated Scryfall it takes 3 requests and
+  2.1 s, translated or not, and 2.0 s with the real one (30-dec-2026). Scryfall refuses a search with more
+  than 20 nested conditions, cuts one of about 1,000 characters and answers 175 cards to a page, which is
+  what sets the 45. An index of our own from set and number to image was not needed.
 - Guard: `src/cards/cardImages.test.ts`
 
 ### CRD-13 · The player's own deck is brought before it is drawn
@@ -208,13 +216,29 @@ Once the opening hand is in view, the client brings the art of the rest of the p
 its commanders: the lookups in batches (CRD-12), then the images one after another at low priority. The
 hand starts first, no image of the deck is started while a card on screen is looking for its own, and
 it stops when the game is left. The art is the one the game will ask for: the player's art preference and the card
-language apply, and a card with an uploaded image is left out. In a language other than English each card is also
-asked for on its own, in the background. Nothing is brought when the browser is set to save data, or
+language apply, and a card with an uploaded image is left out. Nothing is brought when the browser is set to save data, or
 when the hand is not from the deck in the store, which is what a draft or a sealed game leaves there.
 
+The lookups are always brought, and the images as far as the connection allows, the cards with most
+copies first:
+
+| Connection | Images |
+|---|---|
+| Wi-Fi or cable, or a computer | the whole deck |
+| Mobile data | none |
+| A phone or tablet that does not say | the ten cards with most copies |
+
+It is read again before each image, so leaving Wi-Fi stops them.
+
 - Why: nothing was brought ahead of time, so every draw of a new card waited for a lookup and a
-  download, about half a second at best and 5 to 10 s when anything else was wrong (25-dec-2026). A
-  deck of 100 cards is about 8 MB.
+  download, about half a second at best and 5 to 10 s when anything else was wrong (25-dec-2026).
+- Why the connection counts: the images of a Commander deck are about 4 MB and its lookups about 0.1 MB
+  (30-dec-2026). With the lookup done, a draw waits only for its image, about 0.3 s. The browser keeps the
+  images for a year, so they are paid for once. Only browsers on Android name the connection; an iPhone
+  never does, and there ten images, about 0.5 MB, are 63 to 93 % of the cards of the 60-card decks of the
+  catalogue and 16 to 45 % of the Commander ones. The next cards of the library are not known to the
+  client. A smaller image was not taken: Scryfall's next size down is 146 px wide, and a phone draws
+  cards in play up to 378 px wide on its screen.
 - Guard: `src/cards/deckPreload.test.ts`
 
 ### CRD-14 · Card images are asked for in WEBP
