@@ -126,13 +126,12 @@ describe("CRD-22: what a card counts in a player's hand", () => {
     for (const text of printed(getState().game!.players![0].battlefield['ana-perm'])) expect(text).toContain(LANDS)
   })
 
-  it("BRD-82: the number on the card is not drawn from another player's hand", () => {
-    const numbers = (viewer: 'ana' | 'luis') => {
+  it("BRD-82: the numbers on the card are the same for the whole table", () => {
+    const numbers = (viewer: 'ana' | 'luis' | 'nobody') => {
       receive(table(viewer))
       return cardHintValues(getState().game!.players![0].battlefield['ana-perm'].rules).map((v) => v.value)
     }
-    expect(numbers('ana')).toEqual([2, 7, 5, 4])
-    expect(numbers('luis')).toEqual([5, 4])
+    for (const viewer of ['ana', 'luis', 'nobody'] as const) expect(numbers(viewer), viewer).toEqual([5, 4])
   })
 
   it('CRD-22: is taken out of a game that is not on screen and of a replay', () => {

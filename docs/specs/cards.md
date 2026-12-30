@@ -288,8 +288,9 @@ prints engine text goes through it.
 ### CRD-22 · What a card counts in a hand is told only to the player who controls it
 A hint that says what is in a hand or a sideboard ("Land cards in your hand: 2") is shown to the
 player who controls the card, and to its owner when it is not on the battlefield or the stack. A rival
-and a spectator read the rest of the card without that line: on the number of the card (BRD-82), the
-floating preview, the drawn card, the inspector, the stack, the turn recap and the cards of a prompt.
+and a spectator read the rest of the card without that line: in the floating preview, the drawn card,
+the inspector, the stack, the turn recap and the cards of a prompt. The number on the card (BRD-82)
+leaves it out for everyone.
 
 - How many cards a hand has is public, so "Cards in your hand: 5" stays for everyone. The two are told
   apart by the words before "in your hand": the engine names what it counts, and only the bare "cards"

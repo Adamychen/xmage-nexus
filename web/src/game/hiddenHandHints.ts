@@ -6,7 +6,7 @@ export const HINT_START = /<hintstart\s*\/?>/i
  * The engine sends these to everyone who sees the card. "Land cards in your hand" tells what the cards
  * are; "cards in your hand" (`CardsInControllerHandCount.ANY`) only how many, which is public (CR 402.3).
  */
-const HIDDEN_ZONE = /^(?!cards? in your hand\b).*\bin your (?:hand|sideboard)\b/i
+export const HIDDEN_ZONE = /^(?!cards? in your hand\b).*\bin your (?:hand|sideboard)\b/i
 const RULES = ['rules', 'leftSplitRules', 'rightSplitRules'] as const
 
 function withoutHiddenHints(lines: string[]): string[] {

@@ -44,7 +44,7 @@ for (const { viewer, who, reads } of [
   test(`CRD-22: ${who} what it counts in a hand @board`, async ({ page }) => {
     await watch(page, viewer)
     const slot = page.locator('.card-slot[data-card-name="Counting Stove"]')
-    await expect(slot.locator('.hint-value-number')).toHaveText(reads ? '2' : '5')
+    await expect(slot.locator('.hint-value-number')).toHaveText('5')
 
     for (const cardRender of ['image', 'rendered']) {
       await page.evaluate((v) => (globalThis as unknown as { __mageStore: Store }).__mageStore.setSetting('cardRender', v), cardRender)
