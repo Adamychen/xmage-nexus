@@ -1590,7 +1590,7 @@ html.fx-off .card-icon.icon-gained {
 .designation-badge.is-prepared { border-color: var(--brand-fg); color: var(--fg-1); }
 .designation-badge.is-protector { border-color: var(--ok); color: var(--ok); }
 .designation-badge.is-chosenmode { border-color: var(--brand); color: var(--brand-fg); }
-.designation-badge.is-room { display: flex; gap: 3px; padding: 2px var(--sp-1); border-color: var(--line-3); }
+.designation-badge.is-room { display: flex; gap: var(--sp-0h); padding: var(--sp-0h) var(--sp-1); border-color: var(--line-3); }
 .room-door { display: inline-flex; color: var(--gold); }
 .room-door[data-open='false'] { color: var(--fg-3); }
 

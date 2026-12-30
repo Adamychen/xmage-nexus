@@ -115,7 +115,7 @@ describe('Card shapes table', () => {
 
   it('TST-10: the rival\'s creatures are tapped, and no rival card carries its original', () => {
     const shapes = theirs.filter((p) => !isLand(p) && !p.faceDown)
-    expect(shapes).toHaveLength(3)
+    expect(shapes).toHaveLength(4)
     expect(shapes.every((p) => p.tapped)).toBe(true)
     expect(theirs.map((p) => p.original)).toEqual(theirs.map(() => null))
   })
