@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import type { CardView, DeckJson, GameView } from '../net/types'
+import { getCardLanguage } from '../i18n'
 import { useStore } from '../state/store'
-import { cardKey, preloadArt, printingOfKey, screenArtIdle } from './cardImages'
+import { cardKey, peekImageUrl, preloadArt, printingOfKey, screenArtIdle } from './cardImages'
 import { ensureCustomCardArt } from './customCardArt'
 import { primeCardsByPrinting } from './scryfallCards'
 
@@ -9,11 +10,34 @@ import { primeCardsByPrinting } from './scryfallCards'
 const START_AFTER_MS = 1000
 const WORKERS = 3
 const BATCH_TIMEOUT_MS = 10_000
+/** Images brought to a phone or tablet that does not say how it is connected: about 0.5 MB. */
+const HANDHELD_IMAGES = 10
+
+interface Connection {
+  saveData?: boolean
+  type?: string
+}
+
+function connection(): Connection | undefined {
+  return (navigator as Navigator & { connection?: Connection }).connection
+}
 
 /** The browser was told to spend as little data as it can. */
 export function savesData(): boolean {
-  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
-  return connection?.saveData === true
+  return connection()?.saveData === true
+}
+
+/**
+ * CRD-13: how many images of the deck may be downloaded ahead of time on this connection. Only
+ * browsers on Android say whether it is Wi-Fi or mobile data; Safari never does, and on a computer
+ * nobody does.
+ */
+export function imageAllowance(): number {
+  if (savesData()) return 0
+  const type = connection()?.type
+  if (type === 'cellular') return 0
+  if (type === 'wifi' || type === 'ethernet') return Infinity
+  return window.matchMedia?.('(pointer: coarse)').matches ? HANDHELD_IMAGES : Infinity
 }
 
 const faceName = (name: string): string => name.split(' // ')[0].trim().toLowerCase()
@@ -32,11 +56,13 @@ export function deckIsInPlay(deck: DeckJson | null, game: GameView | null): bool
 }
 
 /**
- * CRD-13: art keys of the cards a deck can draw, as the game will ask for them: the player's art
- * preference applies, and a card with an uploaded image, or with no printing written, has none.
+ * CRD-13: art keys of the cards a deck can draw, as the game will ask for them, the ones with most
+ * copies first: the player's art preference applies, and a card with an uploaded image, or with no
+ * printing written, has none.
  */
 async function artKeysOf(deck: DeckJson): Promise<string[]> {
-  const keys = await Promise.all([...(deck.commanders ?? []), ...deck.cards].map(async (entry) => {
+  const entries = [...(deck.commanders ?? []), ...deck.cards].sort((a, b) => b.amount - a.amount)
+  const keys = await Promise.all(entries.map(async (entry) => {
     if (await ensureCustomCardArt(entry.cardName)) return null
     const key = cardKey({ name: entry.cardName, expansionSetCode: entry.setCode, cardNumber: entry.cardNumber } as CardView)
     return key && printingOfKey(key) ? key : null
@@ -44,15 +70,23 @@ async function artKeysOf(deck: DeckJson): Promise<string[]> {
   return [...new Set(keys.filter((key): key is string => key !== null))]
 }
 
-/** CRD-13: brings the art of the player's own deck in the background, so a draw shows it at once. */
+/**
+ * CRD-13: brings the art of the player's own deck in the background, so a draw shows it at once: the
+ * addresses of every card, and as many images as the connection allows.
+ */
 export async function preloadDeckArt(deck: DeckJson, signal?: AbortSignal): Promise<void> {
   if (savesData()) return
   const keys = await artKeysOf(deck)
   await screenArtIdle()
   if (signal?.aborted) return
-  await primeCardsByPrinting(keys.map((key) => printingOfKey(key)!), { timeoutMs: BATCH_TIMEOUT_MS, signal }).catch(() => {})
+  await primeCardsByPrinting(keys.map((key) => printingOfKey(key)!), { lang: getCardLanguage(), timeoutMs: BATCH_TIMEOUT_MS, signal }).catch(() => {})
+  const wanted = keys.filter((key) => !peekImageUrl(key))
+  let started = 0
   await Promise.all(Array.from({ length: WORKERS }, async () => {
-    for (let key = keys.shift(); key && !signal?.aborted; key = keys.shift()) await preloadArt(key, signal)
+    while (wanted.length > 0 && !signal?.aborted && started < imageAllowance()) {
+      started++
+      await preloadArt(wanted.shift()!, signal)
+    }
   }))
 }
 
