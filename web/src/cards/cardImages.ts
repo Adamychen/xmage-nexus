@@ -4,7 +4,7 @@ import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { ScryfallUnavailableError, scryfallCachedJson, scryfallJson } from './scryfallClient'
 import { isTokenSet, primeCardsByPrinting, printingUrl, type PrintingRef } from './scryfallCards'
 import { cardArtPreference } from './artPreferences'
-import { cardImageUrl, type ScryfallImageUris } from './cardImageUris'
+import { cardImageUrl, lacksOwnPicture, type ScryfallImageUris } from './cardImageUris'
 import { isForeignCard, isInMyHand } from './foreignCards'
 import { seenPrintOf } from './seenPrints'
 import { MECHANIC_ART } from '../data/mechanicArt'
@@ -418,6 +418,8 @@ interface ScryfallImagePayload {
   image_uris?: ScryfallImageUris
   card_faces?: { image_uris?: ScryfallImageUris }[]
   name?: string
+  lang?: string
+  image_status?: string
   type_line?: string
   mana_cost?: string
   power?: string
@@ -440,7 +442,8 @@ async function lookUp(key: string, ask: Ask): Promise<string | null> {
   const cleanKey = key.replace(/#back$/, '')
   const printing = printingOfKey(cleanKey)
 
-  for (const url of candidateUrls(key)) {
+  const urls = candidateUrls(key)
+  for (const url of urls) {
     if (printing && (await scryfallCachedJson(url, { persist: true })) === undefined) await ask.batch
     const data = await scryfallJson<ScryfallImagePayload>(url, {
       persist: !isSearchUrl(url),
@@ -449,7 +452,7 @@ async function lookUp(key: string, ask: Ask): Promise<string | null> {
       timeoutMs: ask.timeoutMs,
       rejectOnFailure: true,
     })
-    if (!data) continue
+    if (!data || (lacksOwnPicture(data) && url !== urls.at(-1))) continue
 
     // Cache double-faced cards in memory for both front and back
     const faces = data.card_faces || data.data?.[0]?.card_faces

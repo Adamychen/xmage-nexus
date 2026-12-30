@@ -39,7 +39,7 @@ const MAX_MEMORY_ENTRIES = 4000
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const DB_NAME = 'xmage-scryfall-cache'
 const DB_STORE = 'cards'
-const CACHE_VERSION = 'v3|'
+const CACHE_VERSION = 'v4|'
 
 interface Task {
   url: string
@@ -419,7 +419,7 @@ async function idbPut(url: string, value: unknown) {
 }
 
 const CARD_FIELDS = [
-  'id', 'object', 'name', 'printed_name', 'flavor_name', 'lang', 'set', 'collector_number', 'layout',
+  'id', 'object', 'name', 'printed_name', 'flavor_name', 'lang', 'set', 'collector_number', 'layout', 'image_status',
   'mana_cost', 'cmc', 'type_line', 'printed_type_line', 'oracle_text', 'printed_text', 'keywords',
   'colors', 'color_identity', 'rarity', 'legalities', 'power', 'toughness', 'loyalty',
 ] as const

@@ -570,11 +570,15 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
   let batches: number[] = []
   /** Cards of each search in another language, in the order asked. */
   let searches: string[][] = []
+  /** Numbers of the cards Scryfall has in Spanish without a picture. */
+  let noPicture: string[] = []
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
   const ofSet = (set: string, i: number) => ({ id: `${set}${i}`, name: `Card ${i}`, expansionSetCode: set, cardNumber: String(i + 1) }) as CardView
   const hand = (n = 7) => Array.from({ length: n }, (_, i) => ofSet('MKM', i))
   let t0 = 0
   let asked: string[] = []
+
+  const statusOf = (n: string, lang: string) => (lang !== 'en' && noPicture.includes(n) ? 'placeholder' : 'highres_scan')
 
   /** Answers every request after ANSWER_MS with what `reply` says for that URL, time and position. */
   function scryfall(reply: (url: string, at: number, n: number) => 'ok' | 'missing' | 'network' | 'hang') {
@@ -585,7 +589,7 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
       await wait(ANSWER_MS)
       if (kind === 'network') throw new TypeError('Failed to fetch')
       if (isPrintingSearch(url)) {
-        const answer = answerPrintingSearch(url, (set, n, lang) => lang === 'en' || reply(`/${set}/${n}/${lang}?`, 0, 0) === 'ok')
+        const answer = answerPrintingSearch(url, (set, n, lang) => lang === 'en' || reply(`/${set}/${n}/${lang}?`, 0, 0) === 'ok', statusOf)
         searches.push(answer.asked)
         return { ok: answer.status === 200, status: answer.status, headers: { get: () => null }, json: async () => answer.body }
       }
@@ -596,7 +600,8 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
         const data = identifiers.filter((id) => id.collector_number !== NOT_IN_COLLECTION).map((id) => ({ object: 'card', name: 'x', ...id, image_uris: { normal: 'https://img.test/x.jpg' } }))
         return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ object: 'list', data, not_found: [] }) }
       }
-      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ object: 'card', name: 'x', image_uris: { normal: 'https://img.test/x.jpg' } }) }
+      const [, set, n, lang = 'en'] = /cards\/([^/]+)\/([^/?]+)(?:\/(\w+))?\?/.exec(url) ?? []
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ object: 'card', name: 'x', lang, image_status: statusOf(n, lang), image_uris: { normal: set ? `https://img.test/${set}/${n}/${lang}` : 'https://img.test/x.jpg' } }) }
     }))
   }
 
@@ -615,6 +620,7 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
     asked = []
     batches = []
     searches = []
+    noPicture = []
     t0 = Date.now()
   })
   afterEach(() => {
@@ -781,6 +787,24 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
     expect(asked).toHaveLength(1)
     expect(peekImageUrl('MKM/1')).toBe('https://img.test/mkm/1/en')
     expect(peekImageUrl('MKM/2')).toBe('https://img.test/mkm/2/es')
+  })
+
+  it('CRD-25: a translated card Scryfall has no picture of is drawn with the English one, from the same answer', async () => {
+    setCardLanguage('es')
+    noPicture = ['1', '3']
+    scryfall(() => 'ok')
+    await waits(hand(7))
+    expect(asked).toHaveLength(1)
+    expect([1, 2, 3].map((n) => peekImageUrl(`MKM/${n}`))).toEqual(['https://img.test/mkm/1/en', 'https://img.test/mkm/2/es', 'https://img.test/mkm/3/en'])
+  })
+
+  it('CRD-25: a card on its own asks for the English picture when its translation has none', async () => {
+    setCardLanguage('es')
+    noPicture = ['1']
+    scryfall(() => 'ok')
+    await waits(hand(1))
+    expect(asked).toEqual(['es', ''].map((lang) => `https://api.scryfall.com/cards/mkm/1${lang && `/${lang}`}?format=json`))
+    expect(peekImageUrl('MKM/1')).toBe('https://img.test/mkm/1/en')
   })
 
   it('CRD-12: a card does not wait for the requests of the others, and the hand is in the first one', async () => {

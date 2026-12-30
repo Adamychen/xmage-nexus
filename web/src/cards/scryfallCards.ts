@@ -1,4 +1,4 @@
-import type { ScryfallImageUris } from './cardImageUris'
+import { lacksOwnPicture, type ScryfallImageUris } from './cardImageUris'
 import { primeScryfallJson, ScryfallUnavailableError, scryfallCachedJson, scryfallFetch, scryfallJson, type ScryfallFetchOptions } from './scryfallClient'
 
 export interface ScryfallCardFaceJson {
@@ -25,6 +25,8 @@ export interface ScryfallCardJson {
   set?: string
   collector_number?: string
   layout?: string
+  /** `placeholder` and `missing` say Scryfall has no picture of this printing. */
+  image_status?: string
   mana_cost?: string
   cmc?: number
   type_line?: string
@@ -387,10 +389,10 @@ export function isTokenSet(setCode: string): boolean {
   return /^t[a-z0-9]+$/.test(setCode)
 }
 
-/** Whether drawing a printing in `lang` still needs an answer: the translation, or English when there is none. */
+/** Whether drawing a printing in `lang` still needs an answer: the translation, or English when it has no picture. */
 async function isUnknown(ref: PrintingRef, lang: string | undefined): Promise<boolean> {
-  const translated = lang && !isTokenSet(ref.setCode) ? await scryfallCachedJson(printingUrl(ref, lang), { persist: true }) : null
-  if (translated !== null) return translated === undefined
+  const translated = lang && !isTokenSet(ref.setCode) ? await scryfallCachedJson<ScryfallCardJson>(printingUrl(ref, lang), { persist: true }) : null
+  if (translated !== null && !lacksOwnPicture(translated)) return translated === undefined
   return (await scryfallCachedJson(printingUrl(ref), { persist: true })) === undefined
 }
 

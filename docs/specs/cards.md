@@ -245,15 +245,28 @@ It is read again before each image, so leaving Wi-Fi stops them.
 Every card image and every art crop, in the game, the deck editor and the lobby, is the WEBP version
 Scryfall offers, at the same size in pixels as the JPG one. A card with no WEBP address is drawn with
 its JPG. The sizes derived from an image (the art crop of a compact tile, the large card of the
-inspector) keep the format of the image they start from. A card looked up before this rule keeps its
-JPG until its stored answer expires, at most seven days later; it is not asked for again.
+inspector) keep the format of the image they start from. A stored
+answer that has only the JPG address is drawn with it, not asked for again.
 
 - Why: Scryfall now lists both formats and the client still read the JPG one. Measured on 12 cards, a
   card goes from 88 to 50 KB, a large one from 133 to 69 and an art crop from 55 to 30, so a deck of
   100 cards brought ahead of time (CRD-13) downloads about 5 MB instead of about 9. The stored answers
   were not thrown away because their JPG still works and is often in the browser cache, while asking
-  again for every card a player has seen would spend the request limit on nothing they can see.
+  again for every card a player has seen would spend the request limit on nothing they can see. CRD-25
+  did throw them away, once, because they do not say whether the picture is a stand-in.
 - Guard: `src/cards/cardImageUris.test.ts` · `src/cards/cardImages.test.ts` · `src/cards/scryfallClient.test.ts`
+
+### CRD-25 · A translated card with no picture of its own is drawn with the English one
+When Scryfall has a card in the player's language but no picture of it, the game and the deck editor draw
+the English picture. The name and the text stay in the player's language.
+
+- The results of a search in the deck editor still show what Scryfall sends.
+
+- Why: Scryfall fills the gap with the English picture under a band that says "Localized Image Not
+  Available", and the client drew it. It is so for the Spanish card looked at in each of 4ED, 7ED, 8ED,
+  Ice Age, Odyssey and Mirrodin (30-dec-2026). The English picture comes in the same answer (CRD-12), so a
+  table asks for nothing more.
+- Guard: `src/cards/cardImages.test.ts` · `src/decks/useDeckMetadata.test.ts`
 
 ### CRD-15 · A token is drawn as the printing the engine chose, in every set the engine knows
 The engine names a token by set, name and image number, and the client looks that up in a table taken
