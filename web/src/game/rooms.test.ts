@@ -1,51 +1,31 @@
 import { describe, expect, it } from 'vitest'
+import { cardShapesGameView } from '../__fixtures__/cardShapes'
+import type { CardView, PermanentView } from '../net/types'
+import { roomDoorsOf } from './rooms'
 
-import { mergeRoomDoor, parseRoomDoor, roomDoorKey, roomSidesLabel } from './rooms'
+const room = Object.values(cardShapesGameView().players![0].battlefield!).find((p) => p.name === 'Walk-In Closet')!
+const [reminder, leftRule, unlockRight] = room.rules!
+const unlockLeft = unlockRight.replace(/right half/g, 'left half').replace('{3}{G}{G}', '{2}{G}')
+const as = (over: Partial<PermanentView>): PermanentView => ({ ...room, ...over })
 
-describe('parseRoomDoor', () => {
-  it('parses a left-door unlock', () => {
-    expect(parseRoomDoor('Bob unlocked the left door of Dollhouse of Horrors.')).toEqual({
-      player: 'Bob',
-      side: 'left',
-      card: 'Dollhouse of Horrors',
-    })
+describe('roomDoorsOf', () => {
+  it('BRD-83: a door with an ability to unlock it is locked, and the other one is open', () => {
+    expect(roomDoorsOf(room)).toEqual({ left: true, right: false })
+    expect(roomDoorsOf(as({ name: 'Forgotten Cellar', rules: [reminder, unlockLeft] }))).toEqual({ left: false, right: true })
   })
 
-  it('parses a right-door unlock with the optional source suffix', () => {
-    expect(parseRoomDoor('Bob unlocked the right door of Dollhouse of Horrors (source: Torch the Tower).')).toEqual({
-      player: 'Bob',
-      side: 'right',
-      card: 'Dollhouse of Horrors',
-    })
+  it('BRD-83: both doors open join the two names, and a Room that was not cast has both locked', () => {
+    expect(roomDoorsOf(as({ name: 'Walk-In Closet // Forgotten Cellar', rules: [reminder, leftRule] }))).toEqual({ left: true, right: true })
+    expect(roomDoorsOf(as({ name: '', rules: [reminder, unlockLeft, unlockRight] }))).toEqual({ left: false, right: false })
   })
 
-  it('strips the wire font tags and id suffixes before matching', () => {
-    expect(
-      parseRoomDoor(
-        "<font color='#FF0000'>Bob [a1]</font> unlocked the left door of <font color='#000000'>Dollhouse of Horrors [b22]</font> (source: <font color='#000000'>Torch the Tower [c3]</font>).",
-      ),
-    ).toEqual({ player: 'Bob', side: 'left', card: 'Dollhouse of Horrors' })
+  it('BRD-83: a rival\'s Room says the same, with no original to read', () => {
+    expect(roomDoorsOf(as({ original: undefined, controlled: false }))).toEqual({ left: true, right: false })
   })
 
-  it('rejects unrelated broadcasts', () => {
-    expect(parseRoomDoor('Bob has entered Oubliette (dungeon: Tomb of Annihilation)')).toBeNull()
-    expect(parseRoomDoor("Bob's speed has increased to 2.")).toBeNull()
-    expect(parseRoomDoor('Bob unlocked the door of Dollhouse of Horrors.')).toBeNull()
-  })
-
-  it('merges both sides and labels the badge', () => {
-    expect(roomSidesLabel(undefined)).toBe('')
-    expect(roomSidesLabel({ left: false, right: false })).toBe('')
-    const afterLeft = mergeRoomDoor(undefined, 'left')
-    expect(roomSidesLabel(afterLeft)).toBe('L')
-    const both = mergeRoomDoor(afterLeft, 'right')
-    expect(both).toEqual({ left: true, right: true })
-    expect(roomSidesLabel(both)).toBe('L·R')
-    expect(roomSidesLabel(mergeRoomDoor(both, 'left'))).toBe('L·R')
-  })
-
-  it('keys doors per game and normalized card name', () => {
-    expect(roomDoorKey('g1', '  Dollhouse of Horrors ')).toBe('g1‖dollhouse of horrors')
-    expect(roomDoorKey('g1', 'Dollhouse of Horrors')).not.toBe(roomDoorKey('g2', 'Dollhouse of Horrors'))
+  it('BRD-83: nothing is said of a Room off the battlefield, one without abilities or another card', () => {
+    expect(roomDoorsOf(room.original as unknown as CardView)).toBeNull()
+    expect(roomDoorsOf(as({ rules: [] }))).toBeNull()
+    expect(roomDoorsOf(as({ subTypes: ['SHRINE'] as never }))).toBeNull()
   })
 })

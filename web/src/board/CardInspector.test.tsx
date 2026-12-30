@@ -35,4 +35,10 @@ describe('CardInspector', () => {
     fireEvent.keyDown(window, { key: 'Shift' })
     expect([text('.card-inspector-name'), face()]).toEqual(['Delver of Secrets', 'Frontal'])
   })
+
+  it('BRD-83: a Room has no other face to turn to', () => {
+    inspect('Walk-In Closet', true)
+    expect(text('.card-inspector-name')).toBe('Walk-In Closet')
+    expect(document.querySelector('.card-inspector-faces')).toBeNull()
+  })
 })

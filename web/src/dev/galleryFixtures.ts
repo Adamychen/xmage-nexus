@@ -6805,7 +6805,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
     id: 'board:card-shapes',
     group: 'Tablero',
     label: 'Card shapes: Class, Room, face-down, mutated, transformed, flipped, phased out',
-    description: 'Two-player table with the card shapes the Commander showcase has none of. Yours: Wizard Class on level 2, Walk-In Closet // Forgotten Cellar with only the left door unlocked, a disguised Unyielding Gatekeeper, Elvish Mystic mutated with Gemrazer, Delver of Secrets transformed, Bushi Tenderfoot flipped, and a phased-out Runeclaw Bear, which the board does not draw. The rival has a manifested card, which must not say what it is, and the last three creatures again, tapped. Every card carries what the XMage server sends: recorded permanents where there is a recording, the Java of the server for the Room and the flip card.',
+    description: 'Two-player table with the card shapes the Commander showcase has none of. Yours: Wizard Class on level 2, Walk-In Closet // Forgotten Cellar with only the left door unlocked (a lock covers the right one), a disguised Unyielding Gatekeeper, Elvish Mystic mutated with Gemrazer, Delver of Secrets transformed, Bushi Tenderfoot flipped, and a phased-out Runeclaw Bear, which the board does not draw. The rival has a manifested card, which must not say what it is, and the last three creatures again, tapped. Every card carries what the XMage server sends: recorded permanents where there is a recording, the Java of the server for the Room and the flip card.',
     phase: 'game',
     game: shapes,
     gameId: CARD_SHAPES_GAME_ID,

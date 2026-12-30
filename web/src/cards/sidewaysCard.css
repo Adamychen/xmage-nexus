@@ -10,3 +10,46 @@ img.sideways-art {
   translate: -50% -50%;
   rotate: 90deg;
 }
+
+/* BRD-83: a locked door of a Room, over its half of the card lying down. The printed divider is at 54 %
+   of the width, and the lock sits on the art, clear of the name and of the cost that opens it. */
+.room-lock {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  background: rgb(var(--ink-rgb) / 0.62);
+}
+
+.room-lock.is-left {
+  left: 0;
+  right: 46%;
+  border-radius: 4.3% 0 0 4.3% / 6% 0 0 6%;
+}
+
+.room-lock.is-right {
+  left: 54%;
+  right: 0;
+  border-radius: 0 4.3% 4.3% 0 / 0 6% 6% 0;
+}
+
+.room-lock-mark {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  width: 34%;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  padding: 7%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgb(var(--gold-rgb) / 0.7);
+  background: rgb(var(--ink-2-rgb) / 0.92);
+  color: var(--gold);
+}
+
+/* The preview is there to read the card, the locked door too. */
+.floating-card-preview .room-lock {
+  background: rgb(var(--ink-rgb) / 0.48);
+}

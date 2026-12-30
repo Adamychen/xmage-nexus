@@ -1703,3 +1703,17 @@ gives the number up, and the preview still says it.
   chose the place over the power and toughness from three mockups (28-dec-2026). Arena uses the opposite
   corner, which here belongs to the counters.
 - Guard: `src/board/hintValues.test.ts` · `src/board/useHintRoom.test.ts` · `src/board/CardSlot.test.tsx` · `src/game/hiddenHandHints.test.tsx` · `e2e/card-values.spec.ts`
+
+### BRD-83 · A Room shows which of its doors are open
+Where the Room lies down as it is printed (BRD-81), on the battlefield and in its preview, the half of a
+locked door is darkened under a lock, which stays clear of its name and of the cost that opens it. An
+open door is drawn as printed, so a Room with both open has no mark. A compact tile and a rendered card
+show one half or none, so they carry a badge with a lock for each door, open or closed, that says it in
+words under the pointer. A rival's Room says the same. In the hand and in the piles a Room has no doors
+to tell. A Room has one face: no sun or moon, and nothing to turn over with Shift or F.
+
+- Why: a Room looked the same with one door open or two. The badge there was waited for a line of the
+  chat and matched it by name, but the server writes the line before the Room has the name of the door it
+  opens, so it never came out in a game (28-dec-2026). The doors are read from the view: the ability that
+  unlocks a half is in the rules only while it is locked, and both names are joined only when both are open.
+- Guard: `src/game/rooms.test.ts` · `src/board/CardSlot.test.tsx` · `src/board/CardInspector.test.tsx` · `e2e/sideways-cards.spec.ts`

@@ -11,7 +11,7 @@ import { cardTypeLine } from '../cards/rendered/cardLayout'
 import { CardPrintingsModal } from '../decks/CardPrintingsModal'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
-import { activeCardFace, isBackFaceShown } from './cardFaces'
+import { activeCardFace, hasOtherFace, isBackFaceShown } from './cardFaces'
 import {
   findPermanent,
   hasBattlefieldDetails,
@@ -153,7 +153,7 @@ export default function CardInspector() {
   const live = useMemo(() => findPermanent(game, card?.id), [game, card?.id])
   const source: CardView | PermanentView | null = live ?? card
   const active = useMemo(() => (source ? activeCardFace(source, showBackFace) : null), [source, showBackFace])
-  const hasSecondFace = !source?.faceDown && (!!source?.secondCardFace || !!source?.transformable || !!source?.alternateName)
+  const hasSecondFace = hasOtherFace(source)
   const canCustomize = !!source && !source.faceDown && !!customArtName(active as CardView)
   const transformedInPlay = (live as PermanentView | null)?.transformed === true
   const showingBack = !!source && isBackFaceShown(source, showBackFace)

@@ -20,7 +20,9 @@ import { counterTip } from './counterName'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
 import { cardDesignations, gainedDesignations, pairedPartnerName, classLevelOf, evidenceCounts, protectorName, chosenModeOf, type Designation } from './designations'
-import { roomDoorKey, roomSidesLabel } from '../game/rooms'
+import { roomDoorsOf } from '../game/rooms'
+import { hasOtherFace } from './cardFaces'
+import RoomLocks from './RoomLocks'
 import { useChangeFlag } from '../game/useChangeFlag'
 import CardIcons from './CardIcons'
 import BadgeTip from '../ui/BadgeTip'
@@ -406,14 +408,7 @@ export default function CardSlot({
     setGainedDes([...gainedDes.filter((d) => designations.includes(d) && !fresh.includes(d)), ...fresh])
     if (fresh.includes('monstrous') || fresh.includes('renowned')) setSwell(true)
   }
-  // Duskmourn Room doors never travel in the DTO; the unlocked sides are
-  // sniffed from the server chat (`sniffRoomDoor`), keyed by card name.
-  const roomSides = useStore((s) => {
-    const rawSubs = (card as CardView).subTypes
-    const subs = Array.isArray(rawSubs) ? rawSubs : []
-    if (!subs.some((x) => String(x).toLowerCase() === 'room') || !s.gameId) return ''
-    return roomSidesLabel(s.roomDoors[roomDoorKey(s.gameId, cardName(card))])
-  })
+  const roomDoors = useMemo(() => roomDoorsOf(card), [card])
   const pairPartner = useMemo(() => pairedPartnerName(card.rules), [card.rules])
   const classLevel = useMemo(() => classLevelOf(card.rules), [card.rules])
   const evidence = useMemo(() => evidenceCounts(card.rules), [card.rules])
@@ -593,6 +588,8 @@ const showPtBadge =
           {!compact && <span className="card-placeholder-name">{visibleCardName(card)}</span>}
         </div>
       )}
+
+      {sideways && roomDoors && <RoomLocks doors={roomDoors} />}
 
       {artDebugOn() && <span className="art-debug" data-art-where="board">{cardKey(card) ?? 'none'} · {printedAs(card)}</span>}
 
@@ -800,7 +797,7 @@ const showPtBadge =
         </div>
       )}
 
-      {(card.transformable || card.secondCardFace != null || card.alternateName != null) && !isFaceDownCard && (
+      {hasOtherFace(card) && !isFaceDownCard && (
         <BadgeTip
           className={`card-transform-badge ${perm.transformed ? 'is-transformed' : ''}`}
           data-badge-zone="transform"
@@ -819,7 +816,7 @@ const showPtBadge =
 
       <CardIcons icons={hideFaceDownKeywords ? undefined : card.cardIcons} cardId={card.id} />
 
-      {(designations.length > 0 || roomSides !== '') && (
+      {(designations.length > 0 || (roomDoors && !sideways)) && (
         <div className="designation-badges" data-badge-zone="designation">
           {designations.map((d) => {
             const texts = designationTexts(d)
@@ -833,9 +830,16 @@ const showPtBadge =
               </BadgeTip>
             )
           })}
-          {roomSides !== '' && (
-            <BadgeTip className="designation-badge is-room" tip={{ title: t('board', 'designation_room_title', { sides: roomSides }) }}>
-              {roomSides}
+          {roomDoors && !sideways && (
+            <BadgeTip
+              className="designation-badge is-room"
+              tip={{ title: t('board', `designation_room_${roomDoors.left ? (roomDoors.right ? 'both' : 'left') : roomDoors.right ? 'right' : 'none'}`) }}
+            >
+              {(['left', 'right'] as const).map((side) => (
+                <span key={side} className="room-door" data-door={side} data-open={roomDoors[side]}>
+                  <Icon name={roomDoors[side] ? 'unlock' : 'lock'} size={12} />
+                </span>
+              ))}
             </BadgeTip>
           )}
         </div>

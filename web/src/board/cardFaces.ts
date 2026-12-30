@@ -1,7 +1,14 @@
 import type { CardView, PermanentView } from '../net/types'
 import { hiddenFaceDownName } from '../cards/cardImages'
+import { isRoom } from '../game/rooms'
 
 export type InspectableCard = CardView | PermanentView
+
+/** Whether there is another face to turn to. A Room carries a second name, that of the whole card, and has one face (BRD-83). */
+export function hasOtherFace(card: InspectableCard | null | undefined): boolean {
+  if (!card || card.faceDown || isRoom(card)) return false
+  return !!card.secondCardFace || !!card.transformable || !!card.alternateName
+}
 
 /** CRD-23: a transformed permanent is its back face, so turning it over shows the front. */
 export function isBackFaceShown(card: InspectableCard, turned: boolean): boolean {
