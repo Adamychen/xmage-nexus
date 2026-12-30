@@ -6,8 +6,6 @@ import { useHintRoom } from './useHintRoom'
 
 export interface HintPlateProps {
   card: Pick<CardView, 'id' | 'name' | 'rules'>
-  /** The viewer controls the card, so what it says of a hand is theirs to read. */
-  mine: boolean
   /** The corner has a number, drawn as a badge or only printed. */
   overStat: boolean
   keywords: number
@@ -15,9 +13,9 @@ export interface HintPlateProps {
 }
 
 /** BRD-82: what a condition of the card counts, on the card. */
-export default function HintPlate({ card, mine, overStat, keywords, compact }: HintPlateProps) {
+export default function HintPlate({ card, overStat, keywords, compact }: HintPlateProps) {
   const { id, name, rules } = card
-  const values = useMemo(() => cardHintValues(rules, { mine, name, id }), [rules, mine, name, id])
+  const values = useMemo(() => cardHintValues(rules, { name, id }), [rules, name, id])
   const numberRef = useRef<HTMLSpanElement>(null)
   useHintRoom(numberRef, values.length > 0, keywords, compact)
   if (values.length === 0) return null

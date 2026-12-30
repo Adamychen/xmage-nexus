@@ -284,3 +284,25 @@ prints engine text goes through it.
   markers as drawn by pointing at the badge. The titles of the revealed cards windows ("Attune with
   Aether [639]"), the source named by a prompt and the trigger order dialog had the same fault.
 - Guard: `src/board/engineText.test.tsx` · `src/state/hintCoverage.test.ts` · `e2e/gallery.spec.ts`
+
+### CRD-22 · What a card counts in a hand is told only to the player who controls it
+A hint that says what is in a hand or a sideboard ("Land cards in your hand: 2") is shown to the
+player who controls the card, and to its owner when it is not on the battlefield or the stack. A rival
+and a spectator read the rest of the card without that line: on the number of the card (BRD-82), the
+floating preview, the drawn card, the inspector, the stack, the turn recap and the cards of a prompt.
+
+- How many cards a hand has is public, so "Cards in your hand: 5" stays for everyone. The two are told
+  apart by the words before "in your hand": the engine names what it counts, and only the bare "cards"
+  or "card" counts all of them. Any other word is taken for the contents.
+- Only the hints are looked at. The printed text of a card is public and is never cut.
+- The lines are taken out where a game enters the client, `hideHandHints`, and not in each place that
+  prints a card. A card that nothing says is the player's, such as one found while searching a library,
+  is taken for somebody else's: it is better to miss a hint than to tell a hand.
+- The engine still sends the line to every player, so it can be read outside the page. Only the server
+  can close that.
+
+- Why: the number on the card already hid it, but the preview and the inspector printed the rules as
+  they came, so a rival read in them what the card did not say (30-dec-2026). A player may count the
+  cards in another hand but not look at them (CR 402.3), and "your" on a card with no controller means
+  its owner (CR 108.4a).
+- Guard: `src/game/hiddenHandHints.test.tsx` · `e2e/hidden-hand-hints.spec.ts`
