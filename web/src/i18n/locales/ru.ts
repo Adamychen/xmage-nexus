@@ -1769,6 +1769,7 @@ export const ru: TranslationSchema = {
     card_inspect_token: 'Фишка',
     card_inspect_copy: 'Копия',
     card_inspect_phased_out: 'Вне фазы',
+    phased_out_tip: 'Считается несуществующим, пока снова не войдет в фазу.',
     card_inspect_controller: 'Контролирующий: {name}',
     card_inspect_owner: 'Владелец: {name}',
     card_inspect_attached_to: 'Прикреплена к {name}',

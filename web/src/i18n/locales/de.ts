@@ -1769,6 +1769,7 @@ export const de: TranslationSchema = {
     card_inspect_token: 'Spielstein',
     card_inspect_copy: 'Kopie',
     card_inspect_phased_out: 'Ausgephast',
+    phased_out_tip: 'Gilt als nicht vorhanden, bis es wieder einphast.',
     card_inspect_controller: 'Beherrscher: {name}',
     card_inspect_owner: 'Besitzer: {name}',
     card_inspect_attached_to: 'Angelegt an {name}',

@@ -7,19 +7,18 @@ import { cardShapesScenario } from '../fixtures/scenarios/cardShapes'
 fakeOnly()
 
 test.describe('card shapes @board', () => {
-  test('TST-10: the shapes scenario puts the shapes on the table @board', async ({ page }) => {
+  test('TST-10, BRD-84: the shapes scenario puts the shapes on the table @board', async ({ page }) => {
     await withFakeServer(cardShapesScenario, async () => {
       const { pageErrors } = await quickStartGame(page, { prefix: 'shape', skipAsks: true })
       for (const name of ['Wizard Class', 'Walk-In Closet', 'Disguise: Unyielding Gatekeeper', 'Manifest', 'Elvish Mystic', 'Insectile Aberration', 'Kenzo the Hardhearted']) {
         await expect(page.locator(`.card-slot[data-card-name="${name}"]`).first(), name).toBeVisible({ timeout: 30_000 })
       }
       await expect(page.locator('.card-mutate-pile')).toHaveCount(2)
-      const phasedOut = await page.evaluate(() => {
-        type Perm = { name: string; phasedIn?: boolean }
-        const view = (window as unknown as { __mageScene?: { gameView?: { players: { battlefield: Record<string, Perm> }[] } } }).__mageScene?.gameView
-        return view?.players.flatMap((p) => Object.values(p.battlefield)).filter((p) => p.phasedIn === false).map((p) => p.name)
-      })
-      expect(phasedOut).toEqual(['Runeclaw Bear'])
+      for (const zone of ['.player-zone', '.opponent-zone']) {
+        const away = page.locator(`${zone} .card-slot.is-phased-out`)
+        await expect(away, 'BRD-84: a phased-out permanent stays in sight on both sides').toHaveAttribute('data-card-name', 'Runeclaw Bear')
+        await expect(away.locator('.phased-out-mark')).toBeVisible()
+      }
       expect(pageErrors).toEqual([])
     })
   })

@@ -1769,6 +1769,7 @@ export const it: TranslationSchema = {
     card_inspect_token: 'Pedina',
     card_inspect_copy: 'Copia',
     card_inspect_phased_out: 'Fuori fase',
+    phased_out_tip: 'È considerato inesistente finché non rientra in fase.',
     card_inspect_controller: 'Controllore: {name}',
     card_inspect_owner: 'Proprietario: {name}',
     card_inspect_attached_to: 'Assegnata a {name}',

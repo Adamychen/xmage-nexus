@@ -32,10 +32,10 @@ test('BRD-66: info windows: the look is a corner notice and the companion opens 
     expect(box!.x + box!.width, 'the notice sits in the left part of the table').toBeLessThan(viewport.width / 2)
     expect(box!.y, 'the notice sits in the top part of the table').toBeLessThan(viewport.height / 2)
 
-    // G12-4: el permanente faseado no se pinta; el resto sí.
+    // BRD-84: the phased-out permanent stays drawn, and marked as such.
     const myZone = page.locator('.board-zone.player-zone')
     await expect(myZone).toContainText('Steady Guy')
-    await expect(myZone).not.toContainText('Phased Out Guy')
+    await expect(myZone.locator('.card-slot.is-phased-out')).toContainText('Phased Out Guy')
 
     // Issue #3: el compañero anunciado en canPlayObjects es clicable desde su
     // visor (paridad con el CardInfoWindowDialog del desktop) y envía su UUID.

@@ -51,7 +51,7 @@ export const CAST_FLIGHT_MS = 640
 /** The clone lands this long after its flight duration elapses (its settle pause). */
 const FLIGHT_LAND_LAG_MS = 120
 
-export type FlightVariant = 'exile' | 'heavy' | 'land' | 'enter' | 'phase' | 'sacrifice' | 'copy' | 'control' | 'command' | 'tuck' | 'mutate' | 'animate'
+export type FlightVariant = 'exile' | 'heavy' | 'land' | 'enter' | 'sacrifice' | 'copy' | 'control' | 'command' | 'tuck' | 'mutate' | 'animate'
 
 export type FlightTrail = 'gold'
 

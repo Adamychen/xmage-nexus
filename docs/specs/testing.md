@@ -123,8 +123,8 @@ The gallery entry "Card shapes" and the FakeServer scenario `shapes` (`SCENARIO=
 play:fake`) show one two-player table. Your side has a Class on level 2 of 3, a Room with its left door
 unlocked and its right one locked, a disguised card, a mutated creature, a transformed double-faced
 card, a flipped Kamigawa flip card and a phased-out creature. The rival has a manifested card, which
-names nothing, and the mutated, transformed and flipped creatures again, tapped. Every card carries
-what the XMage server sends: the five shapes with a recording are the recorded permanents, field by
+names nothing, and the mutated, transformed, flipped and phased-out creatures again, tapped. Every card
+carries what the XMage server sends: the five shapes with a recording are the recorded permanents, field by
 field, and the Room and the flip card, which no recording has, are written from the Java of the server
 with the fields a recorded permanent has.
 

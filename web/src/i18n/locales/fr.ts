@@ -1769,6 +1769,7 @@ export const fr: TranslationSchema = {
     card_inspect_token: 'Jeton',
     card_inspect_copy: 'Copie',
     card_inspect_phased_out: 'Hors phase',
+    phased_out_tip: "Traité comme s'il n'existait pas jusqu'à ce qu'il revienne en phase.",
     card_inspect_controller: 'Contrôleur : {name}',
     card_inspect_owner: 'Propriétaire : {name}',
     card_inspect_attached_to: 'Attachée à {name}',

@@ -14,12 +14,15 @@ describe('bandFill', () => {
     expect(bandFill({ a: perm(['LAND']), b: perm(['CREATURE']) }, false)).toEqual({ creatures: true, permanents: true })
   })
 
-  it('counts a commander as a card of the creatures band, ignores phased-out permanents and attachments', () => {
+  it('counts a commander as a card of the creatures band, ignores attachments', () => {
     expect(bandFill({}, true)).toEqual({ creatures: true, permanents: false })
-    expect(bandFill({ a: perm(['CREATURE'], { phasedIn: false }) }, false)).toEqual({ creatures: false, permanents: false })
     const host = perm(['CREATURE'], { attachments: ['aura'] })
     const aura = perm(['ENCHANTMENT'])
     expect(bandFill({ host, aura }, false)).toEqual({ creatures: true, permanents: false })
+  })
+
+  it('BRD-84: a phased-out permanent keeps its band', () => {
+    expect(bandFill({ a: perm(['CREATURE'], { phasedIn: false }) }, false)).toEqual({ creatures: true, permanents: false })
   })
 
   it('draws a land that is a creature (Dryad Arbor, an animated Mutavault) with the creatures', () => {

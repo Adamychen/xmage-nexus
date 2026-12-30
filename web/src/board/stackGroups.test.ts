@@ -162,6 +162,13 @@ describe('groupStackables', () => {
     expect(nextTurn.groups.map((g) => g.items.length)).toEqual([24])
   })
 
+  it('BRD-84: a phased-out copy leaves the pile of the ones that are here', () => {
+    const entries: [string, PermanentView][] = ['a', 'b', 'c', 'd'].map((id) => [id, land('Forest', id === 'd' ? { phasedIn: false } : {})])
+    const { groups, solos } = groupStackables(entries, 'lands')
+    expect(groups.map((g) => g.items.map(([id]) => id))).toEqual([['a', 'b', 'c']])
+    expect(solos.map(([id]) => id)).toEqual(['d'])
+  })
+
   it('BRD-20: a pump splits the pile by power and toughness', () => {
     const pumped = Array.from({ length: 7 }, () => creatureToken('Goblin', { power: '2' }))
     const plain = Array.from({ length: 8 }, () => creatureToken('Goblin'))

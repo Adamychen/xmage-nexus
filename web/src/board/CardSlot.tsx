@@ -342,7 +342,8 @@ export default function CardSlot({
   const loyaltyPulse = useCounterPulse(loyaltySamples).loyalty
   const defenseVal = perm.defense ? parseInt(String(perm.defense), 10) : 0
 
-  const hasSummoningSickness = isRealCreature && !tapped && perm.summoningSickness === true
+  const isPhasedOut = perm.phasedIn === false
+  const hasSummoningSickness = isRealCreature && !tapped && !isPhasedOut && perm.summoningSickness === true
   // BRD-64: a token, not a copy of a real card, which is a card like any other.
   const isTokenPermanent =
     (perm.isToken === true || String(card.mageObjectType ?? '').toUpperCase() === 'TOKEN') && perm.copy !== true
@@ -387,7 +388,7 @@ export default function CardSlot({
     const expire = setTimeout(() => setGainedKeywords([]), KEYWORD_GAIN_MS)
     return () => clearTimeout(expire)
   }, [gainedKeywords])
-  const auraKeyword = keywordAura && auraMode !== 'off' && !showBack && !isFaceDownCard
+  const auraKeyword = keywordAura && auraMode !== 'off' && !showBack && !isFaceDownCard && !isPhasedOut
     ? dominantAuraKeyword(allKeywords.map((kw) => kw.id))
     : null
 
@@ -534,6 +535,7 @@ const showPtBadge =
         castPhase === 'pop' ? 'casting-pop' : '',
         isFaceDownCard ? 'face-down' : '',
         isFlipped ? 'is-flipped-card' : '',
+        isPhasedOut ? 'is-phased-out' : '',
         compact ? 'is-compact' : '',
         showManaPill && !compact ? 'has-mana-pill' : '',
         onClick ? 'clickable' : '',
@@ -739,6 +741,14 @@ const showPtBadge =
               </BadgeTip>
             )
           })}
+        </div>
+      )}
+
+      {isPhasedOut && (
+        <div className="phased-out-veil">
+          <BadgeTip className="phased-out-mark" tip={{ title: t('dialogs', 'card_inspect_phased_out'), body: t('dialogs', 'phased_out_tip') }}>
+            <KeywordGlyph id="phasing" category="static" />
+          </BadgeTip>
         </div>
       )}
 

@@ -1717,3 +1717,15 @@ to tell. A Room has one face: no sun or moon, and nothing to turn over with Shif
   opens, so it never came out in a game (28-dec-2026). The doors are read from the view: the ability that
   unlocks a half is in the rules only while it is locked, and both names are joined only when both are open.
 - Guard: `src/game/rooms.test.ts` · `src/board/CardSlot.test.tsx` · `src/board/CardInspector.test.tsx` · `e2e/sideways-cards.spec.ts`
+
+### BRD-84 · A phased-out permanent stays in its place, out of play
+A permanent that phases out stays where it stood, on its controller's side and on a rival's, faded under
+a blue ripple with a ghost on it that says "Phased out" and what that means under the pointer. Its
+attachments, and the cards under a mutated one, fade with it. It has no summoning sickness and no keyword
+aura, and a phased-out copy never stands in the pile of the ones that are in play. It still opens its
+preview and its inspector. Phasing out and in is a fade in the same place.
+
+- Why: the card vanished, as in the desktop client, and the player had to remember that it was coming back
+  and with what on it (28-dec-2026). MTG Arena keeps it on the battlefield under a ripple and says that it
+  is phased out.
+- Guard: `src/board/BoardZone.phased.test.tsx` · `src/board/bandWeights.test.ts` · `src/board/stackGroups.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/card-shapes.spec.ts`

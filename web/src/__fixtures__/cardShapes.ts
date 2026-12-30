@@ -226,7 +226,7 @@ const basicLand = (frame: { gameView: unknown }, name: string, n: number) => wit
  * TST-10: a two-player table with the card shapes the Commander showcase has none of. Your side has a
  * Class on level 2, a Room with one door unlocked, a disguised card, a mutated creature, a transformed
  * double-faced card, a flipped flip card and a phased-out creature. The rival has a manifested card and
- * the last three creatures again, tapped.
+ * the last four creatures again, tapped.
  */
 export function cardShapesGameView(myName = 'You'): GameView {
   const me: Seat = { id: CARD_SHAPES_PLAYERS.me, name: myName, controlled: true }
@@ -248,7 +248,7 @@ export function cardShapesGameView(myName = 'You'): GameView {
     ...[5, 6].map((n) => seat(rival, seenFromAcross(basicLand(mutateFrame, 'Forest', n)))),
     ...[7, 8].map((n) => seat(rival, seenFromAcross(basicLand(classFrame, 'Island', n)))),
     seat(rival, withIds(rivalManifest(), 'b0000001')),
-    ...[RECORDED_SHAPES.mutated(), RECORDED_SHAPES.transformed(), flippedCard()]
+    ...[RECORDED_SHAPES.mutated(), RECORDED_SHAPES.transformed(), flippedCard(), RECORDED_SHAPES.phasedOut()]
       .map((p, i) => seat(rival, seenFromAcross(withIds(p, `b000001${i}`)), { tapped: true })),
   ]
 

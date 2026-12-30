@@ -1767,6 +1767,7 @@ export const en = {
     card_inspect_token: 'Token',
     card_inspect_copy: 'Copy',
     card_inspect_phased_out: 'Phased out',
+    phased_out_tip: 'Treated as though it did not exist until it phases back in.',
     card_inspect_controller: 'Controller: {name}',
     card_inspect_owner: 'Owner: {name}',
     card_inspect_attached_to: 'Attached to {name}',

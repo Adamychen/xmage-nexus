@@ -1769,6 +1769,7 @@ export const ja: TranslationSchema = {
     card_inspect_token: 'トークン',
     card_inspect_copy: 'コピー',
     card_inspect_phased_out: 'フェイズ・アウト',
+    phased_out_tip: 'フェイズ・インするまで、存在しないものとして扱う。',
     card_inspect_controller: 'コントローラー: {name}',
     card_inspect_owner: 'オーナー: {name}',
     card_inspect_attached_to: '{name} についている',

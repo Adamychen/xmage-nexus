@@ -888,7 +888,7 @@ function later(ms: number, fn: () => void): void {
   } else fn()
 }
 
-const PHASE_OUT_MS = 600
+const PHASE_SHIFT_MS = 600
 const COPY_FLIGHT_MS = 520
 const MULLIGAN_RETURN_MS = 300
 const MULLIGAN_DEAL_MS = 320
@@ -909,22 +909,12 @@ function standingRect(permId: string): DOMRect | null {
   return rectOf(battlefieldSlots(permId)[0]) ?? getPreviousCardPosition(permId)
 }
 
-/** A phased-out permanent stops being drawn: a ghost of it fades out in place, scan lines and all. */
-function phaseOut(permId: string, perm: CardView): void {
-  if (!fxMotionAllowed()) return
-  const rect = getPreviousCardPosition(permId) ?? getRect(`[data-card-id="${permId}"]`)
-  if (!rect) return
-  // A tapped card's rect is its rotated box: without a size the flight reads it as rotated and keeps it so.
-  const sourceSize = (perm as { tapped?: boolean }).tapped === true ? null : getPreviousCardSize(permId)
-  startCardFlight(perm, rect, rect, fxMotionDuration(PHASE_OUT_MS), undefined, { static: true, sourceSize, variant: 'phase' })
-  spawnImpact('phase', rect)
-}
-
-function phaseIn(permId: string): void {
+/** BRD-84: a permanent that phases out fades in its place to the dimmed look it keeps, and one phasing in fades back up. */
+function phaseShift(permId: string, fxClass: 'fx-phase-out' | 'fx-phase-in'): void {
   if (!fxMotionAllowed()) return
   scheduleAfterLayout(() => {
     const slots = battlefieldSlots(permId)
-    for (const slot of slots) replayClass(slot, 'fx-phase-in', fxMotionDuration(PHASE_OUT_MS) + 40)
+    for (const slot of slots) replayClass(slot, fxClass, fxMotionDuration(PHASE_SHIFT_MS) + 40)
     const rect = rectOf(slots[0])
     if (rect) spawnImpact('phase', rect)
   })
@@ -1591,14 +1581,14 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
     // L) Power/toughness changed (a pump, a shrink, an anthem): the P/T box pops with the difference.
     for (const change of ptChanges(prevP, nextP)) afterLanding(change.id, 0, () => pulsePt(change))
 
-    // F) Phasing: a phased-out permanent is not drawn, so it fades out as a ghost; one phasing in fades up.
+    // F) Phasing: the permanent stays where it is, out of play, and comes back there (BRD-84).
     for (const [permId, nextPerm] of Object.entries(nextBattlefield)) {
       const prevPerm = prevBattlefield[permId]
       if (!prevPerm) continue
       const wasIn = prevPerm.phasedIn !== false
       const isIn = nextPerm.phasedIn !== false
-      if (wasIn && !isIn) phaseOut(permId, prevPerm)
-      else if (!wasIn && isIn) phaseIn(permId)
+      if (wasIn && !isIn) phaseShift(permId, 'fx-phase-out')
+      else if (!wasIn && isIn) phaseShift(permId, 'fx-phase-in')
     }
 
     // H) Planeswalker ultimate: a big loyalty cost slams the board from the planeswalker.

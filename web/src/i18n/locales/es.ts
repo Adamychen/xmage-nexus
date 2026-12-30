@@ -1769,6 +1769,7 @@ export const es: TranslationSchema = {
     card_inspect_token: 'Ficha',
     card_inspect_copy: 'Copia',
     card_inspect_phased_out: 'Fuera de fase',
+    phased_out_tip: 'Se trata como si no existiera hasta que vuelva a entrar en fase.',
     card_inspect_controller: 'Controlador: {name}',
     card_inspect_owner: 'Propietario: {name}',
     card_inspect_attached_to: 'Anexada a {name}',

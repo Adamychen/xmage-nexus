@@ -475,8 +475,7 @@ export default function BoardZone({
   const wasDefeated = isPlayerDefeated(player)
 
   const battlefield = player.battlefield ?? {}
-  // Phasing (G12-4): lo faseado se trata como si no existiera (desktop: BattlefieldPanel.java:149).
-  const permanents = Object.entries(battlefield).filter(([, p]) => p.phasedIn !== false)
+  const permanents = Object.entries(battlefield)
 
   // Track attachments to nest them under host permanents
   const attachedIds = new Set<string>()

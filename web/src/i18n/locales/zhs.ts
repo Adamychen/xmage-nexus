@@ -1769,6 +1769,7 @@ export const zhs: TranslationSchema = {
     card_inspect_token: '衍生物',
     card_inspect_copy: '复制品',
     card_inspect_phased_out: '已离相',
+    phased_out_tip: '在跃回之前视为不存在。',
     card_inspect_controller: '操控者：{name}',
     card_inspect_owner: '拥有者：{name}',
     card_inspect_attached_to: '结附在 {name} 上',
