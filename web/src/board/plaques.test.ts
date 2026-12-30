@@ -50,8 +50,8 @@ describe('plaquesOf', () => {
       ],
     }), { game: { ...table(player()), myHelperEmblems: night } as GameView })
     expect(plaques.map((p) => [p.kind, p.shape])).toEqual([
-      ['emblem', 'shield'], ['ring', 'shield'], ['speed', 'plate'], ['blessing', 'plate'], ['daynight', 'plate'],
-      ['monarch', 'plate'], ['initiative', 'plate'], ['dungeon', 'plate'], ['plane', 'plate'], ['designation', 'plate'],
+      ['plane', 'plate'], ['emblem', 'shield'], ['ring', 'shield'], ['speed', 'plate'], ['blessing', 'plate'], ['daynight', 'plate'],
+      ['monarch', 'plate'], ['initiative', 'plate'], ['dungeon', 'plate'], ['designation', 'plate'],
     ])
   })
 
@@ -108,7 +108,7 @@ describe('plaquesOf', () => {
     const a = player({ playerId: 'a', name: 'A', controlled: false, commandList: [plane], battlefield: { b: beast } })
     const b = player({ playerId: 'b', name: 'B', controlled: false, commandList: [plane] })
     const game = table(a, b)
-    expect([a, b].map((p) => kinds(read(p, { game })))).toEqual([[], ['daynight', 'plane']])
+    expect([a, b].map((p) => kinds(read(p, { game })))).toEqual([[], ['plane', 'daynight']])
   })
 
   it('BRD-78: the dungeon knows the room the engine says it is in', () => {
