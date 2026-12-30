@@ -63,6 +63,7 @@ const FLIGHT_BACKSTOP_MARGIN_MS = 40
 const FLIGHT_LAND_FADE_MS = 180
 const seenKeywordsByCard = new Map<string, string>()
 const KEYWORD_GAIN_MS = 900
+const FACE_DOWN_KINDS = [['morphed', 'morph'], ['manifested', 'manifest'], ['disguised', 'disguise'], ['cloaked', 'cloak']] as const
 
 interface CardSlotProps {
   cardId?: string
@@ -129,8 +130,10 @@ export default function CardSlot({
   const imgUrl = demo ? demo.artUrl : resolvedImgUrl
   const isDemo = demo !== undefined
   const isFaceDownCard = faceDown || card.faceDown === true
-  const showBack = faceDown || (card.faceDown === true && !imgUrl)
-  const renderedFace = settings.cardRender === 'rendered' && !compact && !demo && !showBack
+  const drawnAsText = settings.cardRender === 'rendered' && !compact && !demo
+  // BRD-89: a card drawn as text does not wait for a picture; one with no picture to wait for is only a back.
+  const showBack = faceDown || (card.faceDown === true && !imgUrl && !(drawnAsText && cardKey(card) !== null))
+  const renderedFace = drawnAsText && !showBack
   const cropUrl = compact ? (demo ? demo.artUrl : artCropUrl(imgUrl)) : null
   const [cropFailed, setCropFailed] = useState<string | null>(null)
   const [pendingAck, setPendingAck] = useState<'pending' | 'chosen-pending' | null>(null)
@@ -331,6 +334,9 @@ export default function CardSlot({
   const isPlaneswalker = types.includes('planeswalker') || String(card.mageObjectType ?? '').toUpperCase().includes('PLANESWALKER')
   const isBattle = types.includes('battle') || String(card.mageObjectType ?? '').toUpperCase().includes('BATTLE')
   const isFlipped = perm.flipped === true
+  const faceDownKind = isFaceDownCard ? FACE_DOWN_KINDS.find(([flag]) => perm[flag])?.[1] : undefined
+  // BRD-89: the label already says how it is face down, so the tile only names the card you may look at.
+  const tileName = faceDownKind ? hiddenFaceDownName(card as CardView) ?? '' : visibleCardName(card)
 
   const saga = isSaga(card)
   const sagaNow = saga ? sagaChapter(perm) : 0
@@ -613,7 +619,7 @@ const showPtBadge =
             </BadgeTip>
           )}
           <div className={`compact-plate${hasCornerStat ? ' has-stat' : ''}`} aria-hidden="true">
-            <span className="compact-name">{visibleCardName(card)}</span>
+            <span className="compact-name">{tileName}</span>
             {tileType && !hasCornerStat && (
               <span className="compact-type">{t('game', `type_${tileType}`)}</span>
             )}
@@ -791,19 +797,14 @@ const showPtBadge =
         </div>
       )}
 
-      {isFaceDownCard && (
+      {faceDownKind && !renderedFace && (
         <div className="facedown-badges" data-badge-zone="facedown">
-          {([['morphed', 'morph'], ['manifested', 'manifest'], ['disguised', 'disguise'], ['cloaked', 'cloak']] as const).map(([flag, id]) =>
-            perm[flag] ? (
-              <BadgeTip
-                key={id}
-                className={`facedown-type-badge ${id}`}
-                tip={{ title: t('board', id), body: keywordSummary(id, (k) => t('keywords', k)) || undefined }}
-              >
-                {t('board', id)}
-              </BadgeTip>
-            ) : null,
-          )}
+          <BadgeTip
+            className={`facedown-type-badge ${faceDownKind}`}
+            tip={{ title: t('board', faceDownKind), body: keywordSummary(faceDownKind, (k) => t('keywords', k)) || undefined }}
+          >
+            {t('board', faceDownKind)}
+          </BadgeTip>
         </div>
       )}
 

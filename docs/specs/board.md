@@ -1780,3 +1780,20 @@ upright attachment sets the width.
 - Why: the row kept the width of the upright card, so a tapped creature with one aura lay 29 px over its
   neighbour (30-dec-2026). BRD-28 had that width written down only because it was what the CSS drew.
 - Guard: `src/board/layout/itemModel.test.ts` · `e2e/board-item-model.spec.ts`
+
+### BRD-89 · A face-down permanent says how it is face down once
+A permanent that is face down says how it got there (morph, manifest, disguise or cloak) in one place. Over
+its picture, on a card shown whole and on a compact tile, it is a label, whose tooltip explains it. On a card
+shown whole the label stands under the printed name, and under the clock of BRD-87 while it is there. A
+compact tile has its name at the foot, so its label stays at the top, and that name is then only that of the
+card, for the player who may look at it (BRD-69); nobody else gets a name there. A card drawn as text says it in its name, "Disguise: Unyielding Gatekeeper"
+or "Manifest", so it carries no label.
+
+A card drawn as text is drawn so from the start and does not show its back first: it has no picture to wait
+for. A face-down card the game says nothing about is a back in every look.
+
+- Why: the tile read "DISGUISE" on the label and "DISGUISE: ..." at the foot, with no room left for the name of
+  the card, and on a drawn card the label lay over that same name. The drawn card was also a back until the
+  picture it does not use had loaded, and then changed under the player (30-dec-2026). On a card shown whole
+  the label sat on the printed name, unless the clock was in that corner and pushed it down.
+- Guard: `src/board/CardSlot.test.tsx` · `e2e/card-marks.spec.ts`

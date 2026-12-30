@@ -1512,10 +1512,10 @@ html.fx-off .card-icon.icon-gained {
   height: 66%;
 }
 
-/* Face-down Special Type Badges */
+/* Face-down Special Type Badges. BRD-89: under the name printed on the card, at any size. */
 .facedown-badges {
   position: absolute;
-  top: 4px;
+  top: calc(var(--card-w, 100px) * 0.16);
   left: 4px;
   max-width: calc(100% - 8px);
   display: flex;
@@ -2128,6 +2128,10 @@ html.fx-off .entered-glow {
   top: 4px;
   left: 50%;
   margin-left: calc(var(--badge-size) / -2);
+}
+
+.card-slot.is-compact .facedown-badges {
+  top: 4px;
 }
 
 .card-slot.is-compact .sickness-veil svg {

@@ -1264,3 +1264,33 @@ describe('BRD-82: the number of a condition on the card', () => {
     expect(plate(renderInGame(<CardSlot card={stomper({ faceDown: true, morphed: true })} showPt />).container)).toBeNull()
   })
 })
+
+describe('BRD-89: a face-down permanent says how it is face down once', () => {
+  const name = (container: HTMLElement) => container.querySelector('.compact-name, .rc-name')?.textContent
+  const label = (container: HTMLElement) => container.querySelector('.facedown-type-badge')?.textContent
+  const manifest = () => Object.values(cardShapesGameView().players![1].battlefield!).find((p) => p.manifested)!
+
+  it('BRD-89: a compact tile has the label, and names the card only to who may look at it', async () => {
+    const mine = render(<CardSlot card={shape('Disguise: Unyielding Gatekeeper')} compact />)
+    await act(async () => {})
+    expect([label(mine.container), name(mine.container)]).toEqual(['Disguise', 'Unyielding Gatekeeper'])
+    const theirs = render(<CardSlot card={manifest()} compact />)
+    await act(async () => {})
+    expect([label(theirs.container), name(theirs.container)]).toEqual(['Manifest', ''])
+  })
+
+  it('BRD-89: drawn as text it says it in its name, and is drawn so from the start', () => {
+    setSetting('cardRender', 'rendered')
+    try {
+      const mine = render(<CardSlot card={shape('Disguise: Unyielding Gatekeeper')} />)
+      expect(mine.container.querySelector('[data-sleeve-id]')).toBeNull()
+      expect([label(mine.container), name(mine.container)]).toEqual([undefined, 'Disguise: Unyielding Gatekeeper'])
+      const theirs = render(<CardSlot card={manifest()} />)
+      expect([label(theirs.container), name(theirs.container)]).toEqual([undefined, 'Manifest'])
+      const unknown = render(<CardSlot card={{ ...manifest(), manifested: false, name: '', displayName: '', expansionSetCode: '', imageFileName: '' }} />)
+      expect(unknown.container.querySelector('[data-sleeve-id]')).not.toBeNull()
+    } finally {
+      setSetting('cardRender', 'image')
+    }
+  })
+})
