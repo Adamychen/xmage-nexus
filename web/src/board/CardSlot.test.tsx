@@ -782,6 +782,12 @@ describe('CardSlot hidden name (art branch)', () => {
   })
 })
 
+it('BRD-86: the mark of a transformed card is not the moon of the day and night', () => {
+  const { container } = render(<CardSlot card={shape('Insectile Aberration')} />)
+  const mark = container.querySelector('.card-transform-badge.is-transformed')
+  expect(mark?.querySelector('svg')?.getAttribute('class')).toContain('lucide-refresh-cw')
+})
+
 it('BRD-42: a Class says its level once, on its badge', () => {
   const { container } = render(<CardSlot card={shape('Wizard Class')} />)
   expect(container.querySelector('.designation-badge.is-classlevel')?.textContent).toContain('2')

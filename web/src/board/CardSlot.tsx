@@ -21,7 +21,7 @@ import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
 import { cardDesignations, gainedDesignations, pairedPartnerName, classLevelOf, evidenceCounts, protectorName, chosenModeOf, type Designation } from './designations'
 import { roomDoorsOf } from '../game/rooms'
-import { hasOtherFace, isFlipCard } from './cardFaces'
+import { showsFaceMark } from './cardFaces'
 import RoomLocks from './RoomLocks'
 import { useChangeFlag } from '../game/useChangeFlag'
 import CardIcons from './CardIcons'
@@ -807,13 +807,13 @@ const showPtBadge =
         </div>
       )}
 
-      {hasOtherFace(card) && !isFlipCard(card) && !isFaceDownCard && (
+      {showsFaceMark(card) && !isFaceDownCard && (
         <BadgeTip
           className={`card-transform-badge ${perm.transformed ? 'is-transformed' : ''}`}
           data-badge-zone="transform"
           tip={{ title: perm.transformed ? t('wiki', 'face_back') : t('wiki', 'face_front') }}
         >
-          {perm.transformed ? <Icon name="moon" size={11} /> : <Icon name="sun" size={11} />}
+          <Icon name="refresh" size={11} />
         </BadgeTip>
       )}
 

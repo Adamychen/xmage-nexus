@@ -1741,3 +1741,18 @@ An attachment stays upright behind it, as behind any tapped card.
 
 - Why: only the top card turned, so the pile was a cross drawn over the next card (28-dec-2026).
 - Guard: `src/board/layout/itemModel.test.ts` · `src/board/BoardZone.battlefield.test.tsx` · `e2e/board-item-model.spec.ts` · `e2e/card-shapes.spec.ts`
+
+### BRD-86 · Only a card that can turn over in play is marked as having another face
+A permanent that can transform or convert carries two arrows in a circle, gold on its front and violet on
+its back, that name the face under the pointer. On a card shown whole they stand under the name, on a
+drawn card at its foot and on a compact tile over its plate, so they never cover the name. In play nothing
+else carries them: not a copy, which has one face, nor a modal card, which stays on the face it was cast
+with, a Room or a flip card. Out of play every card with two faces does, since either may be cast.
+
+- Why: the mark was a sun or a moon over the name, on a copy and on the land of a modal card too: the
+  server sends the name of the printed card in `alternateName` (`PermanentView`), and the client took it for
+  a face. The user took it for a bug (30-dec-2026). The sun and the moon are the plaque of the day and
+  night (BRD-78), and most cards that transform have nothing to do with it. `transformable` is also true on
+  a modal card with two permanents (`ModalDoubleFacedCard.isTransformable`), so what tells them apart is the
+  text of the two faces: transform, convert, daybound, nightbound or craft.
+- Guard: `src/board/cardFaces.test.ts` · `src/board/CardSlot.test.tsx` · `e2e/card-shapes.spec.ts`
