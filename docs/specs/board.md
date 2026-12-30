@@ -1696,13 +1696,15 @@ gives the number up, and the preview still says it.
 - One plate per card: with several counts it draws the first the engine sends, and the tooltip lists all.
 - A zero is drawn, dimmed: that nothing counts yet is what the player has to know.
 - What the table already shows with a mark of its own is left out: the class level and the speed.
-- What a card counts in a hand or a sideboard is drawn only for the player who controls the card
-  (CRD-22). A face-down card says no number.
+- Only public numbers are drawn, the same for the whole table. What a card counts in a hand or a
+  sideboard is on no plate: the player who controls the card reads it in the preview (CRD-22).
+- A face-down card says no number.
 
 - Why: "Can't attack" on Topiary Stomper did not say how many lands were missing, and the count was only
   in the text of the hover preview. The user asked for the number on the card, as MTG Arena shows it, and
   chose the place over the power and toughness from three mockups (28-dec-2026). Arena uses the opposite
-  corner, which here belongs to the counters.
+  corner, which here belongs to the counters. The plate is part of the table, so the user asked for
+  public numbers only (30-dec-2026): the player who controls the card still had the private ones there.
 - Guard: `src/board/hintValues.test.ts` · `src/board/useHintRoom.test.ts` · `src/board/CardSlot.test.tsx` · `src/game/hiddenHandHints.test.tsx` · `e2e/card-values.spec.ts`
 
 ### BRD-83 · A Room shows which of its doors are open

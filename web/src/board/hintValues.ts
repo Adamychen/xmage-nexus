@@ -1,4 +1,4 @@
-import { HINT_START } from '../game/hiddenHandHints'
+import { HIDDEN_ZONE, HINT_START } from '../game/hiddenHandHints'
 import { plainEngineText, type TextSubject } from '../utils/textRefs'
 
 /** A number the engine counts for a card, and the words that say what it is. */
@@ -24,7 +24,7 @@ export function cardHintValues(rules: readonly string[] | null | undefined, subj
   const out: HintValue[] = []
   for (const line of rules.slice(start + 1)) {
     const found = line.startsWith('ICON_') ? CURRENT.exec(line) : COUNT.exec(line)
-    if (!found || SHOWN_ELSEWHERE.test(line)) continue
+    if (!found || SHOWN_ELSEWHERE.test(line) || HIDDEN_ZONE.test(line)) continue
     const text = plainEngineText(line, subject)
     if (!out.some((v) => v.text === text)) out.push({ value: Number(found[1] ?? found[2]), text })
   }

@@ -42,6 +42,12 @@ describe('BRD-82: the numbers the engine counts for a card', () => {
     expect(cardHintValues(undefined)).toEqual([])
   })
 
+  it('BRD-82: draws only public numbers, also for the player whose hand or sideboard is counted', () => {
+    const sideboard = "Cards in your sideboard: 7 (<i>Right click on battlefield to open player's sideboard at any time</i>)"
+    expect(values(['land cards in your hand: 2', sideboard])).toEqual([])
+    expect(values(['land cards in your hand: 2', 'cards in your hand: 5', 'Lands you control: 4']).map((v) => v.value)).toEqual([5, 4])
+  })
+
   it('BRD-82: leaves out what the table already shows with a mark of its own', () => {
     expect(values(['Class level: 2', 'Your current speed: 3'])).toEqual([])
   })
