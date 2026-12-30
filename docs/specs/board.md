@@ -1759,3 +1759,12 @@ with, a Room or a flip card. Out of play every card with two faces does, since e
   a modal card with two permanents (`ModalDoubleFacedCard.isTransformable`), so what tells them apart is the
   text of the two faces: transform, convert, daybound, nightbound or craft.
 - Guard: `src/board/cardFaces.test.ts` · `src/board/CardSlot.test.tsx` · `e2e/card-shapes.spec.ts`
+
+### BRD-87 · The clock of a creature that just arrived never covers its name
+The summoning sickness clock stands on the left under the name of a card shown whole, with the mark of
+BRD-86 below it. On a drawn card both stand side by side at the foot, across from the power, and the rules
+text keeps clear of them. A compact tile has its name at the bottom, so its clock stays at the top.
+
+- Why: the clock sat on the corner where the name starts, so a creature that had just arrived read "ver of
+  Secrets" (30-dec-2026), and with the mana pill in that corner it moved to the middle of the name.
+- Guard: `e2e/card-marks.spec.ts`

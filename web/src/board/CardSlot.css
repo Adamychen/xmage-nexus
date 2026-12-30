@@ -1415,10 +1415,10 @@ html.fx-off .card-icon.icon-gained {
   bottom: calc(var(--hint-foot) + var(--stat-badge-h) + 4px);
 }
 
-/* Summoning Sickness */
+/* Summoning Sickness. BRD-87: under the name on the left, and over the mark of BRD-86. */
 .sickness-badge {
   position: absolute;
-  top: 4px;
+  top: calc(var(--card-w, 100px) * 0.22 - 3px);
   left: 4px;
   right: auto;
   font-size: var(--fs-sm);
@@ -1757,6 +1757,10 @@ html.fx-off .card-slot.fx-designation-swell {
   z-index: 6;
   pointer-events: none;
   box-shadow: 0 2px 6px var(--shade-3);
+}
+
+.sickness-badge ~ .card-transform-badge {
+  top: calc(var(--card-w, 100px) * 0.22 + var(--badge-size) - 1px);
 }
 
 .card-transform-badge.is-transformed {
@@ -2151,10 +2155,20 @@ html.fx-off .entered-glow {
   right: 4px;
 }
 
-/* The text of a drawn card starts under its name: the mark goes to its foot, beside the power. */
+/* The text of a drawn card starts under its name: its marks go to its foot, beside the power. */
+.card-slot > .rc ~ .sickness-badge,
 .card-slot > .rc ~ .card-transform-badge {
   top: auto;
   bottom: 4px;
+}
+
+.card-slot > .rc ~ .sickness-badge ~ .card-transform-badge {
+  left: calc(6px + var(--badge-size));
+}
+
+/* The text keeps clear of them, as it does of the power, and is fitted again when they go. */
+.card-slot:has(> :is(.sickness-badge, .card-transform-badge)) > .rc .rc-text {
+  padding-bottom: calc(var(--badge-size) + var(--sp-1));
 }
 
 .card-slot.is-compact .card-transform-badge {
@@ -2162,13 +2176,6 @@ html.fx-off .entered-glow {
   bottom: calc(var(--plate-h) + 3px);
   left: auto;
   right: 4px;
-}
-
-/* Classic cards with the mana pill (settings → show mana sources): the pill
-   takes the top-left corner, so the sickness badge moves to the top centre. */
-.card-slot.has-mana-pill .sickness-badge {
-  left: 50%;
-  margin-left: calc(var(--badge-size) / -2);
 }
 
 [data-badge-hidden='true'] {
