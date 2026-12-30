@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { MTG_KEYWORDS } from './data/mtgKeywords'
 
 const SRC = fileURLToPath(new URL('.', import.meta.url))
 const STATIC_IMPORT = /^(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s+)?'(\.[^']+)'/gm
@@ -36,6 +37,11 @@ describe('what the page opens with', () => {
     expect([...page]).toContain('decks/starterDeckCatalog.ts')
     expect([...page]).not.toContain('data/tokenImages.generated.json')
     expect([...page]).not.toContain('decks/metaDeckCatalog.ts')
+  })
+
+  it('TST-11: the keyword catalogue carries only what the client reads', () => {
+    const fields = new Set(MTG_KEYWORDS.flatMap((k) => Object.keys(k)))
+    expect([...fields].sort()).toEqual(['category', 'icon', 'id', 'name', 'parameterRegex', 'ruleSnippet', 'type'])
   })
 
   it('CRD-21: the game brings the token table with it, and nothing loads its screen without the table', () => {

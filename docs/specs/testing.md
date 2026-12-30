@@ -140,11 +140,16 @@ CI fails when the entry chunk goes over 470 KB gzip (`scripts/check-bundle-size.
 that one screen needs loads with that screen, and the lobby fetches it ahead of time so opening the
 screen does not wait: the token table comes with the game (CRD-21) and the deck catalogue with the deck
 browser. The three starter decks stay in the entry chunk (`src/decks/starterDeckCatalog.ts`), because
-joining or creating a table reads them at once. Code that only moves to another chunk the page also
-opens with is not a saving, even if the check goes down.
+joining or creating a table reads them at once. The keyword catalogue (`src/data/mtgKeywords.ts`) stays
+too, because the help of the lobby and the cards read it, and it is generated with only the fields they
+read. Code that only moves to another chunk the page also opens with is not a saving, even if the check
+goes down.
 
 - Why: the entry chunk had grown to 469.8 KB, so almost any pull request turned the check red
   (29-dec-2026). Raising the budget would only have made every first visit slower. Loading the
   whole deck browser on demand looked like 88 KB less, but the bundler had moved 60 of them to a shared
-  chunk that `index.html` asks for as well, so only its data is loaded on demand.
+  chunk that `index.html` asks for as well, so only its data is loaded on demand. The waiting room is
+  the same case and stays where it is: on demand it takes 203 KB off the entry chunk and 2 KB off what
+  the page opens with, and the check would no longer notice growth (30-dec-2026). The keyword catalogue
+  carried 8 KB of names and summaries nobody read, because the client shows the ones of `i18n.keywords`.
 - Guard: `src/entryChunk.test.ts`
