@@ -782,6 +782,12 @@ describe('CardSlot hidden name (art branch)', () => {
   })
 })
 
+it('BRD-42: a Class says its level once, on its badge', () => {
+  const { container } = render(<CardSlot card={shape('Wizard Class')} />)
+  expect(container.querySelector('.designation-badge.is-classlevel')?.textContent).toContain('2')
+  expect(container.querySelector('.card-icon.ability')).toBeNull()
+})
+
 describe('CRD-24: a flipped flip card', () => {
   afterEach(cleanup)
 

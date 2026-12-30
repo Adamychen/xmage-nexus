@@ -939,13 +939,14 @@ copies, with the side panel and without it, and in both card styles.
 A planeswalker's loyalty, a battle's defense and a saga's chapter have their own badge, so the
 counter the server sends for them ("loyalty 7", "defense 3", "lore 2") is left out of the counter
 badges, whatever the card style is. Every other counter (+1/+1, charge, poison, oil, stun…) keeps
-its badge.
+its badge. The level of a Class is on its "Lv. 2" badge, so the icon the server sends with the same
+number is left out.
 
 - Why: the board drew "+7" beside the loyalty shield and "3" beside the defense, the same number
   twice, on a card that has little room for badges. The filter existed for the compact tiles only,
   so the full board, which is where the player looks, was the one place that showed the pair
   (13-nov-2026).
-- Guard: `src/board/CardSlot.compact.test.tsx`
+- Guard: `src/board/CardSlot.compact.test.tsx` · `src/board/CardSlot.test.tsx`
 
 ### BRD-43 · Loyalty and defense are printed on their own plates
 Like BRD-42, this is the card and not the board: it holds in every layout and card style, and in the

@@ -43,7 +43,8 @@ export default function CardIcons({ icons, cardId }: { icons?: CardIcon[]; cardI
   const restrictions = icons.filter((i) => i.cardIconType === 'OTHER_HAS_RESTRICTIONS')
   const commander = icons.find((i) => i.cardIconType === 'COMMANDER')
   const others = icons.filter(
-    (i) => i.cardIconType !== 'OTHER_HAS_RESTRICTIONS' && i.cardIconType !== 'COMMANDER' && !iconKeywordId(i),
+    // BRD-42: the level of a Class is on its own badge (`cardDesignations`).
+    (i) => i.cardIconType !== 'OTHER_HAS_RESTRICTIONS' && i.cardIconType !== 'COMMANDER' && i.cardIconType !== 'ABILITY_CLASS_LEVEL' && !iconKeywordId(i),
   )
   if (restrictions.length === 0 && others.length === 0 && !commander) return null
 
