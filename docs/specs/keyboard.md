@@ -96,7 +96,7 @@ Ctrl/Cmd + click, Shift/F and Esc.
 ### KEY-9 · Shift or F flips the card being looked at
 While the hover preview or the card inspector shows a card with a second face (transforming,
 modal double-faced, or one with an alternate face), Shift or F shows the other face; pressing again
-turns it back. A face-down card has nothing to flip.
+turns it back. On a copy it shows the card it was before (CRD-26). A face-down card has nothing to flip.
 
 - Why: so that the back face can be read without leaving the board.
 - Guard: `src/board/FloatingCardPreview.test.tsx`

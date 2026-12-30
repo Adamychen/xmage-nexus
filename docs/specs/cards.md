@@ -376,3 +376,20 @@ carries no sun or moon: it has one face.
   Tenderfoot, and its preview showed the card the wrong way up (28-dec-2026). The desktop client turns the
   card half a circle too.
 - Guard: `src/board/cardFaces.test.ts` · `src/board/FloatingCardPreview.test.tsx` · `src/board/CardInspector.test.tsx` · `src/board/CardSlot.test.tsx`
+
+### CRD-26 · The other card of a copy is the one it was before
+Over a permanent that is a copy, the hover preview and the inspector call what is in play "Copy" and turn, with
+Shift or F (KEY-9), to the original card: the one it was before copying, whole, with its own name, cost,
+rules, power, toughness and picture. They are two cards and not two faces, so nothing says front or back.
+
+- It wins over any face: a copy of a flip card or of a Room turns to the original card too, and so does a
+  card with two faces while it is a copy.
+- A rival's copy has nothing to turn to, because the server sends the original card to its controller only,
+  and neither does a copy of a card with its own name. A rival's copy of a flip card still turns to the
+  other half (CRD-24).
+- A token made as a copy was never another card. If it has two faces it turns between them (CRD-23).
+
+- Why: over a Phantasmal Image that copies an Elvish Mystic the switch read "Front" and "Back", and the back was
+  the name of the Image with the cost, the rules and the 1/1 of the Mystic (30-dec-2026). The server puts the
+  name of the original card in `alternateName` and the whole card in `original` (`PermanentView`).
+- Guard: `src/board/cardFaces.test.ts` · `src/board/FloatingCardPreview.test.tsx` · `src/board/CardInspector.test.tsx`

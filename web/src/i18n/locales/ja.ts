@@ -1779,6 +1779,8 @@ export const ja: TranslationSchema = {
     card_inspect_face_back: '第2面',
     card_inspect_face_in_play: '戦場にある面',
     card_inspect_flip_title: 'もう一方の面を表示 (Shift / F)',
+    card_inspect_original: '元のカード',
+    card_inspect_copy_title: 'コピーと元のカードを切り替える (Shift / F)',
     card_inspect_rarity_common: 'コモン',
     card_inspect_rarity_uncommon: 'アンコモン',
     card_inspect_rarity_rare: 'レア',

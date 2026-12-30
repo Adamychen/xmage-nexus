@@ -11,7 +11,7 @@ import { cardTypeLine } from '../cards/rendered/cardLayout'
 import { CardPrintingsModal } from '../decks/CardPrintingsModal'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
-import { activeCardFace, hasOtherFace, isBackFaceShown, isFlipCard, isUpsideDown } from './cardFaces'
+import { activeCardFace, cardBeforeCopy, hasOtherFace, isBackFaceShown, isFlipCard, isUpsideDown } from './cardFaces'
 import {
   findPermanent,
   hasBattlefieldDetails,
@@ -200,6 +200,14 @@ export default function CardInspector() {
     const target = findPermanent(game, id)
     if (target) setState({ inspectedCard: target })
   }
+  const isCopy = !!cardBeforeCopy(source)
+  const facesTitle = t('dialogs', isCopy ? 'card_inspect_copy_title' : 'card_inspect_flip_title')
+  const inPlayTitle = t('dialogs', isCopy ? 'card_inspect_on_battlefield' : 'card_inspect_face_in_play')
+  const faceLabel = (back: boolean) => {
+    if (isCopy) return t('dialogs', back ? 'card_inspect_original' : 'card_inspect_copy')
+    if (isFlipCard(source)) return cardName(back === showingBack ? active : activeCardFace(source, !showBackFace))
+    return t('dialogs', back ? 'card_inspect_face_back' : 'card_inspect_face_front')
+  }
   const pickFace = (back: boolean) => { if (back !== showingBack) setShowBackFace((turned) => !turned) }
 
   return createPortal(
@@ -235,7 +243,7 @@ export default function CardInspector() {
         <div className="card-inspector-info">
           <header className="card-inspector-head">
             {hasSecondFace && (
-              <div className="card-inspector-faces" role="group" aria-label={t('dialogs', 'card_inspect_face_group')} title={t('dialogs', 'card_inspect_flip_title')}>
+              <div className="card-inspector-faces" role="group" aria-label={isCopy ? facesTitle : t('dialogs', 'card_inspect_face_group')} title={facesTitle}>
                 {([false, true] as const).map((back) => (
                   <ChipButton
                     key={String(back)}
@@ -245,12 +253,10 @@ export default function CardInspector() {
                     onClick={() => pickFace(back)}
                   >
                     {live && backInPlay === back && (
-                      <span className="card-inspector-face-dot" title={t('dialogs', 'card_inspect_face_in_play')} aria-label={t('dialogs', 'card_inspect_face_in_play')} />
+                      <span className="card-inspector-face-dot" title={inPlayTitle} aria-label={inPlayTitle} />
                     )}
                     {back && <Icon name="swap" size={13} />}
-                    {isFlipCard(source)
-                      ? cardName(back === showingBack ? active : activeCardFace(source, !showBackFace))
-                      : t('dialogs', back ? 'card_inspect_face_back' : 'card_inspect_face_front')}
+                    {faceLabel(back)}
                   </ChipButton>
                 ))}
                 <kbd className="card-inspector-kbd" aria-hidden="true">F</kbd>

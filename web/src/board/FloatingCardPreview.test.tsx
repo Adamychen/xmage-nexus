@@ -4,7 +4,8 @@ import FloatingCardPreview from './FloatingCardPreview'
 import { setLanguage } from '../i18n'
 import { setSetting } from '../state/store'
 import { RECORDED_SHAPES, cardShapesGameView } from '../__fixtures__/cardShapes'
-import type { CardView, PermanentView } from '../net/types'
+import clonesFrame from '../../fixtures/recorded/clones.json' with { type: 'json' }
+import type { CardView, PermanentView, GameView } from '../net/types'
 
 vi.mock('../cards/cardImages', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../cards/cardImages')>()),
@@ -346,6 +347,16 @@ describe('FloatingCardPreview', () => {
     expect(read()).toEqual(['Insectile Aberration', '3/2', 'Reverso (Shift / F)'])
     fireEvent.keyDown(window, { key: 'Shift' })
     expect(read()).toEqual(['Delver of Secrets', '1/1', 'Anverso (Shift / F)'])
+  })
+
+  it('CRD-26: Shift over a copy shows the whole card it was before, and says so', () => {
+    const anchor = { left: 200, top: 200, right: 290, bottom: 326, width: 90, height: 126 } as DOMRect
+    const copy = (clonesFrame.gameView as unknown as GameView).players!.flatMap((p) => Object.values(p.battlefield ?? {})).find((p) => p.copy)!
+    const { container } = render(<FloatingCardPreview card={copy} anchorRect={anchor} boardRect={dummyBoardRect} />)
+    const read = () => ['.floating-card-name', '.floating-card-pt', '.flip-label'].map((s) => container.querySelector(s)?.textContent)
+    expect(read()).toEqual(['Elvish Mystic', '1/1', 'Copia (Shift / F)'])
+    fireEvent.keyDown(window, { key: 'Shift' })
+    expect(read()).toEqual(['Phantasmal Image', '0/0', 'Carta original (Shift / F)'])
   })
 
   it('suppresses preview when modal is open and inModal is false', async () => {    const card: PermanentView = {

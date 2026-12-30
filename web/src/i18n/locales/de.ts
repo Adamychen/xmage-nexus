@@ -1779,6 +1779,8 @@ export const de: TranslationSchema = {
     card_inspect_face_back: 'Rückseite',
     card_inspect_face_in_play: 'Seite im Spiel',
     card_inspect_flip_title: 'Andere Seite zeigen (Shift / F)',
+    card_inspect_original: 'Originalkarte',
+    card_inspect_copy_title: 'Zwischen Kopie und Originalkarte wechseln (Shift / F)',
     card_inspect_rarity_common: 'Common',
     card_inspect_rarity_uncommon: 'Uncommon',
     card_inspect_rarity_rare: 'Rare',
