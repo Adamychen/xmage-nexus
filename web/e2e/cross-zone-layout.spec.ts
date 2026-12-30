@@ -14,7 +14,10 @@ async function openTenCards(page: Page, prefix: string) {
   await expect(page.locator('.cross-zone-overlay')).toBeVisible({ timeout: 10_000 })
   await expect(page.locator('.cross-zone-entry')).toHaveCount(10)
   await expect(page.locator('.cross-zone-overlay .zone-fan.is-measured')).toHaveCount(1)
-  await page.waitForTimeout(300)
+  // The cards open from the middle, one over another: read before that ends, the fan is narrower than
+  // it will be, and a sweep over it misses the outer cards. On a busy machine it takes longer.
+  await page.locator('.cross-zone-overlay .zone-fan-item').evaluateAll((cards) =>
+    Promise.all(cards.flatMap((card) => card.getAnimations()).map((a) => a.finished.catch(() => null))))
   return pageErrors
 }
 
