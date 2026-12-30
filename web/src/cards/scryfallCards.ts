@@ -142,9 +142,9 @@ async function askCollection(identifiers: CollectionIdentifier[], opts: Collecti
   return res.ok ? ((await res.json()) as CollectionResponse) : null
 }
 
-function primePrinting(card: ScryfallCardJson): void {
+function primePrinting(card: ScryfallCardJson, lang?: string): void {
   if (!card.set || !card.collector_number) return
-  primeScryfallJson(printingUrl({ setCode: card.set, cardNumber: card.collector_number }), card, { persist: true })
+  primeScryfallJson(printingUrl({ setCode: card.set, cardNumber: card.collector_number }, lang), card, { persist: true })
 }
 
 function foldName(name: string): string {
@@ -238,6 +238,17 @@ export async function primeCardsByName(requests: NamedCardRequest[], opts: { urg
 /** Past about 1,000 characters Scryfall cuts a search short, and refuses what is left of it. */
 const MAX_QUERY_LENGTH = 900
 
+/** Splits `items`, in order, into batches as long as `fits` lets them be. */
+function inBatches<T>(items: T[], fits: (batch: T[]) => boolean): T[][] {
+  const batches: T[][] = []
+  for (const item of items) {
+    const last = batches.at(-1)
+    if (last && fits([...last, item])) last.push(item)
+    else batches.push([item])
+  }
+  return batches
+}
+
 interface CardListJson {
   data?: ScryfallCardJson[]
   has_more?: boolean
@@ -272,18 +283,10 @@ async function searchAlternateNames(names: string[], opts: CollectionOptions): P
  * Only for names that are no card's own.
  */
 async function primeAlternateNames(names: string[], opts: CollectionOptions): Promise<void> {
-  const batches: string[][] = []
-  for (const name of names) {
-    // no alternate name has a double quote, and it would end the quoted name of the search
-    if (name.includes('"')) {
-      primeScryfallJson(namedCardUrl(name), null)
-      continue
-    }
-    const last = batches.at(-1)
-    if (last && alternateNamesQuery([...last, name]).length <= MAX_QUERY_LENGTH) last.push(name)
-    else batches.push([name])
-  }
-  for (const batch of batches) {
+  // no alternate name has a double quote, and it would end the quoted name of the search
+  for (const name of names) if (name.includes('"')) primeScryfallJson(namedCardUrl(name), null)
+  const askable = names.filter((name) => !name.includes('"'))
+  for (const batch of inBatches(askable, (some) => alternateNamesQuery(some).length <= MAX_QUERY_LENGTH)) {
     if (opts.signal?.aborted) return
     const cards = await searchAlternateNames(batch, opts).catch(() => null)
     if (!cards) continue
@@ -336,30 +339,84 @@ export async function findAlternateNames(
 export type PrintingRef = Required<Omit<CardRef, 'cardName'>>
 
 export interface PrimePrintingsOptions extends CollectionOptions {
+  /** Card language to bring along with English; English alone by default. */
+  lang?: string
   /** Fewer unknown printings than this are left for their own lookups, which are faster. */
   atLeast?: number
+  /** Called as each request ends, with the `printingUrl` of the cards it asked for. */
+  onBatchEnd?: (urls: Set<string>) => void
+}
+
+/** Two languages of each card in one page of a search, which holds 175; more cards take longer to answer. */
+const SEARCH_BATCH_SIZE = 45
+
+/** No parentheses around each card: Scryfall refuses a search with more than 20 nested conditions. */
+function printingsQuery(refs: PrintingRef[], lang: string): string {
+  const cards = refs.map(({ setCode, cardNumber }) =>
+    `e:${setCode.toLowerCase()} cn:${/^[\w-]+$/.test(cardNumber) ? cardNumber : `"${cardNumber}"`}`)
+  return `(lang:${lang} or lang:en) (${cards.join(' or ')})`
+}
+
+async function primeFromCollection(batch: PrintingRef[], request: CollectionOptions): Promise<void> {
+  const body = await askCollection(batch.map((ref) => ({ set: ref.setCode.toLowerCase(), collector_number: ref.cardNumber })), request)
+  for (const card of body?.data ?? []) primePrinting(card)
 }
 
 /**
- * CRD-12: asks Scryfall about many printings by set and number, 75 per request, and stores each
- * answer under the URL of its single lookup. Printings already cached are not asked again, and one
- * the collection does not find is left to its own lookup. The answers are the English cards: the
- * collection has no other language. Rejects with ScryfallUnavailableError when the network failed;
- * a refused or unanswered batch is not an error, its cards are just not cached.
+ * The collection only has the English cards, so another language is searched for, with English in the
+ * same answer: a card that came in English alone has no translation, and is remembered as such.
+ */
+async function primeFromSearch(batch: PrintingRef[], lang: string, request: CollectionOptions): Promise<void> {
+  const res = await scryfallFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(printingsQuery(batch, lang))}&unique=prints`, request)
+  if (!res.ok) return
+  const { data = [], has_more } = (await res.json()) as CardListJson
+  const came = new Set<string>()
+  for (const card of data) {
+    const cardLang = card.lang === 'en' ? undefined : card.lang
+    primePrinting(card, cardLang)
+    came.add(printingUrl({ setCode: card.set ?? '', cardNumber: card.collector_number ?? '' }, cardLang))
+  }
+  if (has_more) return
+  for (const ref of batch) {
+    if (came.has(printingUrl(ref)) && !came.has(printingUrl(ref, lang))) primeScryfallJson(printingUrl(ref, lang), null)
+  }
+}
+
+/** Token sets are the only ones written in lower case (`tgrn`), and they have no translations; `TDM` is a real set. */
+export function isTokenSet(setCode: string): boolean {
+  return /^t[a-z0-9]+$/.test(setCode)
+}
+
+/** Whether drawing a printing in `lang` still needs an answer: the translation, or English when there is none. */
+async function isUnknown(ref: PrintingRef, lang: string | undefined): Promise<boolean> {
+  const translated = lang && !isTokenSet(ref.setCode) ? await scryfallCachedJson(printingUrl(ref, lang), { persist: true }) : null
+  if (translated !== null) return translated === undefined
+  return (await scryfallCachedJson(printingUrl(ref), { persist: true })) === undefined
+}
+
+/**
+ * CRD-12: asks Scryfall about many printings by set and number, 75 per request in English and 45 with
+ * a second language, and stores each answer under the URL of its single lookup. Printings already
+ * cached are not asked again, and one that is not found is left to its own lookup. Rejects with
+ * ScryfallUnavailableError when the network failed; a refused or unanswered batch is not an error,
+ * its cards are just not cached.
  */
 export async function primeCardsByPrinting(refs: PrintingRef[], opts: PrimePrintingsOptions = {}): Promise<void> {
-  const { atLeast = 1, ...request } = opts
-  const byUrl = new Map(refs.map((ref) => [printingUrl(ref), ref]))
-  const cached = await Promise.all([...byUrl.keys()].map((url) => scryfallCachedJson(url, { persist: true })))
-  const pending = [...byUrl.values()].filter((_ref, i) => cached[i] === undefined)
+  const { atLeast = 1, onBatchEnd, lang: cardLang, ...request } = opts
+  const lang = cardLang === 'en' ? undefined : cardLang
+  const unique = [...new Map(refs.map((ref) => [printingUrl(ref), ref])).values()]
+  const unknown = await Promise.all(unique.map((ref) => isUnknown(ref, lang)))
+  const pending = unique.filter((_ref, i) => unknown[i])
   if (pending.length < atLeast) return
-  await Promise.all(Array.from({ length: Math.ceil(pending.length / COLLECTION_BATCH_SIZE) }, async (_, i) => {
-    const batch = pending.slice(i * COLLECTION_BATCH_SIZE, (i + 1) * COLLECTION_BATCH_SIZE)
+  const batches = inBatches(pending, (batch) => lang
+    ? batch.length <= SEARCH_BATCH_SIZE && printingsQuery(batch, lang).length <= MAX_QUERY_LENGTH
+    : batch.length <= COLLECTION_BATCH_SIZE)
+  await Promise.all(batches.map(async (batch) => {
     try {
-      const body = await askCollection(batch.map((ref) => ({ set: ref.setCode.toLowerCase(), collector_number: ref.cardNumber })), request)
-      for (const card of body?.data ?? []) primePrinting(card)
+      await (lang ? primeFromSearch(batch, lang, request) : primeFromCollection(batch, request))
     } catch (err) {
       if (err instanceof TypeError) throw new ScryfallUnavailableError(COLLECTION_URL)
     }
+    onBatchEnd?.(new Set(batch.map((ref) => printingUrl(ref))))
   }))
 }

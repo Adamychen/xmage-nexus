@@ -4,6 +4,7 @@ import './tokenTable'
 import { resetCardArtPreferences, setCardArtPreference } from './artPreferences'
 import { noteGameForArt } from './foreignCards'
 import type { CardView, GameView } from '../net/types'
+import { answerPrintingSearch, isPrintingSearch } from '../__fixtures__/scryfallSearch'
 import { setCardLanguage } from '../i18n'
 import { primeScryfallJson, scryfallFetch, scryfallJson, setScryfallPacing } from './scryfallClient'
 import { fetchCardJson } from './scryfallCards'
@@ -567,6 +568,8 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
   const NOT_IN_COLLECTION = '404'
   const COLLECTION = 'https://api.scryfall.com/cards/collection'
   let batches: number[] = []
+  /** Cards of each search in another language, in the order asked. */
+  let searches: string[][] = []
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
   const ofSet = (set: string, i: number) => ({ id: `${set}${i}`, name: `Card ${i}`, expansionSetCode: set, cardNumber: String(i + 1) }) as CardView
   const hand = (n = 7) => Array.from({ length: n }, (_, i) => ofSet('MKM', i))
@@ -581,6 +584,11 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
       if (kind === 'hang') await new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
       await wait(ANSWER_MS)
       if (kind === 'network') throw new TypeError('Failed to fetch')
+      if (isPrintingSearch(url)) {
+        const answer = answerPrintingSearch(url, (set, n, lang) => lang === 'en' || reply(`/${set}/${n}/${lang}?`, 0, 0) === 'ok')
+        searches.push(answer.asked)
+        return { ok: answer.status === 200, status: answer.status, headers: { get: () => null }, json: async () => answer.body }
+      }
       if (kind === 'missing') return { ok: false, status: 404, headers: { get: () => null }, json: async () => ({}) }
       if (url.endsWith('/cards/collection')) {
         const { identifiers } = JSON.parse(String(init.body)) as { identifiers: { set: string; collector_number: string }[] }
@@ -606,6 +614,7 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
     setScryfallPacing({ spacingMs: 150, limitedSpacingMs: 500, maxConcurrent: 3 })
     asked = []
     batches = []
+    searches = []
     t0 = Date.now()
   })
   afterEach(() => {
@@ -652,21 +661,20 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
   it('CRD-11: a card with no translation gets its English art before the cards behind it are asked for', async () => {
     setCardLanguage('es')
     scryfall((url) => (/\/es\?/.test(url) ? 'missing' : 'ok'))
-    const times = await waits(hand(30))
-    expect(times[0]).toBeLessThan(1500)
-    expect(times[29]).toBeGreaterThan(times[0])
+    const times = await waits(hand(5))
+    expect(times[0]).toBeLessThan(1000)
+    expect(times[4]).toBeGreaterThan(times[0])
   })
 
   it('CRD-11: the hand goes before the boards, though the boards ask first', async () => {
-    setCardLanguage('es')
     scryfall(() => 'ok')
-    const board = Array.from({ length: 40 }, (_, i) => ofSet('BLB', i))
-    const mine = hand()
+    const board = Array.from({ length: 3 }, (_, i) => ofSet('BLB', i))
+    const mine = hand(2)
     noteGameForArt({ players: [], myHand: Object.fromEntries(mine.map((c) => [c.id, c])) } as unknown as GameView)
     const times = await waits([...board, ...mine])
     noteGameForArt(null)
-    expect(Math.max(...times.slice(40))).toBeLessThan(2500)
-    expect(Math.max(...times.slice(0, 40))).toBeGreaterThan(5000)
+    // the first card of the board is sent before the hand has asked for anything
+    expect(Math.max(...times.slice(3))).toBeLessThan(Math.min(...times.slice(1, 3)))
   })
 
   it('CRD-19: an emblem goes before the boards too', async () => {
@@ -754,13 +762,43 @@ describe('CRD-11, CRD-12: art of the cards on screen', () => {
     expect(asked).toEqual([COLLECTION, 'https://api.scryfall.com/cards/mkm/404?format=json'])
   })
 
-  it('CRD-12: in another language each card is asked for on its own, and the batch covers the untranslated ones', async () => {
+  it('CRD-12: in another language the cards of a table are brought together, 45 to a request', async () => {
+    setCardLanguage('es')
+    scryfall(() => 'ok')
+    const sets = Array.from({ length: 24 }, (_, i) => `S${i}`)
+    const table = Array.from({ length: 96 }, (_, i) => ofSet(sets[i % 24], i))
+    expect(Math.max(...await waits(table))).toBeLessThan(1500)
+    expect(searches.map((s) => s.length)).toEqual([45, 45, 6])
+    expect(asked).toHaveLength(3)
+    expect(peekImageUrl('S3/4')).toBe('https://img.test/s3/4/es')
+  })
+
+  it('CRD-12: a card with no translation is drawn in English from the same answer', async () => {
     setCardLanguage('es')
     scryfall((url) => (/\/[13]\/es\?/.test(url) ? 'missing' : 'ok'))
-    await waits(hand(7))
-    expect(asked.filter((url) => url === COLLECTION)).toHaveLength(1)
-    expect(asked.filter((url) => url.includes('/es?'))).toHaveLength(7)
-    expect(asked).toHaveLength(8)
+    const times = await waits(hand(7))
+    expect(new Set(times).size).toBe(1)
+    expect(asked).toHaveLength(1)
+    expect(peekImageUrl('MKM/1')).toBe('https://img.test/mkm/1/en')
+    expect(peekImageUrl('MKM/2')).toBe('https://img.test/mkm/2/es')
+  })
+
+  it('CRD-12: a card does not wait for the requests of the others, and the hand is in the first one', async () => {
+    setCardLanguage('es')
+    scryfall(() => 'ok')
+    const cards = hand()
+    noteGameForArt({ players: [], myHand: Object.fromEntries(cards.map((c) => [c.id, c])) } as unknown as GameView)
+    const times = await waits([...Array.from({ length: 90 }, (_, i) => ofSet('BLB', i)), ...cards])
+    noteGameForArt(null)
+    expect(searches[0].slice(0, 7)).toEqual(cards.map((c) => `mkm/${c.cardNumber}`))
+    expect(Math.max(...times.slice(90))).toBeLessThan(ANSWER_MS + 100)
+    expect(Math.max(...times)).toBeGreaterThan(1000)
+  })
+
+  it('CRD-12: a search in another language that keeps failing gives way to single lookups', async () => {
+    setCardLanguage('es')
+    scryfall((url) => (url.includes('/cards/search') ? 'network' : 'ok'))
+    expect((await waits(hand(7))).every(Number.isFinite)).toBe(true)
   })
 
   it('CRD-11: slow background answers do not use up the slots of the cards on screen', async () => {
