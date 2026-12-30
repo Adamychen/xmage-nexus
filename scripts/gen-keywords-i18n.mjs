@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Generates the `keywords` i18n section from the curated tables in
-// scripts/keywords-i18n/<lang>.mjs + web/src/data/mtgKeywords.ts (fallback).
+// scripts/keywords-i18n/<lang>.mjs, the ids and names of web/src/data/mtgKeywords.ts and
+// the summaries of scripts/keywords-i18n/extracted.json (fallback).
 //
 // Key format (flat, so scripts/i18n-coverage.mjs parses them):
 //   keywords: { <id>_name: '…', <id>_summary: '…', … }   (534 keys)
 // Resolution per lang/id:
 //   name    = table?.name    ?? EN canonical name (mtgKeywords.ts)
-//   summary = table?.summary ?? enResolved summary (table EN ?? file text)
+//   summary = table?.summary ?? enResolved summary (table EN ?? extracted.json)
 // Every id needs a table entry; write mode refuses to replace a locale value
 // whose id has no table entry (it would be lost) unless --force is passed.
 // Also injects wiki.rule_official / wiki.rule_ability_word (generic ruleSnippet
@@ -44,13 +45,9 @@ const WIKI_RULES = {
 
 function parseKeywordsFile() {
   const src = fs.readFileSync(path.join(ROOT, 'web/src/data/mtgKeywords.ts'), 'utf8')
-  const re = /\{\s*\n\s*id: "([^"]+)",\s*\n\s*name: "([^"]+)",\s*\n\s*nameEs: "([^"]+)",[\s\S]*?summary: "((?:[^"\\]|\\.)*)",/g
-  const out = []
-  let m
-  while ((m = re.exec(src))) {
-    out.push({ id: m[1], name: m[2], summary: m[4].replace(/\\n/g, ' ').replace(/\\"/g, '"').replace(/"\s*\+\s*"/g, '').replace(/\s+/g, ' ').trim() })
-  }
-  return out
+  const summaries = JSON.parse(fs.readFileSync(path.join(TABLES_DIR, 'extracted.json'), 'utf8'))
+  return [...src.matchAll(/\{\s*\n\s*id: "([^"]+)",\s*\n\s*name: "([^"]+)",/g)]
+    .map(([, id, name]) => ({ id, name, summary: summaries[id] }))
 }
 
 function esc(v) {

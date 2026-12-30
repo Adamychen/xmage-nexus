@@ -77,7 +77,7 @@ describe('gen-keywords-i18n --check', () => {
     expect(fs.readFileSync(localeOf(root, 'de'), 'utf8')).not.toBe(before)
   }, 60_000)
 
-  it('falls back to the English mtgKeywords summary, never to the Spanish name', () => {
+  it('falls back to the English summary extracted from the engine', () => {
     const root = makeTree()
     const table = path.join(root, 'scripts', 'keywords-i18n', 'en.mjs')
     fs.writeFileSync(table, fs.readFileSync(table, 'utf8').split('\n').filter((line) => !line.startsWith('  aftermath: ')).join('\n'))
@@ -85,6 +85,5 @@ describe('gen-keywords-i18n --check', () => {
     expect(run(root, ['--force']).status).toBe(0)
     const en = fs.readFileSync(localeOf(root, 'en'), 'utf8')
     expect(en).toContain("aftermath_summary: 'Aftermath (Cast this spell only from your graveyard. Then exile it.)'")
-    expect(en).not.toContain('(Mecánica)')
   }, 60_000)
 })
