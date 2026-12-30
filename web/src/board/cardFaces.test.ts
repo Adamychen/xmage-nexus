@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { activeCardFace } from './cardFaces'
+import { activeCardFace, hasOtherFace, isUpsideDown } from './cardFaces'
 import { cardKey } from '../cards/cardImages'
-import { RECORDED_SHAPES } from '../__fixtures__/cardShapes'
+import { RECORDED_SHAPES, cardShapesGameView } from '../__fixtures__/cardShapes'
 import type { CardView } from '../net/types'
 
 const card = (over: Record<string, unknown> = {}) =>
@@ -13,6 +13,9 @@ const card = (over: Record<string, unknown> = {}) =>
     cardTypes: [],
     ...over,
   }) as unknown as CardView
+
+const kenzo = (mine: boolean) =>
+  Object.values(cardShapesGameView().players!.find((p) => p.controlled === mine)!.battlefield!).find((p) => p.name === 'Kenzo the Hardhearted')!
 
 describe('activeCardFace', () => {
   it('returns the front face by default', () => {
@@ -53,6 +56,29 @@ describe('activeCardFace', () => {
     const other = activeCardFace(perm, true)
     expect(other.name).toBe('Delver of Secrets')
     expect(cardKey(other)).toBe('ISD/51')
+  })
+
+  it('CRD-24: a flipped flip card is the half in play, upside down on its picture, and turns to the printed one', () => {
+    const perm = kenzo(true)
+    const inPlay = activeCardFace(perm, false)
+    expect([inPlay.name, inPlay.power, inPlay.toughness, isUpsideDown(perm, false)]).toEqual(['Kenzo the Hardhearted', '3', '4', true])
+    const other = activeCardFace(perm, true)
+    expect([other.name, other.power, other.toughness, isUpsideDown(perm, true)]).toEqual(['Bushi Tenderfoot', '1', '1', false])
+    expect(other.rules).toEqual(['When a creature dealt damage by {this} this turn dies, flip {this}.'])
+    expect([cardKey(inPlay), cardKey(other)]).toEqual(['CHK/2', 'CHK/2'])
+  })
+
+  it('CRD-24: a flip card that has not flipped turns its picture over, with nothing of its own half on it', () => {
+    const perm = { ...kenzo(true), ...kenzo(true).original, flipped: false } as unknown as CardView
+    expect(isUpsideDown(perm, false)).toBe(false)
+    const other = activeCardFace(perm, true)
+    expect([other.name, other.power, other.toughness, other.rules, isUpsideDown(perm, true)]).toEqual(['Kenzo the Hardhearted', undefined, undefined, [], true])
+  })
+
+  it("CRD-24: a rival's flipped card has no other half to turn to, the server does not send it", () => {
+    expect(hasOtherFace(kenzo(true))).toBe(true)
+    expect(hasOtherFace(kenzo(false))).toBe(false)
+    expect(isUpsideDown(kenzo(false), false)).toBe(true)
   })
 
   it('substitutes the hidden face-down name and clears its printing identity', () => {

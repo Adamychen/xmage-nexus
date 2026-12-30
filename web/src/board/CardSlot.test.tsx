@@ -782,6 +782,21 @@ describe('CardSlot hidden name (art branch)', () => {
   })
 })
 
+describe('CRD-24: a flipped flip card', () => {
+  afterEach(cleanup)
+
+  it('CRD-24: shows its printed 3/4 with no bonus and no sun or moon, for it has one face', () => {
+    const { container } = render(<CardSlot card={shape('Kenzo the Hardhearted')} showPt />)
+    expect([...container.querySelectorAll('.pt-value')].map((el) => [el.textContent, el.getAttribute('data-trend')])).toEqual([['3', 'same'], ['4', 'same']])
+    expect(container.querySelector('.card-transform-badge')).toBeNull()
+  })
+
+  it('CRD-24: a bonus over the printed 3/4 still reads as one', () => {
+    const { container } = render(<CardSlot card={{ ...shape('Kenzo the Hardhearted'), power: '5' }} showPt />)
+    expect([...container.querySelectorAll('.pt-value')].map((el) => el.getAttribute('data-trend'))).toEqual(['up', 'same'])
+  })
+})
+
 describe('CardSlot ptBadgeMode (issue #12)', () => {
   const creature = (over: Record<string, unknown> = {}) =>
     ({

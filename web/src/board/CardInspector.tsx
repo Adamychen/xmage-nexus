@@ -11,7 +11,7 @@ import { cardTypeLine } from '../cards/rendered/cardLayout'
 import { CardPrintingsModal } from '../decks/CardPrintingsModal'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
-import { activeCardFace, hasOtherFace, isBackFaceShown } from './cardFaces'
+import { activeCardFace, hasOtherFace, isBackFaceShown, isFlipCard, isUpsideDown } from './cardFaces'
 import {
   findPermanent,
   hasBattlefieldDetails,
@@ -155,7 +155,7 @@ export default function CardInspector() {
   const active = useMemo(() => (source ? activeCardFace(source, showBackFace) : null), [source, showBackFace])
   const hasSecondFace = hasOtherFace(source)
   const canCustomize = !!source && !source.faceDown && !!customArtName(active as CardView)
-  const transformedInPlay = (live as PermanentView | null)?.transformed === true
+  const backInPlay = !!live && isBackFaceShown(live, false)
   const showingBack = !!source && isBackFaceShown(source, showBackFace)
 
   useEffect(() => {
@@ -194,7 +194,7 @@ export default function CardInspector() {
   const showLocalizedNote = !!text?.rules?.length && getEffectiveCardLang() !== 'en'
   const rarity = inspectorRarity(active as CardView) ?? inspectorRarity(source as CardView)
   const setLabel = inspectorSetLabel(active as CardView)
-  const state = live && showingBack === transformedInPlay ? inspectorState(live, game) : null
+  const state = live && showingBack === backInPlay ? inspectorState(live, game) : null
   const loyalty = loyaltyRows(active as CardView, rules, state?.loyalty ?? null)
   const openPermanent = (id: string) => {
     const target = findPermanent(game, id)
@@ -224,7 +224,7 @@ export default function CardInspector() {
             <img
               src={imgFailed ? url : largeUrl ?? url}
               alt={displayName}
-              className={`card-inspector-img${sideways ? ' sideways-art' : ''}`}
+              className={`card-inspector-img${sideways ? ' sideways-art' : ''}${isUpsideDown(source, showBackFace) ? ' flipped-art' : ''}`}
               draggable={false}
               onError={() => setImgFailed(true)}
             />
@@ -244,11 +244,13 @@ export default function CardInspector() {
                     aria-pressed={showingBack === back}
                     onClick={() => pickFace(back)}
                   >
-                    {live && transformedInPlay === back && (
+                    {live && backInPlay === back && (
                       <span className="card-inspector-face-dot" title={t('dialogs', 'card_inspect_face_in_play')} aria-label={t('dialogs', 'card_inspect_face_in_play')} />
                     )}
                     {back && <Icon name="swap" size={13} />}
-                    {t('dialogs', back ? 'card_inspect_face_back' : 'card_inspect_face_front')}
+                    {isFlipCard(source)
+                      ? cardName(back === showingBack ? active : activeCardFace(source, !showBackFace))
+                      : t('dialogs', back ? 'card_inspect_face_back' : 'card_inspect_face_front')}
                   </ChipButton>
                 ))}
                 <kbd className="card-inspector-kbd" aria-hidden="true">F</kbd>

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FloatingCardPreview from './FloatingCardPreview'
 import { setLanguage } from '../i18n'
 import { setSetting } from '../state/store'
-import { RECORDED_SHAPES } from '../__fixtures__/cardShapes'
+import { RECORDED_SHAPES, cardShapesGameView } from '../__fixtures__/cardShapes'
 import type { CardView, PermanentView } from '../net/types'
 
 vi.mock('../cards/cardImages', async (importOriginal) => ({
@@ -317,6 +317,20 @@ describe('FloatingCardPreview', () => {
         isSecondCardFace: true,
       })
     )
+  })
+
+  it("CRD-24: the preview of a flipped card draws its picture turned to the half in play, with that half's name on the switch", async () => {
+    const anchor = { left: 200, top: 200, right: 290, bottom: 326, width: 90, height: 126 } as DOMRect
+    const kenzo = Object.values(cardShapesGameView().players!.find((p) => p.controlled)!.battlefield!).find((p) => p.name === 'Kenzo the Hardhearted')!
+    const { container } = render(<FloatingCardPreview card={kenzo} anchorRect={anchor} boardRect={dummyBoardRect} />)
+    const label = () => container.querySelector('.flip-label')?.textContent
+    await vi.waitFor(() => expect(container.querySelector('.floating-card-img')?.classList.contains('flipped-art')).toBe(true))
+    expect(label()).toBe('Kenzo the Hardhearted (Shift / F)')
+    expect(container.querySelector('.floating-card-pt')?.textContent).toBe('3/4')
+    fireEvent.keyDown(window, { key: 'Shift' })
+    expect(label()).toBe('Bushi Tenderfoot (Shift / F)')
+    await vi.waitFor(() => expect(container.querySelector('.floating-card-img')?.classList.contains('flipped-art')).toBe(false))
+    expect(container.querySelector('.floating-card-pt')?.textContent).toBe('1/1')
   })
 
   it('CRD-23: the preview of a transformed permanent reads as the face in play, and Shift gives its front', () => {

@@ -4,7 +4,7 @@ import type { CardView, PermanentView } from '../net/types'
 import { cardName, getSourceCardName, hiddenFaceDownName, isAbilityCard } from '../cards/cardImages'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
 import { isSidewaysCard } from '../cards/sidewaysCard'
-import { activeCardFace, hasOtherFace, isBackFaceShown } from './cardFaces'
+import { activeCardFace, hasOtherFace, isBackFaceShown, isFlipCard, isUpsideDown } from './cardFaces'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
 import FormattedText from '../game/FormattedText'
@@ -245,7 +245,7 @@ export default function FloatingCardPreview({
           {hasSecondFace && (
             <div className="floating-card-flip-badge" title={t('wiki', 'flip_hint')}>
               <span className="flip-icon"><Icon name="refresh" size={12} /></span>
-              <span className="flip-label">{isBackFaceShown(card, showBackFace) ? t('wiki', 'face_back') : t('wiki', 'face_front')} (Shift / F)</span>
+              <span className="flip-label">{isFlipCard(card) ? name : isBackFaceShown(card, showBackFace) ? t('wiki', 'face_back') : t('wiki', 'face_front')} (Shift / F)</span>
             </div>
           )}
 
@@ -253,7 +253,7 @@ export default function FloatingCardPreview({
             <RenderedCard card={activeCard} />
           ) : imgUrl ? (
             <>
-              <img src={imgUrl} alt={name} className={`floating-card-img${sideways ? ' sideways-art' : ''}`} draggable={false} />
+              <img src={imgUrl} alt={name} className={`floating-card-img${sideways ? ' sideways-art' : ''}${isUpsideDown(card, showBackFace) ? ' flipped-art' : ''}`} draggable={false} />
               {roomDoors && <RoomLocks doors={roomDoors} />}
               <div className="floating-card-foil" aria-hidden="true" />
               <div className="floating-card-glare" aria-hidden="true" />

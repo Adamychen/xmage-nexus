@@ -11,6 +11,11 @@ img.sideways-art {
   rotate: 90deg;
 }
 
+/* CRD-24: the picture of a flip card, turned to the half that is upside down on it. */
+img.flipped-art {
+  rotate: 180deg;
+}
+
 /* BRD-83: a locked door of a Room, over its half of the card lying down. The printed divider is at 54 %
    of the width, and the lock sits on the art, clear of the name and of the cost that opens it. */
 .room-lock {

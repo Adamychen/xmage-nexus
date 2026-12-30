@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CardInspector from './CardInspector'
+import { awaitImageUrl } from '../cards/cardImages'
 import { cardShapesGameView } from '../__fixtures__/cardShapes'
 import { setState } from '../state/store'
 import type { PermanentView } from '../net/types'
@@ -34,6 +35,18 @@ describe('CardInspector', () => {
     expect([text('.card-inspector-name'), rules(), face()]).toEqual(['Insectile Aberration', ['Flying'], 'Trasera'])
     fireEvent.keyDown(window, { key: 'Shift' })
     expect([text('.card-inspector-name'), face()]).toEqual(['Delver of Secrets', 'Frontal'])
+  })
+
+  it('CRD-24: a flipped card reads as the half in play, each half goes by its name, and its 3/4 is no bonus', async () => {
+    vi.mocked(awaitImageUrl).mockResolvedValue('https://cards.example/chk-2.jpg')
+    inspect('Kenzo the Hardhearted', true)
+    await vi.waitFor(() => expect(document.querySelector('.card-inspector-img')?.classList.contains('flipped-art')).toBe(true))
+    expect([text('.card-inspector-name'), face()]).toEqual(['Kenzo the Hardhearted', 'Kenzo the Hardhearted'])
+    expect(document.querySelector('[data-stat="pt"]')).toBeNull()
+    fireEvent.keyDown(window, { key: 'Shift' })
+    expect([text('.card-inspector-name'), face()]).toEqual(['Bushi Tenderfoot', 'Bushi Tenderfoot'])
+    await vi.waitFor(() => expect(document.querySelector('.card-inspector-img')?.classList.contains('flipped-art')).toBe(false))
+    vi.mocked(awaitImageUrl).mockResolvedValue(null)
   })
 
   it('BRD-83: a Room has no other face to turn to', () => {

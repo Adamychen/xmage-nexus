@@ -21,7 +21,7 @@ import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
 import { cardDesignations, gainedDesignations, pairedPartnerName, classLevelOf, evidenceCounts, protectorName, chosenModeOf, type Designation } from './designations'
 import { roomDoorsOf } from '../game/rooms'
-import { hasOtherFace } from './cardFaces'
+import { hasOtherFace, isFlipCard } from './cardFaces'
 import RoomLocks from './RoomLocks'
 import { useChangeFlag } from '../game/useChangeFlag'
 import CardIcons from './CardIcons'
@@ -352,8 +352,8 @@ export default function CardSlot({
   const toughnessNumber = Number(perm.toughness)
   const damaged = showDamage && isRealCreature && shownDamage > 0 && Number.isFinite(toughnessNumber)
   const liveToughness = damaged ? Math.max(0, toughnessNumber - shownDamage) : perm.toughness
-  const basePower = basePtValue(perm.originalPower)
-  const baseToughness = basePtValue(perm.originalToughness)
+  const basePower = basePtValue(perm.originalPower, perm.flipped)
+  const baseToughness = basePtValue(perm.originalToughness, perm.flipped)
   const ptTitle = (pt.power !== 'same' || pt.toughness !== 'same') && basePower != null && baseToughness != null
     ? t('game', 'pt_base', { pt: `${basePower}/${baseToughness}` })
     : undefined
@@ -807,7 +807,7 @@ const showPtBadge =
         </div>
       )}
 
-      {hasOtherFace(card) && !isFaceDownCard && (
+      {hasOtherFace(card) && !isFlipCard(card) && !isFaceDownCard && (
         <BadgeTip
           className={`card-transform-badge ${perm.transformed ? 'is-transformed' : ''}`}
           data-badge-zone="transform"
