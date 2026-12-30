@@ -180,8 +180,10 @@ function runVerifyScript(file) {
   const started = Date.now()
   const res = run('node', [`scripts/${file}`], { timeoutMs: 1_200_000, quiet: true })
   const secs = ((Date.now() - started) / 1000).toFixed(1)
-  const last = `${res.stdout}\n${res.stderr}`.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).pop() ?? ''
-  console.log(`  ${res.code === 0 ? '✓' : '✗'} ${file} (${secs}s) ${last}`)
+  const lines = `${res.stdout}\n${res.stderr}`.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  console.log(`  ${res.code === 0 ? '✓' : '✗'} ${file} (${secs}s) ${lines.at(-1) ?? ''}`)
+  // The summary counts the failures but does not name them, and a crash ends in the Node version.
+  if (res.code !== 0) for (const line of lines.filter((l) => /^FAIL\b|Error:/.test(l))) console.log(`      ${line}`)
   return res
 }
 
