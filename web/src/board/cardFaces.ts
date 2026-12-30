@@ -3,6 +3,12 @@ import { hiddenFaceDownName } from '../cards/cardImages'
 
 export type InspectableCard = CardView | PermanentView
 
+/** CRD-23: a transformed permanent is its back face, so turning it over shows the front. */
+export function isBackFaceShown(card: InspectableCard, turned: boolean): boolean {
+  return ((card as PermanentView).transformed === true) !== turned
+}
+
+/** The face the card shows, or with `showBackFace` the other one, which the server sends in `secondCardFace`. */
 export function activeCardFace(card: InspectableCard, showBackFace: boolean): InspectableCard {
   const hiddenName = hiddenFaceDownName(card as CardView)
   if (hiddenName) {
@@ -19,16 +25,15 @@ export function activeCardFace(card: InspectableCard, showBackFace: boolean): In
     } as unknown as InspectableCard
   }
 
-  const isTransformedOnField = (card as PermanentView).transformed === true
-  const shouldShowBack = isTransformedOnField ? !showBackFace : showBackFace
+  const face = isBackFaceShown(card, showBackFace)
+    ? { isSecondCardFace: true }
+    : { isFrontFace: true, isSecondCardFace: false }
 
-  if (!shouldShowBack) {
-    return { ...card, isFrontFace: true, isSecondCardFace: false } as unknown as InspectableCard
-  }
+  if (!showBackFace) return { ...card, ...face } as unknown as InspectableCard
   if (card.secondCardFace) {
     return {
       ...card.secondCardFace,
-      isSecondCardFace: true,
+      ...face,
       expansionSetCode: card.secondCardFace.expansionSetCode || card.expansionSetCode,
       cardNumber: card.secondCardFace.cardNumber || card.cardNumber,
     } as unknown as InspectableCard
@@ -36,10 +41,10 @@ export function activeCardFace(card: InspectableCard, showBackFace: boolean): In
   if (card.alternateName) {
     return {
       ...card,
+      ...face,
       name: card.alternateName,
       displayName: card.alternateName,
-      isSecondCardFace: true,
     } as unknown as InspectableCard
   }
-  return { ...card, isSecondCardFace: true } as unknown as InspectableCard
+  return { ...card, ...face } as unknown as InspectableCard
 }

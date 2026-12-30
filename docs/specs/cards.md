@@ -306,3 +306,15 @@ floating preview, the drawn card, the inspector, the stack, the turn recap and t
   cards in another hand but not look at them (CR 402.3), and "your" on a card with no controller means
   its owner (CR 108.4a).
 - Guard: `src/game/hiddenHandHints.test.tsx` · `e2e/hidden-hand-hints.spec.ts`
+
+### CRD-23 · A transformed permanent reads as the face in play
+Over a permanent that has transformed, the hover preview and the inspector give the name, the power and
+toughness, the rules and the image of the face it shows on the battlefield, and the switch says it is the
+back. Shift or F turns it over to the front (KEY-9). It holds for the player's own permanents and for a
+rival's.
+
+- Why: over Insectile Aberration the preview wrote the 1/1 of Delver of Secrets on the picture of the
+  insect, and as a rendered card its name and rules too (found on the card shapes table, 28-dec-2026). The
+  server sends the other face in `secondCardFace` (`CardView`, `getOtherFace`), which on a transformed
+  permanent is the front, and the client took it for the back.
+- Guard: `src/board/cardFaces.test.ts` · `src/board/FloatingCardPreview.test.tsx` · `src/board/CardInspector.test.tsx`

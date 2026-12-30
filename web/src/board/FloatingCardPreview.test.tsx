@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FloatingCardPreview from './FloatingCardPreview'
 import { setLanguage } from '../i18n'
 import { setSetting } from '../state/store'
+import { RECORDED_SHAPES } from '../__fixtures__/cardShapes'
 import type { CardView, PermanentView } from '../net/types'
 
 vi.mock('../cards/cardImages', async (importOriginal) => ({
@@ -316,6 +317,21 @@ describe('FloatingCardPreview', () => {
         isSecondCardFace: true,
       })
     )
+  })
+
+  it('CRD-23: the preview of a transformed permanent reads as the face in play, and Shift gives its front', () => {
+    const anchor = { left: 200, top: 200, right: 290, bottom: 326, width: 90, height: 126 } as DOMRect
+    const { container } = render(
+      <FloatingCardPreview card={RECORDED_SHAPES.transformed()} anchorRect={anchor} boardRect={dummyBoardRect} />,
+    )
+    const read = () => [
+      container.querySelector('.floating-card-name')?.textContent,
+      container.querySelector('.floating-card-pt')?.textContent,
+      container.querySelector('.flip-label')?.textContent,
+    ]
+    expect(read()).toEqual(['Insectile Aberration', '3/2', 'Reverso (Shift / F)'])
+    fireEvent.keyDown(window, { key: 'Shift' })
+    expect(read()).toEqual(['Delver of Secrets', '1/1', 'Anverso (Shift / F)'])
   })
 
   it('suppresses preview when modal is open and inModal is false', async () => {    const card: PermanentView = {

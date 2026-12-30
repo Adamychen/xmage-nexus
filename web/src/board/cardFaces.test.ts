@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { activeCardFace } from './cardFaces'
-import type { CardView, PermanentView } from '../net/types'
+import { cardKey } from '../cards/cardImages'
+import { RECORDED_SHAPES } from '../__fixtures__/cardShapes'
+import type { CardView } from '../net/types'
 
 const card = (over: Record<string, unknown> = {}) =>
   ({
@@ -33,17 +35,24 @@ describe('activeCardFace', () => {
     expect((back as unknown as { isSecondCardFace?: boolean }).isSecondCardFace).toBe(true)
   })
 
-  it('shows the current side of a transformed permanent and flips to the front', () => {
-    const perm = {
-      id: 'p1',
-      name: 'Delver of Secrets',
-      displayName: 'Delver of Secrets',
-      transformed: true,
-      secondCardFace: { id: 'b1', name: 'Insectile Aberration', displayName: 'Insectile Aberration' },
-    } as unknown as PermanentView
+  it('CRD-23: a transformed permanent is the face it shows, and its second face is the front', () => {
+    const perm = RECORDED_SHAPES.transformed()
 
-    expect(activeCardFace(perm, false).name).toBe('Insectile Aberration')
-    expect(activeCardFace(perm, true).name).toBe('Delver of Secrets')
+    const inPlay = activeCardFace(perm, false)
+    expect([inPlay.name, inPlay.power, inPlay.toughness, inPlay.rules]).toEqual(['Insectile Aberration', '3', '2', ['Flying']])
+    expect(cardKey(inPlay)).toBe('ISD/51#back')
+
+    const other = activeCardFace(perm, true)
+    expect([other.name, other.power, other.toughness]).toEqual(['Delver of Secrets', '1', '1'])
+    expect(other.rules![0]).toMatch(/^At the beginning of your upkeep/)
+    expect(cardKey(other)).toBe('ISD/51')
+  })
+
+  it('CRD-23: a transformed permanent with only the name of its front names it, with the front image', () => {
+    const perm = { ...RECORDED_SHAPES.transformed(), secondCardFace: undefined }
+    const other = activeCardFace(perm, true)
+    expect(other.name).toBe('Delver of Secrets')
+    expect(cardKey(other)).toBe('ISD/51')
   })
 
   it('substitutes the hidden face-down name and clears its printing identity', () => {

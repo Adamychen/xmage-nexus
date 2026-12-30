@@ -11,7 +11,7 @@ import { cardTypeLine } from '../cards/rendered/cardLayout'
 import { CardPrintingsModal } from '../decks/CardPrintingsModal'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
-import { activeCardFace } from './cardFaces'
+import { activeCardFace, isBackFaceShown } from './cardFaces'
 import {
   findPermanent,
   hasBattlefieldDetails,
@@ -156,7 +156,7 @@ export default function CardInspector() {
   const hasSecondFace = !source?.faceDown && (!!source?.secondCardFace || !!source?.transformable || !!source?.alternateName)
   const canCustomize = !!source && !source.faceDown && !!customArtName(active as CardView)
   const transformedInPlay = (live as PermanentView | null)?.transformed === true
-  const showingBack = transformedInPlay ? !showBackFace : showBackFace
+  const showingBack = !!source && isBackFaceShown(source, showBackFace)
 
   useEffect(() => {
     if (!card || !hasSecondFace) return
@@ -200,7 +200,7 @@ export default function CardInspector() {
     const target = findPermanent(game, id)
     if (target) setState({ inspectedCard: target })
   }
-  const pickFace = (back: boolean) => setShowBackFace(transformedInPlay ? !back : back)
+  const pickFace = (back: boolean) => { if (back !== showingBack) setShowBackFace((turned) => !turned) }
 
   return createPortal(
     <div className="card-inspector-backdrop" onClick={closeInspector} data-space-shortcut-off="true">
