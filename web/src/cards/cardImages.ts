@@ -2,9 +2,9 @@ import type { CardView } from '../net/types'
 import { getCardLanguage } from '../i18n'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { ScryfallUnavailableError, scryfallCachedJson, scryfallJson } from './scryfallClient'
-import { primeCardsByPrinting, printingUrl, type PrintingRef } from './scryfallCards'
+import { isTokenSet, primeCardsByPrinting, printingUrl, type PrintingRef } from './scryfallCards'
 import { cardArtPreference } from './artPreferences'
-import { cardImageUrl, type ScryfallImageUris } from './cardImageUris'
+import { cardImageUrl, lacksOwnPicture, type ScryfallImageUris } from './cardImageUris'
 import { isForeignCard, isInMyHand } from './foreignCards'
 import { seenPrintOf } from './seenPrints'
 import { MECHANIC_ART } from '../data/mechanicArt'
@@ -29,7 +29,12 @@ const BATCH_FAILS_FOR_MS = 40_000
 const BATCH_OFF_MS = 5 * 60_000
 let batchFailingSince = 0
 let batchOffUntil = 0
-let gathering: { refs: PrintingRef[]; done: Promise<void> } | null = null
+interface Gathered {
+  ref: PrintingRef
+  turn: number
+  answered: () => void
+}
+let gathering: { cards: Gathered[]; done: Promise<void> } | null = null
 
 /** What one card asks with: its place on screen (none for a preload), how long to wait, its batch. */
 interface Ask {
@@ -316,7 +321,8 @@ export function printingOfKey(cleanKey: string): PrintingRef | null {
 
 /**
  * CRD-12: cards that ask for their art at the same time (a hand, the boards of a table, a game
- * rejoined) are looked up together. The promise settles when their answers are in the cache. The
+ * rejoined) are looked up together, the hand in the first request. The promise settles when the
+ * answer for this card is in the cache, without waiting for the requests that carry the others. The
  * timer, and not a microtask, is what lets cards that retry together meet again: each one wakes in
  * a timer of its own.
  */
@@ -324,10 +330,20 @@ function joinBatch(key: string, turn: number): Promise<void> | undefined {
   const printing = Date.now() < batchOffUntil ? null : printingOfKey(key.replace(/#back$/, ''))
   if (!printing) return undefined
   if (!gathering) {
-    const refs: PrintingRef[] = []
+    const cards: Gathered[] = []
     const done = sleep(0).then(() => {
       gathering = null
-      return primeCardsByPrinting(refs, { atLeast: BATCH_FROM, onScreen: true, turn, timeoutMs: BATCH_TIMEOUT_MS })
+      cards.sort((a, b) => a.turn - b.turn)
+      return primeCardsByPrinting(cards.map((card) => card.ref), {
+        lang: getCardLanguage(),
+        atLeast: BATCH_FROM,
+        onScreen: true,
+        turn: cards[0].turn,
+        timeoutMs: BATCH_TIMEOUT_MS,
+        onBatchEnd: (urls) => {
+          for (const card of cards) if (urls.has(printingUrl(card.ref))) card.answered()
+        },
+      })
     })
     done.then(
       () => { batchFailingSince = 0 },
@@ -336,15 +352,13 @@ function joinBatch(key: string, turn: number): Promise<void> | undefined {
         if (Date.now() - batchFailingSince > BATCH_FAILS_FOR_MS) batchOffUntil = Date.now() + BATCH_OFF_MS
       },
     )
-    gathering = { refs, done }
+    gathering = { cards, done }
   }
-  gathering.refs.push(printing)
-  return gathering.done
-}
-
-/** Token sets are the only keys written in lower case (`tgrn/4`); `TDM/4` is a card of a real set. */
-function isTokenSetKey(cleanKey: string): boolean {
-  return /^t[a-z0-9]+\//.test(cleanKey)
+  const { cards, done } = gathering
+  const own = new Promise<void>((answered) => cards.push({ ref: printing, turn, answered }))
+  const first = Promise.race([own, done])
+  first.catch(() => {})
+  return first
 }
 
 function candidateUrls(key: string): string[] {
@@ -390,7 +404,7 @@ function candidateUrls(key: string): string[] {
   // Standard set/number like "LEA/299"
   if (!printing) return [`https://api.scryfall.com/cards/${cleanKey}?format=json`]
   const cardLang = getCardLanguage()
-  if (cardLang && cardLang !== 'en' && !isTokenSetKey(cleanKey)) {
+  if (cardLang && cardLang !== 'en' && !isTokenSet(printing.setCode)) {
     return [printingUrl(printing, cardLang), printingUrl(printing)]
   }
   return [printingUrl(printing)]
@@ -404,6 +418,8 @@ interface ScryfallImagePayload {
   image_uris?: ScryfallImageUris
   card_faces?: { image_uris?: ScryfallImageUris }[]
   name?: string
+  lang?: string
+  image_status?: string
   type_line?: string
   mana_cost?: string
   power?: string
@@ -425,10 +441,10 @@ async function lookUp(key: string, ask: Ask): Promise<string | null> {
   const isBack = key.endsWith('#back')
   const cleanKey = key.replace(/#back$/, '')
   const printing = printingOfKey(cleanKey)
-  const batched = printing && printingUrl(printing)
 
-  for (const url of candidateUrls(key)) {
-    if (url === batched && (await scryfallCachedJson(url, { persist: true })) === undefined) await ask.batch
+  const urls = candidateUrls(key)
+  for (const url of urls) {
+    if (printing && (await scryfallCachedJson(url, { persist: true })) === undefined) await ask.batch
     const data = await scryfallJson<ScryfallImagePayload>(url, {
       persist: !isSearchUrl(url),
       onScreen: ask.turn !== undefined,
@@ -436,7 +452,7 @@ async function lookUp(key: string, ask: Ask): Promise<string | null> {
       timeoutMs: ask.timeoutMs,
       rejectOnFailure: true,
     })
-    if (!data) continue
+    if (!data || (lacksOwnPicture(data) && url !== urls.at(-1))) continue
 
     // Cache double-faced cards in memory for both front and back
     const faces = data.card_faces || data.data?.[0]?.card_faces

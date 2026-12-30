@@ -8,7 +8,7 @@ import {
   type CardRef, type PrintingRef, type ScryfallCardJson,
 } from '../cards/scryfallCards'
 import { scryfallJson } from '../cards/scryfallClient'
-import { cardImageMeta } from '../cards/cardImageUris'
+import { cardImageMeta, lacksOwnPicture } from '../cards/cardImageUris'
 import { cardArtPreference } from '../cards/artPreferences'
 
 const RETRY_DELAYS_MS = [1000, 10_000, 20_000, 30_000]
@@ -97,6 +97,7 @@ export function useDeckMetadata() {
       (data) => {
         if (!data) return
         rememberName(req, data)
+        if (lacksOwnPicture(data)) return
         const images = cardImageMeta(data)
         const localized = { ...grouped, ...(images.imageUrl ? images : {}) }
         setMetaMap((prev) => {
@@ -145,7 +146,8 @@ export function useDeckMetadata() {
   /** Settles what the cache already answers, and returns the rest. */
   const settleCached = async (reqs: MetaRequest[]): Promise<MetaRequest[]> => {
     const answers = await Promise.all(reqs.map(async (req) => {
-      const own = await cachedCardJson(req.ref, req.lang)
+      const answer = await cachedCardJson(req.ref, req.lang)
+      const own = lacksOwnPicture(answer) ? undefined : answer
       return { req, final: !!own, data: own || req.lang === 'en' ? own : await cachedCardJson(req.ref) }
     }))
     settle(answers.flatMap(({ req, final, data }) => (data ? [{ req, final, data }] : [])))

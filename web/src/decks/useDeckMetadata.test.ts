@@ -398,6 +398,22 @@ describe('DCK-37 a deck is grouped as soon as it opens', () => {
     expect(singles).toHaveLength(10)
   })
 
+  it('CRD-25: a translated card with no picture of its own takes its Spanish name and keeps the English picture', async () => {
+    setCardLanguage('es')
+    stubScryfall((url) => {
+      const [, n] = /\/(\d+)\/es\?/.exec(url) ?? []
+      return n ? jsonResponse({ ...englishCard('old', n), lang: 'es', image_status: 'placeholder', printed_name: `Antigua ${n}`, ...img(`es/${n}`) }) : undefined
+    })
+    const cards = deckOf(10, 'OLD')
+    const first = open(cards)
+    await waitFor(() => expect(getCachedCardName('OLD 10', 'es')).toBe('Antigua 10'))
+    expect(first.metaOf(cards[3])?.imageUrl).toBe('https://img.test/en/4.jpg')
+    first.unmount()
+    const again = open(cards)
+    await waitFor(() => expect(again.grouped()).toBe(10))
+    expect(again.metaOf(cards[3])?.imageUrl).toBe('https://img.test/en/4.jpg')
+  })
+
   it('DCK-37: the translations of one deck do not hold back the groups of the next one', async () => {
     setCardLanguage('es')
     stubScryfall((url) => (url.includes('/one/') && url.includes('/es?') ? new Promise((r) => setTimeout(() => r(jsonResponse({}, 404)), 30)) : undefined))
