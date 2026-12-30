@@ -1736,12 +1736,13 @@ html.fx-off .card-slot.fx-designation-swell {
   overflow: hidden;
 }
 
-/* Double-faced / Transform / MDFC Badge */
+/* BRD-86: the mark of a card with another face, under the name on the left. */
 .card-transform-badge {
   position: absolute;
-  top: 4px;
-  left: calc(8px + var(--badge-size));
+  top: calc(6px + var(--badge-size));
+  left: 4px;
   right: auto;
+  color: var(--gold);
   width: var(--badge-size);
   height: var(--badge-size);
   box-sizing: border-box;
@@ -1759,6 +1760,7 @@ html.fx-off .card-slot.fx-designation-swell {
 }
 
 .card-transform-badge.is-transformed {
+  color: var(--purple-fg);
   border-color: var(--purple-fg);
   background: rgb(var(--ink-2-rgb) / 0.88);
 }
@@ -2149,6 +2151,12 @@ html.fx-off .entered-glow {
   right: 4px;
 }
 
+/* The text of a drawn card starts under its name: the mark goes to its foot, beside the power. */
+.card-slot > .rc ~ .card-transform-badge {
+  top: auto;
+  bottom: 4px;
+}
+
 .card-slot.is-compact .card-transform-badge {
   top: auto;
   bottom: calc(var(--plate-h) + 3px);
@@ -2157,16 +2165,10 @@ html.fx-off .entered-glow {
 }
 
 /* Classic cards with the mana pill (settings → show mana sources): the pill
-   takes the top-left corner, so the sickness badge moves to the top centre
-   and the transform badge to the top right, as on compact tiles. */
+   takes the top-left corner, so the sickness badge moves to the top centre. */
 .card-slot.has-mana-pill .sickness-badge {
   left: 50%;
   margin-left: calc(var(--badge-size) / -2);
-}
-
-.card-slot.has-mana-pill .card-transform-badge {
-  left: auto;
-  right: 4px;
 }
 
 [data-badge-hidden='true'] {

@@ -64,7 +64,7 @@ export function cardValuesGameView(): GameView {
     mine(fanatic(7)),
     mine(fanatic(7), { tapped: true }),
     mine(keywords(crusader(12), 'Flying', 'First strike'), { counters: P1P1(2), power: '14', toughness: '14' }),
-    mine({ ...fanatic(0), transformable: true } as Print),
+    mine({ ...fanatic(0), transformable: true, secondCardFace: makeCard({ name: 'Back face', rules: ['When this creature enters, transform it.'] }) } as Print),
     mine(keywords(stomper(5, true), 'Flying', 'Trample', 'Haste'), { counters: P1P1(3), power: '7', toughness: '7', tapped: true }),
     mine(print('Sanguine Bond', 'C17', '124', '{3}{B}{B}', '', 'black', ['Whenever you gain life, target opponent loses that much life.'], ['Life gained this turn: 3', 'Swamps you control: 1'], { cardTypes: ['ENCHANTMENT'] })),
     mine(print('Saheeli, the Gifted', 'C18', '44', '{2}{U}{R}', '', 'blue', ['+1: Create a 1/1 colorless Servo artifact creature token.'], ['Artifacts you control: 2'], { cardTypes: ['PLANESWALKER'], loyalty: '4' })),

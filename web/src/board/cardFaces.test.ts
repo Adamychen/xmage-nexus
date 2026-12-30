@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { activeCardFace, hasOtherFace, isUpsideDown } from './cardFaces'
+import { activeCardFace, hasOtherFace, isUpsideDown, showsFaceMark } from './cardFaces'
 import { cardKey } from '../cards/cardImages'
 import { RECORDED_SHAPES, cardShapesGameView } from '../__fixtures__/cardShapes'
-import type { CardView } from '../net/types'
+import type { CardView, GameView, PermanentView } from '../net/types'
+import clonesFrame from '../../fixtures/recorded/clones.json' with { type: 'json' }
+import battleFrame from '../../fixtures/recorded/attack-battle.json' with { type: 'json' }
+import dayNightFrame from '../../fixtures/recorded/day-night.json' with { type: 'json' }
+import slicerFrame from '../../fixtures/recorded/slicer-transformed.json' with { type: 'json' }
 
 const card = (over: Record<string, unknown> = {}) =>
   ({
@@ -93,5 +97,41 @@ describe('activeCardFace', () => {
     expect(resolved.name).toBe('Den Protector')
     expect((resolved as unknown as { faceDown?: boolean }).faceDown).toBe(false)
     expect((resolved as unknown as { expansionSetCode?: string }).expansionSetCode).toBe('')
+  })
+})
+
+describe('BRD-86: which cards carry the mark of another face', () => {
+  const permanents = (frame: { gameView: unknown }): PermanentView[] =>
+    ((frame.gameView as GameView).players ?? []).flatMap((p) => Object.values(p.battlefield ?? {}))
+  const recorded = (frame: { gameView: unknown }, name: string) => permanents(frame).find((p) => p.name === name)!
+
+  it('BRD-86: a permanent that turns over in play carries it, on either face', () => {
+    expect(showsFaceMark(RECORDED_SHAPES.transformed())).toBe(true)
+    expect(showsFaceMark(recorded(battleFrame, 'Invasion of Gobakhan'))).toBe(true)
+    expect(showsFaceMark(recorded(dayNightFrame, 'Storm-Charged Slasher'))).toBe(true)
+    expect(showsFaceMark(recorded(slicerFrame, 'Slicer, High-Speed Antagonist'))).toBe(true)
+  })
+
+  it('BRD-86: a copy has one face: the other name the server sends is the card it was', () => {
+    const copy = permanents(clonesFrame).find((p) => p.copy)!
+    expect([copy.name, copy.alternateName]).toEqual(['Elvish Mystic', 'Phantasmal Image'])
+    expect(showsFaceMark(copy)).toBe(false)
+  })
+
+  it('BRD-86: a modal card in play keeps the face it was cast with, so it carries none', () => {
+    const inPlay = { phasedIn: true, cardTypes: ['LAND'] }
+    const back = { name: 'Murkwater Pathway', rules: ['{T}: Add {B}.'] }
+    expect(showsFaceMark(card({ ...inPlay, name: 'Clearwater Pathway', rules: ['{T}: Add {U}.'], transformable: true, secondCardFace: back }))).toBe(false)
+    expect(showsFaceMark(card({ ...inPlay, name: 'Sea Gate, Reborn', alternateName: 'Sea Gate Restoration' }))).toBe(false)
+  })
+
+  it('BRD-86: out of play any card with two faces carries it, for either may be the one that is cast', () => {
+    expect(showsFaceMark(card({ name: 'Clearwater Pathway', transformable: true, secondCardFace: { name: 'Murkwater Pathway', rules: [] } }))).toBe(true)
+  })
+
+  it('BRD-86: a face-down card, a flip card and a Room carry none', () => {
+    expect(showsFaceMark(RECORDED_SHAPES.faceDown())).toBe(false)
+    expect(showsFaceMark(kenzo(true))).toBe(false)
+    expect(showsFaceMark(Object.values(cardShapesGameView().players![0].battlefield!).find((p) => p.name === 'Walk-In Closet')!)).toBe(false)
   })
 })

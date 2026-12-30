@@ -17,6 +17,19 @@ export function hasOtherFace(card: InspectableCard | null | undefined): boolean 
   return !!card.secondCardFace || !!card.transformable || !!card.alternateName
 }
 
+/** The words of the engine for a card that turns over in play, printed on one of its two faces. */
+const TURNS_OVER = /\b(?:transform(?:s|ed)?|convert|daybound|nightbound|craft with)\b/i
+
+/**
+ * BRD-86: whether the card says that it has another face. In play only the one that can turn over does: a
+ * modal card stays on the face it was cast with, and a lone `alternateName` is the card a copy was before.
+ */
+export function showsFaceMark(card: InspectableCard): boolean {
+  if (!card.secondCardFace || card.faceDown || isFlipCard(card)) return false
+  const inPlay = (card as PermanentView).phasedIn !== undefined
+  return !inPlay || [...(card.rules ?? []), ...(card.secondCardFace.rules ?? [])].some((rule) => TURNS_OVER.test(rule))
+}
+
 /** CRD-23: a transformed permanent is its back face, so turning it over shows the front. CRD-24: so is a flipped one its second half. */
 export function isBackFaceShown(card: InspectableCard, turned: boolean): boolean {
   const { transformed, flipped } = card as PermanentView
