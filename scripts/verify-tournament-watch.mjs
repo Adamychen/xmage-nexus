@@ -206,12 +206,15 @@ async function main() {
     // El ojo del bracket: watchTournamentTable(matchTableId) -> WATCHGAME.
     let ev = null
     for (let attempt = 0; attempt < 2 && !ev; attempt++) {
+      // The wait starts before the request: WATCHGAME can arrive before the answer to it.
+      const watchGameP = waitEvent((m) => m.method === 'WATCHGAME', 'WATCHGAME', 30000)
+      watchGameP.catch(() => {})
       res = await Promise.race([send('watchTournamentTable', { tableId: matchTableId }), timeout(15000, 'watchTournamentTable (match)')])
       if (attempt === 0) check('watchTournamentTable (match vivo)', !!res.ok, res.error ?? '')
       if (!res.ok) break
       try {
         ev = await Promise.race([
-          waitEvent((m) => m.method === 'WATCHGAME', 'WATCHGAME', 30000),
+          watchGameP,
           timeout(30000, 'WATCHGAME'),
         ])
       } catch {

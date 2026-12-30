@@ -4,14 +4,9 @@
 # tauri-plugin-updater 2.11–2.14, which all still require `zip ^4`. The advisories
 # only fire on upstream fixes in zip >= 9, which the Tauri plugin cannot take yet.
 # Revisit when tauri-plugin-updater moves to zip 9 (or the plugin is replaced).
-#
-# RUSTSEC-2026-0724 (zbus 5.19, medium, local denial of service on Linux D-Bus): pulled in by
-# tauri-plugin-opener and tauri-plugin-single-instance, whose stable releases still require
-# zbus 5; the fix only exists in zbus >= 6.9. Revisit when those plugins move to zbus 6.
 [advisories]
 ignore = [
     "RUSTSEC-2026-0367",
     "RUSTSEC-2026-0368",
     "RUSTSEC-2026-0369",
-    "RUSTSEC-2026-0724",
 ]
