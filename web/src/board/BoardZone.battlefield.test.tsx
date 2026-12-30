@@ -56,6 +56,19 @@ describe('BoardZone battlefield rendering', () => {
     expect(container.querySelectorAll('[data-card-id="bear"]')).toHaveLength(1)
   })
 
+  it('BRD-85: the cards under a mutated creature turn with it when it taps', () => {
+    const top = makePermanent({ name: 'Grizzly Bears', id: 'bear', mutated: true })
+    const under = makePermanent({ name: 'Hill Giant', id: 'under-1' })
+    const pile = (tapped: boolean) => playerWith({
+      bear: { ...top, tapped, mutateView: { cards: { bear: top, 'under-1': under } } } as PermanentView,
+    })
+    const { container, rerender } = renderZone(pile(false))
+    expect(container.querySelectorAll('.card-mutate-pile .card-slot.tapped')).toHaveLength(0)
+    rerender(<BoardZone player={pile(true)} />)
+    expect(container.querySelectorAll('.card-mutate-pile .card-slot')).toHaveLength(2)
+    expect(container.querySelectorAll('.card-mutate-pile .card-slot.tapped')).toHaveLength(2)
+  })
+
   it('gives an attached permanent and a mutate part the keyword aura', () => {
     const flyingPart = makePermanent({ name: 'Serra Angel', id: 'part-1', rules: ['Flying'] })
     const flyingAttachment = makePermanent({ name: 'Bestowed Angel', id: 'aura-1', rules: ['Flying'], cardTypes: ['Creature'] })

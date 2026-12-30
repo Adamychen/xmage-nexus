@@ -549,7 +549,7 @@ export default function BoardZone({
           key={id}
           className={`card-mutate-pile ${attachments.length > 0 ? 'has-attachments' : ''}`}
           data-attachment-host={attachments.length > 0 ? id : undefined}
-          style={{ width: `calc(var(--card-w, 100px) + ${mutateParts.length * 14}px + ${attachments.length} * var(--attach-step))` }}
+          style={{ '--pile-peek': `calc(${mutateParts.length * 14}px + ${attachments.length} * var(--attach-step))` } as React.CSSProperties}
         >
           <div className="mutate-parts">
             {mutateParts.map((part, mi) => (
@@ -557,6 +557,7 @@ export default function BoardZone({
                 key={part.id ?? `mp-${mi}`}
                 card={part}
                 className="mutate-part"
+                tapped={isTapped}
                 keywordAura
                 compact={compactCards}
                 showManaSource={showManaSource}

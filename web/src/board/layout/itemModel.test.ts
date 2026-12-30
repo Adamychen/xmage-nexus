@@ -67,6 +67,14 @@ describe('itemModel: single cards (CardSlot.css)', () => {
   it('BRD-28: a mutated card with two parts and one attachment is c + 2 x 14px + 28px wide (.card-mutate-pile)', () => {
     expectLinear(card({ mutateParts: 2, attachments: 1 }), CLASSIC, 1, 56)
   })
+
+  it('BRD-85: a tapped mutated pile turns whole, so it is as wide as a tapped card plus the cards that peek', () => {
+    expectLinear(card({ mutateParts: 2, tapped: true }), CLASSIC, 1.4, 28)
+    expectLinear(card({ mutateParts: 1, tapped: true, attachments: 1 }), CLASSIC_TILTED, 1.4, 42)
+    expectLinear(card({ mutateParts: 1, tapped: true }), COMPACT, 0.5625, 14)
+    expectLinear(card({ mutateParts: 1, tapped: true }), COMPACT_TILTED, 0.75, 14)
+    expectLinear(card({ mutateParts: 1, tapped: true, attachments: 1 }), COMPACT, 1, 42)
+  })
 })
 
 describe('itemModel: land piles (.land-group, overlap .stack-group .card-slot + .card-slot)', () => {

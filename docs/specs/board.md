@@ -1729,3 +1729,12 @@ preview and its inspector. Phasing out and in is a fade in the same place.
   and with what on it (28-dec-2026). MTG Arena keeps it on the battlefield under a ripple and says that it
   is phased out.
 - Guard: `src/board/BoardZone.phased.test.tsx` · `src/board/bandWeights.test.ts` · `src/board/stackGroups.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/card-shapes.spec.ts`
+
+### BRD-85 · A mutated pile taps whole
+When a mutated permanent taps, every card of its pile turns with it, a quarter turn or tilted as the
+setting says, and each one keeps showing the same edge behind the top card. The row gives the pile the
+room of a tapped card plus those edges, so it never lies over its neighbour, on either side of the table.
+An attachment stays upright behind it, as behind any tapped card.
+
+- Why: only the top card turned, so the pile was a cross drawn over the next card (28-dec-2026).
+- Guard: `src/board/layout/itemModel.test.ts` · `src/board/BoardZone.battlefield.test.tsx` · `e2e/board-item-model.spec.ts` · `e2e/card-shapes.spec.ts`

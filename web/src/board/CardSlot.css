@@ -1694,13 +1694,25 @@ html.fx-off .card-slot.fx-designation-swell {
 }
 
 /* Mutated Permanent Badge (Mutate pile) */
-/* Mutated Permanent Pile: stacked constituent cards behind the top */
+/* Mutated Permanent Pile: stacked constituent cards behind the top. BRD-85: the pile is as wide as its
+   top card, upright or tapped, plus `--pile-peek`, what the cards behind it show. */
 .card-mutate-pile {
   position: relative;
   display: inline-flex;
+  padding-right: var(--pile-peek);
   flex-shrink: 0;
   overflow: visible;
   height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.39344));
+}
+
+.card-mutate-pile.has-attachments {
+  min-width: calc(var(--card-w, 100px) + var(--pile-peek));
+}
+
+.card-mutate-pile > .attachments-list {
+  left: auto;
+  right: 0;
+  width: calc(var(--card-w, 100px) + var(--pile-peek));
 }
 
 .mutate-parts {
