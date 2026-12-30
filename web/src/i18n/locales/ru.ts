@@ -1779,6 +1779,8 @@ export const ru: TranslationSchema = {
     card_inspect_face_back: 'Обратная',
     card_inspect_face_in_play: 'Сторона в игре',
     card_inspect_flip_title: 'Показать другую сторону (Shift / F)',
+    card_inspect_original: 'Исходная карта',
+    card_inspect_copy_title: 'Переключить копию и исходную карту (Shift / F)',
     card_inspect_rarity_common: 'Обычная',
     card_inspect_rarity_uncommon: 'Необычная',
     card_inspect_rarity_rare: 'Редкая',

@@ -254,7 +254,7 @@ for (const { cardStyle, tapStyle } of STYLE_CASES) {
   const compact = cardStyle === 'compact'
   const tilted = tapStyle === 'tilted'
   const title = `${cardStyle} cards with ${tapStyle} tapped cards`
-  test(`BRD-28, BRD-85: ${title}: every battlefield item and command zone is as wide as itemModel predicts`, async ({ page }) => {
+  test(`BRD-28, BRD-85, BRD-88: ${title}: every battlefield item and command zone is as wide as itemModel predicts`, async ({ page }) => {
     const settings = { boardSpotlight: false, cardStyle, tapStyle }
     await showBoard(page, boardGame(2), settings)
     await expect(page.locator('.board-zone.card-style-compact')).toHaveCount(compact ? 2 : 0)
@@ -266,6 +266,12 @@ for (const { cardStyle, tapStyle } of STYLE_CASES) {
       await setCardWidth(page, width)
       const measured = (await measure(page)).filter((m) => m.kind.kind !== 'commander')
       expect(sortedJson(measured.map((m) => m.kind)), `${title}: items drawn at ${width}px`).toEqual(sortedJson([...BOARD_KINDS, ...roomKinds(compact)]))
+      failures.push(...await page.evaluate((px) => [...document.querySelectorAll<HTMLElement>('.card-attachment-group')].flatMap((group) => {
+        const box = group.getBoundingClientRect()
+        const cards = [...group.querySelectorAll('.card-slot')].map((el) => el.getBoundingClientRect())
+        const over = Math.max(box.left - Math.min(...cards.map((r) => r.left)), Math.max(...cards.map((r) => r.right)) - box.right)
+        return over > 1 ? [`BRD-88: ${group.dataset.attachmentHost} at ${px}px is drawn ${over}px out of its own width`] : []
+      }), width))
       for (const m of measured) {
         const want = predicted(m.kind, opts, width)
         const deviation = Math.abs(m.footprint - want)

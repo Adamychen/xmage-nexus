@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeCardFace, hasOtherFace, isUpsideDown, showsFaceMark } from './cardFaces'
+import { activeCardFace, cardBeforeCopy, hasOtherFace, isUpsideDown, showsFaceMark } from './cardFaces'
 import { cardKey } from '../cards/cardImages'
 import { RECORDED_SHAPES, cardShapesGameView } from '../__fixtures__/cardShapes'
 import type { CardView, GameView, PermanentView } from '../net/types'
@@ -83,6 +83,32 @@ describe('activeCardFace', () => {
     expect(hasOtherFace(kenzo(true))).toBe(true)
     expect(hasOtherFace(kenzo(false))).toBe(false)
     expect(isUpsideDown(kenzo(false), false)).toBe(true)
+  })
+
+  const copyOf = (over: Record<string, unknown>) => card({ copy: true, original: { name: 'Clone', rules: [] }, name: 'Runeclaw Bear', ...over })
+
+  it('CRD-26: a copy turns to the whole card it was, also when that card or the copied one has another face', () => {
+    const back = { name: 'Insectile Aberration', rules: [] }
+    const cases = [copyOf({}), copyOf({ secondCardFace: back, transformable: true, transformed: true }), copyOf({ flipCard: true, flipped: true }), copyOf({ subTypes: ['ROOM'] })]
+    for (const copy of cases) {
+      expect([hasOtherFace(copy), activeCardFace(copy, false).name, activeCardFace(copy, true).name]).toEqual([true, 'Runeclaw Bear', 'Clone'])
+      expect(isUpsideDown(copy, true)).toBe(false)
+    }
+    expect(isUpsideDown(cases[2], false)).toBe(true)
+  })
+
+  it('CRD-26: a copy with no other card to show has nothing to turn to', () => {
+    expect(hasOtherFace(copyOf({ original: null }))).toBe(false)
+    expect(hasOtherFace(copyOf({ original: null, secondCardFace: { name: 'Insectile Aberration', rules: [] }, transformable: true }))).toBe(false)
+    expect(hasOtherFace(copyOf({ original: { name: 'Runeclaw Bear' } }))).toBe(false)
+    expect(cardBeforeCopy(copyOf({ faceDown: true }))).toBeNull()
+  })
+
+  it('CRD-26: a token made as a copy of a card with two faces turns to its own other face', () => {
+    const token = copyOf({ isToken: true, name: 'Insectile Aberration', transformed: true, original: { name: 'Delver of Secrets' }, secondCardFace: { name: 'Delver of Secrets', power: '1' } })
+    expect(cardBeforeCopy(token)).toBeNull()
+    expect([hasOtherFace(token), activeCardFace(token, true).power]).toEqual([true, '1'])
+    expect(cardBeforeCopy(copyOf({ isToken: true, original: { name: 'Goblin Token' } }))?.name).toBe('Goblin Token')
   })
 
   it('substitutes the hidden face-down name and clears its printing identity', () => {

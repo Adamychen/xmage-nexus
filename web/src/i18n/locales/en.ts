@@ -1777,6 +1777,8 @@ export const en = {
     card_inspect_face_back: 'Back',
     card_inspect_face_in_play: 'Face in play',
     card_inspect_flip_title: 'Show the other face (Shift / F)',
+    card_inspect_original: 'Original card',
+    card_inspect_copy_title: 'Switch between the copy and the original card (Shift / F)',
     card_inspect_rarity_common: 'Common',
     card_inspect_rarity_uncommon: 'Uncommon',
     card_inspect_rarity_rare: 'Rare',

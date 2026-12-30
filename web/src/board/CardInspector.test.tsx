@@ -4,7 +4,8 @@ import CardInspector from './CardInspector'
 import { awaitImageUrl } from '../cards/cardImages'
 import { cardShapesGameView } from '../__fixtures__/cardShapes'
 import { setState } from '../state/store'
-import type { PermanentView } from '../net/types'
+import type { GameView, PermanentView } from '../net/types'
+import clonesFrame from '../../fixtures/recorded/clones.json' with { type: 'json' }
 
 vi.mock('../cards/cardImages', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../cards/cardImages')>()),
@@ -47,6 +48,17 @@ describe('CardInspector', () => {
     expect([text('.card-inspector-name'), face()]).toEqual(['Bushi Tenderfoot', 'Bushi Tenderfoot'])
     await vi.waitFor(() => expect(document.querySelector('.card-inspector-img')?.classList.contains('flipped-art')).toBe(false))
     vi.mocked(awaitImageUrl).mockResolvedValue(null)
+  })
+
+  it('CRD-26: the other card of a copy is the one it was before, whole and named as such', () => {
+    const copies = clonesFrame.gameView as unknown as GameView
+    const copy = copies.players!.flatMap((p) => Object.values(p.battlefield ?? {})).find((p) => p.copy)!
+    setState({ game: copies, inspectedCard: copy })
+    render(<CardInspector />)
+    expect([text('.card-inspector-name'), face()]).toEqual(['Elvish Mystic', 'Copia'])
+    fireEvent.keyDown(window, { key: 'Shift' })
+    expect([text('.card-inspector-name'), face()]).toEqual(['Phantasmal Image', 'Carta original'])
+    expect(rules().join(' ')).toContain('copy of any creature')
   })
 
   it('BRD-83: a Room has no other face to turn to', () => {

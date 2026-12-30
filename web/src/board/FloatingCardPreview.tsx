@@ -4,7 +4,7 @@ import type { CardView, PermanentView } from '../net/types'
 import { cardName, getSourceCardName, hiddenFaceDownName, isAbilityCard } from '../cards/cardImages'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
 import { isSidewaysCard } from '../cards/sidewaysCard'
-import { activeCardFace, hasOtherFace, isBackFaceShown, isFlipCard, isUpsideDown } from './cardFaces'
+import { activeCardFace, cardBeforeCopy, hasOtherFace, isBackFaceShown, isFlipCard, isUpsideDown } from './cardFaces'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
 import FormattedText from '../game/FormattedText'
@@ -231,6 +231,10 @@ export default function FloatingCardPreview({
     .filter((c) => !plusMinus.includes(c))
     .reduce((sum, c) => sum + c.count, 0)
 
+  const faceLabel = cardBeforeCopy(card)
+    ? t('dialogs', showBackFace ? 'card_inspect_original' : 'card_inspect_copy')
+    : isFlipCard(card) ? name : t('wiki', isBackFaceShown(card, showBackFace) ? 'face_back' : 'face_front')
+
   const isNearRightEdge = style.left ? parseInt(String(style.left), 10) + (base.width + KEYWORDS_BASE_WIDTH) * scale > (boardRect?.width ?? window.innerWidth) - 20 : false
 
   return (
@@ -245,7 +249,7 @@ export default function FloatingCardPreview({
           {hasSecondFace && (
             <div className="floating-card-flip-badge" title={t('wiki', 'flip_hint')}>
               <span className="flip-icon"><Icon name="refresh" size={12} /></span>
-              <span className="flip-label">{isFlipCard(card) ? name : isBackFaceShown(card, showBackFace) ? t('wiki', 'face_back') : t('wiki', 'face_front')} (Shift / F)</span>
+              <span className="flip-label">{faceLabel} (Shift / F)</span>
             </div>
           )}
 

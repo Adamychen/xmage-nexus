@@ -1779,6 +1779,8 @@ export const zhs: TranslationSchema = {
     card_inspect_face_back: '背面',
     card_inspect_face_in_play: '在场上的面',
     card_inspect_flip_title: '显示另一面 (Shift / F)',
+    card_inspect_original: '原本的牌',
+    card_inspect_copy_title: '在复制品与原本的牌之间切换 (Shift / F)',
     card_inspect_rarity_common: '普通',
     card_inspect_rarity_uncommon: '非普通',
     card_inspect_rarity_rare: '稀有',
