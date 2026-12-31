@@ -118,7 +118,8 @@ the right edge of the cell (BRD-31). The life leads because the column is narrow
 long name used to push the number off a tidy edge; the boards themselves keep the name first. A copy is the whole board of that seat (status
 row, battlefield bands, command zone, piles) laid out at the size of the main area and scaled down
 as one piece, so it keeps the main area's proportions and its cards never wrap or clip differently
-from the same board in the main area. Every copy spans the panel's width and takes the main area's
+from the same board in the main area. While that seat has floating mana its board is laid out in
+less height, at the same width and the same scale (MNA-12). Every copy spans the panel's width and takes the main area's
 proportions, its height following from that width, so its box never stretches past the board drawn
 in it; when the copies do not fit the panel's height the panel scrolls vertically, never sideways. The room the list keeps for that scrollbar stays reserved whether or not it scrolls, because a bar that comes and goes changes the width the copies size from and the panel never settles; what it costs is the bar itself, drawn at the panel's own width for it, and not a wider band of air beside every copy. Every board, main or copy, is laid out the way the own board
 is (status row at the bottom, creatures above lands), so each kind of permanent sits in the same
@@ -151,7 +152,9 @@ mid-game takes effect at once and never drops an open prompt.
   is waiting.
   With one copy in a duel its box used to stretch to the panel's whole height around a much smaller
   board; the user asked for each box to keep the table's proportions at the panel's width, and for
-  the panel to scroll when the copies do not fit (user report, 2026-11-12).
+  the panel to scroll when the copies do not fit (user report, 2026-11-12). With floating mana the
+  board shrank inside that box instead, with a margin at each side, and the user read it as a
+  different table from the one beside it (user, on a screenshot, 31-dic-2026).
   A duel with the switch off used to fall back to a separate Standard board, and five or more
   players could only be seated there; with Standard gone (2026-11-23) a duel is one Arena column and
   a big table takes the panel, which already scrolls.
