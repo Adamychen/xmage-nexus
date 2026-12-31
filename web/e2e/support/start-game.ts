@@ -252,7 +252,7 @@ export async function waitTableReady(page: Page, tableName: string): Promise<voi
     if (await stagingStartReady(page)) return
     await dismissStaging(page)
     await expect(row).toBeVisible({ timeout: 1_000 })
-    await expect(row.locator('.table-seats')).toHaveText(/2\/2/, { timeout: 1_000 })
+    await expect(row.locator('.table-seats-count')).toHaveText(/2\/2/, { timeout: 1_000 })
   }).toPass({ timeout: 30_000 })
 }
 
