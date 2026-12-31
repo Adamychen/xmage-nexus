@@ -53,7 +53,7 @@ test.describe('Player staging room (JOINED_TABLE)', () => {
       await createAndWaitStaging(page)
       await page.getByTestId('staging-remove').click()
       await expect(page.getByTestId('staging-player-actions')).toBeHidden({ timeout: 15_000 })
-      await expect(page.getByRole('heading', { name: /Lobby|XMage Nexus/i })).toBeVisible()
+      await expect(page.locator('h1.lobby-main-heading')).toBeVisible()
     })
   })
 
@@ -97,7 +97,7 @@ test.describe('Player staging room (JOINED_TABLE)', () => {
 
       await page.getByTestId('staging-change-deck').click()
       await expect(page.getByTestId('join-table-dialog')).toBeVisible()
-      await expect(page.getByTestId('join-table-dialog').locator('.dlg-kicker')).toContainText(/CAMBIAR BARAJA|CHANGE TABLE DECK/i)
+      await expect(page.getByTestId('join-table-dialog')).toContainText(/CAMBIAR BARAJA|CHANGE TABLE DECK/i)
       await page.getByTestId('join-cancel-btn').click()
       await expect(page.getByTestId('join-table-dialog')).toBeHidden()
     })
@@ -106,7 +106,7 @@ test.describe('Player staging room (JOINED_TABLE)', () => {
   test('el dueño puede reordenar asientos con subir/bajar (swapSeats)', async ({ page }) => {
     await withFakeServer(stagingScenario, async () => {
       await createAndWaitStaging(page)
-      const firstCard = page.locator('.staging-duel-roster .staging-player-card').first()
+      const firstCard = page.locator('[data-testid="staging-seats"] .staging-seat').first()
       await expect(firstCard).toContainText('e2e')
 
       await expect(page.getByTestId('staging-seat-up-0')).toBeDisabled()
@@ -144,7 +144,7 @@ test.describe('Player staging room (JOINED_TABLE)', () => {
     })
   })
 
-  test('la meta del asiento (badge + historial) no desborda la tarjeta del anillo', async ({ page }) => {
+  test('la meta del asiento (badge + historial) no desborda su plaza', async ({ page }) => {
     const ringScenario = () =>
       makeBaseScenario({
         tableId: 'table-stg-ring',
@@ -160,11 +160,11 @@ test.describe('Player staging room (JOINED_TABLE)', () => {
     await withFakeServer(ringScenario, async () => {
       await login(page, 'e2e')
       await createTable(page, 'staging-ring-e2e')
-      await expect(page.locator('.staging-ring')).toBeVisible({ timeout: 15_000 })
-      await expect(page.locator('.ring-seat .player-seat-meta').first()).toBeVisible()
+      await expect(page.getByTestId('staging-seats')).toBeVisible({ timeout: 15_000 })
+      await expect(page.locator('.staging-seat .player-seat-meta').first()).toBeVisible()
       const overflowing = await page.evaluate(() => {
         const bad: string[] = []
-        document.querySelectorAll('.ring-seat').forEach((card) => {
+        document.querySelectorAll('.staging-seat').forEach((card) => {
           const meta = card.querySelector('.player-seat-meta')
           if (meta && meta.scrollWidth > (card as HTMLElement).clientWidth + 1) {
             bad.push((card.textContent ?? '').slice(0, 40))

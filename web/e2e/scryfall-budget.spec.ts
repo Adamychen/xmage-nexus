@@ -3,6 +3,7 @@ import { withFakeServer } from './support/fake-backend'
 import { proxyPort } from './dual'
 import { dismissSetupWizard } from './support/start-game'
 import { decksGalleryScenario } from '../fixtures/scenarios/decksGallery'
+import { createDeck } from './support/deck-editor'
 
 const CARD_COUNT = 60
 const MAX_PER_SECOND = 10
@@ -68,8 +69,7 @@ test.describe('Scryfall request budget', () => {
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
       await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-      await page.locator('.deck-box-create').click()
-      await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
+      await createDeck(page)
 
       const before = await page.evaluate(() => (window as unknown as { __scryfallLog: ScryfallLog }).__scryfallLog.starts.length)
       const list = Array.from({ length: CARD_COUNT }, (_, i) => `1 [LEA:${100 + i}] Card ${100 + i}`).join('\n')

@@ -48,7 +48,6 @@ const RISING: Array<{ name: string; css: string; html: string }> = [
   { name: 'vote', css: 'game/VotingDialog.css', html: '<button data-t class="voting-btn" style="width:220px">x</button>' },
   { name: 'starting player', css: 'game/feedbackModes/StartingPlayerDialog.css', html: '<button data-t class="starting-player-btn" style="width:220px">x</button>' },
   { name: 'deck box', css: 'decks/DeckBox.css', html: '<div data-t class="deck-box" style="width:240px"></div>' },
-  { name: 'deck browser card', css: 'decks/DeckBrowser.css', html: '<div data-t class="browser-deck-card" style="width:240px;height:200px"></div>' },
   { name: 'printing', css: 'decks/CardPrintingsModal.css', html: '<div data-t class="printing-card-item" style="width:200px;height:300px"></div>' },
   { name: 'sample hand card', css: 'decks/SampleHandModal.css', html: '<div data-t class="sample-card-item"></div>' },
 ]

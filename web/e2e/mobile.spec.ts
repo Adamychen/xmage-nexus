@@ -12,7 +12,7 @@ const scenario = () => makeBaseScenario({ tableId: 'mobile-1', tableName: 'mobil
 test.use({ viewport: { width: 390, height: 844 } })
 
 test.describe('narrow screens @lobby', () => {
-  test('the lobby and the create-table wizard stay inside a phone-width window', async ({ page }) => {
+  test('the lobby and the create-table dialog stay inside a phone-width window', async ({ page }) => {
     await withFakeServer(scenario, async () => {
       await login(page, 'phone-user')
       const lobby = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }))
@@ -29,12 +29,12 @@ test.describe('narrow screens @lobby', () => {
       expect(box.right).toBeLessThanOrEqual(box.vw)
       expect(Math.abs(box.left - (box.vw - box.right))).toBeLessThanOrEqual(2)
 
-      const labels = await page.locator('.wizard-step-text').evaluateAll((els) =>
-        els.filter((el) => (el as HTMLElement).offsetParent !== null).length,
-      )
-      expect(labels).toBe(1)
-      const stepper = await page.locator('.wizard-stepper').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
-      expect(stepper).toBe(true)
+      const inside = await dialog.evaluate((el) => {
+        const body = el.querySelector('.create-table-body')!
+        return body.scrollWidth <= body.clientWidth + 1
+      })
+      expect(inside).toBe(true)
+      await expect(page.locator('.create-submit-btn')).toBeInViewport()
     })
   })
 

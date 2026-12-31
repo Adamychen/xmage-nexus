@@ -4,7 +4,7 @@ import { withFakeServer } from './support/fake-backend'
 import { proxyPort } from './dual'
 import { dismissSetupWizard } from './support/start-game'
 import { decksGalleryScenario } from '../fixtures/scenarios/decksGallery'
-import { showDeckListView } from './support/deck-editor'
+import { createDeck, mainLines, openCatalogue, showDeckTextView } from './support/deck-editor'
 
 const IMG = 'https://img.test/m10-bolt.jpg'
 
@@ -29,8 +29,13 @@ async function waitUntilSettled(locator: Locator) {
   }, { timeout: 5000, intervals: [100] }).toBe(true)
 }
 
+const MOUNTAIN_IMG = 'https://img.test/m10-mountain.jpg'
+
 async function openBuilderWithBolt(page: Page, username: string): Promise<Locator> {
   await page.route('**/api.scryfall.com/cards/m10/146**', (route) => route.fulfill({ json: scryfallCard() }))
+  await page.route('**/api.scryfall.com/cards/lea/292**', (route) => route.fulfill({
+    json: { ...scryfallCard(), name: 'Mountain', mana_cost: '', cmc: 0, type_line: 'Basic Land — Mountain', image_uris: { normal: MOUNTAIN_IMG, art_crop: MOUNTAIN_IMG } },
+  }))
   await page.route('**/api.scryfall.com/cards/search**', (route) =>
     route.fulfill({
       json: {
@@ -49,42 +54,38 @@ async function openBuilderWithBolt(page: Page, username: string): Promise<Locato
   await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
   await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-  await page.locator('.deck-box-create').click()
-  await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
-  await showDeckListView(page)
+  await createDeck(page)
+  await showDeckTextView(page)
 
   await page.getByRole('button', { name: /Importar Mazo/i }).click()
-  await page.locator('.deck-import-textarea').fill('4 [M10:146] Lightning Bolt')
+  await page.locator('.deck-import-textarea').fill('4 [M10:146] Lightning Bolt\n1 [LEA:292] Mountain')
   await page.locator('[data-testid="import-submit-btn"]').click()
-  const strip = page.locator('.deck-category-section:not(.deck-sideboard-section) .arena-card-strip', { hasText: /Lightning Bolt|Relámpago/ }).first()
+  const strip = mainLines(page).filter({ hasText: /Lightning Bolt|Relámpago/ })
   await expect(strip).toBeVisible({ timeout: 5000 })
-  await expect(page.locator('.deck-category-section', { hasText: /instant/i })).toBeVisible({ timeout: 15000 })
-  await expect(strip.locator('.strip-bg-art')).toBeAttached({ timeout: 15000 })
+  await expect(strip.locator('.deck-line-cost').locator('> *').first()).toBeAttached({ timeout: 15000 })
   await waitUntilSettled(strip)
   return strip
 }
 
 test.describe('ACC-9: hover-only information has a keyboard and tap equivalent', () => {
-  test('ACC-9: focusing a deck tile with the keyboard shows its preview and blurring hides it @decks', async ({ page }) => {
+  test('ACC-9: focusing a deck card with the keyboard shows it in the card panel @decks', async ({ page }) => {
     await withFakeServer(decksGalleryScenario, async () => {
-      const strip = await openBuilderWithBolt(page, `a11y_${String(Date.now()).slice(-8)}`)
+      const bolt = await openBuilderWithBolt(page, `a11y_${String(Date.now()).slice(-8)}`)
+      const mountain = mainLines(page).filter({ hasText: /Mountain|Montaña/ })
+      const panel = page.locator('.card-focus-image')
       await page.mouse.move(8, 8)
 
-      await expect(async () => {
-        await strip.evaluate((el) => (el as HTMLElement).blur())
-        await strip.focus()
-        await expect(page.locator('.arena-floating-preview img').first()).toHaveAttribute('src', IMG, { timeout: 1000 })
-      }).toPass({ timeout: 15000 })
-      await expect(page.locator('.arena-floating-preview')).toHaveCount(1)
-
-      await strip.evaluate((el) => (el as HTMLElement).blur())
-      await expect(page.locator('.arena-floating-preview')).toHaveCount(0)
+      await bolt.locator('.deck-line-hit').focus()
+      await expect(panel).toHaveAttribute('src', IMG, { timeout: 15000 })
+      await mountain.locator('.deck-line-hit').focus()
+      await expect(panel).toHaveAttribute('src', MOUNTAIN_IMG)
     })
   })
 
   test('ACC-9: focusing a search grid tile shows its preview and blurring hides it @decks', async ({ page }) => {
     await withFakeServer(decksGalleryScenario, async () => {
       await openBuilderWithBolt(page, `a11y_${String(Date.now()).slice(-8)}`)
+      await openCatalogue(page)
       await page.locator('.arena-search-input').fill('bolt')
       const tile = page.locator('.arena-grid-card').first()
       await expect(tile).toBeVisible({ timeout: 15000 })
@@ -104,22 +105,20 @@ test.describe('ACC-9: hover-only information has a keyboard and tap equivalent',
   test.describe('touch', () => {
     test.use({ hasTouch: true })
 
-    test('ACC-9: tapping a deck tile shows its preview and each tap still changes the count @decks', async ({ page }) => {
+    test('ACC-9: tapping a deck card shows it in the card panel, whose buttons change the count @decks', async ({ page }) => {
       await withFakeServer(decksGalleryScenario, async () => {
-        const strip = await openBuilderWithBolt(page, `a11y_${String(Date.now()).slice(-8)}`)
-        const preview = page.locator('.arena-floating-preview img').first()
-        const qty = strip.locator('.strip-qty')
+        const bolt = await openBuilderWithBolt(page, `a11y_${String(Date.now()).slice(-8)}`)
+        const mountain = mainLines(page).filter({ hasText: /Mountain|Montaña/ })
+        const panel = page.locator('.card-focus-image')
 
-        await strip.tap()
-        await expect(preview).toHaveAttribute('src', IMG, { timeout: 15000 })
-        await expect(qty).toHaveText('3x')
+        await mountain.locator('.deck-line-hit').tap()
+        await expect(panel).toHaveAttribute('src', MOUNTAIN_IMG, { timeout: 15000 })
+        await bolt.locator('.deck-line-hit').tap()
+        await expect(panel).toHaveAttribute('src', IMG)
 
-        await strip.evaluate((el) => el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: null })))
-        await expect(preview).toHaveAttribute('src', IMG)
-
-        await strip.tap()
-        await expect(qty).toHaveText('2x')
-        await expect(preview).toHaveAttribute('src', IMG)
+        await page.locator('.card-focus-dec').tap()
+        await expect(bolt.locator('.deck-line-qty')).toHaveText('3')
+        await expect(panel).toHaveAttribute('src', IMG)
       })
     })
   })

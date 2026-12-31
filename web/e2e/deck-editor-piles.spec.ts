@@ -3,7 +3,7 @@ import { test, expect } from './fixtures'
 import { withFakeServer } from './support/fake-backend'
 import { proxyPort } from './dual'
 import { dismissSetupWizard } from './support/start-game'
-import { waitForStacksSettled } from './support/deck-editor'
+import { openCatalogue, openDeckBox, waitForStacksSettled } from './support/deck-editor'
 import { decksGalleryScenario } from '../fixtures/scenarios/decksGallery'
 
 const PILES = '[data-testid="deck-editor-piles"]'
@@ -59,8 +59,7 @@ async function openPreconInEditor(page: Page, name: string) {
   await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
   await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-  await page.locator('.deck-box', { hasText: /Precon/ }).first().click()
-  await page.locator('.decks-edit-btn').click()
+  await openDeckBox(page.locator('.deck-box', { hasText: /Precon/ }).first())
   await expect(page.locator(PILES)).toBeVisible({ timeout: 8000 })
   await waitForStacksSettled(page)
 }
@@ -70,102 +69,104 @@ function frontBolt(page: Page): Locator {
 }
 
 function slider(page: Page) {
-  return page.locator('.deck-editor-scale .arena-grid-size-slider')
+  return page.locator('.deck-display-panel .arena-grid-size-slider')
+}
+
+async function pickGroup(page: Page, name: RegExp) {
+  await page.getByTestId('deck-group').click()
+  await page.getByRole('option', { name }).click()
 }
 
 test.describe('Deck editor piles', () => {
-  test('DCK-1: the card size slider doubles the pile cards and leaves the sideboard band size alone @decks', async ({ page }) => {
+  test('DCK-1: the card size slider doubles the cards of the main deck and of the sideboard @decks', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 720 })
     await withFakeServer(decksGalleryScenario, async () => {
       await openPreconInEditor(page, user('dck1'))
+      await frontBolt(page).click({ position: { x: 20, y: 8 }, modifiers: ['Shift'] })
+      await page.getByTestId('deck-display').click()
       await expect(slider(page)).toHaveValue('100')
 
-      const face = frontBolt(page).locator('.arena-stack-face')
+      const main = frontBolt(page).locator('.arena-stack-face')
+      const side = page.locator(`${BAND} .arena-stack-card${BOLT} .arena-stack-face`).first()
       const width = async (loc: Locator) => (await loc.boundingBox())?.width ?? 0
-      await expect.poll(() => width(face)).toBeGreaterThan(0)
-      const face100 = await width(face)
-      const band100 = await page.locator(BAND).boundingBox()
+      await expect.poll(() => width(main)).toBeGreaterThan(0)
+      await expect.poll(() => width(side)).toBeGreaterThan(0)
+      const main100 = await width(main)
+      const side100 = await width(side)
 
       await slider(page).fill('200')
-      await expect(page.locator('.deck-editor-scale .arena-grid-size-value')).toHaveText('200%')
-      await expect.poll(async () => (await width(face)) / face100).toBeGreaterThan(1.8)
-      expect((await width(face)) / face100).toBeLessThan(2.3)
-
-      const band200 = await page.locator(BAND).boundingBox()
-      expect(Math.abs((band200?.width ?? 0) - (band100?.width ?? 0))).toBeLessThanOrEqual(1)
-      expect(Math.abs((band200?.height ?? 0) - (band100?.height ?? 0))).toBeLessThanOrEqual(1)
+      await expect(page.locator('.deck-display-panel .arena-grid-size-value')).toHaveText('200%')
+      await expect.poll(async () => (await width(main)) / main100).toBeGreaterThan(1.8)
+      expect((await width(main)) / main100).toBeLessThan(2.3)
+      await expect.poll(async () => (await width(side)) / side100).toBeGreaterThan(1.8)
       expect(await page.evaluate(() => localStorage.getItem('mage-web-deck-stacks-scale'))).toBe('200')
     })
   })
 
-  test('DCK-1: at 200% the piles scroll inside themselves and the page never scrolls sideways @decks', async ({ page }) => {
+  test('DCK-1: at 200% the columns wrap and the page never scrolls sideways @decks', async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 720 })
     await withFakeServer(decksGalleryScenario, async () => {
       await openPreconInEditor(page, user('dck1s'))
-      const drawer = await page.locator('.builder-left').boundingBox()
       const panel = await page.locator('.deck-editor-panel').boundingBox()
+      await page.getByTestId('deck-display').click()
       await slider(page).fill('200')
-      await expect(page.locator('.deck-editor-scale .arena-grid-size-value')).toHaveText('200%')
+      await expect(page.locator('.deck-display-panel .arena-grid-size-value')).toHaveText('200%')
+      await waitForStacksSettled(page)
 
-      const piles = page.locator(PILES)
-      await expect.poll(() => piles.evaluate((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight)).toBe(true)
-      const scrolled = await piles.evaluate((el) => {
-        el.scrollTo({ left: el.scrollWidth, top: el.scrollHeight })
-        return el.scrollLeft + el.scrollTop
-      })
-      expect(scrolled).toBeGreaterThan(0)
+      expect(await page.locator(PILES).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
-      expect(await page.evaluate(() => window.scrollX)).toBe(0)
-      expect(await page.locator('.builder-left').boundingBox()).toEqual(drawer)
-      expect(await page.locator('.deck-editor-panel').boundingBox()).toEqual(panel)
+      expect((await page.locator('.deck-editor-panel').boundingBox())?.width).toBe(panel?.width)
     })
   })
 
-  test('DCK-5: Open shows the deck in Piles view and List view shows its strips @decks', async ({ page }) => {
+  test('DCK-5: Open shows the deck in Piles and each view draws the same deck its own way @decks', async ({ page }) => {
     await withFakeServer(decksGalleryScenario, async () => {
       await openPreconInEditor(page, user('dck5'))
-      await expect(page.locator('[data-control="view"] [data-value="piles"]')).toHaveAttribute('aria-pressed', 'true')
-      await expect(page.locator('.deck-editor-list')).toHaveCount(0)
+      await expect(page.getByTestId('deck-view-piles')).toHaveAttribute('aria-selected', 'true')
 
-      await page.locator('[data-control="view"] [data-value="list"]').click()
-      await expect(page.locator(PILES)).toHaveCount(0)
-      await expect(page.locator('.deck-editor-list .arena-card-strip', { hasText: /Lightning Bolt|Relámpago/ }).first()).toBeVisible({ timeout: 8000 })
+      for (const view of ['text', 'table'] as const) {
+        await page.getByTestId(`deck-view-${view}`).click()
+        await expect(page.locator(`${PILES} .arena-stack-card`)).toHaveCount(0)
+        await expect(page.locator(`${PILES} [data-view="${view}"] .deck-line${BOLT}`)).toHaveCount(1)
+      }
+      for (const view of ['grid', 'images'] as const) {
+        await page.getByTestId(`deck-view-${view}`).click()
+        await expect(page.locator(`${PILES} [data-view="${view}"] .deck-tile${BOLT}`)).toHaveCount(4)
+      }
     })
   })
 
-  test('DCK-5: the chosen view is still List after a reload @decks', async ({ page }) => {
+  test('DCK-5: the chosen view is still Text after a reload @decks', async ({ page }) => {
     await withFakeServer(decksGalleryScenario, async () => {
       const name = user('dck5r')
       await openPreconInEditor(page, name)
-      await page.locator('[data-control="view"] [data-value="list"]').click()
-      await expect(page.locator('.deck-editor-list')).toBeVisible()
-      expect(await page.evaluate(() => localStorage.getItem('mage-web-deck-editor-view'))).toBe('"list"')
+      await page.getByTestId('deck-view-text').click()
+      await expect(page.locator('.deck-cards--text').first()).toBeVisible()
+      expect(await page.evaluate(() => localStorage.getItem('mage-web-deck-editor-view'))).toBe('"text"')
 
       await page.reload()
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
-      await page.locator('.deck-box:not(.deck-box-create):not(:has(.deck-box-precon))').first().click()
-      await page.locator('.decks-edit-btn').click()
+      await openDeckBox(page.locator('.deck-box:not(:has(.deck-box-precon))').first())
       await expect(page.locator('.deck-builder-body')).toBeVisible({ timeout: 8000 })
-      await expect(page.locator('[data-control="view"] [data-value="list"]')).toHaveAttribute('aria-pressed', 'true')
-      await expect(page.locator(PILES)).toHaveCount(0)
+      await expect(page.getByTestId('deck-view-text')).toHaveAttribute('aria-selected', 'true')
+      await expect(page.locator(`${PILES} .arena-stack-card`)).toHaveCount(0)
     })
   })
 
   test('DCK-6: Group switches the pile columns to mana value, colour and rarity @decks', async ({ page }) => {
     await withFakeServer(decksGalleryScenario, async () => {
       await openPreconInEditor(page, user('dck6'))
-      const group = (value: string) => page.locator(`.deck-editor-toolbar [data-control="group"] [data-value="${value}"]`)
 
-      await group('cmc').click()
+      await pickGroup(page, /^(Valor de maná|Coste|CMC|Mana value)/i)
       await expect(page.locator(`${PILES} [data-column="cmc-1"]`)).toBeVisible({ timeout: 8000 })
       await expect(page.locator(`${PILES} [data-column="lands"]`)).toBeVisible()
 
-      await group('color').click()
+      await pickGroup(page, /^Color$/i)
       await expect(page.locator(`${PILES} [data-column="R"]`)).toBeVisible({ timeout: 8000 })
       await expect(page.locator(`${PILES} [data-column="cmc-1"]`)).toHaveCount(0)
 
-      await group('rarity').click()
+      await pickGroup(page, /^(Rareza|Rarity)$/i)
       await expect(page.locator(`${PILES} [data-column="other"]`)).toBeVisible({ timeout: 8000 })
       await expect(page.locator(`${PILES} [data-column="R"]`)).toHaveCount(0)
     })
@@ -175,7 +176,7 @@ test.describe('Deck editor piles', () => {
     await withFakeServer(decksGalleryScenario, async () => {
       const name = user('dck7')
       await openPreconInEditor(page, name)
-      await page.locator('.deck-editor-toolbar [data-control="group"] [data-value="free"]').click()
+      await pickGroup(page, /^(Libre|Free)$/i)
       await expect(page.locator(`${PILES} .arena-stack-col[data-kind="pile"]`, { has: page.locator(BOLT) })).toHaveCount(1, { timeout: 8000 })
 
       const newPile = page.locator(`${PILES} [data-column="__new__"]`)
@@ -190,8 +191,7 @@ test.describe('Deck editor piles', () => {
 
       await page.locator('[data-testid="builder-done"]').click()
       await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-      await page.locator('.deck-box:not(.deck-box-create):not(:has(.deck-box-precon))').first().click()
-      await page.locator('.decks-edit-btn').click()
+      await openDeckBox(page.locator('.deck-box:not(:has(.deck-box-precon))').first())
       await expect(page.locator(PILES)).toBeVisible({ timeout: 8000 })
       await waitForStacksSettled(page)
       await expect(page.locator(`${PILES} .arena-stack-col[data-kind="pile"]`, { has: page.locator(BOLT) })).toHaveCount(2)
@@ -205,11 +205,13 @@ test.describe('Deck editor piles', () => {
       const copies = page.locator(`${PILES} .arena-stack-card${BOLT}`)
       await expect(copies).toHaveCount(4, { timeout: 8000 })
 
-      await page.locator('.deck-editor-toolbar [data-control="copies"] [data-value="together"]').click()
+      await page.getByTestId('deck-display').click()
+      const copiesTab = (name: RegExp) => page.locator('.deck-display-panel [data-control="copies"]').getByRole('tab', { name })
+      await copiesTab(/^(Juntas|Together)$/i).click()
       await expect(copies).toHaveCount(1)
       await expect(frontBolt(page).locator('.arena-stack-qty')).toHaveText('×4')
 
-      await page.locator('.deck-editor-toolbar [data-control="copies"] [data-value="separate"]').click()
+      await copiesTab(/^(Separadas|Separate|Sueltas)$/i).click()
       await expect(copies).toHaveCount(4)
     })
   })
@@ -242,20 +244,23 @@ test.describe('Deck editor piles', () => {
     })
   })
 
-  test('DCK-12: the drawer toggle hides the catalogue and the piles take its width @decks', async ({ page }) => {
+  test('DCK-12: Card search opens the catalogue above the deck and shuts it again @decks', async ({ page }) => {
     await withFakeServer(decksGalleryScenario, async () => {
       await openPreconInEditor(page, user('dck12'))
       const toggle = page.locator('.deck-editor-drawer-toggle')
-      await expect(page.locator('.builder-left')).toBeVisible()
-      const open = await page.locator(PILES).boundingBox()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await expect(page.locator('.builder-left')).toHaveCount(0)
+      const closed = await page.locator(PILES).boundingBox()
+
+      await openCatalogue(page)
+      const catalogue = await page.locator('.builder-left').boundingBox()
+      const piles = await page.locator(PILES).boundingBox()
+      expect(piles?.width).toBe(closed?.width)
+      expect(catalogue!.y + catalogue!.height).toBeLessThanOrEqual(piles!.y + 1)
 
       await toggle.click()
       await expect(page.locator('.builder-left')).toHaveCount(0)
-      await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-      expect((await page.locator(PILES).boundingBox())?.width ?? 0).toBeGreaterThan(open?.width ?? 0)
-
-      await toggle.click()
-      await expect(page.locator('.builder-left')).toBeVisible()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     })
   })
 
@@ -270,12 +275,11 @@ test.describe('Deck editor piles', () => {
       const fold = page.locator('.deck-editor-side-head button')
       await expect(fold).toHaveAttribute('aria-expanded', 'true')
       await fold.click()
-      await expect(page.locator(`${BAND}.is-folded`)).toBeVisible()
-      await expect(page.locator('.deck-editor-side-body')).toHaveCount(0)
+      await expect(page.locator(`${BAND} .arena-stack-card`)).toHaveCount(0)
       await expect(fold).toHaveAttribute('aria-expanded', 'false')
 
       await fold.click()
-      await expect(page.locator('.deck-editor-side-body')).toBeVisible()
+      await expect(page.locator(`${BAND} .arena-stack-card`).first()).toBeVisible()
     })
   })
 })

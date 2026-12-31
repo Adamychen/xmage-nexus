@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures'
 import { FAKE_MODE } from './dual'
 import { login } from './support/start-game'
-import { showDeckListView } from './support/deck-editor'
+import { createDeck, mainLines, openCatalogue, showDeckTextView } from './support/deck-editor'
 
 test.skip(FAKE_MODE, 'Real only: the "not in XMage" marks come from the proxy card DB (cardPrintings) of the real release.')
 
@@ -32,10 +32,10 @@ test('deck builder marks cards and printings the server XMage does not have (rea
   await login(page, `cat${String(Date.now()).slice(-8)}`, { retryLobby: true })
   await page.getByRole('button', { name: /Mis Mazos|Mazos|Decks/i }).first().click()
   await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-  await page.locator('.deck-box-create').click()
-  await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
-  await showDeckListView(page)
+  await createDeck(page)
+  await showDeckTextView(page)
 
+  await openCatalogue(page)
   await page.locator('.arena-search-input').fill('bolt')
   const fake = page.locator('.arena-grid-card[data-unimplemented]')
   await expect(fake).toHaveCount(1, { timeout: 20_000 })
@@ -48,15 +48,10 @@ test('deck builder marks cards and printings the server XMage does not have (rea
   await page.getByRole('button', { name: /Importar Mazo|Import Deck/i }).click()
   await page.locator('.deck-import-textarea').fill('4 [M10:146] Lightning Bolt')
   await page.locator('[data-testid="import-submit-btn"]').click()
-  const strip = page.locator('.deck-category-section:not(.deck-sideboard-section) .arena-card-strip', { hasText: /Lightning Bolt|Relámpago/ }).first()
+  const strip = mainLines(page).filter({ hasText: /Lightning Bolt|Relámpago/ })
   await expect(strip).toBeVisible({ timeout: 10_000 })
-  const printBtn = strip.locator('.strip-btn.print')
-  await expect(async () => {
-    await page.mouse.move(8, 8)
-    await strip.hover({ timeout: 5000 })
-    await expect(printBtn).toBeVisible()
-  }).toPass({ timeout: 15_000 })
-  await printBtn.dispatchEvent('click')
+  await strip.locator('.deck-line-hit').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /impresión|printing/i }).click()
   await expect(page.locator('.printings-modal')).toBeVisible({ timeout: 5000 })
   const missing = page.locator('.printing-card-item[data-unavailable]')
   await expect(missing).toHaveCount(1, { timeout: 15_000 })

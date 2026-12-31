@@ -4,7 +4,7 @@ import { withFakeServer } from './support/fake-backend'
 import { proxyPort } from './dual'
 import { dismissSetupWizard } from './support/start-game'
 import { decksGalleryScenario } from '../fixtures/scenarios/decksGallery'
-import { showDeckListView } from './support/deck-editor'
+import { createDeck, mainLines, showDeckTextView } from './support/deck-editor'
 
 const IMG = 'https://img.test/m10-bolt.jpg'
 
@@ -39,43 +39,42 @@ async function openBuilderWithBolt(page: Page, username: string): Promise<Locato
   await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
   await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-  await page.locator('.deck-box-create').click()
-  await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
-  await showDeckListView(page)
+  await createDeck(page)
+  await showDeckTextView(page)
 
   await page.getByRole('button', { name: /Importar Mazo/i }).click()
   await page.locator('.deck-import-textarea').fill('4 [M10:146] Lightning Bolt')
   await page.locator('[data-testid="import-submit-btn"]').click()
-  const strip = page.locator('.deck-category-section:not(.deck-sideboard-section) .arena-card-strip', { hasText: /Lightning Bolt|Relámpago/ }).first()
+  const strip = mainLines(page).filter({ hasText: /Lightning Bolt|Relámpago/ })
   await expect(strip).toBeVisible({ timeout: 5000 })
-  await expect(strip.locator('.strip-bg-art')).toBeAttached({ timeout: 15000 })
+  await expect(strip.locator('.deck-line-cost').locator('> *').first()).toBeAttached({ timeout: 15000 })
   return strip
 }
 
-test.describe('DCK-4: deck strip actions depend on the pointer', () => {
+test.describe('DCK-4: deck line actions depend on the pointer', () => {
   test.describe('touch screen', () => {
     test.use({ hasTouch: true })
 
-    test('DCK-4: on a touch screen the strip actions are shown without a hover @decks', async ({ page }) => {
+    test('DCK-4: on a touch screen the line actions are shown without a hover @decks', async ({ page }) => {
       await withFakeServer(decksGalleryScenario, async () => {
         const strip = await openBuilderWithBolt(page, `dck4_${String(Date.now()).slice(-8)}`)
         await expect.poll(() => page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true)
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
         await page.mouse.move(8, 8)
         await expect.poll(() => strip.evaluate((el) => el.matches(':hover, :focus-within'))).toBe(false)
-        await expect(strip.locator('.strip-actions')).toBeVisible()
-        await expect(strip.locator('.strip-actions').getByRole('button').first()).toBeVisible()
+        await expect(strip.locator('.deck-line-steps')).toBeVisible()
+        await expect(strip.locator('.deck-line-steps').getByRole('button').first()).toBeVisible()
       })
     })
   })
 
-  test('DCK-4: on a pointer device the strip actions stay hidden until the card is hovered @decks', async ({ page }) => {
+  test('DCK-4: on a pointer device the line actions stay hidden until the card is hovered @decks', async ({ page }) => {
     await withFakeServer(decksGalleryScenario, async () => {
       const strip = await openBuilderWithBolt(page, `dck4_${String(Date.now()).slice(-8)}`)
       await page.mouse.move(8, 8)
-      await expect(page.locator('.strip-actions').first()).toBeHidden()
+      await expect(page.locator('.deck-line-steps').first()).toBeHidden()
       await strip.hover()
-      await expect(strip.locator('.strip-actions')).toBeVisible()
+      await expect(strip.locator('.deck-line-steps')).toBeVisible()
     })
   })
 })

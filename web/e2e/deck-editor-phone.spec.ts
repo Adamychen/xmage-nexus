@@ -29,7 +29,7 @@ async function openPhoneBuilder(page: Page, username: string): Promise<void> {
   await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
   await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-  await page.locator('.deck-box-create').click()
+  await page.getByTestId('decks-create').click()
   await expect(page.locator('.deck-builder--phone')).toBeVisible({ timeout: 8000 })
 
   await page.getByTestId('deck-editor-more').click()
@@ -109,7 +109,7 @@ test.describe('DCK-14: the deck editor on a phone', () => {
       await page.locator('[data-testid="deck-editor-piles"] .arena-stack-card[data-card-key$=":Lightning Bolt"][data-front="true"]').click()
       const sheet = page.getByTestId('deck-phone-card')
       await expect(sheet).toBeVisible()
-      const counts = sheet.locator('.card-focus-counts')
+      const counts = sheet.locator('.card-focus-amount')
       await expect(counts).toContainText('4')
 
       await sheet.locator('.card-focus-dec').click()

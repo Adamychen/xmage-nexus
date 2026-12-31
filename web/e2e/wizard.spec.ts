@@ -27,15 +27,21 @@ async function openTournamentWizard(page: import('@playwright/test').Page) {
 }
 
 test.describe('Wizard crear mesa (U3)', () => {
-  test('U2: Siguiente bloquea con nombre vacío y avisa', async ({ page }) => {
+  test('U2: crear con el nombre vacío avisa y no crea la mesa', async ({ page }) => {
     await withFakeServer(wizardScenario, async () => {
       const buffers: CaptureBuffers = { frames: [], sent: [], pageErrors: [] }
       installCapture(page, buffers)
       await login(page, 'wiz')
       await openWizard(page)
       await page.getByPlaceholder(/Ej\. Modern Casual Bo3/).fill('')
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await expect(page.getByText(/necesita un nombre|needs a name/i)).toBeVisible()
+      const submit = page.locator('.create-submit-btn')
+      if (await submit.isEnabled()) {
+        await submit.click()
+        await expect(page.getByText(/necesita un nombre|needs a name/i).first()).toBeVisible()
+      } else {
+        await expect(submit).toHaveAttribute('title', /necesita un nombre|needs a name/i)
+      }
+      expect(buffers.sent.some((frame) => (frame as { action?: string })?.action === 'createTable')).toBe(false)
       expect(pageErrorsOf(buffers)).toEqual([])
     })
   })
@@ -47,17 +53,14 @@ test.describe('Wizard crear mesa (U3)', () => {
       await login(page, 'wiz')
       await openWizard(page)
       await page.getByPlaceholder(/Ej\. Modern Casual Bo3/).fill('wizard-e2e')
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
+      await page.getByRole('button', { name: /^Restricciones/ }).click()
       await page.getByPlaceholder(/separados por comas|comma-separated/i).fill('griefer')
-      await page.getByRole('button', { name: /Siguiente/ }).click()
       // default seats now wait for humans: opt the seat into the Mad AI to get a bot seat with skill
       await page.getByTestId('seat-node-1').click()
       await page.getByRole('radio', { name: /Mad/ }).click()
       await page.getByTestId('seat-skill-0').click()
       await page.getByRole('option', { name: '7', exact: true }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await page.getByRole('button', { name: /Crear Mesa/ }).click()
+      await page.locator('.create-submit-btn').click()
       await expect(page.getByTestId('staging-player-actions')).toBeVisible({ timeout: 15_000 })
       const createFrame = buffers.sent.find(
         (f) => f && (f as { action?: string }).action === 'createTable',
@@ -74,13 +77,9 @@ test.describe('Wizard crear mesa (U3)', () => {
       await login(page, 'wiz')
       await openWizard(page)
       await page.getByPlaceholder(/Ej\. Modern Casual Bo3/).fill('humans-only')
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
       await page.getByTestId('seat-node-1').click()
       await page.getByRole('radio', { name: /Humano|Human/ }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await page.getByRole('button', { name: /Crear Mesa/ }).click()
+      await page.locator('.create-submit-btn').click()
       await expect(page.getByTestId('staging-player-actions')).toBeVisible({ timeout: 15_000 })
       const createFrame = buffers.sent.find(
         (f) => f && (f as { action?: string }).action === 'createTable',
@@ -99,13 +98,9 @@ test.describe('Wizard crear mesa (U3)', () => {
       await openWizard(page)
       await page.getByPlaceholder(/Ej\. Modern Casual Bo3/).fill('mad-duel')
       await pickFormatOption(page, 'format-deck-type', 'Constructed - Modern')
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
       await page.getByTestId('seat-node-1').click()
       await page.getByRole('radio', { name: /Mad/ }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await page.getByRole('button', { name: /Crear Mesa/ }).click()
+      await page.locator('.create-submit-btn').click()
       await expect(page.getByTestId('staging-player-actions')).toBeVisible({ timeout: 15_000 })
       const sent = buffers.sent as Array<{ action?: string; args?: Record<string, unknown> }>
       const createFrame = sent.find((f) => f?.action === 'createTable')
@@ -127,9 +122,6 @@ test.describe('Wizard crear mesa (U3)', () => {
       await openTournamentWizard(page)
       await page.getByPlaceholder(/Ej\. Modern Casual Bo3/).fill('draft-e2e')
       await page.getByRole('button', { name: /Draft MH3/ }).click()
-      // Formato → Reglas → Plazas
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
       await expect(page.locator('.trn-seat').nth(1).getByRole('radio', { name: /^IA$/ })).toBeDisabled()
       await expect(page.getByText(/nunca llegaría a sus rondas/)).toBeVisible()
       await page.getByRole('button', { name: /Crear torneo/ }).click()
@@ -162,8 +154,6 @@ test.describe('Wizard crear mesa (U3)', () => {
       await openTournamentWizard(page)
       await page.getByPlaceholder(/Ej\. Modern Casual Bo3/).fill('swiss-e2e')
       await page.getByRole('button', { name: /Modern (Swiss|Suizo)/ }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
       await page.getByRole('button', { name: 'Llenar con bots' }).click()
       await page.getByRole('button', { name: /Crear torneo/ }).click()
       await expect(page.getByRole('heading', { name: /Crear torneo|Create Tournament/i })).toBeHidden({ timeout: 15_000 })
@@ -193,12 +183,7 @@ test.describe('Wizard crear mesa (U3)', () => {
       await pickFormatOption(page, 'format-deck-type', 'Limited')
       await expect(page.getByText(/no genera sobres/)).toBeVisible()
       await expect(page.getByPlaceholder(/Ej\. M21, MH3, BLB/)).toBeHidden()
-      for (let i = 0; i < 8; i++) {
-        const submit = page.getByRole('button', { name: /Crear Mesa/i })
-        if ((await submit.count()) > 0 && (await submit.first().isVisible())) break
-        await page.getByRole('button', { name: /Siguiente/ }).click()
-      }
-      await page.getByRole('button', { name: /Crear Mesa/i }).click()
+      await page.locator('.create-submit-btn').click()
       await expect(page.getByTestId('staging-player-actions')).toBeVisible({ timeout: 15_000 })
       const sent = buffers.sent as Array<{ action?: string; args?: Record<string, unknown> }>
       const createFrame = sent.find((f) => f?.action === 'createTable')
@@ -220,7 +205,6 @@ test.describe('Wizard crear mesa (U3)', () => {
       await login(page, 'wiz')
       await openWizard(page)
 
-      await page.getByRole('button', { name: /4 Multijugador|Multiplayer/i }).click()
       const edit = page.getByTestId('create-edit-deck')
       await expect(edit).toBeVisible()
       await expect(edit).toBeEnabled()

@@ -22,11 +22,12 @@ test('the tables list switches to compact rows and remembers it', { tag: '@lobby
     await expect(list).not.toHaveClass(/is-compact/)
     await expect(toggle).toHaveAttribute('aria-pressed', 'false')
 
+    const cardHeight = () => page.locator('.table-card').first().evaluate((el) => el.getBoundingClientRect().height)
+    const height = await cardHeight()
     await toggle.click()
     await expect(list).toHaveClass(/is-compact/)
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    // one line per table: the seat roster is the bulk of a card
-    await expect(page.locator('.tables-list .table-seats-roster').first()).toBeHidden()
+    await expect.poll(cardHeight).toBeLessThan(height)
 
     await page.reload()
     await expect(page.locator('.tables-list')).toHaveClass(/is-compact/, { timeout: 20_000 })

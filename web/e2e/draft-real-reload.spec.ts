@@ -12,8 +12,6 @@ async function createHumanDraft(page: Page, table: string) {
   await dialog.getByRole('radio', { name: 'Rich Man', exact: true }).click()
   for (let i = 0; i < 6; i++) await dialog.getByRole('button', { name: 'Menos plazas' }).click()
   await expect(dialog.getByRole('spinbutton', { name: 'Número de plazas' })).toHaveValue('2')
-  await dialog.getByRole('button', { name: /Siguiente/ }).click()
-  await dialog.getByRole('button', { name: /Siguiente/ }).click()
   await dialog.getByRole('button', { name: /Crear torneo/ }).click()
 }
 

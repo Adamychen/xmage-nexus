@@ -58,6 +58,7 @@ test.describe('Errores de unión a mesa', () => {
       async () => {
         await login(page, 'e2e')
 
+        await page.locator('.table-card .tc-open').first().click()
         await page.getByRole('button', { name: 'Espectar' }).click()
 
         const banner = page.getByTestId('lobby-error')

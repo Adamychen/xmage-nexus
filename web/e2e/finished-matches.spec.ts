@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { cleanupUser } from './cleanup'
 import { login } from './support/start-game'
@@ -33,6 +34,12 @@ const historyTest = test.extend<{ historyServer: FakeServer | null }>({
   ],
 })
 
+async function openServerMatches(page: Page) {
+  await page.getByRole('button', { name: /^Historial$/ }).click()
+  await page.getByRole('tab', { name: 'Partidas del servidor' }).click()
+  await expect(page.locator('.finished-matches-panel')).toBeVisible({ timeout: 10_000 })
+}
+
 historyTest(
   'historial: la lista de partidas terminadas se desplaza hasta la última',
   { tag: '@history' },
@@ -42,19 +49,23 @@ historyTest(
     cleanupUser(username)
 
     await login(page, username)
-    await page.getByRole('button', { name: /^Historial$/ }).click()
+    await openServerMatches(page)
 
-    const list = page.locator('.finished-matches-list')
-    await expect(list).toBeVisible({ timeout: 10_000 })
-    await expect(page.locator('.match-card')).toHaveCount(14)
+    const list = page.locator('.history-scroll')
+    const rows = page.locator('.finished-matches-panel .match-row')
+    await expect(rows).toHaveCount(14)
 
     if (FAKE_MODE) {
-      const multiCard = page.locator('.match-card', { has: page.locator('.match-scoreboard.is-multi') })
-      await expect(multiCard).toHaveCount(1)
-      await expect(multiCard.locator('.player-slot')).toHaveCount(4)
+      const pod = rows.filter({ hasText: 'Ari' }).filter({ hasText: 'Dora' })
+      await expect(pod).toHaveCount(1)
+      await pod.click()
+      const details = page.locator('.match-details')
+      await expect(details).toBeVisible()
       for (const name of ['Ari', 'Bea', 'Cid', 'Dora']) {
-        await expect(multiCard.getByText(name)).toBeVisible()
+        await expect(details.locator('.match-details-player', { hasText: name })).toBeVisible()
       }
+      await page.keyboard.press('Escape')
+      await expect(details).toHaveCount(0)
     }
 
     const metrics = await list.evaluate((el) => ({
@@ -68,12 +79,12 @@ historyTest(
     await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
     const scrollTop = await list.evaluate((el) => el.scrollTop)
     expect(scrollTop).toBeGreaterThan(0)
-    await expect(page.locator('.match-card').last()).toBeVisible()
+    await expect(rows.last()).toBeVisible()
   },
 )
 
 historyTest(
-  'historial: source tabs and replay button share the content column and keyboard focus has no ring',
+  'historial: the title and the replay button stay inside the toolbar and keyboard focus has no ring',
   { tag: '@history' },
   async ({ page, historyServer }) => {
     void historyServer
@@ -81,22 +92,20 @@ historyTest(
     cleanupUser(username)
 
     await login(page, username)
-    await page.getByRole('button', { name: /^Historial$/ }).click()
-    await expect(page.locator('.finished-matches-list')).toBeVisible({ timeout: 10_000 })
+    await openServerMatches(page)
 
-    const panel = await page.locator('.finished-matches-panel').boundingBox()
-    const toolbar = await page.locator('.matches-toolbar').boundingBox()
+    const toolbar = await page.locator('.history .menu-toolbar').boundingBox()
+    const title = await page.locator('.history .menu-title').boundingBox()
     const replay = await page.getByTestId('replay-open').boundingBox()
-    expect(panel && toolbar && replay).toBeTruthy()
-    expect(Math.abs(toolbar!.x - panel!.x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(toolbar!.x + toolbar!.width - (panel!.x + panel!.width))).toBeLessThanOrEqual(1)
-    expect(replay!.x + replay!.width).toBeLessThanOrEqual(panel!.x + panel!.width + 1)
+    expect(toolbar && title && replay).toBeTruthy()
+    expect(title!.x).toBeGreaterThanOrEqual(toolbar!.x - 1)
+    expect(replay!.x + replay!.width).toBeLessThanOrEqual(toolbar!.x + toolbar!.width + 1)
 
     await page.getByRole('tab', { name: 'Partidas del servidor' }).focus()
-    await page.keyboard.press('ArrowRight')
-    const statsTab = page.getByRole('tab', { name: 'Mis estadísticas' })
-    await expect(statsTab).toBeFocused()
-    const boxShadow = await statsTab.evaluate((el) => getComputedStyle(el).boxShadow)
+    await page.keyboard.press('ArrowLeft')
+    const ratesTab = page.getByRole('tab', { name: '% de victorias' })
+    await expect(ratesTab).toBeFocused()
+    const boxShadow = await ratesTab.evaluate((el) => getComputedStyle(el).boxShadow)
     expect(boxShadow).toBe('none')
   },
 )

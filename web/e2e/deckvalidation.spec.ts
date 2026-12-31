@@ -5,7 +5,7 @@ import { proxyPort, FAKE_MODE } from './dual'
 import { deckIssuesScenario, MISMATCH_CARD } from '../fixtures/scenarios/deckIssues'
 import { TABLE } from '../fixtures/table-names'
 import { dismissSetupWizard, installCapture, openCreateDialog, pickFormatOption, type CaptureBuffers } from './support/start-game'
-import { showDeckListView } from './support/deck-editor'
+import { createDeck, showDeckTextView } from './support/deck-editor'
 
 /**
  * @deckvalidation — Pre-validación de mazos contra la BD de cartas del proxy.
@@ -225,20 +225,19 @@ test.describe('Deck validation pre-join @deckvalidation @real', () => {
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
 
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
-      await page.locator('.deck-box-create').click()
-      await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
-      await showDeckListView(page)
+      await createDeck(page)
+      await showDeckTextView(page)
 
       // importar una carta problemática (set "CY" inexistente en XMage)
       await page.getByRole('button', { name: /Importar Mazo/i }).click()
       await page.locator('.deck-import-textarea').fill(`1 [CY:77] Rhystic Tutor\n20 [LEA:288] Island`)
       await page.locator('[data-testid="import-submit-btn"]').click()
-      // ojo: el strip muestra el nombre LOCALIZADO ("Tutor Rístico"); el nombre
-      // original va en el atributo title
-      await expect(page.locator('.arena-card-strip[title*="Rhystic Tutor"]')).toBeVisible({ timeout: 5000 })
+      // ojo: la línea muestra el nombre LOCALIZADO ("Tutor Rístico"); el nombre
+      // original va en data-card-key
+      await expect(page.locator('.deck-line[data-card-key$=":Rhystic Tutor"]')).toBeVisible({ timeout: 5000 })
 
       // re-validación en vivo (debounce 1.2s tras la edición): badge ⚠️ en la carta
-      const badStrip = page.locator('.arena-card-strip.has-issue[title*="Rhystic Tutor"]')
+      const badStrip = page.locator('.deck-line[data-card-key$=":Rhystic Tutor"] .deck-line-issue')
       await expect(badStrip).toBeVisible({ timeout: 8000 })
 
       // banner de nivel mazo con el detalle (visible sin mirar la carta)
@@ -253,11 +252,11 @@ test.describe('Deck validation pre-join @deckvalidation @real', () => {
       await page.evaluate(() => {
         const dt = new DataTransfer()
         dt.setData('application/json', JSON.stringify({ cardName: 'Rhystic Tutor', setCode: 'PCY', cardNumber: '77', amount: 1, source: 'search' }))
-        document.querySelector('.deck-list-panel')!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }))
+        document.querySelector('[data-testid="deck-editor-piles"]')!.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }))
       })
       await expect(banner).not.toBeVisible({ timeout: 8000 })
-      await expect(page.locator('.arena-card-strip.has-issue')).toHaveCount(0)
-      await expect(page.locator('.arena-card-strip[title*="Rhystic Tutor"]')).toHaveCount(1)
+      await expect(page.locator('.deck-line-issue')).toHaveCount(0)
+      await expect(page.locator('.deck-line[data-card-key$=":Rhystic Tutor"]')).toHaveCount(1)
 
       // banner con botón Reparar: re-importamos la carta rota y aplicamos la
       // sugerencia con un clic
@@ -267,12 +266,12 @@ test.describe('Deck validation pre-join @deckvalidation @real', () => {
       await expect(banner).toBeVisible({ timeout: 8000 })
       await banner.getByTestId('builder-issue-repair').click()
       await expect(banner).not.toBeVisible({ timeout: 8000 })
-      await expect(page.locator('.arena-card-strip.has-issue')).toHaveCount(0)
+      await expect(page.locator('.deck-line-issue')).toHaveCount(0)
 
       // el mazo reparado no conserva ninguna entrada CY (el fake solo limpia
       // el informe cuando la CY ha desaparecido del mazo)
       await expect(banner).not.toBeVisible({ timeout: 8000 })
-      await expect(page.locator('.arena-card-strip.has-issue')).toHaveCount(0)
+      await expect(page.locator('.deck-line-issue')).toHaveCount(0)
     })
   })
 
@@ -287,9 +286,8 @@ test.describe('Deck validation pre-join @deckvalidation @real', () => {
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
 
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
-      await page.locator('.deck-box-create').click()
-      await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
-      await showDeckListView(page)
+      await createDeck(page)
+      await showDeckTextView(page)
 
       await page.getByRole('button', { name: /Importar Mazo/i }).click()
       await page.locator('.deck-import-textarea').fill(`1 [CY:77] Rhystic Tutor\n1 [C20:77] Banisher Priest\n20 [LEA:288] Island`)
@@ -306,7 +304,7 @@ test.describe('Deck validation pre-join @deckvalidation @real', () => {
 
       await banner.getByTestId('builder-issue-auto-resolve').click()
       await expect(banner).not.toBeVisible({ timeout: 8000 })
-      await expect(page.locator('.arena-card-strip[title*="Rhystic Tutor"]')).toHaveCount(1)
+      await expect(page.locator('.deck-line[data-card-key$=":Rhystic Tutor"]')).toHaveCount(1)
     })
   })
 
@@ -321,9 +319,8 @@ test.describe('Deck validation pre-join @deckvalidation @real', () => {
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
 
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
-      await page.locator('.deck-box-create').click()
-      await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
-      await showDeckListView(page)
+      await createDeck(page)
+      await showDeckTextView(page)
 
       await page.getByRole('button', { name: /Importar Mazo/i }).click()
       await page.locator('.deck-import-textarea').fill(`1 [PWOE:242s] Agatha's Soul Cauldron\n20 [LEA:288] Island`)
@@ -332,10 +329,10 @@ test.describe('Deck validation pre-join @deckvalidation @real', () => {
       const banner = page.getByTestId('builder-server-issues')
       await expect(banner).toBeVisible({ timeout: 8000 })
       await expect(banner).toContainText(/WOE #242s/)
-      await expect(page.locator('.arena-card-strip.has-issue')).toHaveCount(1)
+      await expect(page.locator('.deck-line-issue')).toHaveCount(1)
       await banner.getByTestId('builder-issue-repair').click()
       await expect(banner).not.toBeVisible({ timeout: 8000 })
-      await expect(page.locator('.arena-card-strip.has-issue')).toHaveCount(0)
+      await expect(page.locator('.deck-line-issue')).toHaveCount(0)
     })
   })
 })
@@ -370,7 +367,6 @@ test.describe('Deck validation on create @deckvalidation', () => {
       await expect(page.getByRole('heading', { name: /Nueva mesa|Crear Mesa/i })).toBeVisible()
       await page.getByLabel(/Nombre/i).fill(`dv_${Date.now()}`.slice(0, 13))
       await pickFormatOption(page, 'format-deck-type', 'Constructed - Modern')
-      await page.locator('button.wizard-step', { hasText: /Multijugador/i }).click()
       await page.getByRole('radiogroup', { name: /Mazo activo|Active deck/i }).getByRole('radio', { name: SHARED_DECK.name }).click()
       await page.getByTestId('seat-node-1').click()
       await page.getByRole('radio', { name: /Mad/ }).click()

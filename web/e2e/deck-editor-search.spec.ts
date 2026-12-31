@@ -3,6 +3,7 @@ import { test, expect } from './fixtures'
 import { withFakeServer } from './support/fake-backend'
 import { proxyPort } from './dual'
 import { dismissSetupWizard } from './support/start-game'
+import { openCatalogue, openDeckBox } from './support/deck-editor'
 import { decksGalleryScenario } from '../fixtures/scenarios/decksGallery'
 
 function user(tag: string) {
@@ -20,8 +21,8 @@ async function openEditor(page: Page, name: string) {
   await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
   await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
   await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-  await page.locator('.deck-box', { hasText: /Precon/ }).first().click()
-  await page.locator('.decks-edit-btn').click()
+  await openDeckBox(page.locator('.deck-box', { hasText: /Precon/ }).first())
+  await openCatalogue(page)
   await expect(page.locator('.arena-search-panel')).toBeVisible({ timeout: 8000 })
 }
 

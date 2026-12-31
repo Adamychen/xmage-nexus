@@ -110,8 +110,8 @@ export async function login(page: Page, username: string, opts: LoginOptions = {
   const password = page.getByLabel(/Contraseña|Password/i)
   if (await password.isVisible()) await password.fill('x')
   const lobby = opts.landsOn
-    ? page.getByRole('heading', { name: /Lobby|XMage Nexus/i }).or(page.locator(opts.landsOn)).first()
-    : page.getByRole('heading', { name: /Lobby|XMage Nexus/i })
+    ? page.locator('h1.lobby-main-heading').or(page.locator(opts.landsOn)).first()
+    : page.locator('h1.lobby-main-heading')
   const connect = page.getByRole('button', { name: /Conectar|Connect/i })
   await connect.click()
   if (opts.retryLobby) {
@@ -185,9 +185,6 @@ export async function createTable(page: Page, tableName: string, opts: CreateTab
       await pickFormatOption(page, 'format-deck-type', opts.deckType)
     }
     if (opts.deck || opts.simDeck || !FAKE_MODE) {
-      // paso del wizard (rediseño 2026-09): "🤖 Multijugador" (scope al
-      // wizard-step: la tarjeta de modo "Commander / Multijugador" también matchea)
-      await page.locator('button.wizard-step', { hasText: /Multijugador/i }).click()
       if (opts.deck) {
         await selectDeckCard(page.getByRole('radiogroup', { name: /Mazo activo|Active deck/i }), opts.deck)
       }
@@ -207,8 +204,7 @@ export async function createTable(page: Page, tableName: string, opts: CreateTab
     }
 
   if ((opts.skipShuffle ?? true) || (opts.skipStartingPlayer ?? true)) {
-    // paso del wizard: "🛠️ Dev" (antes "Ajustes / Dev")
-    await page.getByRole('button', { name: /Dev/i }).click()
+    await page.locator('.create-collapsible-head', { hasText: /^Dev/ }).click()
     if (opts.skipShuffle ?? true) {
       const shuffle = page.getByRole('checkbox', { name: /No barajar el mazo inicial/i })
       if (!(await shuffle.isChecked())) await shuffle.check()

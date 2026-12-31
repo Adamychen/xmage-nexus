@@ -44,10 +44,10 @@ chatTest(
     await login(page, username)
 
     // lobby visible
-    await expect(page.getByRole('heading', { name: /Lobby|XMage Nexus/i })).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('h1.lobby-main-heading')).toBeVisible({ timeout: 15_000 })
 
-    // el chat global vive en el panel flotante (cerrado por defecto): abrirlo vía FAB
-    await page.locator('.floating-chat-fab').click()
+    // el chat global vive en el panel flotante (cerrado por defecto): abrirlo desde la cabecera
+    await page.getByTestId('open-chat').click()
 
     // el chat global vive en el panel lateral derecho del lobby (o en la pestaña Comunidad)
     const communityTab = page.getByRole('button', { name: /Comunidad & Chat/i })
@@ -75,7 +75,7 @@ chatTest(
 )
 
 chatTest(
-  'lobby chat: opening the floating panel does not squeeze the tables view',
+  'lobby chat: the open panel sits beside the tables and covers none',
   { tag: '@chat' },
   async ({ page, chatServer }) => {
     void chatServer
@@ -83,26 +83,16 @@ chatTest(
     cleanupUser(username)
 
     await login(page, username)
-    await expect(page.getByRole('heading', { name: /Lobby|XMage Nexus/i })).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('h1.lobby-main-heading')).toBeVisible({ timeout: 15_000 })
 
-    const mainBox = () => page.evaluate(() => {
-      const el = document.querySelector('.lobby-main')
-      if (!el) return null
-      const r = el.getBoundingClientRect()
-      return { width: r.width, marginRight: getComputedStyle(el).marginRight }
-    })
-    await page.evaluate(() => Promise.all(
-      (document.querySelector('.lobby')?.getAnimations() ?? []).map((a) => a.finished.catch(() => undefined)),
-    ))
-    const before = await mainBox()
-    expect(before).not.toBeNull()
+    await page.getByTestId('open-chat').click()
+    const panel = page.locator('.lobby-aside.floating-chat')
+    await expect(panel).toBeVisible({ timeout: 10_000 })
 
-    await page.locator('.floating-chat-fab').click()
-    await expect(page.locator('.lobby-aside.floating-chat')).toBeVisible({ timeout: 10_000 })
-
-    const after = await mainBox()
-    expect(after?.marginRight).toBe('0px')
-    expect(Math.abs((after?.width ?? 0) - (before?.width ?? 0))).toBeLessThanOrEqual(1)
+    const chat = await panel.boundingBox()
+    const list = await page.locator('.lobby-main').boundingBox()
+    expect(list!.x + list!.width).toBeLessThanOrEqual(chat!.x + 1)
+    expect(chat!.x + chat!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   },
 )
 
@@ -118,7 +108,7 @@ fakeOnly()
     await login(page, username)
 
     // lobby visible
-    await expect(page.getByRole('heading', { name: /Lobby|XMage Nexus/i })).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('h1.lobby-main-heading')).toBeVisible({ timeout: 15_000 })
 
     // watch the demo game — the table row has a "Ver" button
     const tableRow = page.locator('.table-row', { hasText: 'Chat Test' })
@@ -173,7 +163,7 @@ fakeOnly()
     await login(page, username)
 
     // lobby visible
-    await expect(page.getByRole('heading', { name: /Lobby|XMage Nexus/i })).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('h1.lobby-main-heading')).toBeVisible({ timeout: 15_000 })
 
     // watch the demo game — the table row has a "Ver" button
     const tableRow = page.locator('.table-row', { hasText: 'Chat Test' })

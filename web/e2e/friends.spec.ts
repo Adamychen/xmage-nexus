@@ -64,7 +64,7 @@ const player = (page: Page, name: string) => page.locator('.user-list-item', { h
 const players = (page: Page) => page.locator('.user-list-item .user-name-text')
 
 async function openPlayers(page: Page, press: (target: Locator) => Promise<void>): Promise<void> {
-  await press(page.locator('.floating-chat-fab, .lobby-mobile-bottom-nav .mobile-nav-btn:last-child').filter({ visible: true }))
+  await press(page.locator('[data-testid="open-chat"], .lobby-mobile-bottom-nav .mobile-nav-btn:last-child').filter({ visible: true }))
   await press(page.locator('.floating-chat-tabs [role="tab"]').nth(1))
 }
 
@@ -106,10 +106,10 @@ for (const device of [
         await press(headerButton)
         await expect(players(page)).toHaveCount(0)
 
-        await expect(card(page, 'Bora waits').locator('.seat-badge .friend-mark')).toBeVisible()
+        await expect(card(page, 'Bora waits').locator('.table-friends')).toBeVisible()
         await expect(card(page, 'Dara plays Bora').locator('.table-friends')).toBeVisible()
         await expect(card(page, 'Dara plays Bora').locator('.table-friends')).toHaveText('Bora')
-        await expect(card(page, 'Chen waits').locator('.friend-mark')).toHaveCount(0)
+        await expect(card(page, 'Chen waits').locator('.table-friends')).toHaveCount(0)
 
         await press(page.locator('.tfb-advanced-trigger'))
         await press(page.getByText('Con amigos'))
@@ -117,10 +117,13 @@ for (const device of [
         await expect(page.locator('.table-card')).toHaveCount(2)
 
         await page.reload()
-        await expect(card(page, 'Bora waits').locator('.seat-badge .friend-mark')).toBeVisible({ timeout: 20_000 })
+        await expect(card(page, 'Bora waits').locator('.table-friends')).toBeVisible({ timeout: 20_000 })
         await expect(page.locator('.table-card')).toHaveCount(2)
 
-        await press(card(page, 'Bora waits').locator('.seat-badge.interactive'))
+        await press(card(page, 'Bora waits').locator('.tc-open'))
+        const seat = page.getByTestId('table-details').locator('.seat-badge.interactive')
+        await expect(seat.locator('.friend-mark')).toBeVisible()
+        await press(seat)
         await press(page.getByRole('button', { name: /^Ignorar/ }))
         await expect(page.locator('.table-card')).toHaveCount(0)
 

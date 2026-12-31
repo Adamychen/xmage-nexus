@@ -37,8 +37,8 @@ test.describe('multi-user: dos cuentas en un mismo proxy @real', () => {
       await login(pageB, userB)
 
       // Ambos llegan al lobby: cada uno es una sesión propia en el mismo proxy.
-      await expect(pageA.getByRole('heading', { name: /Lobby|XMage Nexus/i })).toBeVisible({ timeout: 20_000 })
-      await expect(pageB.getByRole('heading', { name: /Lobby|XMage Nexus/i })).toBeVisible({ timeout: 20_000 })
+      await expect(pageA.locator('h1.lobby-main-heading')).toBeVisible({ timeout: 20_000 })
+      await expect(pageB.locator('h1.lobby-main-heading')).toBeVisible({ timeout: 20_000 })
 
       // A crea una mesa; B (otra cuenta, otra pestaña) debe verla en su lobby.
       // Prueba que ambas cuentas cuelgan del mismo server vía el mismo proxy, pero

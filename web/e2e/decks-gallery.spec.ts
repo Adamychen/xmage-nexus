@@ -4,7 +4,7 @@ import { withFakeServer } from './support/fake-backend'
 import { proxyPort } from './dual'
 import { decksGalleryScenario } from '../fixtures/scenarios/decksGallery'
 import { dismissSetupWizard } from './support/start-game'
-import { showDeckListView } from './support/deck-editor'
+import { createDeck, mainLines, openCatalogue, openDeckBox, showDeckTextView, sideLines } from './support/deck-editor'
 
 test.describe('Decks Gallery', () => {
   test('renders Arena-like gallery with box art and can open builder @decks', async ({ page }) => {
@@ -18,75 +18,59 @@ test.describe('Decks Gallery', () => {
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
       await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-      await expect(page.locator('.decks-title', { hasText: /DECKS|Mazos/i })).toBeVisible()
-      await expect(page.locator('.deck-box-create')).toBeVisible()
+      await expect(page.locator('.decks-gallery .menu-title')).toBeVisible()
+      await expect(page.getByTestId('decks-create')).toBeVisible()
       await expect(page.locator('.deck-box').first()).toBeVisible()
-      await expect(page.locator('.decks-edit-btn')).toBeVisible()
       // create new deck navigates to builder
-      await page.locator('.deck-box-create').click()
-      await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
-      await expect(page.locator('.deck-editor-name')).toBeVisible({ timeout: 8000 })
-      await expect(page.locator('.arena-search-panel')).toBeVisible({ timeout: 5000 })
-      // deck list may need a tick for meta load
-      await page.waitForTimeout(800)
-      await expect(page.locator('.deck-builder-body')).toBeVisible()
-      await showDeckListView(page)
+      await createDeck(page)
+      await expect(page.locator('.deck-hero-name')).toBeVisible({ timeout: 8000 })
+      await showDeckTextView(page)
       await expect(page.locator('[data-testid="builder-done"]')).toBeVisible()
-      // sideboard section always visible, with drop hint when empty
-      await expect(page.locator('.deck-sideboard-section')).toBeVisible()
-      await expect(page.locator('.deck-sideboard-empty')).toBeVisible()
+      // the sideboard band is always there, with a drop hint when empty
+      const band = page.getByTestId('deck-editor-side-band')
+      const sideCount = page.locator('.deck-editor-side-count')
+      await expect(band.locator('.deck-editor-side-empty')).toBeVisible()
       // import modal adds a card without Scryfall
       await page.getByRole('button', { name: /Importar Mazo/i }).click()
       await page.locator('.deck-import-textarea').fill('4 [LEA:292] Mountain\nSB: 2 [4ED:218] Red Elemental Blast')
       await page.locator('[data-testid="import-submit-btn"]').click()
-      await expect(page.locator('.strip-name', { hasText: /Mountain|Montaña/ })).toBeVisible({ timeout: 3000 })
-      await expect(page.locator('.arena-card-strip').first()).toBeVisible({ timeout: 3000 })
+      const blast = { hasText: /Red Elemental Blast|Ráfaga elemental roja/ }
+      const mountain = { hasText: /Mountain|Montaña/ }
+      await expect(mainLines(page).filter(mountain)).toBeVisible({ timeout: 3000 })
+      await expect(sideLines(page).filter(blast)).toBeVisible()
+      await expect(sideCount).toHaveText(/^2(\/|$)/)
 
-      // Sideboard section: imported SB cards land there with count and swap moves one copy to main
-      await expect(page.locator('.deck-sideboard-section')).toBeVisible({ timeout: 3000 })
-      await expect(page.locator('.deck-sideboard-section .strip-name', { hasText: /Red Elemental Blast|Ráfaga elemental roja/ })).toBeVisible()
-      await expect(page.locator('.deck-sideboard-section .deck-category-count')).toHaveText('2')
-      const sideStrip = page.locator('.deck-sideboard-section .arena-card-strip').first()
-      // dispatchEvent y no click() geométrico: tras el swap la lista re-renderiza
-      // y con 4 workers el clic por coordenadas perdía el hover (element not
-      // stable / no visible) — flake visto 2026-09-18. El hover + visible sigue
-      // verificando que el reveal por hover funciona.
-      const sideSwap = sideStrip.locator('.strip-btn.swap')
-      await sideStrip.hover()
-      await expect(sideSwap).toBeVisible()
-      await sideSwap.dispatchEvent('click')
-      await expect(page.locator('.deck-sideboard-section .deck-category-count')).toHaveText('1')
-      await expect(page.locator('.deck-sideboard-section .strip-name', { hasText: /Red Elemental Blast|Ráfaga elemental roja/ })).toBeVisible()
-      const mainRebStrip = page.locator('.deck-category-section:not(.deck-sideboard-section) .arena-card-strip', { hasText: /Red Elemental Blast|Ráfaga elemental roja/ }).first()
-      const mainSwap = mainRebStrip.locator('.strip-btn.swap')
-      await mainRebStrip.hover()
-      await expect(mainSwap).toBeVisible()
-      await mainSwap.dispatchEvent('click')
-      await expect(page.locator('.deck-sideboard-section .deck-category-count')).toHaveText('2')
+      // Shift+click moves one copy to the other zone, in both directions
+      const hitOf = (line: ReturnType<typeof mainLines>) => line.locator('.deck-line-hit')
+      await hitOf(sideLines(page).filter(blast)).click({ modifiers: ['Shift'] })
+      await expect(sideCount).toHaveText(/^1(\/|$)/)
+      await expect(sideLines(page).filter(blast)).toBeVisible()
+      await hitOf(mainLines(page).filter(blast)).click({ modifiers: ['Shift'] })
+      await expect(sideCount).toHaveText(/^2(\/|$)/)
 
       // Drag & drop: move one Mountain main → sideboard and back via HTML5 DnD
       const dt = await page.evaluateHandle(() => new DataTransfer())
-      const mainMountain = page.locator('.deck-category-section:not(.deck-sideboard-section) .arena-card-strip', { hasText: /Mountain|Montaña/ }).first()
-      const sideSection = page.locator('.deck-sideboard-section')
-      await mainMountain.dispatchEvent('dragstart', { dataTransfer: dt })
-      await sideSection.dispatchEvent('dragover', { dataTransfer: dt })
-      await sideSection.dispatchEvent('drop', { dataTransfer: dt })
-      await expect(page.locator('.deck-sideboard-section .deck-category-count')).toHaveText('3')
-      await expect(page.locator('.deck-sideboard-section .strip-name', { hasText: /Mountain|Montaña/ })).toBeVisible()
-      const sideMountain = page.locator('.deck-sideboard-section .arena-card-strip', { hasText: /Mountain|Montaña/ })
-      const firstMainSection = page.locator('.deck-category-section:not(.deck-sideboard-section)').first()
-      await sideMountain.dispatchEvent('dragstart', { dataTransfer: dt })
-      await firstMainSection.dispatchEvent('dragover', { dataTransfer: dt })
-      await firstMainSection.dispatchEvent('drop', { dataTransfer: dt })
-      await expect(page.locator('.deck-sideboard-section .deck-category-count')).toHaveText('2')
+      await mainLines(page).filter(mountain).dispatchEvent('dragstart', { dataTransfer: dt })
+      await band.dispatchEvent('dragover', { dataTransfer: dt })
+      await band.dispatchEvent('drop', { dataTransfer: dt })
+      await expect(sideCount).toHaveText(/^3(\/|$)/)
+      await expect(sideLines(page).filter(mountain)).toBeVisible()
+      const main = page.getByTestId('deck-editor-piles')
+      await sideLines(page).filter(mountain).dispatchEvent('dragstart', { dataTransfer: dt })
+      await main.dispatchEvent('dragover', { dataTransfer: dt })
+      await main.dispatchEvent('drop', { dataTransfer: dt })
+      await expect(sideCount).toHaveText(/^2(\/|$)/)
 
-      // Layout toggle between vertical and horizontal (sideboard visible in both)
-      await page.locator('.deck-editor-layout').click()
-      await expect(page.locator('.arena-deck-cols-layout')).toBeVisible({ timeout: 2000 })
-      await expect(page.locator('.deck-sideboard-section')).toBeVisible()
-      await page.locator('.deck-editor-layout').click()
-      await expect(page.locator('.arena-deck-list-scroll')).toBeVisible({ timeout: 2000 })
+      // Text in one column, from the Display menu
+      await page.getByTestId('deck-display').click()
+      const layout = page.locator('.deck-display-panel [data-control="layout"]').getByRole('tab')
+      await layout.last().click()
+      await expect(main.locator('.deck-cards--text')).toHaveClass(/is-one-column/)
+      await layout.first().click()
+      await expect(main.locator('.deck-cards--text')).not.toHaveClass(/is-one-column/)
+      await page.keyboard.press('Escape')
 
+      await openCatalogue(page)
       // Mana filter orbs in search bar
       await expect(page.locator('.mana-orb-btn')).toHaveCount(6)
       await page.locator('.mana-orb-btn.orb-r').click()
@@ -106,16 +90,16 @@ test.describe('Decks Gallery', () => {
       await page.getByRole('button', { name: /Conectar/i }).click()
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
-      const boxes = page.locator('.deck-box:not(.deck-box-create)')
-      await expect(page.locator('.deck-box-create')).toBeVisible({ timeout: 8000 })
+      const boxes = page.locator('.deck-box')
+      await expect(page.getByTestId('decks-create')).toBeVisible({ timeout: 8000 })
       await expect(boxes.first()).toBeVisible()
       const before = await boxes.count()
 
-      await page.locator('.deck-box-create').click()
-      await expect(page.locator('.deck-editor-name')).toBeVisible({ timeout: 8000 })
+      await createDeck(page)
+      await expect(page.locator('.deck-hero-name')).toBeVisible({ timeout: 8000 })
       await page.locator('.builder-back').click()
       await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-      await expect(page.locator('.deck-box-create')).toBeVisible()
+      await expect(page.getByTestId('decks-create')).toBeVisible()
       await expect(boxes).toHaveCount(before)
     })
   })
@@ -133,8 +117,7 @@ test.describe('Decks Gallery', () => {
 
       // Un precon solo existe en memoria: Editar debe clonarlo en storage y abrir
       // el builder; si no, DeckBuilder no encuentra el id y queda en "Cargando...".
-      await page.locator('.deck-box', { hasText: /Precon/ }).first().click()
-      await page.locator('.decks-edit-btn').click()
+      await openDeckBox(page.locator('.deck-box', { hasText: /Precon/ }).first())
       await expect(page.locator('.deck-builder-body')).toBeVisible({ timeout: 8000 })
       await expect(page.locator('[data-testid="builder-done"]')).toBeVisible()
       await expect(page.locator('.deck-builder.loading')).toHaveCount(0)
@@ -142,7 +125,7 @@ test.describe('Decks Gallery', () => {
     })
   })
 
-  test('commander: designación explícita con la corona, sin caer a la primera carta @decks', async ({ page }) => {
+  test('commander: designación explícita desde el menú, sin caer a la primera carta @decks', async ({ page }) => {
     await withFakeServer(decksGalleryScenario, async () => {
       await page.goto(`/?proxyPort=${proxyPort()}`)
       await dismissSetupWizard(page)
@@ -151,9 +134,9 @@ test.describe('Decks Gallery', () => {
       await page.getByRole('button', { name: /Conectar/i }).click()
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
-      await page.locator('.deck-box-create').click()
+      await createDeck(page)
       await expect(page.locator('.deck-builder-body')).toBeVisible({ timeout: 8000 })
-      await showDeckListView(page)
+      await showDeckTextView(page)
 
       // Formato Commander sin comandante: slot vacío, no la primera carta
       await page.locator('.deck-editor-format').click()
@@ -164,39 +147,36 @@ test.describe('Decks Gallery', () => {
       await page.getByRole('button', { name: /Importar Mazo/i }).click()
       await page.locator('.deck-import-textarea').fill("1 [2XM:190] Atraxa, Praetors' Voice\n1 [C16:264] Sol Ring")
       await page.locator('[data-testid="import-submit-btn"]').click()
-      const atraxa = page.locator('.deck-category-section:not(.deck-sideboard-section) .arena-card-strip', { hasText: /Atraxa/ }).first()
+      const main = page.getByTestId('deck-editor-piles')
+      const slot = page.getByTestId('commander-slot')
+      const atraxa = mainLines(page).filter({ hasText: /Atraxa/ })
       await expect(atraxa).toBeVisible({ timeout: 3000 })
-      await expect(page.getByText(/Designa una carta legendaria como comandante/)).toBeVisible()
+      await expect(slot).toContainText(/Designa una carta legendaria como comandante/)
 
-      // La corona designa/quita el comandante explícito. Las acciones solo se
-      // montan con :hover y la meta puede recategorizar la carta (detach), así
-      // que reintentamos hover+click hasta que el botón esté visible.
+      // the card's menu sets and unsets the explicit commander
+      const commanderSection = main.locator('[data-column="commander"]')
+      const pick = async (name: RegExp) => {
+        await atraxa.locator('.deck-line-hit').click({ button: 'right' })
+        await page.getByRole('menuitem', { name }).click()
+      }
       await expect(async () => {
-        await atraxa.hover()
-        await atraxa.locator('.strip-btn.crown').click({ timeout: 2000 })
+        await pick(/Designar como comandante/)
+        await expect(commanderSection.locator('.deck-line', { hasText: /Atraxa/ })).toBeVisible({ timeout: 1500 })
       }).toPass({ timeout: 15000 })
-      const commanderSection = page.locator('.deck-category-section', { hasText: /^Comandante/ }).first()
-      await expect(commanderSection.locator('.arena-card-strip', { hasText: /Atraxa/ })).toBeVisible()
-      await expect(page.locator('.deck-category-section:not(.deck-sideboard-section) .arena-card-strip', { hasText: /Atraxa/ })).toHaveCount(1)
-      await expect(async () => {
-        await commanderSection.locator('.arena-card-strip', { hasText: /Atraxa/ }).hover()
-        await commanderSection.locator('.strip-btn.crown').click({ timeout: 2000 })
-      }).toPass({ timeout: 15000 })
-      await expect(page.getByText(/Designa una carta legendaria como comandante/)).toBeVisible()
+      await expect(atraxa).toHaveCount(1)
+      await expect(slot).toHaveCount(0)
+      await pick(/Quitar comandante/)
+      await expect(slot).toBeVisible()
 
-      // Drag&drop sobre el slot de comandante: designa la carta (antes el drop
-      // burbujeaba al contenedor y la añadía/duplicaba en el mazo general).
-      const mainAtraxa = page.locator('.deck-category-section:not(.deck-sideboard-section):not(.deck-commander-section) .arena-card-strip', { hasText: /Atraxa/ }).first()
-      await expect(mainAtraxa).toBeVisible()
+      // Dropping on the commander slot sets the card, without adding a copy to the main deck
       const cmdDt = await page.evaluateHandle(() => new DataTransfer())
-      const commanderSlot = page.locator('.deck-commander-section')
-      await mainAtraxa.dispatchEvent('dragstart', { dataTransfer: cmdDt })
-      await commanderSlot.dispatchEvent('dragover', { dataTransfer: cmdDt })
-      await expect(commanderSlot).toHaveClass(/is-commander-drag-over/)
-      await commanderSlot.dispatchEvent('drop', { dataTransfer: cmdDt })
-      await expect(commanderSlot.locator('.arena-card-strip', { hasText: /Atraxa/ })).toBeVisible()
-      await expect(page.locator('.deck-category-section:not(.deck-sideboard-section):not(.deck-commander-section) .arena-card-strip', { hasText: /Atraxa/ })).toHaveCount(0)
-      await expect(page.getByText(/Designa una carta legendaria como comandante/)).toHaveCount(0)
+      await atraxa.dispatchEvent('dragstart', { dataTransfer: cmdDt })
+      await slot.dispatchEvent('dragover', { dataTransfer: cmdDt })
+      await expect(slot).toHaveClass(/is-over/)
+      await slot.dispatchEvent('drop', { dataTransfer: cmdDt })
+      await expect(commanderSection.locator('.deck-line', { hasText: /Atraxa/ })).toBeVisible()
+      await expect(atraxa).toHaveCount(1)
+      await expect(slot).toHaveCount(0)
     })
   })
 
@@ -226,9 +206,9 @@ test.describe('Decks Gallery', () => {
       await page.getByRole('button', { name: /Conectar/i }).click()
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
-      await page.locator('.deck-box-create').click()
+      await createDeck(page)
       await expect(page.locator('.deck-builder-body')).toBeVisible({ timeout: 8000 })
-      await showDeckListView(page)
+      await showDeckTextView(page)
       await page.locator('.deck-editor-format').click()
       await page.getByRole('option', { name: 'Commander', exact: true }).click()
 
@@ -236,29 +216,26 @@ test.describe('Decks Gallery', () => {
       await page.locator('.deck-import-textarea').fill("1 [PC2:1] Sidar Kondo of Jamuraa\n1 [C16:56] Tana, the Bloodsower\n20 [M10:234] Mountain")
       await page.locator('[data-testid="import-submit-btn"]').click()
 
-      const mainTana = page.locator('.deck-category-section:not(.deck-sideboard-section):not(.deck-commander-section) .arena-card-strip', { hasText: /Tana/ }).first()
-      await expect(mainTana).toBeVisible({ timeout: 5000 })
+      const tana = mainLines(page).filter({ hasText: /Tana/ })
+      const sidar = mainLines(page).filter({ hasText: /Sidar/ })
+      await expect(tana).toBeVisible({ timeout: 5000 })
       const dt = await page.evaluateHandle(() => new DataTransfer())
-      const slot = page.locator('.deck-commander-section')
-      await mainTana.dispatchEvent('dragstart', { dataTransfer: dt })
+      const slot = page.getByTestId('commander-slot')
+      await tana.dispatchEvent('dragstart', { dataTransfer: dt })
       await slot.dispatchEvent('dragover', { dataTransfer: dt })
       await slot.dispatchEvent('drop', { dataTransfer: dt })
 
-      // La pareja legal (ambos Partner) ocupa las dos plazas; el drop no añade
-      // ni duplica la carta en el mazo general.
-      await expect(slot.locator('.arena-card-strip', { hasText: /Tana/ })).toBeVisible()
-      await expect(slot.locator('.arena-card-strip', { hasText: /Sidar/ })).toBeVisible()
-      await expect(slot.locator('.arena-card-strip')).toHaveCount(2)
-      await expect(page.locator('.arena-card-strip', { hasText: /Tana/ })).toHaveCount(1)
-      await expect(page.locator('.arena-card-strip', { hasText: /Sidar/ })).toHaveCount(1)
+      // The legal pair (both Partner) takes the two places; the drop adds no copy to the main deck
+      const commanders = page.locator('[data-testid="deck-editor-piles"] [data-column="commander"] .deck-line')
+      await expect(commanders).toHaveCount(2)
+      await expect(tana).toHaveCount(1)
+      await expect(sidar).toHaveCount(1)
 
-      // Quitar el primer comandante asciende al segundo (no se pierde la pareja)
-      await expect(async () => {
-        await slot.locator('.arena-card-strip', { hasText: /Tana/ }).hover()
-        await slot.locator('.arena-card-strip', { hasText: /Tana/ }).locator('.strip-btn.crown').click({ timeout: 2000 })
-      }).toPass({ timeout: 15000 })
-      await expect(slot.locator('.arena-card-strip')).toHaveCount(1)
-      await expect(slot.locator('.arena-card-strip', { hasText: /Sidar/ })).toBeVisible()
+      // Unsetting the first commander promotes the second
+      await tana.locator('.deck-line-hit').click({ button: 'right' })
+      await page.getByRole('menuitem', { name: /Quitar comandante/ }).click()
+      await expect(commanders).toHaveCount(1)
+      await expect(commanders).toContainText(/Sidar/)
     })
   })
 
@@ -278,7 +255,6 @@ test.describe('Decks Gallery', () => {
       await page.getByLabel(/Nombre del mazo|Deck name/i).fill('Mi Test DCK')
       await page.locator('.deck-import-textarea').fill('NAME:Mi Test DCK\n4 [M10:146] Lightning Bolt\n20 [LEA:292] Mountain\nSB: 2 [4ED:218] Red Elemental Blast')
       await page.locator('[data-testid="import-submit-btn"]').click()
-      // the name also shows in the footer once the new deck is selected
       await expect(page.locator('.deck-box-name', { hasText: 'Mi Test DCK' })).toBeVisible({ timeout: 5000 })
       await expect(page.getByText('43/75').first().or(page.getByText(/1\/75/))).toBeVisible({ timeout: 3000 })
     })
@@ -299,11 +275,12 @@ test.describe('Decks Gallery', () => {
       // Switch to Deck Browser tab
       await page.getByRole('tab', { name: /Meta & Decks Populares/i }).click()
       await expect(page.locator('.deck-browser-container')).toBeVisible({ timeout: 5000 })
-      await expect(page.locator('.browser-deck-card').first()).toBeVisible({ timeout: 5000 })
-      await expect(page.getByText('Izzet Murktide')).toBeVisible()
+      const browserDecks = page.locator('.deck-browser-container .deck-box')
+      await expect(browserDecks.first()).toBeVisible({ timeout: 5000 })
+      await expect(browserDecks.filter({ hasText: 'Izzet Murktide' })).toBeVisible()
 
       // Inspect a deck modal
-      await page.locator('.browser-deck-card', { hasText: 'Izzet Murktide' }).click()
+      await openDeckBox(browserDecks.filter({ hasText: 'Izzet Murktide' }))
       await expect(page.locator('.deck-inspector-modal')).toBeVisible({ timeout: 3000 })
       await expect(page.locator('.deck-inspector-modal .ui-chip', { hasText: 'Modern' })).toBeVisible()
       await expect(page.locator('[data-testid="inspector-copy-btn"]')).toBeVisible()
@@ -333,10 +310,10 @@ test.describe('Decks Gallery', () => {
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
       await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-      await page.locator('.deck-box-create').click()
-      await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
+      await createDeck(page)
+      await showDeckTextView(page)
+      await openCatalogue(page)
       await expect(page.locator('.arena-search-panel')).toBeVisible({ timeout: 5000 })
-      await showDeckListView(page)
 
       // U6-1: sort select with 6 orders + direction toggle
       const sortTrigger = page.locator('.arena-search-panel [data-testid="arena-sort"] .arena-filter-dd-trigger')
@@ -361,10 +338,10 @@ test.describe('Decks Gallery', () => {
         '<?xml version="1.0"?>\n<cockatrice_deck version="1">\n<deckname>Burn</deckname>\n<zone name="main">\n<card number="4" name="Lightning Bolt"/>\n</zone>\n<zone name="side">\n<card number="2" name="Pyroblast"/>\n</zone>\n</cockatrice_deck>',
       )
       await page.locator('[data-testid="import-submit-btn"]').click()
-      await expect(page.locator('.strip-name', { hasText: /Lightning Bolt/ })).toBeVisible({ timeout: 3000 })
-      await expect(page.locator('.deck-sideboard-section .strip-name', { hasText: /Pyroblast/ })).toBeVisible({ timeout: 3000 })
+      await expect(mainLines(page).filter({ hasText: /Lightning Bolt/ })).toBeVisible({ timeout: 3000 })
+      await expect(sideLines(page).filter({ hasText: /Pyroblast/ })).toBeVisible({ timeout: 3000 })
 
-      // U6-5: .dek export entry present in the footer's export menu
+      // U6-5: .dek export entry present in the export menu
       await page.getByTestId('deck-editor-export').click()
       await expect(page.getByRole('menuitem', { name: /\.dek/i })).toBeVisible()
     })
@@ -382,9 +359,8 @@ test.describe('Decks Gallery', () => {
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
       await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-      await page.locator('.deck-box-create').click()
-      await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
-      await showDeckListView(page)
+      await createDeck(page)
+      await showDeckTextView(page)
 
       // U7-5: paste button present in the import modal
       await page.getByRole('button', { name: /Importar Mazo/i }).click()
@@ -396,8 +372,8 @@ test.describe('Decks Gallery', () => {
       )
       await expect(page.locator('.import-badge.success')).toBeVisible()
       await page.locator('[data-testid="import-submit-btn"]').click()
-      await expect(page.locator('.deck-category-section:not(.deck-sideboard-section) .strip-name').first()).toHaveText(/Atraxa/)
-      await expect(page.locator('.deck-sideboard-section .strip-name', { hasText: /Doubling Season/ })).toBeVisible({ timeout: 3000 })
+      await expect(mainLines(page).filter({ hasText: /Atraxa/ })).toBeVisible()
+      await expect(sideLines(page).filter({ hasText: /Doubling Season/ })).toBeVisible({ timeout: 3000 })
 
       // U7-1: draft log recognized by the modal badge
       await page.getByRole('button', { name: /Importar Mazo/i }).click()
@@ -445,9 +421,8 @@ test.describe('Decks Gallery', () => {
 
       // Open DeckBuilder and verify the floating chat panel can stay visible
       // alongside it (content reserves its space, buttons stay clickable)
-      await page.locator('.deck-box-create').click()
-      await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
-      await page.locator('.floating-chat-fab').click()
+      await createDeck(page)
+      await page.getByTestId('open-chat').click()
       await expect(page.locator('.lobby-aside')).toBeVisible()
 
       // Verify done button works cleanly
@@ -456,7 +431,7 @@ test.describe('Decks Gallery', () => {
     })
   })
 
-  test('DCK-23: the format label never sits under the quick actions of a deck tile @decks', async ({ page }) => {
+  test('DCK-23: a click opens a deck and its menu holds the rest, without covering its star @decks', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 768 })
     await withFakeServer(decksGalleryScenario, async () => {
       await page.goto(`/?proxyPort=${proxyPort()}`)
@@ -466,25 +441,32 @@ test.describe('Decks Gallery', () => {
       await page.getByRole('button', { name: /Conectar/i }).click()
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
-      await expect(page.locator('.deck-box').nth(1)).toBeVisible({ timeout: 8000 })
-      await page.locator('[data-testid="deckbox-quick-clone"]').first().click({ force: true })
-      await expect(page.locator('[data-testid="deckbox-quick-fav"]').first()).toBeAttached({ timeout: 8000 })
+      const precon = page.locator('.deck-box', { hasText: /Precon/ }).first()
+      await expect(precon).toBeVisible({ timeout: 8000 })
+      const items = page.getByRole('menuitem')
 
-      for (const density of [/cómoda|comfortable/i, /compacta|compact/i]) {
-        await page.getByRole('button', { name: density }).click()
-        const tile = page.locator('.deck-box', { has: page.locator('[data-testid="deckbox-quick-fav"]') }).first()
-        await tile.hover()
-        await page.waitForTimeout(300)
-        const clash = await tile.evaluate((el) => {
-          const actions = el.querySelector('.deck-box-actions')!.getBoundingClientRect()
-          const badge = el.querySelector('.deck-box-format-badge')!.getBoundingClientRect()
-          const box = el.getBoundingClientRect()
-          const overlaps = badge.left < actions.right && badge.right > actions.left && badge.top < actions.bottom && badge.bottom > actions.top
-          const inside = badge.left >= box.left && badge.right <= box.right && badge.top >= box.top && badge.bottom <= box.bottom
-          return { overlaps, inside }
+      await precon.locator('.deck-box-open').click({ button: 'right' })
+      await expect(items).toHaveCount(3)
+      await items.filter({ hasText: /^Copiar$/ }).click()
+      const copy = page.locator('.deck-box', { has: page.getByTestId('deckbox-quick-fav') }).first()
+      await expect(copy).toBeVisible({ timeout: 8000 })
+
+      for (const compact of ['true', 'false']) {
+        await page.getByTestId('decks-density').click()
+        await expect(page.getByTestId('decks-density')).toHaveAttribute('aria-pressed', compact)
+        await copy.hover()
+        const clash = await copy.evaluate((el) => {
+          const [star, more] = ['deckbox-quick-fav', 'deckbox-menu'].map((id) => el.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect())
+          return star.left < more.right && star.right > more.left && star.top < more.bottom && star.bottom > more.top
         })
-        expect(clash).toEqual({ overlaps: false, inside: true })
+        expect(clash).toBe(false)
       }
+
+      await copy.getByTestId('deckbox-menu').click()
+      await expect(items).toHaveCount(5)
+      await page.keyboard.press('Escape')
+      await openDeckBox(copy)
+      await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
     })
   })
 
@@ -518,8 +500,7 @@ test.describe('Decks Gallery', () => {
       await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
       await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
       await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
-      await page.locator('.deck-box-create').click()
-      await expect(page.locator('.deck-builder')).toBeVisible({ timeout: 8000 })
+      await createDeck(page)
 
       // Commander deck imported locally (no Scryfall) + format switched
       await page.getByRole('button', { name: /Importar Mazo|Import deck/i }).click()
@@ -530,6 +511,7 @@ test.describe('Decks Gallery', () => {
       await page.locator('.deck-editor-format').click()
       await page.getByRole('option', { name: 'Commander', exact: true }).click()
 
+      await openCatalogue(page)
       // El fake sirve la página de EDHREC y el stub resuelve las cartas por nombre
       await page.getByRole('tab', { name: /Sugerencias|Suggestions/ }).click()
       await expect(page.locator('.sg-panel .arena-filter-bar')).toBeVisible({ timeout: 8000 })

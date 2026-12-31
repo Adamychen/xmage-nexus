@@ -266,7 +266,6 @@ test.describe('galería de estados (P3)', () => {
         const body = document.querySelector('.create-table-body') as HTMLElement | null
         if (!panel || !backdrop || !body) return null
         const rect = panel.getBoundingClientRect()
-        const steps = [...document.querySelectorAll('.wizard-step')] as HTMLElement[]
         return {
           top: rect.top,
           bottom: rect.bottom,
@@ -278,11 +277,6 @@ test.describe('galería de estados (P3)', () => {
             if (!btn) return null
             return Math.round(btn.getBoundingClientRect().bottom)
           })(),
-          stepperTop: (() => {
-            const nav = document.querySelector('[aria-label*="Pasos"], [aria-label*="steps"], [aria-label*="Creation"]') as HTMLElement | null
-            return nav ? Math.round(nav.getBoundingClientRect().top) : null
-          })(),
-          stepWidths: steps.map((s) => Math.round(s.getBoundingClientRect().width)),
         }
       })
 
@@ -294,12 +288,9 @@ test.describe('galería de estados (P3)', () => {
       expect(m.bottom).toBeLessThanOrEqual(m.viewportHeight + 1)
       // El fondo conserva el `safe center` (si `.overlay` vuelve, esto falla).
       expect(m.backdropAlign).toBe('safe center')
-      // El scroll vive en el cuerpo del paso, para que el stepper y el botón
-      // Crear Mesa sigan a mano sin desplazar el panel entero.
+      // El scroll vive en el cuerpo, para que el botón Crear Mesa siga a mano
+      // sin desplazar el panel entero.
       expect(m.bodyOverflowY).toBe('auto')
-      // Pasos del wizard de igual anchura: si una etiqueta larga ensancha un
-      // paso, el conector (positionado en %) se desalinea.
-      expect(new Set(m.stepWidths).size).toBe(1)
       // El botón Crear Mesa queda dentro del viewport sin desplazar el panel.
       if (m.submitBottom !== null) {
         expect(m.submitBottom).toBeLessThanOrEqual(m.viewportHeight + 1)

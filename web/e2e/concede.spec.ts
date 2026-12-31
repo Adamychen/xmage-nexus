@@ -38,7 +38,7 @@ test('concede: el humano envía CONCEDE y vuelve al lobby', { tag: '@fullflow' }
       .toBeTruthy()
 
     // vuelve al lobby
-    await expect(page.getByRole('heading', { name: /Lobby|XMage Nexus/i })).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('h1.lobby-main-heading')).toBeVisible({ timeout: 15_000 })
 
     expect(pageErrors, `pageerrors: ${pageErrors.map(String).join(' | ')}`).toEqual([])
   })

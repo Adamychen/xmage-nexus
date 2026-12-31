@@ -103,6 +103,7 @@ test.describe('Tournament', { tag: '@tournament' }, () => {
   test('TRN-10: the bracket modal watches the live match over WS (T1)', async ({ page }) => {
     await withFakeServer(() => tournamentScenario(), async () => {
       await login(page, 'e2e')
+      await page.locator('.table-card .tc-open').first().click()
       const bracketBtn = page.getByTestId('open-bracket').first()
       await expect(bracketBtn).toBeVisible({ timeout: 10_000 })
       await bracketBtn.click()
@@ -191,8 +192,6 @@ test.describe('Tournament', { tag: '@tournament' }, () => {
       await expect(dialog).toContainText('M21')
       await dialog.getByTestId('random-packs-apply').click()
       await expect(dialog).toBeHidden()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
-      await page.getByRole('button', { name: /Siguiente/ }).click()
       await page.getByRole('button', { name: /Crear torneo/ }).click()
       await expect(page.getByRole('heading', { name: /Crear torneo|Create Tournament/i })).toBeHidden({ timeout: 15_000 })
       const sent = buffers.sent as Array<{ action?: string; args?: Record<string, unknown> }>

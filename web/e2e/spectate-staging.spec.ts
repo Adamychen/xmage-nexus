@@ -22,8 +22,8 @@ test.describe('Spectator waiting room', () => {
       await watchThePod(page)
 
       await expect(page.getByTestId('staging-stepper')).toBeVisible({ timeout: 15_000 })
-      await expect(page.getByTestId('staging-ring')).toBeVisible()
-      await expect(page.locator('.staging-duel-roster')).toHaveCount(0)
+      await expect(page.getByTestId('staging-seats')).toBeVisible()
+      await expect(page.locator('[data-testid="staging-seats"] .staging-seat')).toHaveCount(4)
       await expect(page.getByTestId('staging-roster-pending')).toHaveCount(0)
       await expect(page.getByText('Commander Free For All')).toBeVisible()
       await expect(page.getByTestId('staging-stepper')).toContainText('4/4')
@@ -40,7 +40,7 @@ test.describe('Spectator waiting room', () => {
 
       await expect(page.getByTestId('staging-stepper')).toBeVisible({ timeout: 15_000 })
       // the replayed WATCHGAME has landed by now (the scenario fires it 150 ms later)
-      await expect(page.getByTestId('staging-ring')).toBeVisible()
+      await expect(page.getByTestId('staging-seats')).toBeVisible()
       await expect(page.getByTestId('staging-error')).toHaveCount(0)
       expect(watchGameCalls).toEqual([SPECTATE_GAME_ID])
     })
@@ -53,7 +53,7 @@ test.describe('Spectator waiting room', () => {
       const status = page.locator('.staging-status').getByRole('status')
       await expect(status).toContainText('La mesa aparecerá con la próxima jugada.', { timeout: 15_000 })
       await expect(status).not.toContainText('Preparando inicio')
-      await expect(page.getByTestId('staging-ring')).toBeVisible()
+      await expect(page.getByTestId('staging-seats')).toBeVisible()
     })
   })
 })
