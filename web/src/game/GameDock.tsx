@@ -104,6 +104,13 @@ function ownBottomRow(wrap: HTMLElement): HTMLElement | null {
   return Array.from(wrap.querySelectorAll<HTMLElement>(BOTTOM_ROW_SELECTOR)).find((el) => !el.closest(SEAT_COPY_SELECTOR)) ?? null
 }
 
+/** At phone width the piles are not always the tallest thing of the row: they can be a strip under the
+ *  chip (BRD-36), and the plaques are a row over it (BRD-80). The button stands over all of them. */
+function ownResourcesTop(bar: HTMLElement): number {
+  const beside = bar.closest(BOTTOM_ROW_SELECTOR)?.querySelectorAll(':scope > .player-info-bar, :scope > .plaque-column.is-row .plaque') ?? []
+  return Math.min(...[bar, ...beside].map((el) => el.getBoundingClientRect().top))
+}
+
 export function useDockOffset(wrapRef: RefObject<HTMLElement | null>, deps: readonly unknown[]) {
   useLayoutEffect(() => {
     const wrap = wrapRef.current
@@ -113,7 +120,7 @@ export function useDockOffset(wrapRef: RefObject<HTMLElement | null>, deps: read
       const wrapRect = wrap.getBoundingClientRect()
       const zoom = wrap.offsetHeight > 0 ? wrapRect.height / wrap.offsetHeight : 1
       const px = bar && zoom > 0
-        ? Math.round(Math.max(0, (wrapRect.bottom - bar.getBoundingClientRect().top) / zoom) + DOCK_GAP)
+        ? Math.round(Math.max(0, (wrapRect.bottom - ownResourcesTop(bar)) / zoom) + DOCK_GAP)
         : DOCK_FALLBACK
       wrap.style.setProperty('--dock-bottom', `${px}px`)
       const row = ownBottomRow(wrap)
