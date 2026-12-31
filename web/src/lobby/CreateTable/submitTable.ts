@@ -1,5 +1,5 @@
 import * as cmds from '../../net/commands'
-import { getState, setMyDeck } from '../../state/store'
+import { getState, seatDeck } from '../../state/store'
 import { DEFAULT_DECK, type Deck } from '../decks'
 import { requestDeckValidation } from '../DeckIssuesDialog'
 import type { useTranslation } from '../../i18n'
@@ -276,7 +276,7 @@ async function submitTournament(f: SubmitTableForm, io: SubmitTableIO): Promise<
         return
       }
       if (finalMyDeck) {
-        setMyDeck(finalMyDeck)
+        seatDeck(tableId, finalMyDeck)
       }
     }
   }
@@ -414,7 +414,7 @@ async function submitMatch(f: SubmitTableForm, io: SubmitTableIO): Promise<void>
         discardTable(tableId)
         return
       }
-      setMyDeck(finalMyDeck)
+      seatDeck(tableId, finalMyDeck)
     }
   }
   io.onClose()

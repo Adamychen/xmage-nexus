@@ -11,7 +11,7 @@ import { manaPaymentActions } from '../game/manaPayment'
 import { serverAutoAnswerActions } from '../game/autoAnswers'
 import { gameplayPreset, PRESET_OWNED_KEYS, type GameplayPresetId } from '../settings/gameplayPresets'
 import { emptyScreen, removeMatch } from './matches'
-import { clearActiveGame, saveSmartStops, saveDeckStacksScale, loadDeckStacksScale, DECK_STACKS_SCALE_KEY, saveDeckEditorView, loadDeckEditorView, DECK_EDITOR_VIEW_KEY, saveDeckStacksGroup, loadDeckStacksGroup, DECK_STACKS_GROUP_KEY, saveDeckStacksSort, loadDeckStacksSort, DECK_STACKS_SORT_KEY, saveDeckStacksCopies, loadDeckStacksCopies, DECK_STACKS_COPIES_KEY, saveDeckTextOneColumn, loadDeckTextOneColumn, DECK_TEXT_ONE_COLUMN_KEY, saveDeckEditorDrawer, loadDeckEditorDrawer, DECK_EDITOR_DRAWER_KEY, saveDeckStacksSeparateCreatures, loadDeckStacksSeparateCreatures, DECK_STACKS_SEPARATE_CREATURES_KEY, saveDeckExportPrintings, loadDeckExportPrintings, DECK_EXPORT_PRINTINGS_KEY, saveActiveDeck, saveFxSettings, saveAudioSettings, saveMusicSettings, saveAppearanceSettings, saveAutoAnswers, saveChoiceMemory, saveManaPayment, savePhaseStops, saveGameplayPreset, applyAppearanceToDocument, APPEARANCE_KEY, FX_SETTINGS_KEY, AUDIO_SETTINGS_KEY, MUSIC_SETTINGS_KEY, AUTO_ANSWERS_KEY, CHOICE_MEMORY_KEY, MANA_PAYMENT_KEY, PHASE_STOPS_KEY, SMART_STOPS_KEY, loadFxSettings, loadAudioSettings, loadMusicSettings, loadAutoAnswers, loadChoiceMemory, loadManaPayment, loadPhaseStops, loadSmartStops } from './persistence'
+import { clearActiveGame, saveSmartStops, saveDeckStacksScale, loadDeckStacksScale, DECK_STACKS_SCALE_KEY, saveDeckEditorView, loadDeckEditorView, DECK_EDITOR_VIEW_KEY, saveDeckStacksGroup, loadDeckStacksGroup, DECK_STACKS_GROUP_KEY, saveDeckStacksSort, loadDeckStacksSort, DECK_STACKS_SORT_KEY, saveDeckStacksCopies, loadDeckStacksCopies, DECK_STACKS_COPIES_KEY, saveDeckTextOneColumn, loadDeckTextOneColumn, DECK_TEXT_ONE_COLUMN_KEY, saveDeckEditorDrawer, loadDeckEditorDrawer, DECK_EDITOR_DRAWER_KEY, saveDeckStacksSeparateCreatures, loadDeckStacksSeparateCreatures, DECK_STACKS_SEPARATE_CREATURES_KEY, saveDeckExportPrintings, loadDeckExportPrintings, DECK_EXPORT_PRINTINGS_KEY, saveActiveDeck, saveSeatedDecks, withSeatedDeck, saveFxSettings, saveAudioSettings, saveMusicSettings, saveAppearanceSettings, saveAutoAnswers, saveChoiceMemory, saveManaPayment, savePhaseStops, saveGameplayPreset, applyAppearanceToDocument, APPEARANCE_KEY, FX_SETTINGS_KEY, AUDIO_SETTINGS_KEY, MUSIC_SETTINGS_KEY, AUTO_ANSWERS_KEY, CHOICE_MEMORY_KEY, MANA_PAYMENT_KEY, PHASE_STOPS_KEY, SMART_STOPS_KEY, loadFxSettings, loadAudioSettings, loadMusicSettings, loadAutoAnswers, loadChoiceMemory, loadManaPayment, loadPhaseStops, loadSmartStops } from './persistence'
 import { loadAppearanceSlice } from './slices/settings'
 import { getLanguage } from '../i18n'
 import { translateError } from '../i18n'
@@ -136,6 +136,13 @@ export function dismissElimination(): void {
 export function setMyDeck(deck: DeckJson | null) {
   saveActiveDeck(deck)
   setState({ myDeck: deck, sideboard: deck?.sideboard ?? [] })
+}
+
+export function seatDeck(tableId: string, deck: DeckJson) {
+  const seatedDecks = withSeatedDeck(getState().seatedDecks, tableId, deck)
+  saveSeatedDecks(seatedDecks)
+  setState({ seatedDecks })
+  setMyDeck(deck)
 }
 
 export function clearGameEnd() {

@@ -99,6 +99,16 @@ describe('LobbyScreen', () => {
     expect((await screen.findAllByTestId('deckbox-menu', {}, { timeout: 5000 })).length).toBeGreaterThan(0)
   })
 
+  it('LBY-24: the header names the XMage server, and its panel also the proxy', () => {
+    setState({ conn: { serverHost: 'beta.example.org', port: 17171, username: 'tester', wsHost: 'proxy.example.org', proxyPort: 443 } } as never)
+    render(<LobbyScreen />)
+    const trigger = screen.getByTestId('conn-info')
+    expect(trigger.textContent).toContain('beta.example.org')
+    expect(trigger.textContent).not.toContain('proxy.example.org')
+    fireEvent.click(trigger)
+    expect(screen.getByTestId('conn-panel').textContent).toContain('proxy.example.org:443')
+  })
+
   it('LBY-24: opens the create-table dialog from the Create menu, not from the header', async () => {
     show()
     expect(document.querySelector('.lobby-topstrip [data-testid="create-menu"]')).toBeNull()

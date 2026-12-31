@@ -72,7 +72,7 @@ export function useTableActions(conn: ConnectionInfo | null) {
     }
   }
 
-  const handleJoinWithDeck = async (t: TableView, deck: Deck, password?: string) => {
+  const handleJoinWithDeck = async (t: TableView, deck: Deck, password?: string): Promise<string | null> => {
     setBusyTable(t.tableId)
     setState({ error: null })
     setNotice(null)
@@ -97,7 +97,7 @@ export function useTableActions(conn: ConnectionInfo | null) {
         setNotice(tStatic('lobby','waiting_players'))
         setJoiningTable(null)
         setJoinPassword(undefined)
-        return
+        return t.tableId
       }
       const code = (res as { errorCode?: string }).errorCode
       const raw = res.error || code || tStatic('errors','join_table_failed')
@@ -108,10 +108,8 @@ export function useTableActions(conn: ConnectionInfo | null) {
     } finally {
       setBusyTable(null)
     }
-    if (failure) {
-      setState({ error: null })
-      throw new Error(failure)
-    }
+    setState({ error: null })
+    throw new Error(failure)
   }
 
   const joinAi = async (t: TableView) => {

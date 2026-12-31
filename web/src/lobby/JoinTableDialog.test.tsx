@@ -199,7 +199,7 @@ describe('JoinTableDialog', () => {
 
 describe('JoinTableDialog UX (C.13-mayores §4)', () => {
   it('no longer offers a "remember as default" toggle: the chosen deck is the one in play', async () => {
-    const onJoin = vi.fn().mockResolvedValue(undefined)
+    const onJoin = vi.fn().mockResolvedValue(MOCK_TABLE.tableId)
     const { queryByText, queryByRole, getByRole } = render(
       <JoinTableDialog table={MOCK_TABLE} onClose={() => {}} onJoin={onJoin} />
     )
@@ -209,7 +209,20 @@ describe('JoinTableDialog UX (C.13-mayores §4)', () => {
     fireEvent.click(getByRole('button', { name: /Unirse con/i }))
     await waitFor(() => expect(onJoin).toHaveBeenCalled())
     const played = onJoin.mock.calls[0][1] as { name: string }
-    expect(getState().myDeck?.name).toBe(played.name)
+    await waitFor(() => expect(getState().myDeck?.name).toBe(played.name))
+    expect(getState().seatedDecks[MOCK_TABLE.tableId]?.name).toBe(played.name)
+  })
+
+  it('LBY-9: a join the server refuses does not count as the deck of the seat', async () => {
+    setState({ seatedDecks: {} })
+    const onJoin = vi.fn().mockRejectedValue(new Error('table full'))
+    const { getByRole, findByTestId } = render(
+      <JoinTableDialog table={MOCK_TABLE} onClose={() => {}} onJoin={onJoin} />
+    )
+    fireEvent.click(getByRole('button', { name: /Unirse con/i }))
+    await findByTestId('join-error')
+    expect(getState().seatedDecks).toEqual({})
+    expect(getState().myDeck).toBeNull()
   })
 
   it('ranks decks that fit the table first and preselects one of them', () => {

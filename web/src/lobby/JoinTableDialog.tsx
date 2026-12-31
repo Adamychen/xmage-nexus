@@ -8,7 +8,7 @@ import {
 } from './decks'
 import { loadDeckFromOnlineSource } from '../decks/onlineDeckService'
 import { getDeckStorage } from '../decks/storage'
-import { setMyDeck, useStore } from '../state/store'
+import { seatDeck, useStore } from '../state/store'
 import { requestDeckValidation } from './DeckIssuesDialog'
 import { withRealCardNames } from '../decks/alternateNames'
 import Icon from '../ui/Icon'
@@ -49,7 +49,7 @@ interface JoinTableDialogProps {
   submitLabel?: string
   initialPassword?: string
   onClose: () => void
-  onJoin: (table: TableView, deck: Deck, password?: string) => Promise<void>
+  onJoin: (table: TableView, deck: Deck, password?: string) => Promise<string | null>
 }
 
 function deckColors(deck: JoinDeck): string[] {
@@ -250,10 +250,11 @@ export default function JoinTableDialog({
     const xmageDeck = prepareDeckForXMage(selectedDeck, table.deckType, table.gameType)
     const finalDeck = await requestDeckValidation(xmageDeck)
     if (!finalDeck) return
-    rememberDeckForFormat(profile, selectedDeck)
-    setMyDeck(selectedDeck)
     try {
-      await onJoin(table, finalDeck, password.trim() || undefined)
+      const seatedAt = await onJoin(table, finalDeck, password.trim() || undefined)
+      if (!seatedAt) return
+      rememberDeckForFormat(profile, selectedDeck)
+      seatDeck(seatedAt, selectedDeck)
     } catch (err) {
       setJoinError((err as Error).message)
     }

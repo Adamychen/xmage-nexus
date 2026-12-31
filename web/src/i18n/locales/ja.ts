@@ -101,6 +101,8 @@ export const ja: TranslationSchema = {
     history_turns: '{count}ターン',
     history_last_games: '最近の対戦（右が最新）',
     history_none_here: '該当する対戦がありません。別の結果かフォーマットをお試しください。',
+    history_kept_here: '対戦はこのブラウザに、ウェブアドレスごとに分けて保存されます。',
+    history_see_server: 'サーバーの対戦を見る',
     history_no_match: '対戦が見つかりません。別の名前にするか、すべて表示してください。',
     history_any_format: 'すべてのフォーマット',
     history_search: 'プレイヤーまたはフォーマット',

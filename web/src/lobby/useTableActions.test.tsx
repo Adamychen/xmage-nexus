@@ -175,7 +175,7 @@ describe('useTableActions.handleJoinWithDeck', () => {
     const { result } = renderHook(() => useTableActions({ username: 'player1' } as any))
     const deck = { name: 'd', cards: [], sideboard: [] } as any
     await act(async () => {
-      await expect(result.current.handleJoinWithDeck(matchTable(), deck)).resolves.toBeUndefined()
+      await expect(result.current.handleJoinWithDeck(matchTable(), deck)).resolves.toBe('t-match')
     })
   })
 })

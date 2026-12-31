@@ -101,6 +101,8 @@ export const it: TranslationSchema = {
     history_turns: '{count} turni',
     history_last_games: 'Ultime partite, la più recente a destra',
     history_none_here: 'Nessuna partita qui. Prova un altro risultato o formato.',
+    history_kept_here: 'Le tue partite sono salvate in questo browser, separatamente per ogni indirizzo web.',
+    history_see_server: 'Vedi le partite del server',
     history_no_match: 'Nessun match trovato. Prova un altro nome o mostra tutti i match.',
     history_any_format: 'Qualsiasi formato',
     history_search: 'Giocatore o formato',

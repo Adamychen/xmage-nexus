@@ -29,9 +29,12 @@ describe('MatchesSection', () => {
   })
   afterEach(cleanup)
 
-  it('shows an empty state without recorded games', async () => {
+  it('LBY-43: without recorded games it says where they are kept and leads to the server matches', async () => {
     renderSection()
     await waitFor(() => expect(screen.getByText(/Aún no hay partidas/)).not.toBeNull())
+    expect(screen.getByText(/se guardan en este navegador/)).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver partidas del servidor' }))
+    expect(screen.getByRole('tab', { name: 'Partidas del servidor' }).getAttribute('aria-selected')).toBe('true')
   })
 
   it('LBY-43: shows the games by day with the totals, and filters them by result', async () => {

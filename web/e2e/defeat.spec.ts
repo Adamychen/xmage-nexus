@@ -75,6 +75,9 @@ test('derrota: el Sim gana 2-0 y el match termina con "won the match"', { tag: '
 
     await page.getByRole('button', { name: 'Volver al lobby' }).click()
     await expect(page.locator('h1.lobby-main-heading')).toBeVisible({ timeout: 15_000 })
+    await page.getByRole('button', { name: /^(Historial|History)$/ }).click()
+    await expect(page.locator('.match-row').first()).toContainText(SIM_NAME)
+    await expect(page.locator('.match-row .match-result.is-loss').first()).toBeVisible()
     expect(pageErrors, `pageerrors: ${pageErrors.map(String).join(' | ')}`).toEqual([])
   })
 })

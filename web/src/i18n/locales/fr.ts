@@ -101,6 +101,8 @@ export const fr: TranslationSchema = {
     history_turns: '{count} tours',
     history_last_games: 'Dernières parties, la plus récente à droite',
     history_none_here: 'Aucune partie ici. Essayez un autre résultat ou format.',
+    history_kept_here: 'Vos parties sont enregistrées dans ce navigateur, séparément pour chaque adresse web.',
+    history_see_server: 'Voir les parties du serveur',
     history_no_match: 'Aucun match trouvé. Essayez un autre nom ou affichez tous les matchs.',
     history_any_format: 'Tous les formats',
     history_search: 'Joueur ou format',

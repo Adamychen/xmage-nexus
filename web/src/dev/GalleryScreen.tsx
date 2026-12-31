@@ -193,6 +193,7 @@ export default function GalleryScreen() {
       lastDraftMethod: active.draft ? 'DRAFT_PICK' : base.lastDraftMethod,
       construct: active.construct ?? null,
       ...(active.myDeck !== undefined ? { myDeck: active.myDeck } : null),
+      ...(active.myDeck && active.stagingTable ? { seatedDecks: { [active.stagingTable.tableId]: active.myDeck } } : null),
     })
     const lang = active.lang ?? savedLang.current
     if (lang !== getLanguage()) setLanguage(lang)

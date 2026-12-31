@@ -101,6 +101,8 @@ export const ru: TranslationSchema = {
     history_turns: 'Ходов: {count}',
     history_last_games: 'Последние игры, новейшая справа',
     history_none_here: 'Здесь нет игр. Попробуйте другой результат или формат.',
+    history_kept_here: 'Ваши партии хранятся в этом браузере, отдельно для каждого веб-адреса.',
+    history_see_server: 'Показать партии сервера',
     history_no_match: 'Матчи не найдены. Попробуйте другое имя или покажите все.',
     history_any_format: 'Любой формат',
     history_search: 'Игрок или формат',

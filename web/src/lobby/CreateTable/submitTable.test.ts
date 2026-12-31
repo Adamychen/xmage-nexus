@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as cmds from '../../net/commands'
-import { setMyDeck } from '../../state/store'
+import { seatDeck } from '../../state/store'
 import type { Deck } from '../decks'
 import { requestDeckValidation } from '../DeckIssuesDialog'
 import { submitCreateTable, type SubmitTableForm } from './submitTable'
@@ -16,7 +16,7 @@ vi.mock('../../net/commands', async (importOriginal) => ({
 
 vi.mock('../../state/store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../state/store')>()),
-  setMyDeck: vi.fn(),
+  seatDeck: vi.fn(),
 }))
 
 vi.mock('../DeckIssuesDialog', () => ({
@@ -174,7 +174,7 @@ describe('submitCreateTable — saving the deck used to join', () => {
     const handlers = io()
     await submitCreateTable(form(), handlers)
     expect(cmds.joinTable).toHaveBeenCalledTimes(1)
-    expect(setMyDeck).not.toHaveBeenCalled()
+    expect(seatDeck).not.toHaveBeenCalled()
     expect(handlers.setError).toHaveBeenLastCalledWith('table full')
   })
 
@@ -182,8 +182,8 @@ describe('submitCreateTable — saving the deck used to join', () => {
     vi.mocked(cmds.createTable).mockResolvedValueOnce({ ok: true, data: { tableId: 't1' } } as never)
     vi.mocked(cmds.joinTable).mockResolvedValueOnce({ ok: true } as never)
     await submitCreateTable(form(), io())
-    expect(setMyDeck).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(setMyDeck).mock.calls[0][0]).toEqual(expect.objectContaining({ name: 'validated' }))
+    expect(seatDeck).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(seatDeck).mock.calls[0][1]).toEqual(expect.objectContaining({ name: 'validated' }))
   })
 
   it('does not save the deck when the human join of a tournament is rejected', async () => {
@@ -192,7 +192,7 @@ describe('submitCreateTable — saving the deck used to join', () => {
     const handlers = io()
     await submitCreateTable(form({ isTournament: true, tableResolution: TOURNAMENT_RESOLUTION as never }), handlers)
     expect(cmds.joinTournamentTable).toHaveBeenCalledTimes(1)
-    expect(setMyDeck).not.toHaveBeenCalled()
+    expect(seatDeck).not.toHaveBeenCalled()
     expect(handlers.setError).toHaveBeenLastCalledWith('table full')
   })
 
@@ -200,8 +200,8 @@ describe('submitCreateTable — saving the deck used to join', () => {
     vi.mocked(cmds.createTournamentTable).mockResolvedValueOnce({ ok: true, data: { tableId: 't1' } } as never)
     vi.mocked(cmds.joinTournamentTable).mockResolvedValueOnce({ ok: true } as never)
     await submitCreateTable(form({ isTournament: true, tableResolution: TOURNAMENT_RESOLUTION as never }), io())
-    expect(setMyDeck).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(setMyDeck).mock.calls[0][0]).toEqual(expect.objectContaining({ name: 'validated' }))
+    expect(seatDeck).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(seatDeck).mock.calls[0][1]).toEqual(expect.objectContaining({ name: 'validated' }))
   })
 })
 

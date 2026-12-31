@@ -101,6 +101,8 @@ export const zhs: TranslationSchema = {
     history_turns: '{count} 回合',
     history_last_games: '最近对局，最新的在右侧',
     history_none_here: '此处没有对局。请尝试其他结果或赛制。',
+    history_kept_here: '您的对局保存在此浏览器中，每个网址分别保存。',
+    history_see_server: '查看服务器对局',
     history_no_match: '未找到比赛。请尝试其他名称或显示全部。',
     history_any_format: '任意赛制',
     history_search: '玩家或赛制',

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import IconButton from '../ui/IconButton'
-import { hideStaging, leaveStagingTable, removeStagingTable, returnToLobby, setMyDeck, startStagedMatch, useStore, clearError } from '../state/store'
+import { hideStaging, leaveStagingTable, removeStagingTable, returnToLobby, startStagedMatch, useStore, clearError } from '../state/store'
 import { setState } from '../state/state'
 import type { SeatView, TableView } from '../net/types'
 import * as cmds from '../net/commands'
@@ -17,7 +17,7 @@ import ErrorBanner from '../ui/ErrorBanner'
 import InviteLinkButton from './InviteLinkButton'
 import { formatSeatHistory } from './lobbyUtils'
 import { requestDeckValidation } from './DeckIssuesDialog'
-import type { Deck } from './decks'
+import { deckRef, type Deck } from './decks'
 import { useTranslation } from '../i18n'
 import { translateError } from '../i18n'
 import { confirmDialog } from '../ui/confirmDialog'
@@ -83,7 +83,7 @@ export default function SpectatorStagingScreen({
     && hostName.toLowerCase() === conn.username.toLowerCase()
   const isReady = activeTable?.tableState === 'READY_TO_START'
   const gameRunning = mode === 'spectator' && watchedRunning
-  const myDeck = useStore((s) => s.myDeck) as JoinDeck | null
+  const myDeck = useStore((s) => (activeTable ? s.seatedDecks[activeTable.tableId] : undefined)) as JoinDeck | undefined
   const users = useMemo(() => extractLobbyUsers(lobby?.users), [lobby?.users])
   const profile = useMemo(
     () => tableFormatProfile(activeTable?.deckType, activeTable?.gameType),
@@ -281,15 +281,16 @@ export default function SpectatorStagingScreen({
     return true
   }, [isReady, seats, myUsername, myIsReady, playerReadyMap])
 
-  const handleChangeDeck = async (tTable: TableView, deck: Deck, password?: string) => {
+  const handleChangeDeck = async (tTable: TableView, deck: Deck, password?: string): Promise<string | null> => {
     const xmageDeck = prepareDeckForXMage(deck, tTable.deckType, tTable.gameType)
     const finalDeck = await requestDeckValidation(xmageDeck)
-    if (!finalDeck) return
+    if (!finalDeck) return null
+    let seatedAt = tTable.tableId
     if (isOwner) {
       const otherHumans = seats.some((s) => s.playerName && s.playerName.toLowerCase() !== conn?.username?.toLowerCase() && (!s.playerType || s.playerType === 'HUMAN'))
       if (otherHumans) {
         const ok = await confirmDialog(t('lobby', 'staging_change_deck_host_warn'))
-        if (!ok) return
+        if (!ok) return null
       }
       await cmds.removeTable(tTable.tableId)
       const createRes = await cmds.createTable(recreateTableArgs({ ...tTable, seats }, finalDeck, password))
@@ -297,11 +298,12 @@ export default function SpectatorStagingScreen({
         const code = (createRes as { errorCode?: string }).errorCode
         const raw = createRes.error || code || ''
         setState({ error: translateError(raw, 'createTable', code) })
-        return
+        return null
       }
       if (createRes.ok) {
         const newTableId = (createRes.data as { tableId?: string } | null)?.tableId
         if (newTableId) {
+          seatedAt = newTableId
           const jr = await cmds.joinTable({
             tableId: newTableId,
             playerName: conn?.username ?? 'player',
@@ -316,7 +318,7 @@ export default function SpectatorStagingScreen({
             const code = (jr as { errorCode?: string }).errorCode
             const raw = jr.error || code || ''
             setState({ error: translateError(raw, 'joinTable', code) })
-            return
+            return null
           }
         }
       }
@@ -341,11 +343,11 @@ export default function SpectatorStagingScreen({
         const code = (jr as { errorCode?: string }).errorCode
         const raw = jr.error || code || ''
         setState({ error: translateError(raw, 'joinTable', code) })
-        return
+        return null
       }
     }
-    setMyDeck(deck)
     setShowChangeDeck(false)
+    return seatedAt
   }
 
   const getSkillBadge = (skill?: string): { label: string } | null => {
@@ -389,7 +391,7 @@ export default function SpectatorStagingScreen({
   const ownActions = mode === 'player' && (
     <div className="staging-seat-own" data-testid="staging-player-actions">
       {myDeck
-        ? <SeatDeck deck={myDeck} onClick={() => setShowChangeDeck(true)} />
+        ? <SeatDeck key={deckRef(myDeck)} deck={myDeck} onClick={() => setShowChangeDeck(true)} />
         : (
           <Button data-testid="staging-change-deck" icon="layers" onClick={() => setShowChangeDeck(true)}>
             {t('lobby', 'staging_btn_change_deck')}

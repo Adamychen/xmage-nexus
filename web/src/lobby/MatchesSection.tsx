@@ -84,7 +84,7 @@ export default function MatchesSection({ users, username, avatarId, onInspectUse
         <div className="history-column">
           {source === 'server' && <FinishedMatchesPanel users={usersByName} username={username} onInspectUser={onInspectUser} />}
           {source === 'games' && records && (
-            <MyGames records={records} coverOf={coverOf} users={usersByName} username={username} avatarId={avatarId} onInspectUser={onInspectUser} />
+            <MyGames records={records} coverOf={coverOf} users={usersByName} username={username} avatarId={avatarId} onInspectUser={onInspectUser} onShowServer={() => setSource('server')} />
           )}
           {source === 'rates' && records && <WinRates records={records} coverOf={coverOf} users={usersByName} onCleared={reload} />}
         </div>

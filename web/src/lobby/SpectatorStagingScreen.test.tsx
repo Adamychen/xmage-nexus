@@ -196,6 +196,23 @@ describe('SpectatorStagingScreen', () => {
     expect(getAllByTestId('staging-toggle-ready')).toHaveLength(1)
   })
 
+  it('LBY-9: the seat shows the deck joined with at this table, not the last one picked elsewhere', () => {
+    const deck = (name: string) => ({ id: name, name, cards: [{ cardName: 'Forest', setCode: 'M21', cardNumber: '274', amount: 60 }], sideboard: [] })
+    setState({
+      conn: { username: 'Bob' } as never,
+      stagingTableId: MOCK_COMMANDER_TABLE.tableId,
+      lobby: { type: 'lobby', tables: [MOCK_COMMANDER_TABLE] } as never,
+      myDeck: deck('Deck of another table'),
+      seatedDecks: { [MOCK_COMMANDER_TABLE.tableId]: deck('Deck of this table') },
+    })
+    const { getByTestId } = render(<SpectatorStagingScreen mode="player" />)
+    expect(getByTestId('staging-change-deck').textContent).toContain('Deck of this table')
+
+    act(() => setState({ seatedDecks: {} }))
+    expect(getByTestId('staging-change-deck').textContent).not.toContain('Deck of')
+    setState({ myDeck: null })
+  })
+
   it('permite alternar estado de preparación (Listo / No listo) y refleja Preparándose', () => {
     setState({
       conn: { username: 'Bob' } as never,

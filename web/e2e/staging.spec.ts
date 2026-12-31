@@ -95,6 +95,7 @@ test.describe('Player staging room (JOINED_TABLE)', () => {
       await toggleBtn.click()
       await expect(toggleBtn).toContainText(/Estoy listo|ready/i)
 
+      await expect(page.getByTestId('staging-change-deck').locator('.seat-deck-name')).not.toBeEmpty()
       await page.getByTestId('staging-change-deck').click()
       await expect(page.getByTestId('join-table-dialog')).toBeVisible()
       await expect(page.getByTestId('join-table-dialog')).toContainText(/CAMBIAR BARAJA|CHANGE TABLE DECK/i)

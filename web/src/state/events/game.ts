@@ -5,7 +5,7 @@ import { manaPaymentActions } from '../../game/manaPayment'
 import { serverAutoAnswerActions } from '../../game/autoAnswers'
 import { pushServerPreferences } from '../serverPreferences'
 import { getState, setState, addLog } from '../state'
-import { sniffDungeonEntry, sniffSpeedLevel, enterTableChat, exitTableChat, armRollbackPending, disarmRollbackPending, sniffElimination, sniffOutReason } from '../actions'
+import { setMyDeck, sniffDungeonEntry, sniffSpeedLevel, enterTableChat, exitTableChat, armRollbackPending, disarmRollbackPending, sniffElimination, sniffOutReason } from '../actions'
 import { ingestRollbackServerMessage } from '../rollbackVote'
 import { t as tStatic } from '../../i18n'
 import { saveActiveGame, clearActiveGame, loadActiveGame } from '../persistence'
@@ -16,7 +16,7 @@ import {
 import { soundManager } from '../../audio/soundManager'
 import { notifyFeedbackOpened } from '../../audio/promptSound'
 import { gameLogStore, toSavedEntries } from '../../system/gameLogs'
-import { matchHistoryStore } from '../../system/matchHistory'
+import { matchHistoryStore, type MatchResult } from '../../system/matchHistory'
 import { clearFlights } from '../../board/flightManager'
 import type { Snapshot, EmbeddedGame } from './context'
 import { waitingForName } from '../../game/waitingState'
@@ -37,17 +37,25 @@ function rememberGameStart(gameId: string, game: GameView): void {
   if (!me) return
   const tables = getState().lobby?.tables ?? []
   const table = tables.find((t) => t.games?.includes(gameId)) ?? tables.find((t) => t.seats?.some((seat) => seat.playerName === me.name))
+  const seated = table ? getState().seatedDecks[table.tableId] : undefined
+  if (seated && seated !== getState().myDeck) setMyDeck(seated)
   gameMeta = { gameId, deckName: getState().myDeck?.name ?? null, format: table?.deckType || null }
 }
 
+function resultOf(end: GameEndInfo): MatchResult | null {
+  if (end.won) return 'win'
+  return /\bdraw\b/i.test(end.gameInfo ?? '') ? null : 'loss'
+}
+
 export function recordMatch(
-  winnerName: string | undefined,
+  end: GameEndInfo,
   gameId: string | null,
   game: GameView | null = getState().game ?? lastSeenGame,
 ): void {
   try {
     const me = game?.players?.find((p) => p.controlled)
-    if (!game || !me || !winnerName) return
+    const result = resultOf(end)
+    if (!game || !me || !result) return
     const meta = gameMeta && (!gameId || gameMeta.gameId === gameId) ? gameMeta : null
     void matchHistoryStore
       .add({
@@ -56,7 +64,7 @@ export function recordMatch(
         deckName: meta?.deckName ?? null,
         format: meta?.format ?? null,
         opponents: (game.players ?? []).filter((p) => !p.controlled).map((p) => p.name),
-        result: winnerName === me.name ? 'win' : 'loss',
+        result,
         turns: game.turn ?? null,
         life: me.life ?? null,
       })
@@ -281,7 +289,6 @@ export function handleGameOver(data: unknown, objectId: string | null): void {
   const fresh = getState()
   const me = fresh.game?.players?.find((p) => p.controlled)
   const won = (typeof d === 'object' && !!d?.winnerName && d.winnerName === me?.name) || false
-  recordMatch(typeof d === 'object' ? d?.winnerName : undefined, objectId ?? gameIdOf(d))
   soundManager.play(won ? 'victory' : 'defeat', 'game')
   setState({ feedback: null, playableIds: [], playableWindow: null, combat: null })
   if (!me || !fresh.gameEnd) {
@@ -298,15 +305,12 @@ export function handleGameOver(data: unknown, objectId: string | null): void {
   }
 }
 
-function gameIdOf(d: { gameId?: string } | string | null): string | null {
-  return typeof d === 'object' && d?.gameId ? d.gameId : null
-}
-
 export function handleEndGameInfo(data: unknown, objectId?: string | null): void {
   // Salida temprana a otra mesa (Commander): el fin de la partida abandonada
   // llega tarde y no debe tumbar la partida nueva en curso.
   if (objectId && objectId !== getState().gameId) return
   const end = (data ?? {}) as GameEndInfo
+  recordMatch(end, objectId ?? getState().gameId)
   const matchOver = matchIsOver(end)
   addLog('partida', matchOver ? (end.matchInfo ?? 'Fin del match') : (end.matchInfo ?? 'Fin de la partida'))
   if (matchOver) {

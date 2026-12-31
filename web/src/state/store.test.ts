@@ -1380,7 +1380,7 @@ describe('active game persistence in store', () => {
     expect(end?.matchView?.endTime).toBeDefined()
   })
 
-  it('GAME_OVER records a played game in the local match history but not a spectated one', async () => {
+  it('LBY-43: END_GAME_INFO records a played game in the local match history, not a draw nor a spectated one', async () => {
     const { matchHistoryStore } = await import('../system/matchHistory')
     await matchHistoryStore.clear()
     setState({
@@ -1396,10 +1396,10 @@ describe('active game persistence in store', () => {
     })
     handleMessage({
       type: 'event',
-      method: 'GAME_OVER',
+      method: 'END_GAME_INFO',
       messageId: 60,
       objectId: 'g-hist-1',
-      data: { winnerName: 'Bob', message: 'Bob has won the game' },
+      data: { won: false, gameInfo: 'You lost the game on turn 7.', matchInfo: 'You need one more win to win the match.' },
     })
     await vi.waitFor(async () => {
       const list = await matchHistoryStore.list()
@@ -1407,6 +1407,21 @@ describe('active game persistence in store', () => {
       expect(list[0]).toMatchObject({ gameId: 'g-hist-1', result: 'loss', opponents: ['Bob'], turns: 7, life: 9 })
     })
 
+    handleMessage({
+      type: 'event',
+      method: 'END_GAME_INFO',
+      messageId: 62,
+      objectId: 'g-hist-1',
+      data: { won: true, gameInfo: 'You won the game on turn 7.' },
+    })
+    setState({ gameId: 'g-hist-3' })
+    handleMessage({
+      type: 'event',
+      method: 'END_GAME_INFO',
+      messageId: 63,
+      objectId: 'g-hist-3',
+      data: { won: false, gameInfo: 'Game is a draw on Turn 7.' },
+    })
     setState({
       phase: 'game',
       gameId: 'g-hist-2',
@@ -1419,13 +1434,39 @@ describe('active game persistence in store', () => {
     })
     handleMessage({
       type: 'event',
-      method: 'GAME_OVER',
+      method: 'END_GAME_INFO',
       messageId: 61,
       objectId: 'g-hist-2',
-      data: { winnerName: 'Cy', message: 'Cy has won the game' },
+      data: { won: false, matchInfo: 'Cy won the match!' },
     })
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(await matchHistoryStore.list()).toHaveLength(1)
+  })
+
+  it('LBY-43: the game is recorded with the deck of its table, not the last one picked', async () => {
+    const { matchHistoryStore } = await import('../system/matchHistory')
+    await matchHistoryStore.clear()
+    const deck = (name: string) => ({ name, cards: [], sideboard: [] })
+    const game = makeGameView({
+      players: [
+        makePlayer({ playerId: 'p-a', name: 'Alice', controlled: true }),
+        makePlayer({ playerId: 'p-b', name: 'Bob', controlled: false }),
+      ],
+    })
+    setState({
+      phase: 'game',
+      gameId: 'g-seat-1',
+      lobby: { type: 'lobby', tables: [{ tableId: 't-seat', tableName: 'Seat', games: ['g-seat-1'], seats: [] }] } as never,
+      myDeck: deck('Other deck') as never,
+      seatedDecks: { 't-seat': deck('Seated deck') } as never,
+    })
+    handleMessage({ type: 'event', method: 'GAME_INIT', messageId: 64, objectId: 'g-seat-1', data: game } as never)
+    expect(getState().myDeck?.name).toBe('Seated deck')
+    handleMessage({ type: 'event', method: 'END_GAME_INFO', messageId: 65, objectId: 'g-seat-1', data: { won: true } } as never)
+    await vi.waitFor(async () => {
+      expect((await matchHistoryStore.list())[0]).toMatchObject({ gameId: 'g-seat-1', result: 'win', deckName: 'Seated deck' })
+    })
+    setState({ myDeck: null, seatedDecks: {} })
   })
 
   it('GAME_OVER autosaves the game log when enabled, and skips when disabled', async () => {

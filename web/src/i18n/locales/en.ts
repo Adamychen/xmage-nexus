@@ -99,6 +99,8 @@ export const en = {
     history_turns: '{count} turns',
     history_last_games: 'Last games, newest on the right',
     history_none_here: 'No games here. Try another result or format.',
+    history_kept_here: 'Your games are saved in this browser, separately for each web address.',
+    history_see_server: 'See server matches',
     history_no_match: 'No matches found. Try another name or show all matches.',
     history_any_format: 'Any format',
     history_search: 'Player or format',

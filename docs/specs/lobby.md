@@ -121,11 +121,12 @@ client posts in the table chat (the server has no ready state); only a mark sent
 names counts, and an AI seat counts as ready. Only the table owner can start or delete the table.
 Starting while someone is not ready asks for confirmation instead of refusing.
 The player's own deck and the ready button sit in their seat, and under the seats while the server has
-not listed them in one yet, so they are never missing.
+not listed them in one yet, so they are never missing. The deck shown is the one the server accepted
+for that table: a deck picked for another table, or in a join or a change it refused, never appears there.
 
 - Why: the desktop waiting dialog has no ready toggle and lets the owner start a ready table at
   any time; the mark adds information, not a gate (decision U4-9, `289ab7edb6`).
-- Guard: `src/lobby/SpectatorStagingScreen.test.tsx` · `e2e/staging.spec.ts` · `e2e/staging-chat.spec.ts`
+- Guard: `src/lobby/SpectatorStagingScreen.test.tsx` · `src/lobby/JoinTableDialog.test.tsx` · `e2e/staging.spec.ts` · `e2e/staging-chat.spec.ts`
 
 ### LBY-10 · An invite link lands on the table and never carries the password elsewhere
 `#join=<table>` opens the deck dialog with the table password from the link prefilled;
@@ -301,7 +302,8 @@ says whether it is closed to spectators, whose watch button is disabled unless t
 - Guard: `src/lobby/tableInfo.test.ts` · `src/lobby/TableCard.test.tsx` · `src/lobby/TableDetails.test.tsx` · `src/lobby/LobbyScreen.render.test.tsx` · `e2e/lobby-fit.spec.ts`
 
 ### LBY-24 · The header navigates; creating starts from the "Create" menu beside the search
-The lobby header holds the brand, the tabs (Tables with its count, Decks, History, Ranking, underlined
+Under the brand go the address of the XMage server and the players online; pressing them also shows the
+proxy and the round trip. The lobby header holds the brand, the tabs (Tables with its count, Decks, History, Ranking, underlined
 when active), the active-table shortcut and the player's controls; beside the player's name goes the
 round trip to the proxy in milliseconds. Creating a match or a tournament is a
 "Create" menu at the end of the search row. The header is one row from 901 px up
@@ -553,11 +555,13 @@ same games by deck, format or opponent, and "Server matches" lists the matches t
 (LBY-11). The three lists share one row: the picture (the deck's cover, or the format's card), what was
 played, who was there and the result. Opening a row shows every player of that game. A game played here
 shows only what was recorded, so an opponent has no deck or life total, and in a pod that was lost no
-winner is named.
+winner is named. The result comes from the server's end of game message
+(`END_GAME_INFO`), and a draw is not recorded. The games live in the browser, one list per web address: an empty list says so and leads to
+the server's matches.
 
 - Why: the player's own games were a table of numbers behind a second tab, and the server's matches were
   large cards in another style (menus redesign of 2026-12-30).
-- Guard: `src/lobby/MatchesSection.test.tsx`
+- Guard: `src/lobby/MatchesSection.test.tsx` · `src/state/store.test.ts`
 
 ### LBY-44 · The leaderboard groups players by tier and marks their division
 The leaderboard lists the players of the room, or the published all-time ranking, under one heading per

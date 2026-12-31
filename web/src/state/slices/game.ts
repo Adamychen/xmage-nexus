@@ -3,7 +3,7 @@ import type { CardView, DeckCardEntry, DeckJson, GameEndInfo, GameView, Permanen
 import type { FeedbackPrompt, FeedbackCard } from '../../game/feedback'
 import type { LibraryPlan } from '../../game/feedback/libraryPlan'
 import type { LogEntry } from './lobby'
-import { loadActiveDeck } from '../persistence'
+import { loadActiveDeck, loadSeatedDecks } from '../persistence'
 import type { TurnRecap } from '../../game/turnRecap'
 import type { RollbackVote } from '../rollbackVote'
 
@@ -127,6 +127,7 @@ export interface GameSlice {
   combat: CombatState | null
   gameEnd: GameEndInfo | null
   myDeck: DeckJson | null
+  seatedDecks: Record<string, DeckJson>
   feedback: FeedbackPrompt | null
   libraryPlan: LibraryPlan | null
   libraryPrompt: FeedbackPrompt | null
@@ -179,6 +180,7 @@ export const initialGame: GameSlice = {
   combat: null,
   gameEnd: null,
   myDeck: loadActiveDeck(),
+  seatedDecks: loadSeatedDecks(),
   feedback: null,
   libraryPlan: null,
   libraryPrompt: null,

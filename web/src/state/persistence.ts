@@ -428,6 +428,23 @@ export function loadActiveDeck(): DeckJson | null {
   return readJson<DeckJson>(ACTIVE_DECK_KEY) ?? null
 }
 
+const SEATED_DECKS_KEY = 'mage-web-seated-decks'
+const SEATED_DECKS_KEPT = 12
+
+export function saveSeatedDecks(decks: Record<string, DeckJson>) {
+  writeJson(SEATED_DECKS_KEY, decks)
+}
+
+export function loadSeatedDecks(): Record<string, DeckJson> {
+  const stored = readJson<Record<string, DeckJson>>(SEATED_DECKS_KEY)
+  return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}
+}
+
+export function withSeatedDeck(decks: Record<string, DeckJson>, tableId: string, deck: DeckJson): Record<string, DeckJson> {
+  const others = Object.entries(decks).filter(([id]) => id !== tableId)
+  return Object.fromEntries([...others, [tableId, deck] as const].slice(-SEATED_DECKS_KEPT))
+}
+
 export function clearActiveDeck() {
   try {
     getStorage().removeItem(ACTIVE_DECK_KEY)

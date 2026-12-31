@@ -172,11 +172,11 @@ function gameEvent(entry: MatchEntry, method: string, data: unknown, messageId?:
   if (!getState().matches[gameId]) return
   if (method === 'GAME_INIT') pushGameSettings(gameId)
   if (method === 'GAME_OVER') {
-    recordMatch((data as { winnerName?: string } | null)?.winnerName, gameId, entry.view)
     upsertMatch(gameId, { ...NOT_WAITING, request: null, held: null })
   }
   if (method === 'END_GAME_INFO') {
     const end = (data ?? {}) as GameEndInfo
+    recordMatch(end, gameId, entry.view)
     const ended = matchIsOver(end) ? end : null
     upsertMatch(gameId, { ...NOT_WAITING, request: null, held: null, ended })
     if (ended) alertPlayer(gameId, tStatic('game', 'match_finished'), end.matchInfo ?? '')

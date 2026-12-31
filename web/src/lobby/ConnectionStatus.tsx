@@ -38,8 +38,8 @@ export default function ConnectionStatus({ conn, onlineCount, ping, onChangeServ
   }, [open])
 
   const rows = [
-    { label: t('lobby', 'conn_proxy'), value: `${conn?.wsHost ?? ''}:${conn?.proxyPort ?? ''}` },
     { label: t('lobby', 'conn_server'), value: `${conn?.serverHost ?? ''}:${conn?.port ?? ''}` },
+    { label: t('lobby', 'conn_proxy'), value: `${conn?.wsHost ?? ''}:${conn?.proxyPort ?? ''}` },
     ...(ping === null ? [] : [{ label: t('lobby', 'conn_ping'), value: `${ping} ms` }]),
     { label: t('lobby', 'conn_players'), value: String(onlineCount) },
   ]
@@ -58,7 +58,7 @@ export default function ConnectionStatus({ conn, onlineCount, ping, onChangeServ
         onClick={() => setOpen((v) => !v)}
       >
         <span className="conn-status-dot" />
-        <span className="conn-info-text">{conn?.wsHost}</span>
+        <span className="conn-info-text">{conn?.serverHost}</span>
         <span className="conn-info-count">{onlineCount} {plural('lobby', 'online_count', onlineCount)}</span>
       </Button>
       {open && createPortal(

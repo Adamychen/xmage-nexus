@@ -23,7 +23,7 @@ function ResultTag({ result }: { result: MatchResult }) {
 }
 
 export default function MyGames({
-  records, coverOf, users, username, avatarId, onInspectUser,
+  records, coverOf, users, username, avatarId, onInspectUser, onShowServer,
 }: {
   records: MatchRecord[]
   coverOf: (deckName: string | null) => CardRef | null
@@ -31,6 +31,7 @@ export default function MyGames({
   username: string
   avatarId?: number | null
   onInspectUser: (username: string) => void
+  onShowServer: () => void
 }) {
   const { t, lang } = useTranslation()
   const [result, setResult] = useState<'all' | MatchResult>('all')
@@ -48,7 +49,18 @@ export default function MyGames({
   const userOf = (name: string) => users.get(name.toLowerCase())
   const turnsText = (r: MatchRecord) => (r.turns ? t('lobby', 'history_turns', { count: r.turns }) : '')
 
-  if (records.length === 0) return <EmptyState icon="history" size="lg" title={t('lobby', 'stats_empty')} />
+  if (records.length === 0) {
+    return (
+      <EmptyState
+        icon="history"
+        size="lg"
+        title={t('lobby', 'stats_empty')}
+        action={<Button variant="subtle" onClick={onShowServer}>{t('lobby', 'history_see_server')}</Button>}
+      >
+        {t('lobby', 'history_kept_here')}
+      </EmptyState>
+    )
+  }
 
   const playersOf = (r: MatchRecord): MatchDetailsPlayer[] => [
     {
