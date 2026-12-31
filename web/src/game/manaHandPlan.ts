@@ -1,4 +1,4 @@
-import type { ManaColor, ManaPip, ManaSource, ParsedCost } from './smartManaPayment'
+import { paysPip, type ManaColor, type ManaPip, type ManaSource, type ParsedCost } from './manaCost'
 
 /** One way of casting a card. A split card, an adventure or a modal double-faced card has two. */
 export interface SpellCost extends ParsedCost {
@@ -23,6 +23,12 @@ export interface ManaTable {
   taps: ManaSource[]
   /** Mana already floating that the payment does not need: only the hand can use it. */
   floating: ManaSource[]
+  /** What the payment has to leave payable whatever the hand is: while the {1} of a Signet is being
+   *  paid, the cost the Signet was tapped for. */
+  owed?: SpellCost
+  /** MNA-16: what each Signet still to be activated asks for, in order. Only what is on the table
+   *  before its turn can pay for it: the mana of the ones before, whose `stage` is lower. */
+  feeds?: number[]
 }
 
 /** The search tries every combination, so this is its limit: ten ordinary cards, fewer when some
@@ -34,6 +40,8 @@ const manaOf = (cost: ParsedCost) => cost.generic + cost.pips.length
 
 interface ManaUnit {
   produces: ManaColor[]
+  snow: boolean
+  stage: number
   /** The payment takes one pip per source, and never plans on mana that is already floating. */
   paysPip: boolean
   paysGeneric: boolean
@@ -44,10 +52,10 @@ function unitsOf({ taps, floating }: ManaTable): ManaUnit[] {
   const units: ManaUnit[] = []
   for (const s of taps) {
     for (let i = 0; i < s.amount; i++) {
-      units.push({ produces: s.produces, paysPip: i === 0, paysGeneric: !s.painful || !anyPainless })
+      units.push({ produces: s.produces, snow: s.snow === true, stage: 0, paysPip: i === 0, paysGeneric: !s.painful || !anyPainless })
     }
   }
-  for (const s of floating) units.push({ produces: s.produces, paysPip: false, paysGeneric: false })
+  for (const s of floating) units.push({ produces: s.produces, snow: s.snow === true, stage: s.stage ?? 0, paysPip: false, paysGeneric: false })
   return units
 }
 
@@ -69,7 +77,7 @@ class Allocation {
   /** Assigns the payment itself. False when a pip has no source left. */
   payCost(cost: PendingCost): boolean {
     for (const pip of cost.pips) {
-      if (!this.demand((u) => u.paysPip && produces(u, pip))) return false
+      if (!this.demand((u) => u.paysPip && paysPip(u, pip))) return false
     }
     // MNA-9: the generic part takes painless sources while there are any, so the hand cannot be
     // promised a painless land the payment is going to spend.
@@ -79,11 +87,19 @@ class Allocation {
     return true
   }
 
+  /** Sets apart the mana of every Signet still to be activated. */
+  feed(prices: number[]): boolean {
+    return prices.every((price, i) => {
+      this.used += price
+      return Array.from({ length: price }).every(() => this.demand((u) => u.stage <= i))
+    })
+  }
+
   /** The same allocation with this card cast as well, or null when it does not fit. */
   withSpell(cost: SpellCost): Allocation | null {
     if (this.used + manaOf(cost) > this.units.length) return null
     const next = new Allocation(this.units, this)
-    for (const pip of cost.pips) if (!next.demand((u) => produces(u, pip))) return null
+    for (const pip of cost.pips) if (!next.demand((u) => paysPip(u, pip))) return null
     next.used += manaOf(cost)
     return next
   }
@@ -113,11 +129,10 @@ class Allocation {
   }
 }
 
-const produces = (unit: ManaUnit, pip: ManaPip) => unit.produces.some((c) => pip.options.includes(c))
-
 function allocate(table: ManaTable, cost: PendingCost): Allocation | null {
   const allocation = new Allocation(unitsOf(table))
-  return allocation.payCost(cost) ? allocation : null
+  if (!allocation.payCost(cost) || !allocation.feed(table.feeds ?? [])) return null
+  return table.owed ? allocation.withSpell(table.owed) : allocation
 }
 
 /** Whether the payment can be finished and all of `spells` still be cast with the rest. */
