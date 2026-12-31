@@ -32,6 +32,7 @@ const ALL_SOUND_KEYS: SoundKey[] = [
   'exile',
   'card_land',
   'coin_flip',
+  'coin_land',
   'shuffle',
   'dice_roll',
 ]

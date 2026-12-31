@@ -4,12 +4,24 @@ import { soundManager } from '../audio/soundManager'
 import { fxDuration, fxEnabled, fxMotionAllowed } from './fx'
 import { seatColorVar, seatIndexOf } from './seatColor'
 
+/** From the toss to the turn banner (FX-10), which starts as the coin leaves. */
 export const COIN_FLIP_MS = 1400
+/** When it lands, as a share of `COIN_FLIP_MS`. */
+export const COIN_LANDING = 0.58
+/** How long it takes to leave, under the first frames of the turn banner. */
+export const COIN_EXIT_MS = 140
 
-export interface CoinFlipFx {
-  id: number
+export interface CoinSide {
   name: string
   color: string
+}
+
+export interface CoinFlipFx extends CoinSide {
+  id: number
+  /** The viewer is the one who plays first. */
+  mine: boolean
+  /** The player on the back, in a game of two: with more, no single player stands for the rest. */
+  other: CoinSide | null
   spin: boolean
   duration: number
 }
@@ -47,19 +59,19 @@ export function clearCoinFlipFx(): void {
 }
 
 /** Shows the coin for `name` and plays the toss. Returns its duration, or 0 when effects are off. */
-export function startCoinFlip(name: string, color: string): number {
+export function startCoinFlip(name: string, color: string, sides: { mine?: boolean; other?: CoinSide | null } = {}): number {
   if (!fxEnabled()) return 0
   const duration = fxDuration(COIN_FLIP_MS)
   const id = ++counter
   soundManager.play('coin_flip', 'game')
-  state = { id, name, color, spin: fxMotionAllowed(), duration }
+  state = { id, name, color, mine: sides.mine ?? false, other: sides.other ?? null, spin: fxMotionAllowed(), duration }
   notify()
   clearTimeout(timer)
   timer = setTimeout(() => {
     if (state?.id !== id) return
     state = null
     notify()
-  }, duration + 60)
+  }, duration + fxDuration(COIN_EXIT_MS) + 20)
   return duration
 }
 
@@ -77,7 +89,11 @@ export function observeCoinFlip(game: GameView | null, gameId: string | null): n
   const first = players.find((p) => p.playerId === game.activePlayerId) ?? players.find((p) => p.isActive)
   const name = first?.name ?? game.activePlayerName ?? ''
   if (!name) return 0
-  return startCoinFlip(name, seatColorVar(seatIndexOf(players, first?.playerId)))
+  const rival = players.length === 2 ? players.find((p) => p !== first) : undefined
+  return startCoinFlip(name, seatColorVar(seatIndexOf(players, first?.playerId)), {
+    mine: first?.controlled === true,
+    other: rival ? { name: rival.name ?? '', color: seatColorVar(seatIndexOf(players, rival.playerId)) } : null,
+  })
 }
 
 /** Lets the same game run its coin again (the gallery replays it). */

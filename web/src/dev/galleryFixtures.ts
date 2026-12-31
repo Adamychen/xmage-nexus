@@ -4836,7 +4836,7 @@ export function buildGalleryEntries(): GalleryEntry[] {
       id: 'anim:coin-flip',
       group: 'Animaciones',
       label: 'Coin flip: who plays first',
-      description: 'Starts at turn 0 with the mulligan over; nothing runs on mount. "Replay" feeds the real server order: a turn-1 view with no phase (mulligan), then the turn-1 upkeep with the opponent active. A coin spins at the centre, lands showing that player, then the turn banner follows.',
+      description: 'Starts at turn 0 with the mulligan over; nothing runs on mount. "Replay" feeds the real server order: a turn-1 view with no phase (mulligan), then the turn-1 upkeep with the opponent active. A coin spins at the centre and lands on that player: the burst goes off as it touches the board, the name is read under it, and it leaves as the turn banner opens.',
       phase: 'game',
       game: coinPre,
       gameId: COIN_GAME_ID,
