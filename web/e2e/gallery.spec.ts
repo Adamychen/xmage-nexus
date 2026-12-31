@@ -271,7 +271,7 @@ test.describe('galería de estados (P3)', () => {
           bottom: rect.bottom,
           viewportHeight: window.innerHeight,
           backdropAlign: getComputedStyle(backdrop).alignItems,
-          bodyOverflowY: getComputedStyle(body).overflowY,
+          scrollers: [body, body.querySelector('.create-form')!].filter((el) => getComputedStyle(el).overflowY === 'auto').length,
           submitBottom: (() => {
             const btn = document.querySelector('.create-submit-btn') as HTMLElement | null
             if (!btn) return null
@@ -288,9 +288,9 @@ test.describe('galería de estados (P3)', () => {
       expect(m.bottom).toBeLessThanOrEqual(m.viewportHeight + 1)
       // El fondo conserva el `safe center` (si `.overlay` vuelve, esto falla).
       expect(m.backdropAlign).toBe('safe center')
-      // El scroll vive en el cuerpo, para que el botón Crear Mesa siga a mano
-      // sin desplazar el panel entero.
-      expect(m.bodyOverflowY).toBe('auto')
+      // One scroller inside the panel (the form column, or the whole body when narrow), so the
+      // Create button stays at hand without scrolling the panel.
+      expect(m.scrollers).toBe(1)
       // El botón Crear Mesa queda dentro del viewport sin desplazar el panel.
       if (m.submitBottom !== null) {
         expect(m.submitBottom).toBeLessThanOrEqual(m.viewportHeight + 1)
