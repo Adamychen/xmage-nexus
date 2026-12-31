@@ -34,7 +34,8 @@ export default function ManaBar({ form }: { form: UseFeedbackForm }) {
   const narrow = useNarrowScreen()
   const smart = useSettings().manaPayment.smart
   const lastHandledRef = useRef<FeedbackPrompt | null>(null)
-  const expectedUnitsRef = useRef<number | null>(null)
+  /** MNA-7: what the next prompt may ask for if our own answer is what paid. */
+  const expectedUnitsRef = useRef<{ min: number; max: number } | null>(null)
   const givenUpRef = useRef(false)
   const inFlightRef = useRef(false)
   const [autoTick, setAutoTick] = useState(0)
@@ -51,7 +52,8 @@ export default function ManaBar({ form }: { form: UseFeedbackForm }) {
     if (lastHandledRef.current === prompt || givenUpRef.current) return
     const cost = parseRemainingManaCost(prompt.message)
     const units = cost.generic + cost.pips.length
-    if (expectedUnitsRef.current !== null && expectedUnitsRef.current !== units) {
+    const expected = expectedUnitsRef.current
+    if (expected && (units < expected.min || units > expected.max)) {
       givenUpRef.current = true
       return
     }
@@ -61,7 +63,8 @@ export default function ManaBar({ form }: { form: UseFeedbackForm }) {
       return
     }
     lastHandledRef.current = prompt
-    expectedUnitsRef.current = units - 1
+    const adds = action.kind === 'tapPermanent' ? (action.amount ?? 1) : 1
+    expectedUnitsRef.current = { min: units - adds, max: units - 1 }
     inFlightRef.current = true
     const fallback = t('errors', 'send_failed_mana')
     const request =
