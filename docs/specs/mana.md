@@ -182,8 +182,11 @@ pair, so a number is never read as belonging to the symbol beside it.
   life over it. The creatures keep clear of it as they do of the chip (BRD-21).
 - In the side panel each seat's copy is scaled to fit its slot, which leaves the pool inside it a few
   pixels tall, so that one is not drawn. The mana of the seat has a strip at the foot of the slot, at
-  the size the panel reads at. The copy shrinks to leave it, and the slot and the other seats stay
-  where they are.
+  the size the panel reads at. The copy keeps its width and its scale and lays its board out in the
+  height that is left (BRD-6), and the slot and the other seats stay where they are. The height
+  comes out of the air over the piles, and what that falls short by out of the creatures row, so
+  with one line of mana no card changes size or line. The cards only get smaller with the two lines
+  of a narrow panel.
 - At phone width the pool is a strip of the status row: under it for an opponent, over it for the
   player, to the left of the action button. A payment is made from that same pool.
 
@@ -210,6 +213,11 @@ passes over the mana too.
   landed on up to four cards of a column at 1366×768, over a copy in the panel they covered its piles,
   and with an opponent in the main area the own hand covered five of six symbols at 1280×800. On a
   phone six colours ran over the next seat. The user asked for the rule as it is now (23-dic-2026).
+  The copy used to shrink in both directions to leave the strip, so each land tapped for mana drew
+  that seat smaller than the ones beside it, with a margin at each side, and spending it drew it
+  back (user, on a screenshot, 31-dic-2026). The air over the piles is the room of the own hand,
+  and no hand lies over a copy. Taking the height from the two rows of cards alike was tried: at
+  1366×768 six pixels less broke the lands of a full board into other lines at each tap.
 - Guard: `e2e/mana-payment.spec.ts` · `e2e/arena-board.spec.ts` · `src/game/GameDock.test.tsx` · `src/game/feedbackModes/ManaBar.smart.test.tsx` · `src/board/BoardZone.arenaOwn.test.tsx` · `src/board/manaParticle.test.ts` · `src/board/SpotlightBoard.test.tsx` · `src/board/ArenaBoard.css.test.ts`
 
 ### MNA-13 · Smart payment taps what it can read and hands the rest over

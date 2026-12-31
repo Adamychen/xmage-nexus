@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 export function copyScale(outerW: number, outerH: number, refW: number, refH: number): number {
   if (outerW <= 0 || outerH <= 0 || refW <= 0 || refH <= 0) return 0
@@ -54,13 +54,15 @@ export default function ScaledCopy({ refWidth, refHeight, className, testId, pla
         style={{
           width: refWidth,
           height: refHeight,
+          // MNA-12: what the foot of the cell takes on screen, the board gives up at its own size.
+          '--copy-scale': ready ? scale : 1,
           transform: `scale(${scale})`,
           transformOrigin: 'top left',
           position: 'absolute',
           top,
           left,
           visibility: ready ? undefined : 'hidden',
-        }}
+        } as CSSProperties}
       >
         {children}
       </div>
