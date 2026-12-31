@@ -30,6 +30,8 @@ const PICK_FAN_CARD = '[data-arena-card]'
 const BOOSTER_ZONE = 'booster'
 const PICK_ZONES: PickZone[] = ['deck', 'side']
 const PICK_TIMEOUT_MS = 15000
+/** TRN-22: how long a pack waits for the rarities it is ordered by before it is shown without some of them. */
+export const PACK_ORDER_WAIT_MS = 3000
 const COUNTDOWN_WARN_SECS = 30
 const COUNTDOWN_AUDIO_SECS = 6
 
@@ -108,11 +110,38 @@ export default function DraftScreen() {
 
   const draftId = draft?.draftId ?? ''
   const [metaMap, setMetaMap] = useState<Map<string, CardStripMeta>>(new Map())
+  const packCards: SimpleCardView[] = useMemo(
+    () => Object.values((pickView?.booster ?? {}) as Record<string, SimpleCardView>),
+    [pickView?.booster],
+  )
+  const packKey = packCards.map((c) => c.id).join('|')
+  const [answeredIds, setAnsweredIds] = useState<Set<string>>(new Set())
+  const [lateKey, setLateKey] = useState('')
+  const [packOrder, setPackOrder] = useState<{ key: string; ids: string[] }>({ key: '', ids: [] })
+
+  // TRN-22: the order is decided once per pack, before it is shown, so an answer that arrives later
+  // never moves a card. What is left of the pack on screen keeps the order it had.
+  if (packKey && packOrder.key !== packKey) {
+    const kept = packOrder.ids.filter((id) => packCards.some((c) => c.id === id))
+    if (kept.length === packCards.length) {
+      setPackOrder({ key: packKey, ids: kept })
+    } else if (lateKey === packKey || packCards.every((c) => answeredIds.has(c.id) || metaFor(c, metaMap))) {
+      const sorted = [...packCards].sort((a, b) => rarityRankOf(a, metaMap) - rarityRankOf(b, metaMap))
+      setPackOrder({ key: packKey, ids: sorted.map((c) => c.id) })
+    }
+  }
+
+  useEffect(() => {
+    if (!packKey) return
+    const timer = window.setTimeout(() => setLateKey(packKey), PACK_ORDER_WAIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [packKey])
+
   const boosterCards: SimpleCardView[] = useMemo(() => {
-    if (!pickView?.booster) return []
-    const cards = Object.values(pickView.booster as Record<string, SimpleCardView>)
-    return [...cards].sort((a, b) => rarityRankOf(a, metaMap) - rarityRankOf(b, metaMap))
-  }, [pickView?.booster, metaMap])
+    if (packOrder.key !== packKey) return []
+    const byId = new Map(packCards.map((c) => [c.id, c]))
+    return packOrder.ids.map((id) => byId.get(id)).filter((c): c is SimpleCardView => c != null)
+  }, [packCards, packKey, packOrder])
 
   const pickCards: SimpleCardView[] = useMemo(() => {
     if (!pickView?.picks) return []
@@ -177,11 +206,11 @@ export default function DraftScreen() {
 
   useEffect(() => {
     setTimeLeft(timeout)
-  }, [timeout, draftId, boosterCards.length])
+  }, [timeout, draftId, packCards.length])
 
   useEffect(() => {
     setPickError(null)
-  }, [boosterCards.length, draftId])
+  }, [packCards.length, draftId])
 
   useEffect(() => {
     if (!pickView || timeLeft <= 0) return
@@ -194,12 +223,13 @@ export default function DraftScreen() {
 
   useEffect(() => {
     if (!pickView || !draftId) return
-    if (boosterCards.length > 0) {
+    if (packCards.length > 0) {
       void cmds.setBoosterLoaded(draftId).catch(() => {})
     }
-  }, [draftId, pickView, boosterCards.length])
+  }, [draftId, pickView, packCards.length])
 
   const fetchMeta = useCallback((cards: SimpleCardView[]) => {
+    const answered = (id: string) => setAnsweredIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id)))
     const toFetch: SimpleCardView[] = []
     for (const c of cards) {
       const set = c.expansionSetCode ?? ''
@@ -217,8 +247,11 @@ export default function DraftScreen() {
       const set = c.expansionSetCode ?? ''
       const num = c.cardNumber ?? ''
       const name = c.name ?? ''
-      if (!(set && num && num !== '0') && !name) continue
-      fetchCardJson({ cardName: name, setCode: set, cardNumber: num })
+      if (!(set && num && num !== '0') && !name) {
+        answered(c.id)
+        continue
+      }
+      fetchCardJson({ cardName: name, setCode: set, cardNumber: num }, { urgent: true })
         .then((data) => {
           if (!data) return
           const meta: CardStripMeta = {
@@ -239,13 +272,14 @@ export default function DraftScreen() {
           })
         })
         .catch(() => {})
+        .finally(() => answered(c.id))
     }
   }, [metaMap])
 
   useEffect(() => {
-    if (boosterCards.length === 0 && pickCards.length === 0) return
-    fetchMeta([...boosterCards, ...pickCards])
-  }, [boosterCards.length, pickCards.length])
+    if (packCards.length === 0 && pickCards.length === 0) return
+    fetchMeta([...packCards, ...pickCards])
+  }, [packKey, pickCards.length])
 
   const toAdvisorCard = useCallback((card: SimpleCardView): AdvisorCard | null => {
     const meta = metaFor(card, metaMap)

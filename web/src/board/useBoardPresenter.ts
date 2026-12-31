@@ -3,7 +3,8 @@ import type { CardView, GameView, PermanentView, PlayerView } from '../net/types
 import { useSceneBridge } from './sceneBridge'
 import type { CrossZonePlayable } from './crossZone'
 import { findCardViewInGame, looksLikeBattlefieldPermanent } from './boardShared'
-import { useStore, isBlockingModal } from '../state/store'
+import { useStore, useSettings, isBlockingModal, setManaPreview } from '../state/store'
+import { smartPaymentPreview } from '../game/smartManaPayment'
 import type { TargetZoneKind } from './targetZones'
 
 export interface HoverOptions {
@@ -92,6 +93,15 @@ export function useBoardPresenter(args: BoardPresenterArgs): BoardPresenter {
   const hoverAnchorRef = useRef<Element | null>(null)
 
   const modalOpen = useStore(isBlockingModal)
+
+  /** MNA-15: the own card under the pointer, by id: a new view brings a new card object. */
+  const [hoveredHandId, setHoveredHandId] = useState<string | null>(null)
+  const smartPayment = useSettings().manaPayment.smart
+  useEffect(() => {
+    setManaPreview(smartPayment && game && hoveredHandId && !modalOpen ? smartPaymentPreview(game, hoveredHandId) : [])
+  }, [smartPayment, game, hoveredHandId, modalOpen])
+  useEffect(() => () => setManaPreview([]), [])
+
   useEffect(() => {
     if (modalOpen) {
       if (hoverTimeoutRef.current) {
@@ -110,6 +120,7 @@ export function useBoardPresenter(args: BoardPresenterArgs): BoardPresenter {
         clearTimeout(hoverTimeoutRef.current)
         hoverTimeoutRef.current = null
       }
+      setHoveredHandId((opts?.fromHand && card?.id) || null)
 
       if (modalOpen) {
         setFloatingCard(null)

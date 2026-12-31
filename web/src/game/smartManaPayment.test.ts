@@ -354,7 +354,7 @@ describe('computeNextManaAction', () => {
 
   it('MNA-13: a source that adds two mana covers two of the cost on its own', () => {
     const ring = makePermanent({ name: 'Sol Ring', cardTypes: ['ARTIFACT'], rules: ['{T}: Add {C}{C}.'] })
-    expect(computeNextManaAction(cost('Pay {2}'), sourcesOf({ ring }))).toEqual({ kind: 'tapPermanent', id: 'ring' })
+    expect(computeNextManaAction(cost('Pay {2}'), sourcesOf({ ring }))).toEqual({ kind: 'tapPermanent', id: 'ring', amount: 2 })
   })
 
   it('MNA-9: never spends a pain land on generic while a painless source is open', () => {

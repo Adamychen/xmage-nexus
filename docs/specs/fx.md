@@ -119,14 +119,24 @@ exile. A card that makes an entrance (FX-20) lands on its own and does not slam 
 
 ### FX-9 · The starting-player coin runs once, at the real start of the game
 The coin that shows who plays first spins once per game, on the first view with turn 1 and a phase
-and step set (after the mulligan), and lands on the active player's name. A client whose first view
+and step set (after the mulligan), and lands on the active player. A client whose first view
 is mid-game (a spectator, a reconnect) never sees it. It is skipped with effects off and only fades
 under reduced motion. Its layering against dialogs is DLG-7.
 
+The front is the first player, their initial in relief over their seat's colour; in a game of two
+the back is the rival, and with more players a plain star, since no single player stands for the
+rest. It touches the board once, face up: the burst and the clink happen on that instant, at any
+effects speed, and only then is the whole name read under it, never cut and never on the disc
+("Empieza Bob", or "Empiezas tú" for the viewer). It leaves under the first frames of the turn
+banner (FX-10), which it does not delay.
+
 - Why: the server never sends the real flip result, so the first player is the active player of
   that view (`2916b985f4`); it never sends a turn-0 view either, and the first trigger waited for
-  one and never fired in real games (`e30ae35277`).
-- Guard: `src/board/coinFlipFx.test.ts`
+  one and never fired in real games (`e30ae35277`). The coin was then moved by a CSS animation and
+  a GSAP timeline at once: the CSS one won, so the burst went off with the coin in the air, it
+  landed on its blank face, the name was cut by the disc and it vanished in one frame. One timeline
+  moves all of it now, and the stylesheet animates nothing.
+- Guard: `src/board/coinFlipFx.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/CoinFlipOverlay.css.test.ts`
 
 ### FX-10 · The turn banner announces each new turn once
 The banner names whose turn it is when the turn changes, on the first view of that turn with a

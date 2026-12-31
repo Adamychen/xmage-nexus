@@ -1,6 +1,7 @@
 import { TABLE } from '../table-names'
 import { HumanGame } from './humanGame'
-import { SIM_NAME } from '../humanGameConstants'
+import { HUMAN_NAME, HUMAN_PLAYER_ID, SIM_NAME, SIM_PLAYER_ID } from '../humanGameConstants'
+import { makePlayer } from '../../src/__fixtures__/gameViews'
 
 /**
  * Escenario mínimo para probar la acción CONCEDE del jugador humano:
@@ -26,16 +27,24 @@ export function concedeScenario(): ReturnType<HumanGame['scenario']> {
           conn.ok(requestId, action, {})
           conn.broadcast(
             'GAME_OVER',
-            { gameId: game.gameId, winnerName: SIM_NAME, message: 'Mage Web conceded.' },
+            { message: `Player ${SIM_NAME} is the winner` },
             game.gameId,
           )
           conn.broadcast(
             'END_GAME_INFO',
             {
+              players: [
+                makePlayer({ playerId: HUMAN_PLAYER_ID, name: HUMAN_NAME, controlled: true, hasLeft: true }),
+                makePlayer({ playerId: SIM_PLAYER_ID, name: SIM_NAME, controlled: false }),
+              ],
+              gameInfo: 'You lost the game on turn 1.',
               matchInfo: `${SIM_NAME} won the match!`,
-              matchView: { endTime: Date.now(), wins: [{ name: SIM_NAME, wins: 2 }] },
+              additionalInfo: '',
+              won: false,
               wins: 0,
-              loses: 2,
+              loses: 0,
+              winsNeeded: 1,
+              matchView: { games: [game.gameId], endTime: Date.now() },
             },
             game.gameId,
           )

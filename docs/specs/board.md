@@ -240,7 +240,7 @@ an empty pile as an outlined slot. A click opens the same viewer the chips open,
 the same cases the chip does: a card in it the player can play (flashback, play from exile, the
 revealed top of the library) or a card in it the current prompt can target. The own board of the
 Arena layout draws its piles at the bottom-left with a caption instead (BRD-32), and an opponent's
-column draws them at the right of its status row (BRD-36).
+column draws them at the right of its status row (BRD-36). At phone width every board has chips (BRD-36).
 
 - Why: players coming from MTG Arena, EDHPlay or paper look for the piles next to the board (issue
   #23); the chips stay where a narrow column has no room for piles.
@@ -806,6 +806,16 @@ one line: there the three chips are a strip of the row, under the chip and the h
 floating mana (MNA-12). It is not a wrap: the row grows by the strip and the battlefield starts under
 it.
 
+A board drawn whole at phone width, the own one at the bottom or whichever is in the main area beside
+the side panel (BRD-6), has its piles as chips too, on screen and in reach like a rival's: beside the
+chip in its place at the bottom, and as a strip under the chip and the hand in the main area, which is
+narrower. The empty mana pool gives up its place there as well. In the main area that row stands over
+the own hand, the action button stands over the row, and an opponent's hand is one back with its count.
+
+On a phone held sideways three opponents leave columns with no room for three captions in a row: there
+the caption is the count alone, under the card that says which pile it is, and the piles and the hand
+close up. In every column the piles keep their width and never run into each other.
+
 - Why: the own board got its piles with captions (BRD-32); the user wanted the opponents to show
   theirs the same way, smaller, as long as they fit (2026-11-12, checked at 1920, 1366 and 390 px
   with three opponents). At 1366 a column with counters on the chip wrapped its status row and the
@@ -818,8 +828,11 @@ it.
   could be neither seen nor opened unless it had floating mana, and with two rivals and mana the chips
   pushed the name and the life out of the chip (measured at 390 and 360 px, 28-dec-2026). For three
   rivals the strip was chosen over a single line without the photo and over one button for the three
-  piles, because it is the one that takes no information away.
-- Guard: `src/board/BoardZone.arenaOwn.test.tsx` · `e2e/arena-board.spec.ts` · `e2e/phone-rival-piles.spec.ts`
+  piles, because it is the one that takes no information away. The own graveyard and exile were left
+  out of the window by the card-sized piles, and in the main area beside the panel the whole row,
+  photo and life included, was under the own hand, because the hand's reserve did not reach that
+  board; the piles in the corner (BRD-12) then lay over the action button (reported 31-dec-2026).
+- Guard: `src/board/BoardZone.arenaOwn.test.tsx` · `e2e/arena-board.spec.ts` · `e2e/phone-rival-piles.spec.ts` · `e2e/phone-piles.spec.ts`
 
 ### BRD-37 · The Arena layout shows the same turn order strip with and without the side panel
 The strip in the divider (or at the top of the board with the side
@@ -1449,7 +1462,8 @@ it in their padding.
 
 A card carries one state at a time, decided in `CardSlot` and not by the order of the stylesheet:
 the answer you have already given (`chosen`, red), then the question on screen (`target`, gold),
-then what you could cast or activate (`playable`, green). Red on a card is not an error, it is
+then what the card under the pointer would tap (`pays`, white, MNA-15), then what you could cast or
+activate (`playable`, green). Red on a card is not an error, it is
 committed: the attacker and the blocker wear it too, and damage is a flash of brightness, never
 this ring. A required choice adds a second ring just outside the first, fading in and out; an
 optional one does not move.

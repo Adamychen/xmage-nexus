@@ -185,6 +185,13 @@ export function localizeGameEndMessage(
     return t('game', won ? 'end_won_game' : 'end_lost_game', { player })
   }
 
+  const drawResult = trimmed.match(/^Game\s+is\s+a\s+draw(?:\s+on\s+turn\s+(\d+))?[.!]?$/i)
+  if (drawResult) {
+    return drawResult[1]
+      ? t('game', 'end_draw_game_turn', { turn: drawResult[1] })
+      : t('game', 'end_draw_game')
+  }
+
   const matchResult = trimmed.match(/^(.+?)\s+(?:(?:has|have)\s+)?won\s+the\s+match(?:\s+(\d+\s*[-–—]\s*\d+))?[.!]?$/i)
   if (matchResult) {
     const rawPlayer = matchResult[1].trim()

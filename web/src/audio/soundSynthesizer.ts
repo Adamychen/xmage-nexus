@@ -413,23 +413,38 @@ export function synthesizeSound(ctx: AudioContext, key: SoundKey): AudioBuffer {
     }
 
     case 'coin_flip': {
-      const duration = 1.5
+      const duration = 0.9
       const buf = makeBuffer(ctx, duration)
       const data = buf.getChannelData(0)
       const sr = ctx.sampleRate
-      const clinks = [1.05, 1.17]
       for (let i = 0; i < data.length; i++) {
         const t = i / sr
         const wobble = 0.6 + 0.4 * Math.sin(2 * Math.PI * 28 * t)
         const ring = (Math.sin(2 * Math.PI * 2650 * t) + Math.sin(2 * Math.PI * 4100 * t) * 0.3) * Math.exp(-t * 4.5) * wobble * 0.35
+        data[i] = Math.tanh(ring * 1.2) * 0.8
+      }
+      return buf
+    }
+
+    // Apart from the toss: the overlay plays it as the coin touches the board, at any effects speed.
+    case 'coin_land': {
+      const duration = 0.45
+      const buf = makeBuffer(ctx, duration)
+      const data = buf.getChannelData(0)
+      const sr = ctx.sampleRate
+      const clinks = [0, 0.12, 0.2]
+      for (let i = 0; i < data.length; i++) {
+        const t = i / sr
         let clink = 0
-        for (const at of clinks) {
-          if (t < at) continue
+        clinks.forEach((at, n) => {
+          if (t < at) return
           const dt = t - at
-          clink += Math.sin(2 * Math.PI * 3520 * dt) * Math.exp(-dt * 60) * 0.5
-          clink += (Math.random() * 2 - 1) * Math.exp(-dt * 900) * 0.4
-        }
-        data[i] = Math.tanh((ring + clink) * 1.2) * 0.8
+          const amp = 1 / (1 + n)
+          clink += Math.sin(2 * Math.PI * 3520 * dt) * Math.exp(-dt * 60) * 0.5 * amp
+          clink += (Math.random() * 2 - 1) * Math.exp(-dt * 900) * 0.4 * amp
+        })
+        const body = Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t * 40) * 0.35
+        data[i] = Math.tanh((clink + body) * 1.2) * 0.8
       }
       return buf
     }

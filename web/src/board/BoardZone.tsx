@@ -155,7 +155,10 @@ export default function BoardZone({
 
   const rendered = useStore((s) => s.settings.cardRender) === 'rendered'
   const arenaBottom = arenaOwn && !isTop && !compactPod
-  const pileCards = pileCardsProp && !arenaBottom
+  const narrow = useNarrowScreen()
+  /** BRD-36: at phone width no board has room for cards, so its piles are chips in the status row. */
+  const pileChips = compactPod || narrow
+  const pileCards = pileCardsProp && !arenaBottom && !narrow
   // BRD-32: the commander follows the hand in every chrome; emblems, planes and dungeons are
   // plaques at the left edge of the board (BRD-78).
   const commanderFollowsHand = useCommanderInHand()
@@ -451,7 +454,6 @@ export default function BoardZone({
 
   const hasCommander = useMemo(() => hasCommandObjects(player), [player])
 
-  const narrow = useNarrowScreen()
   const speedLevels = useStore((s) => s.speedLevels)
   const dungeonProgress = useStore((s) => s.dungeonProgress)
   const plaques = useMemo(
@@ -803,7 +805,7 @@ export default function BoardZone({
           compact={isTop || compactPod || stackHand}
           stackBacks={compactPod || stackHand}
           alwaysStack={stackHand}
-          backsStyle={arenaOppPiles ? 'half-fan' : stackHand ? 'fan' : 'stack'}
+          backsStyle={arenaOppPiles ? 'half-fan' : stackHand && !narrow ? 'fan' : 'stack'}
           viewable={handViewable}
           viewKnownCount={knownHandEntries.length}
           onViewHand={() => setHandViewerOpen(true)}
@@ -825,7 +827,7 @@ export default function BoardZone({
           player={player}
           side={statusSide}
           compact
-          micro={compactPod}
+          micro={pileChips}
           noPiles={pileCards || statusOnly}
           crossZonePlayables={effectiveControlled ? crossZonePlayables : undefined}
           onPlayCrossZone={effectiveControlled ? onPlayCrossZone : undefined}

@@ -11,12 +11,12 @@ import { t as tStatic } from '../../i18n'
 import { saveActiveGame, clearActiveGame, loadActiveGame } from '../persistence'
 import {
   consolidatePlayables, combatFromSelect,
-  isCombatStep, combatChosenFrom, emptyCombat, matchIsOver,
+  isCombatStep, combatChosenFrom, emptyCombat, gameResultOf, matchIsOver,
 } from '../gameUtils'
 import { soundManager } from '../../audio/soundManager'
 import { notifyFeedbackOpened } from '../../audio/promptSound'
 import { gameLogStore, toSavedEntries } from '../../system/gameLogs'
-import { matchHistoryStore, type MatchResult } from '../../system/matchHistory'
+import { matchHistoryStore } from '../../system/matchHistory'
 import { clearFlights } from '../../board/flightManager'
 import type { Snapshot, EmbeddedGame } from './context'
 import { waitingForName } from '../../game/waitingState'
@@ -42,11 +42,6 @@ function rememberGameStart(gameId: string, game: GameView): void {
   gameMeta = { gameId, deckName: getState().myDeck?.name ?? null, format: table?.deckType || null }
 }
 
-function resultOf(end: GameEndInfo): MatchResult | null {
-  if (end.won) return 'win'
-  return /\bdraw\b/i.test(end.gameInfo ?? '') ? null : 'loss'
-}
-
 export function recordMatch(
   end: GameEndInfo,
   gameId: string | null,
@@ -54,8 +49,8 @@ export function recordMatch(
 ): void {
   try {
     const me = game?.players?.find((p) => p.controlled)
-    const result = resultOf(end)
-    if (!game || !me || !result) return
+    const result = gameResultOf(end, game)
+    if (!game || !me || (result !== 'victory' && result !== 'defeat')) return
     const meta = gameMeta && (!gameId || gameMeta.gameId === gameId) ? gameMeta : null
     void matchHistoryStore
       .add({
@@ -64,7 +59,7 @@ export function recordMatch(
         deckName: meta?.deckName ?? null,
         format: meta?.format ?? null,
         opponents: (game.players ?? []).filter((p) => !p.controlled).map((p) => p.name),
-        result,
+        result: result === 'victory' ? 'win' : 'loss',
         turns: game.turn ?? null,
         life: me.life ?? null,
       })
@@ -280,7 +275,7 @@ export function sniffRollbackAnnounce(message: string, gameId: string | null | u
 export function handleGameOver(data: unknown, objectId: string | null): void {
   // Como en END_GAME_INFO: el fin de la partida abandonada no toca la nueva.
   if (objectId && objectId !== getState().gameId) return
-  const d = data as { gameId?: string; winnerName?: string; message?: string } | string | null
+  const d = data as { gameId?: string; message?: string } | string | null
   const msg = typeof d === 'string' ? d : (d?.message ?? 'Fin de la partida')
   clearActiveGame()
   addLog('partida', msg, objectId ?? undefined)
@@ -288,14 +283,11 @@ export function handleGameOver(data: unknown, objectId: string | null): void {
 
   const fresh = getState()
   const me = fresh.game?.players?.find((p) => p.controlled)
-  const won = (typeof d === 'object' && !!d?.winnerName && d.winnerName === me?.name) || false
-  soundManager.play(won ? 'victory' : 'defeat', 'game')
   setState({ feedback: null, playableIds: [], playableWindow: null, combat: null })
   if (!me || !fresh.gameEnd) {
     const syntheticEnd: GameEndInfo = {
       gameInfo: msg,
       matchInfo: msg,
-      won: false,
       matchView: {
         endTime: new Date().toISOString(),
         result: msg,
@@ -311,6 +303,8 @@ export function handleEndGameInfo(data: unknown, objectId?: string | null): void
   if (objectId && objectId !== getState().gameId) return
   const end = (data ?? {}) as GameEndInfo
   recordMatch(end, objectId ?? getState().gameId)
+  const result = gameResultOf(end, getState().game)
+  if (result === 'victory' || result === 'defeat') soundManager.play(result, 'game')
   const matchOver = matchIsOver(end)
   addLog('partida', matchOver ? (end.matchInfo ?? 'Fin del match') : (end.matchInfo ?? 'Fin de la partida'))
   if (matchOver) {

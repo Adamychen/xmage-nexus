@@ -46,6 +46,12 @@ export function setSeatPeek(playerId: string | null) {
   if (getState().seatPeek !== playerId) setState({ seatPeek: playerId })
 }
 
+/** MNA-15: what the pointer's card would tap; empty when it is on no castable card. */
+export function setManaPreview(ids: string[]) {
+  const shown = getState().manaPreview
+  if (shown.length !== ids.length || ids.some((id, i) => shown[i] !== id)) setState({ manaPreview: ids })
+}
+
 export function setSpotlight(choice: { gameId: string; playerId: string; pickedIn: string | null } | null) {
   setState({ spotlight: choice })
 }

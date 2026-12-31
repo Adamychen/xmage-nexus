@@ -1,3 +1,5 @@
+/* FX-9: the coin of who plays first. Every movement is the GSAP timeline of CoinFlipOverlay.tsx:
+   a CSS animation here would win over its inline styles and the two would fight for the coin. */
 .coin-flip-overlay {
   position: fixed;
   inset: 0;
@@ -8,111 +10,159 @@
 }
 
 .coin-flip-coin {
+  --coin-size: clamp(116px, 21vmin, 164px);
+  --coin-hi: color-mix(in srgb, var(--gold-300) 70%, var(--fg-hi));
+  --coin-mid: var(--gold-500);
+  --coin-lo: color-mix(in srgb, var(--gold-500) 52%, var(--ink-0));
   position: relative;
-  width: 112px;
-  height: 112px;
-  animation-duration: var(--coin-dur);
-  animation-timing-function: linear;
-  animation-fill-mode: both;
+  width: var(--coin-size);
+  height: var(--coin-size);
 }
 
-/* The fade lives on this wrapper, the 3D spin on `.coin-body`: a running opacity
-   animation on a preserve-3d element flattens its faces (the back then shows mirrored). */
-.coin-flip-coin.is-spin {
-  animation-name: coinAppear;
+.coin-stage {
+  position: absolute;
+  inset: 0;
+  perspective: 900px;
 }
 
-.coin-flip-coin.is-fade {
-  animation-name: coinFade;
+.coin-shadow {
+  position: absolute;
+  inset: -4%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--shade-5) 52%, transparent 71%);
 }
 
 .coin-body {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  animation-duration: var(--coin-dur);
-  animation-timing-function: var(--ease-out);
-  animation-fill-mode: both;
 }
 
-.is-spin .coin-body {
-  animation-name: coinToss;
+.coin-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--coin-lo) 0deg 2deg, var(--coin-mid) 2deg 4deg);
 }
 
 .coin-face {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  overflow: hidden;
   border-radius: 50%;
   backface-visibility: hidden;
-  box-shadow: 0 8px 28px var(--shade-4), inset 0 0 0 2px rgb(var(--gold-rgb) / 0.5);
+  background: conic-gradient(
+    from 20deg,
+    var(--coin-hi),
+    var(--coin-mid) 12%,
+    var(--coin-lo) 26%,
+    var(--coin-mid) 38%,
+    var(--coin-hi) 50%,
+    var(--coin-mid) 63%,
+    var(--coin-lo) 76%,
+    var(--coin-mid) 88%,
+    var(--coin-hi)
+  );
+  box-shadow: inset 0 0 0 2px var(--coin-hi), inset 0 0 0 4px var(--coin-lo);
 }
 
 .coin-front {
-  background: radial-gradient(circle at 35% 30%, var(--ink-3), var(--ink-0) 80%);
-  border: 4px solid var(--coin-color);
-  padding: var(--sp-1);
+  --face-color: var(--coin-color);
+  transform: translateZ(6px);
 }
 
+/* Turned over on X, the axis of the toss, so its drawing is upright when it comes round. */
 .coin-back {
-  transform: rotateY(180deg);
-  background: radial-gradient(circle at 65% 70%, rgb(var(--gold-rgb)), rgb(var(--gold-rgb) / 0.55) 80%);
-  border: 4px solid rgb(var(--gold-rgb) / 0.8);
+  --face-color: var(--coin-back-color);
+  transform: rotateX(180deg) translateZ(6px);
 }
 
-.coin-name {
-  max-width: 92%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 800;
-  font-size: var(--fs-sm);
-  color: var(--fg-1);
+.coin-beads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.coin-beads circle {
+  fill: none;
+  stroke: var(--coin-hi);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 0 4;
+  filter: drop-shadow(0 1px 0 var(--coin-lo));
+}
+
+.coin-field {
+  position: absolute;
+  inset: 14%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 22%,
+    color-mix(in srgb, var(--face-color) 88%, var(--fg-hi)),
+    color-mix(in srgb, var(--face-color) 62%, var(--ink-0)) 78%
+  );
+  box-shadow:
+    0 0 0 2px var(--coin-hi),
+    0 0 0 3px var(--coin-lo),
+    inset 0 5px 9px var(--shade-3),
+    inset 0 -2px 4px var(--glow-core);
+}
+
+.coin-initial {
+  font-family: var(--font-display);
+  font-size: calc(var(--coin-size) * 0.46);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--coin-mid);
+  text-shadow:
+    0 -1px 0 var(--coin-hi),
+    0 1px 0 var(--coin-lo),
+    0 2px 0 var(--coin-lo),
+    0 4px 5px var(--shade-3);
+}
+
+.coin-star {
+  width: 78%;
+  height: 78%;
+  fill: var(--coin-mid);
+  filter: drop-shadow(0 -1px 0 var(--coin-hi)) drop-shadow(0 2px 0 var(--coin-lo)) drop-shadow(0 3px 3px var(--shade-3));
+}
+
+.coin-glare,
+.coin-shade {
+  position: absolute;
+  inset: 0;
+}
+
+.coin-glare {
+  background: linear-gradient(168deg, transparent 30%, var(--glow-core) 50%, transparent 70%);
+  transform: translateY(130%);
+}
+
+.coin-shade {
+  background: var(--ink-0);
+  opacity: 0;
+}
+
+.coin-caption {
+  position: absolute;
+  top: calc(100% + var(--sp-5));
+  left: 50%;
+  width: max-content;
+  max-width: min(88vw, 34rem);
+  translate: -50% 0;
+  overflow-wrap: anywhere;
   text-align: center;
-}
-
-@keyframes coinToss {
-  0% {
-    transform: translateY(40px) rotateY(0deg) scale(0.6);
-  }
-  45% {
-    transform: translateY(-120px) rotateY(540deg) scale(1.08);
-  }
-  75% {
-    transform: translateY(0) rotateY(900deg) scale(1);
-  }
-  88% {
-    transform: translateY(-14px) rotateY(1020deg) scale(1);
-  }
-  100% {
-    transform: translateY(0) rotateY(1080deg) scale(1);
-  }
-}
-
-@keyframes coinAppear {
-  0% {
-    opacity: 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes coinFade {
-  0% {
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 0.9rem + 1.6vw, 2rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--fg-hi);
+  text-shadow:
+    0 0 10px var(--shade-5),
+    0 0 22px var(--shade-5),
+    0 2px 2px var(--shade-4);
 }

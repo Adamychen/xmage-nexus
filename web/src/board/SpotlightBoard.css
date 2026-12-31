@@ -407,3 +407,36 @@
 .spotlight-copy-slot .turn-sweep {
   display: none;
 }
+
+/* BRD-36: at phone width the main area reaches the bottom of the window, so its board leaves the hand
+   its room like the one of the column view does; without it the whole status row went under the
+   cards. Beside the panel that row is too narrow for the chip, the hand and the piles, so the piles
+   are a strip under the other two. */
+@media (max-width: 600px) {
+  .spotlight-seat > .board-zone.zone-bottom {
+    box-sizing: border-box;
+    padding-bottom: var(--hand-reserve, 0px);
+  }
+
+  .board-shell.spotlight-board .board-zone.zone-bottom > .bz-status-row {
+    flex-wrap: wrap;
+    gap: var(--sp-1);
+  }
+
+  .board-shell.spotlight-board .board-zone.zone-bottom > .bz-status-row > .player-info-bar {
+    flex: 1 1 0;
+  }
+
+  .board-shell.spotlight-board .board-zone.zone-bottom > .bz-status-row > .hand-zone {
+    --card-w: 40px !important;
+  }
+
+  .board-shell.spotlight-board .board-zone.zone-bottom > .bz-status-row > .resource-bar {
+    flex: 1 0 100%;
+    margin-left: 0;
+  }
+
+  .board-shell.spotlight-board .board-zone.zone-bottom .resource-piles.micro {
+    display: flex;
+  }
+}

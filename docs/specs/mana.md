@@ -84,13 +84,16 @@ player who has set nothing starts (SET-15), so it is on until they say otherwise
 taps one source per mana prompt and re-solves at the next one. It does nothing while an answer is
 in flight, when the cost holds a symbol it cannot model, or when nothing on your board could cover
 the cost (MNA-13). If
-the next prompt's cost did not drop by exactly one (the player clicked a source, or the engine
-did something else) it stops for the rest of that payment, and the player finishes by hand; a
-failed send also stops it and shows the error.
+the next prompt's cost did not drop by what the tapped source can pay (one, or between one and two
+for a Sol Ring) it stops for the rest of that payment, because the player clicked a source or the
+engine did something else, and the player finishes by hand; a failed send also stops it and shows
+the error.
 
 - Why: the server asks once per tap, so the solver must re-plan at every prompt, and a guess
   that taps the wrong land cannot be undone; the player clicking a source is the way to take
-  over (`d92e29804f`, `docs/lessons.md`).
+  over (`d92e29804f`, `docs/lessons.md`). The engine spends all the mana of a tap on the cost at
+  once (`ManaCostsImpl.assignPayment`), so with "exactly one" a Sol Ring tapped for {3} looked
+  like the player taking over and left the last mana to be paid by hand (31-dec-2026).
 - Guard: `src/game/feedbackModes/ManaBar.smart.test.tsx` · `src/game/smartManaPayment.test.ts` · `e2e/smart-mana-real.spec.ts`
 
 ### MNA-8 · Smart payment taps like a careful player, from public information
@@ -111,10 +114,10 @@ answering them those same wordings read as nothing, so two Reflecting Pools do n
 other. It matches
 coloured and hybrid pips, reassigning sources when a greedy pick would strand a later pip;
 colourless sources pay generic before coloured ones and any-colour sources are kept for last.
-Among equal choices it keeps open the last producer of a colour an instant or flash card in your
-hand needs, weighted by the mana your opponents have untapped, but that reserve never makes a
-payable cost unpayable. It uses only your hand, your board and the opponents' visible untapped
-mana.
+What your hand can still cast comes before that order (MNA-14). Among equal choices it keeps open
+the last producer of a colour an instant or flash card in your hand needs, weighted by the mana
+your opponents have untapped, but that reserve never makes a payable cost unpayable. It uses only
+your hand, your command zone, your board and the opponents' visible untapped mana.
 
 - Why: `canPlayObjects` is empty in non-cast payments, so sources come from the battlefield
   `rules`; a client-side helper must not use hidden information (`d92e29804f`,
@@ -141,7 +144,7 @@ is left. For a coloured pip it is used as usual: that damage is the price of the
 - Why: tapping sends only the permanent's UUID, and for a generic remainder the engine fires the
   first usable mana ability without asking, so a Llanowar Wastes tapped for generic could deal
   damage for nothing (`b4f7cd72b9`, `docs/lessons.md`).
-- Guard: `src/game/smartManaPayment.test.ts`
+- Guard: `src/game/smartManaPayment.test.ts` · `src/game/smartManaPayment.hand.test.ts`
 
 ### MNA-10 · X is announced as a number, and only a value in range is sent
 The value of X is asked before the payment as an amount prompt (`GAME_GET_AMOUNT`). Confirm is
@@ -222,8 +225,61 @@ card no longer freezes the whole payment.
   sources against a three-mana cost and returned before tapping even the two Forests it did
   understand; the player tapped all three by hand and read it as the feature being broken (report
   of 25-nov-2026). Partial payment is safe because the mana of a tap the player does not finish
-  stays in the pool, where the next prompt spends it, and the "cost did not drop by exactly one"
+  stays in the pool, where the next prompt spends it, and the "cost did not drop as expected"
   stop of MNA-7 still catches a tap that did not help. The unknown count is what keeps it from
   starting a payment it could never finish, which on an optional cost (an attack tax, a kicker)
   would waste the lands it tapped.
 - Guard: `src/game/smartManaPayment.test.ts`
+
+### MNA-14 · Smart payment leaves open the mana the rest of the hand can use
+Before each tap it looks for the set of cards you could still cast *together* with what the payment
+leaves, and only taps a source that keeps that set castable. The best set is the one that spends
+most mana; then the one with more cards; then, if an opponent has an untapped source, the one with
+more mana at instant speed; then the one with more coloured pips. When several taps keep it, it
+takes the one after which more cards are each still castable on their own, then the order of MNA-8,
+then the colour the castable cards ask for least, then the colour with most sources left, and the
+id of the permanent only when nothing else tells them apart.
+
+What counts as castable: on your own turn, until the end step, every card in hand and your
+commander in the command zone with its tax, whatever is on the stack; in your end step and on
+another player's turn, only instants and flash. Either half of a split card, an adventure or a
+modal double-faced card counts. {X} is priced as one mana. A card whose own ability is being paid
+(cycling) does not count. The hand only ever chooses between ways of paying: it never makes a
+payable cost unpayable, and it never spends a pain land on generic while a painless one is open
+(MNA-9).
+
+It does not know about cost reductions (the server never sends a card's modified cost), about a
+land still to be played (the view does not say whether you have played one), or about abilities
+of permanents that cost mana.
+
+- Why: with three Plains, a Forest and a Mountain, a Renewed Solidarity ({2}{W}) was paid with the
+  three Plains and a Hare Apparent ({1}{W}) stayed in hand with two useless lands open (report of
+  31-dec-2026). All basics had the same score and the random id of the permanent broke the tie, so
+  it was luck. Mana comes before number of cards because an open land that nothing can use is the
+  waste that was reported. The stack does not have to be empty because the question is what the
+  lands are good for before they untap, not what can be cast this instant: a spell being paid is
+  always on the stack, and an attack tax is paid with a second main phase still to come. The plan
+  cannot change its mind between prompts: a tap that keeps the chosen set castable only rules
+  other sets out. The search stops at 1024 combinations, cheapest cards first, which keeps a prompt
+  at 1 to 3 ms with 36 to 60 sources and 10 to 14 cards (14 ms the first time).
+- Guard: `src/game/smartManaPayment.hand.test.ts`
+
+### MNA-15 · Pointing at a card shows what smart payment would tap for it
+While the pointer (or the keyboard) is on a card of the own hand, or on the commander drawn with it,
+that the server lists as castable, the permanents smart payment would tap light up in white. The
+light goes when the pointer leaves, when the card leaves the hand or when a dialog opens. It is the
+whole payment played out by the solver that will do it, with that card no longer in the hand, so
+what is lit is what gets tapped. Nothing is lit when smart payment is off, because then the player
+chooses.
+
+It lights what the payment would do, not what the card needs: if a Treasure has to be sacrificed
+the lands are lit and the Treasure is not (MNA-8, MNA-13), and with {X}, which smart payment leaves
+to the player, nothing is. The price is the printed one plus the commander tax, of the main half of
+a card with two; a cost reduction, a tax like Thalia's or a kicker is not known before casting. In
+those cases only the hint is off: the payment is planned again with the cost the server asks for.
+On a phone there is no pointer, so there is no preview.
+
+- Why: asked for as MTG Arena does it, in white (31-dec-2026), so the player sees before casting
+  whether the lands they want to keep are the ones that go. White is the one colour no other state
+  of a card has (BRD-70).
+- Guard: `src/game/smartManaPayment.hand.test.ts` · `src/board/useBoardPresenter.test.ts` · `src/board/CardSlot.test.tsx` · `e2e/mana-preview.spec.ts`

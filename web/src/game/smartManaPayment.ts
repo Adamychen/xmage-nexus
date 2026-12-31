@@ -1,5 +1,15 @@
 import type { CardView, GameView, PermanentView, PlayerView } from '../net/types'
-import { commandersOf } from '../board/commanders'
+import { commanderPlaysCount, commanderTax, commandersOf, commandZoneCommanders } from '../board/commanders'
+import {
+  affordableSpells,
+  bestSpellsToKeep,
+  leavesOpen,
+  optionsLeft,
+  type HandSpell,
+  type ManaTable,
+  type PendingCost,
+  type SpellCost,
+} from './manaHandPlan'
 import type { PoolKey } from './manaPayment'
 
 export type ManaColor = 'W' | 'U' | 'B' | 'R' | 'G' | 'C'
@@ -20,16 +30,17 @@ export interface ManaSource {
   poolColor?: PoolKey
   id?: string
   produces: ManaColor[]
-  /** Mana one activation adds. Only the feasibility count reads it (MNA-13): a pip is still
-   *  matched one per source, and the surplus of a Sol Ring lands in the pool, where the next
-   *  prompt already sees it as a pool source. */
+  /** Mana one activation adds. A pip is still matched one per source; the engine spends the rest on
+   *  the same cost at once (`ManaCostsImpl.assignPayment`), and only what the cost has no room for
+   *  stays in the pool, where the next prompt sees it as a pool source. */
   amount: number
   painful: boolean
 }
 
 export type ManaAction =
   | { kind: 'payPool'; color: PoolKey }
-  | { kind: 'tapPermanent'; id: string }
+  /** `amount` is there only for a source that adds more than one mana (MNA-7). */
+  | { kind: 'tapPermanent'; id: string; amount?: number }
 
 const COLORED: ManaColor[] = ['W', 'U', 'B', 'R', 'G']
 const ALL_COLORS: ManaColor[] = ['W', 'U', 'B', 'R', 'G', 'C']
@@ -276,17 +287,70 @@ export function opponentOpenManaCount(game: GameView): number {
   return count
 }
 
+const hasFlash = (card: CardView) => (card.rules ?? []).some((r) => /\bflash\b/i.test(r))
+const isInstant = (card: CardView) => (card.cardTypes ?? []).some((t) => t.toUpperCase() === 'INSTANT')
+
 export function reservedColorsForInstants(hand: Record<string, CardView>): Set<ManaColor> {
   const reserved = new Set<ManaColor>()
   for (const card of Object.values(hand ?? {})) {
-    const instantSpeed =
-      (card.cardTypes ?? []).some((t) => t.toUpperCase() === 'INSTANT') ||
-      (card.rules ?? []).some((r) => /\bflash\b/i.test(r))
-    if (!instantSpeed) continue
+    if (!isInstant(card) && !hasFlash(card)) continue
     const cost = parseRemainingManaCost((card.manaCostLeftStr ?? []).join(''))
     for (const pip of cost.pips) for (const c of pip.options) if (isColored(c)) reserved.add(c)
   }
   return reserved
+}
+
+/** The printed cost of a card in hand, or null when it has none or holds a symbol this cannot
+ *  price. Unlike the cost being paid, a wrong guess here only moves a preference, so {X} counts as
+ *  one mana and {2/W} as its colour. */
+function printedCost(symbols: string[] | undefined): ParsedCost | null {
+  if (!symbols || symbols.length === 0) return null
+  const cost = parseRemainingManaCost(symbols.join(''))
+  for (const token of cost.unresolved) {
+    const options = token.split('/').filter(isColor)
+    if (token === 'X') cost.generic++
+    else if (options.length > 0) cost.pips.push({ options })
+    else return null
+  }
+  return { ...cost, unresolved: [] }
+}
+
+/** Every way of casting `card` from the hand or the command zone, tax included. */
+function spellCosts(card: CardView, tax = 0): SpellCost[] {
+  const flash = hasFlash(card)
+  const half = (symbols: string[] | undefined, typeLine: string | undefined): SpellCost[] => {
+    const cost = printedCost(symbols)
+    if (!cost) return []
+    // Only a half announces its own type line; the types of the card are those of its main part.
+    const instant = flash || (typeLine ? /\binstant\b/i.test(typeLine) : isInstant(card))
+    return [{ ...cost, generic: cost.generic + tax, instant }]
+  }
+  return [...half(card.manaCostLeftStr, card.leftSplitTypeLine), ...half(card.manaCostRightStr, card.rightSplitTypeLine)]
+}
+
+/** An ability of a card in hand (cycling) is paid while the card is still there, and the prompt
+ *  names it: `Pay {2}<div ...>Name [1a2]</div>`. A spell being cast is on the stack already. */
+function isBeingPaidFor(id: string, card: CardView, message: string): boolean {
+  return message.includes(`[${(card.id ?? id).slice(0, 3)}]`) && message.includes(card.name)
+}
+
+/** MNA-14: what the player could still cast before their lands untap. On your own turn that is
+ *  everything until the end step, whatever the stack or the step, since a main phase is still to
+ *  come; after that, and on another player's turn, only instants and flash. */
+export function spellsStillCastable(game: GameView, me: PlayerView, message = ''): HandSpell[] {
+  const ownTurn = (me.isActive || game.activePlayerId === me.playerId) && game.phase !== 'END'
+  const spells: HandSpell[] = []
+  const add = (key: string, costs: SpellCost[]) => {
+    const now = costs.filter((c) => ownTurn || c.instant)
+    if (now.length > 0) spells.push({ key, costs: now })
+  }
+  for (const [id, card] of Object.entries(game.myHand ?? {})) {
+    if (!isBeingPaidFor(id, card, message)) add(id, spellCosts(card))
+  }
+  for (const [id, card] of commandZoneCommanders(me)) {
+    if (!isBeingPaidFor(id, card, message)) add(id, spellCosts(card, commanderTax(commanderPlaysCount(card))))
+  }
+  return spells
 }
 
 const OPPONENT_OPEN_WEIGHT = 0.25
@@ -317,12 +381,129 @@ function spendScores(
   return scores
 }
 
+/** How much the castable part of the hand asks for each colour. */
+function colorDemand(spells: HandSpell[], opponentOpenMana: number): Map<ManaColor, number> {
+  const pressure = 1 + Math.max(0, opponentOpenMana) * OPPONENT_OPEN_WEIGHT
+  const demand = new Map<ManaColor, number>()
+  for (const cost of spells.flatMap((s) => s.costs)) {
+    for (const color of cost.pips.flatMap((p) => p.options)) {
+      demand.set(color, (demand.get(color) ?? 0) + (cost.instant ? pressure : 1))
+    }
+  }
+  return demand
+}
+
+/** Cheapest to give up first: the old spend score, then the colour the hand asks for least, then
+ *  the colour with most producers left, so different ones stay open. The id only settles what is
+ *  a tie in every other way. */
+function rankSources(
+  sources: ManaSource[],
+  reserved: Set<ManaColor>,
+  opponentOpenMana: number,
+  demand: Map<ManaColor, number>,
+): ManaSource[] {
+  const scores = spendScores(sources, reserved, opponentOpenMana)
+  const producers = (color: ManaColor) => sources.filter((s) => s.kind === 'tap' && s.produces.includes(color)).length
+  const wanted = (s: ManaSource) => s.produces.reduce((sum, c) => sum + (demand.get(c) ?? 0), 0)
+  const rarest = (s: ManaSource) => Math.min(...s.produces.map(producers))
+  const ranks = new Map(sources.map((s) => [s.key, [scores.get(s.key)!, wanted(s), -rarest(s)]]))
+  return [...sources].sort((a, b) => {
+    const [ra, rb] = [ranks.get(a.key)!, ranks.get(b.key)!]
+    return ra[0] - rb[0] || ra[1] - rb[1] || ra[2] - rb[2] || a.key.localeCompare(b.key)
+  })
+}
+
+/** MNA-13: a maximum matching, not a perfect one, and floating mana takes the pips it can before
+ *  any permanent does. Pips no known source covers are left to the player instead of stopping the
+ *  whole payment. */
+function matchPips(pips: ManaPip[], ranked: ManaSource[]): Map<string, ManaPip> {
+  const eligible = (pip: ManaPip) => ranked.filter((s) => s.produces.some((c) => pip.options.includes(c)))
+  const order = pips
+    .map((pip, index) => ({ pip, index, candidates: eligible(pip) }))
+    .sort((a, b) => a.candidates.length - b.candidates.length || a.index - b.index)
+  const owner = new Map<string, number>()
+  const visit = (pipIndex: number, seen: Set<string>, poolOnly: boolean): boolean => {
+    for (const source of order[pipIndex].candidates) {
+      if (seen.has(source.key) || (poolOnly && source.kind !== 'pool')) continue
+      seen.add(source.key)
+      const holder = owner.get(source.key)
+      if (holder === undefined || visit(holder, seen, poolOnly)) {
+        owner.set(source.key, pipIndex)
+        return true
+      }
+    }
+    return false
+  }
+  const covered = order.map((_, i) => visit(i, new Set(), true))
+  covered.forEach((done, i) => {
+    if (!done) visit(i, new Set(), false)
+  })
+  return new Map([...owner].map(([key, pipIndex]) => [key, order[pipIndex].pip]))
+}
+
+/** The states the payment can be in after tapping `source`. A dual land can pay one pip or
+ *  another, and the engine decides which, so each one is a state of its own. */
+function statesAfterTap(source: ManaSource, table: ManaTable, cost: PendingCost) {
+  const taps = table.taps.filter((s) => s !== source)
+  const state = (pips: ManaPip[], generic: number) => ({
+    cost: { pips, generic: Math.max(0, generic) },
+    table: { taps, floating: table.floating },
+    surplus: Array<ManaSource>(Math.max(0, -generic)).fill(source),
+  })
+  if (cost.pips.length === 0) return [state([], cost.generic - source.amount)]
+  return cost.pips.flatMap((pip, i) =>
+    source.produces.some((c) => pip.options.includes(c))
+      ? [state(cost.pips.filter((_, j) => j !== i), cost.generic - (source.amount - 1))]
+      : [],
+  )
+}
+
+/** MNA-14: the next permanent to tap, among those that finish the payment and keep `keep`
+ *  castable; `ranked` settles the rest. */
+function chooseTap(
+  candidates: ManaSource[],
+  table: ManaTable,
+  cost: PendingCost,
+  keep: SpellCost[],
+  spells: HandSpell[],
+): ManaSource | undefined {
+  /** 0 is best. Mana that would be left floating counts only when nothing better exists, and a tap
+   *  that keeps the hand under one answer of the engine and not another is worse than one that
+   *  always does. */
+  const gradeOf = (states: ReturnType<typeof statesAfterTap>): number => {
+    const withSurplus = (s: (typeof states)[number]): ManaTable => ({ ...s.table, floating: [...s.table.floating, ...s.surplus] })
+    if (states.every((s) => leavesOpen(s.table, s.cost, keep))) return 0
+    if (states.every((s) => leavesOpen(withSurplus(s), s.cost, keep))) return 1
+    if (states.some((s) => leavesOpen(withSurplus(s), s.cost, keep))) return 2
+    return states.some((s) => leavesOpen(s.table, s.cost, [])) ? 3 : 4
+  }
+  // Two lands of the same kind are the same question, and a board has few kinds.
+  const kinds = new Map<string, [grade: number, options: number]>()
+  let best: ManaSource | undefined
+  let bestKind: [number, number] = [Infinity, 0]
+  for (const source of candidates) {
+    const signature = `${source.produces.join('')}:${source.amount}:${source.painful}`
+    let kind = kinds.get(signature)
+    if (!kind) {
+      const states = statesAfterTap(source, table, cost)
+      kind = [gradeOf(states), Math.min(...states.map((s) => optionsLeft(s.table, s.cost, spells)))]
+      kinds.set(signature, kind)
+    }
+    if (kind[0] < bestKind[0] || (kind[0] === bestKind[0] && kind[1] > bestKind[1])) {
+      best = source
+      bestKind = kind
+    }
+  }
+  return best
+}
+
 export function computeNextManaAction(
   cost: ParsedCost,
   sources: ManaSource[],
   reserved: Set<ManaColor> = new Set(),
   opponentOpenMana = 0,
   unknownSources = 0,
+  hand: HandSpell[] = [],
 ): ManaAction | null {
   if (cost.unresolved.length > 0) return null
   if (cost.pips.length === 0 && cost.generic === 0) return null
@@ -331,42 +512,34 @@ export function computeNextManaAction(
   const capacity = sources.reduce((total, s) => total + s.amount, 0) + unknownSources
   if (capacity < cost.pips.length + cost.generic) return null
 
-  const scores = spendScores(sources, reserved, opponentOpenMana)
-  const ranked = [...sources].sort((a, b) => (scores.get(a.key)! - scores.get(b.key)!) || a.key.localeCompare(b.key))
-  const eligible = (pip: ManaPip) => ranked.filter((s) => s.produces.some((c) => pip.options.includes(c)))
+  const pay = (s: ManaSource): ManaAction =>
+    s.kind === 'pool'
+      ? { kind: 'payPool', color: s.poolColor as PoolKey }
+      : { kind: 'tapPermanent', id: s.id as string, ...(s.amount > 1 ? { amount: s.amount } : {}) }
 
-  const pipOrder = cost.pips
-    .map((pip, index) => ({ pip, index, candidates: eligible(pip) }))
-    .sort((a, b) => a.candidates.length - b.candidates.length || a.index - b.index)
+  const matched = matchPips(cost.pips, rankSources(sources, reserved, opponentOpenMana, new Map()))
+  if (matched.size === 0 && cost.generic === 0) return null
+  const pool = sources.filter((s) => s.kind === 'pool')
+  const poolForPip = pool.find((s) => matched.has(s.key))
+  if (poolForPip) return pay(poolForPip)
 
-  const owner = new Map<string, number>()
-  const visit = (pipIndex: number, seen: Set<string>): boolean => {
-    for (const source of pipOrder[pipIndex].candidates) {
-      if (seen.has(source.key)) continue
-      seen.add(source.key)
-      const holder = owner.get(source.key)
-      if (holder === undefined || visit(holder, seen)) {
-        owner.set(source.key, pipIndex)
-        return true
-      }
-    }
-    return false
-  }
-  // MNA-13: a maximum matching, not a perfect one. Pips no known source covers are left to the
-  // player instead of stopping the whole payment.
-  let matched = 0
-  for (let i = 0; i < pipOrder.length; i++) if (visit(i, new Set())) matched++
-  if (matched === 0 && cost.generic === 0) return null
+  const spare = pool.length
+  const pending: PendingCost = { pips: [...matched.values()], generic: Math.max(0, cost.generic - spare) }
+  if (pending.pips.length === 0 && spare > 0) return pay(pool[0])
 
-  const sourceByKey = new Map(sources.map((s) => [s.key, s]))
-  const assigned = ranked.filter((s) => owner.has(s.key))
-  const unassigned = ranked.filter((s) => !owner.has(s.key))
-  const first = assigned.length > 0 ? assigned[0] : (unassigned.find((s) => !s.painful) ?? unassigned[0])
-  const chosen = first ? sourceByKey.get(first.key)! : null
-  if (!chosen) return null
-  return chosen.kind === 'pool'
-    ? { kind: 'payPool', color: chosen.poolColor as PoolKey }
-    : { kind: 'tapPermanent', id: chosen.id as string }
+  const table: ManaTable = { taps: sources.filter((s) => s.kind === 'tap'), floating: pool.slice(cost.generic) }
+  const spells = affordableSpells(table, pending, hand)
+  const keep = bestSpellsToKeep(table, pending, spells, opponentOpenMana > 0)
+  const ranked = rankSources(table.taps, reserved, opponentOpenMana, colorDemand(spells, opponentOpenMana))
+  const painless = ranked.filter((s) => !s.painful)
+  const candidates =
+    pending.pips.length > 0
+      ? ranked.filter((s) => pending.pips.some((pip) => s.produces.some((c) => pip.options.includes(c))))
+      : painless.length > 0
+        ? painless
+        : ranked
+  const chosen = chooseTap(candidates, table, pending, keep, spells)
+  return chosen ? pay(chosen) : null
 }
 
 export function nextSmartManaAction(game: GameView, message: string, pool: Record<PoolKey, number>): ManaAction | null {
@@ -379,5 +552,64 @@ export function nextSmartManaAction(game: GameView, message: string, pool: Recor
     reservedColorsForInstants(game.myHand ?? {}),
     opponentOpenManaCount(game),
     unknownManaSourceCount(me, board),
+    spellsStillCastable(game, me, message),
   )
+}
+
+/** What is left of `cost` once `source` has paid, spent as the engine spends it: a pip first, and
+ *  generic with the rest. Between two pips it can pay, the one that leaves the others payable. */
+function costAfterTap(source: ManaSource, cost: ParsedCost, others: ManaSource[]): ParsedCost {
+  let pips = cost.pips
+  let mana = source.amount
+  while (mana > 0) {
+    const payable = pips.filter((pip) => source.produces.some((c) => pip.options.includes(c)))
+    if (payable.length === 0) break
+    const without = (pip: ManaPip) => pips.filter((p) => p !== pip)
+    pips = without(payable.find((pip) => matchPips(without(pip), others).size === pips.length - 1) ?? payable[0])
+    mana--
+  }
+  return { ...cost, pips, generic: Math.max(0, cost.generic - mana) }
+}
+
+/** Whether the server lists casting this card among what can be done with it now, and not only
+ *  playing it as a land or an ability it has in hand (cycling). A half of a split card is not a
+ *  basic cast; its record reads "Cast <name>". */
+function canCastNow(game: GameView, id: string): boolean {
+  const playable = game.canPlayObjects?.objects?.[id]
+  return (playable?.basicCastAbilities ?? []).length > 0 || (playable?.other ?? []).some((r) => /^Cast\b/i.test(r.value ?? ''))
+}
+
+/**
+ * MNA-15: the permanents smart payment would tap to cast a card of the hand or the command zone,
+ * found by playing the whole payment out with the same steps `nextSmartManaAction` takes. It goes
+ * as far as the payment itself would, so a cost it cannot finish shows the part it does pay.
+ */
+export function smartPaymentPreview(game: GameView, cardId: string): string[] {
+  const me = (game.players ?? []).find((p) => p.controlled)
+  if (!me || !canCastNow(game, cardId)) return []
+  const commander = commandZoneCommanders(me).get(cardId)
+  const card = game.myHand?.[cardId] ?? commander
+  if (!card) return []
+  let cost = parseRemainingManaCost((card.manaCostLeftStr ?? []).join(''))
+  if (commander) cost.generic += commanderTax(commanderPlaysCount(card))
+
+  const board = boardManaContext(me, game)
+  const hand = Object.fromEntries(Object.entries(game.myHand ?? {}).filter(([id]) => id !== cardId))
+  const spells = spellsStillCastable({ ...game, myHand: hand }, me).filter((s) => s.key !== cardId)
+  const reserved = reservedColorsForInstants(hand)
+  const opponentOpenMana = opponentOpenManaCount(game)
+  const unknown = unknownManaSourceCount(me, board)
+  let sources = ownManaSources(me, me.manaPool, board)
+  const tapped: string[] = []
+  // Every step uses a source up, so the board itself bounds the loop.
+  while (sources.length > 0) {
+    const action = computeNextManaAction(cost, sources, reserved, opponentOpenMana, unknown, spells)
+    if (!action) break
+    const used = sources.find((s) => (action.kind === 'payPool' ? s.poolColor === action.color : s.id === action.id))
+    if (!used) break
+    sources = sources.filter((s) => s !== used)
+    cost = costAfterTap(used, cost, sources)
+    if (used.kind === 'tap') tapped.push(used.id as string)
+  }
+  return tapped
 }

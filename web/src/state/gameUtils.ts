@@ -39,6 +39,19 @@ export function matchIsOver(end: Pick<GameEndInfo, 'matchView' | 'matchInfo'> | 
   return end.matchView?.endTime != null || /won the match/i.test(end.matchInfo ?? '')
 }
 
+export type GameResult = 'victory' | 'defeat' | 'draw'
+
+export function gameResultOf(
+  end: Pick<GameEndInfo, 'won' | 'gameInfo' | 'players'>,
+  game: Pick<GameView, 'players'> | null | undefined,
+): GameResult | null {
+  const players = game?.players ?? end.players
+  if (!players?.some((p) => p.controlled)) return null
+  if (end.won) return 'victory'
+  if (/^game is a draw/i.test(end.gameInfo ?? '')) return 'draw'
+  return end.won === false ? 'defeat' : null
+}
+
 export function stringList(value: unknown): string[] {
   if (Array.isArray(value)) return value.map(String).filter(Boolean)
   if (value && typeof value === 'object') return Object.keys(value)

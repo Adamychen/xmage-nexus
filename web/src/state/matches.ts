@@ -268,6 +268,7 @@ export function emptyScreen(s: AppState): Partial<AppState> {
     switchedHandKey: null,
     seatFocus: null,
     seatPeek: null,
+    manaPreview: [],
     spotlight: null,
     playableIds: [],
     playableWindow: null,

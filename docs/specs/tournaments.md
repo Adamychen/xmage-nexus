@@ -267,3 +267,16 @@ it in its fan, with no enlarged preview on top. Both pick zones empty when a new
   hidden picks as the sideboard (`DraftPlayer.prepareDeck`), and it only replaces that set when one
   is sent (`DraftPlayer.addPick`), so an omitted empty set left the old sideboard in place.
 - Guard: `src/game/draftPickZones.test.ts` · `src/game/DraftScreen.test.tsx` · `e2e/draft.spec.ts`
+
+### TRN-22 · A draft pack is ordered once, before it is shown
+The booster is ordered by rarity, commons first. The rarities come from Scryfall one card at a time,
+so a new pack says it is loading until they are all in, for three seconds at most, and then it is
+shown in its order. From then on no card changes place: a rarity that arrives late changes nothing,
+and what is left of the same pack keeps the order it had. A card Scryfall does not answer for does not
+hold the pack. The server is told that the pack arrived without waiting for this.
+
+- Why: every answer used to order the pack again, so the cards moved while the player was choosing and
+  a click could pick the card that had just slid under the pointer (reported 31-dec-2026). The server
+  sends neither the name nor the rarity of a draft card, so before those answers there is little to
+  read; showing the pack at once in the server's order would have lost the order by rarity.
+- Guard: `src/game/DraftScreen.test.tsx`

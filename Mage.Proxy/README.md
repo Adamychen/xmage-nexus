@@ -469,7 +469,7 @@ These are the core events the web client must handle. Every event has:
 |---|---|---|
 | `START_GAME` | `{gameId, tableName}` | Match started |
 | `GAME_INIT` | `{gameView: GameView}` | Initial game state |
-| `GAME_OVER` | `{gameId, winnerName, message}` | Game ended |
+| `GAME_OVER` | `{gameView, message}` | Game ended; the result comes in `END_GAME_INFO` |
 | `END_GAME_INFO` | `{gameInfo, matchInfo, won, wins, loses, matchView}` | End-of-game summary (match continues or ends) |
 | `SIDEBOARD` | `{deck, currentTableId, time, flag}` | Between games in a match |
 

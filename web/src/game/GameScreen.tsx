@@ -349,7 +349,7 @@ function GameTable() {
     totalPlayers,
   }) && !!spotlight.mainId
 
-  useDockOffset(boardWrapRef, [isSpectator, !!game, game?.turn])
+  useDockOffset(boardWrapRef, [isSpectator, !!game, game?.turn, spotlightOn, spotlight.mainId, narrowScreen])
   const [turnGlow, clearTurnGlow] = useChangeFlag(game?.turn)
 
   const toggleChatLog = useCallback((tab: ChatLogTab) => setChatLogTab((cur) => (cur === tab ? null : tab)), [])
