@@ -27,8 +27,6 @@
   gap: var(--sp-2);
   color: var(--fg-3);
   font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .import-paste-divider::before,

@@ -134,7 +134,7 @@ describe('recommendedFreeMulligans (CR 103.5c)', () => {
 describe('buildWizardSteps', () => {
   const ids = (steps: ReturnType<typeof buildWizardSteps>) => steps.map((s) => s.id)
 
-  it('LBY-41: a match has the general, timing, security and seats sections, with no review', () => {
+  it('LBY-42: a match has the general, timing, security and seats sections, with no review', () => {
     expect(ids(buildWizardSteps({ dev: false }))).toEqual(['general', 'timing', 'security', 'seats'])
     expect(ids(buildWizardSteps({ kind: 'match', dev: false }))).toEqual(['general', 'timing', 'security', 'seats'])
   })

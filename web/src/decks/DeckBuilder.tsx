@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react'
-import IconButton from '../ui/IconButton'
 import Button from '../ui/Button'
 import EmptyState from '../ui/EmptyState'
 import Icon from '../ui/Icon'
@@ -11,7 +10,6 @@ import type { ScryfallSearchCard } from './scryfallSearch'
 import { scryfallCardImage, scryfallCardBackImage } from './scryfallSearch'
 import SearchPanel from './SearchPanel'
 import SuggestionsPanel from './SuggestionsPanel'
-import DeckListPanel from './DeckListPanel'
 import { SampleHandModal } from './SampleHandModal'
 import { CardPrintingsModal } from './CardPrintingsModal'
 import { cardArtPreference } from '../cards/artPreferences'
@@ -44,13 +42,21 @@ import {
   DeckEditorPhoneControls,
   DeckEditorPhoneTopBar,
   DeckEditorSheet,
-  useCreditsClearance,
   type PhoneZone,
 } from './DeckEditorPhone'
 import { useDeckPhoneLayout } from './useDeckPhoneLayout'
 import { CardFocusPanel } from './CardFocusPanel'
-import { DeckNumbersPanel } from './DeckNumbersPanel'
-import { ArenaCardStacks, type NewPileColumn, type StackColumn } from './ArenaCardStacks'
+import { DeckStatsBar, DeckStatsDetails } from './DeckStats'
+import { useDeckRecord } from './useDeckRecord'
+import { DeckCardsView } from './DeckCardsView'
+import { DeckCardMenu } from './DeckCardMenu'
+import { QuickAddCard } from './QuickAddCard'
+import { BasicLandAdder } from './BasicLandAdder'
+import AddCopiesDialog from './AddCopiesDialog'
+import CustomArtDialog from './CustomArtDialog'
+import CloseButton from '../ui/CloseButton'
+import type { MenuPoint } from '../ui/ContextMenu'
+import { ArenaCardStacks, type NewPileColumn, type StackColumn, type StackItem } from './ArenaCardStacks'
 import { buildStackColumns, canSeparateCreatures, splitCreatureRows, type BuildStackOptions } from './stackColumns'
 import { useStackLabels } from './useStackLabels'
 import { useStackColumnWidth } from './useStackColumnWidth'
@@ -69,6 +75,7 @@ interface DeckEntry {
 
 const EMPTY_CARDS: DeckCard[] = []
 const DROP_MIME = 'application/json'
+const UNLIMITED_SIDEBOARD = 99
 
 function zoneKey(card: DeckCard, zone: FocusZone): string {
   return zone === 'side' ? `sb:${deckCardKey(card)}` : deckCardKey(card)
@@ -113,7 +120,7 @@ function stackRegionDrop(
         onFile(file)
         return
       }
-      if (!onPayload) return
+      if (!onPayload || e.defaultPrevented) return
       e.preventDefault()
       const payload = parseStackPayload(e)
       if (payload) onPayload(payload)
@@ -130,6 +137,7 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
     deckStacksCopies: copies,
     deckStacksScale,
     deckEditorDrawer: drawerOpen,
+    deckTextOneColumn: oneColumn,
     deckStacksSeparateCreatures: separateCreatures,
   } = useSettings()
   const scale = normalizeDeckStacksScale(deckStacksScale)
@@ -147,16 +155,19 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
   const [printingTargetCard, setPrintingTargetCard] = useState<DeckCard | null>(null)
   const [serverIssues, setServerIssues] = useState<DeckValidationResult | null>(null)
   const [formatIssues, setFormatIssues] = useState<DeckFormatValidationResult | null>(null)
-  const [leftTab, setLeftTab] = useState<'search' | 'suggestions'>('search')
+  const [leftTab, setLeftTab] = useState<'search' | 'suggestions' | 'lands'>('search')
   const [gridSize, setGridSize] = useState(50)
-  const [layout, setLayout] = useState<'vertical' | 'horizontal'>('vertical')
+  const [statsOpen, setStatsOpen] = useState(false)
+  const [cardMenu, setCardMenu] = useState<{ key: string; at: MenuPoint; pileId?: string } | null>(null)
+  const [addingTo, setAddingTo] = useState<{ key: string; pileId?: string } | null>(null)
+  const [customArtCard, setCustomArtCard] = useState<string | null>(null)
+  const [commanderDrop, setCommanderDrop] = useState<'over' | 'refused' | null>(null)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [hoverKey, setHoverKey] = useState<string | null>(null)
   const [sideFolded, setSideFolded] = useState(false)
   const [sideHeadOver, setSideHeadOver] = useState(false)
   const [pilesEl, setPilesEl] = useState<HTMLElement | null>(null)
   const phone = useDeckPhoneLayout()
-  const creditsClearance = useCreditsClearance()
   const [phoneZone, setPhoneZone] = useState<PhoneZone>('main')
   const [phoneSheet, setPhoneSheet] = useState<'catalogue' | 'curve' | 'card' | null>(null)
 
@@ -211,6 +222,10 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
       window.removeEventListener('pointermove', handlePointerCapture, true)
     }
   }, [previewStore])
+
+  useEffect(() => {
+    previewStore.set(null)
+  }, [previewStore, drawerOpen, leftTab, showSampleHand, phoneSheet])
 
   useEffect(() => {
     partnerMigratedRef.current = false
@@ -405,18 +420,6 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
     previewStore.set(null)
   }
 
-  const stableInc = useEventCallback(mutations.handleInc)
-  const stableDec = useEventCallback(mutations.handleDec)
-  const stableRemove = useEventCallback(mutations.handleRemove)
-  const stableSetCover = useEventCallback(mutations.handleSetCover)
-  const stableSetCommander = useEventCallback(mutations.handleSetCommander)
-  const stableSetPartner = useEventCallback(mutations.handleSetPartner)
-  const stableChangePrinting = useEventCallback(mutations.handleChangePrinting)
-  const stableDropCard = useEventCallback(mutations.handleDropCardOnDeck)
-  const stableSwap = useEventCallback(mutations.handleSwap)
-  const stableHover = useEventCallback(handleHoverCard)
-  const stableLeave = useEventCallback(handleLeaveCard)
-
   const handleRepairIssue = (fixes: DeckFix[]) => {
     if (deck) repairDeck(applySuggestions(deck, fixes), fixes)
   }
@@ -479,7 +482,7 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
   )
   const commanderKeys = useMemo(() => new Set(commanderCards.map((c) => deckCardKey(c))), [commanderCards])
 
-  const creatureRows = separateCreatures && canSeparateCreatures(group)
+  const creatureRows = view === 'piles' && separateCreatures && canSeparateCreatures(group)
   const mainRows = useMemo(() => {
     const opts: BuildStackOptions = { group, sort, labels: { ...labelsRef.current, type: typeLabels }, piles, commanderKeys }
     return creatureRows
@@ -516,7 +519,8 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
   const selectedEntry = selectedKey !== null ? deckLookup.get(selectedKey) ?? null : null
   const hoverEntry = hoverKey !== null ? deckLookup.get(hoverKey) ?? null : null
   const coverEntry = coverCard ? deckLookup.get(deckCardKey(coverCard)) ?? null : null
-  const focus = phone ? selectedEntry : view === 'piles' ? (selectedEntry ?? hoverEntry ?? coverEntry) : null
+  const firstEntry = mainAgg.length > 0 ? deckLookup.get(deckCardKey(mainAgg[0])) ?? null : null
+  const focus = phone ? selectedEntry : selectedEntry ?? hoverEntry ?? coverEntry ?? firstEntry
   const focusZone: FocusZone = focus?.zone ?? 'main'
   const focusCard = focus?.card ?? null
   const focusBare = focusCard ? deckCardKey(focusCard) : ''
@@ -539,12 +543,21 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
     if (columnId === 'unsorted' || piles?.piles.some((p) => p.id === columnId)) return { kind: 'pile', pileId: columnId }
     return undefined
   }
+  const dropOnCommanderSlot = (payload: StackDropPayload) => {
+    if (mutations.handleDropCardOnDeck(payload, 'commander') !== false) return
+    setCommanderDrop('refused')
+    window.setTimeout(() => setCommanderDrop(null), 700)
+  }
   const dropOnStacks = (zone: FocusZone, columnId: string, payload: StackDropPayload) => {
+    if (zone === 'main' && columnId === 'commander') {
+      dropOnCommanderSlot(payload)
+      return
+    }
     mutations.handleStacksDrop(zone, payload, zone === 'main' ? dropTargetPile(columnId) : undefined)
   }
   const dropFile = (file: File) => { void mutations.handleDropFile(file) }
-  const mainRegionDrop = stackRegionDrop(mainCount === 0 ? (p) => mutations.handleStacksDrop('main', p) : null, dropFile)
-  const sideRegionDrop = stackRegionDrop(sideCount === 0 ? (p) => mutations.handleStacksDrop('side', p) : null, dropFile)
+  const mainRegionDrop = stackRegionDrop((p) => mutations.handleStacksDrop('main', p), dropFile)
+  const sideRegionDrop = stackRegionDrop((p) => mutations.handleStacksDrop('side', p), dropFile)
   const sideHeadDrop = {
     onDragOver: (e: DragEvent<HTMLElement>) => {
       if (!hasDragType(e, DROP_MIME)) return
@@ -567,38 +580,48 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
   }
 
   const selectCard = (key: string) => {
-    setSelectedKey(key)
+    setSelectedKey((current) => (current === key && !phone ? null : key))
     if (phone) setPhoneSheet('card')
   }
   const hoverMain = (card: DeckCard) => setHoverKey(deckCardKey(card))
   const hoverSide = (card: DeckCard) => setHoverKey(`sb:${deckCardKey(card)}`)
 
-  const stacksFor = (zone: FocusZone, stackScale: number, columns: StackColumn[]) => (
-    <ArenaCardStacks
-      columns={columns}
-      copies={copies}
-      scale={stackScale}
-      zone={zone}
-      selectedKey={selectedKey}
-      onSelect={selectCard}
-      onInc={mutations.handleInc}
-      onDec={mutations.handleDec}
-      onSwap={mutations.handleSwap}
-      onHover={zone === 'main' ? hoverMain : hoverSide}
-      onDropCard={(columnId, payload) => dropOnStacks(zone, columnId, payload)}
-      newPileColumn={zone === 'main' ? newPileColumn : undefined}
-      onRenamePile={zone === 'main' ? mutations.handleRenamePile : undefined}
-      onRemovePile={zone === 'main' ? mutations.handleRemovePile : undefined}
-    />
-  )
+  const openCardMenu = (key: string, at: MenuPoint, pileId?: string) => {
+    setSelectedKey(key)
+    setCardMenu({ key, at, pileId })
+  }
+  const issueOf = (item: StackItem) =>
+    mergedCardIssues.get(item.key)?.message ?? mergedCardIssues.get(item.card.cardName)?.message
+
+  const cardsFor = (zone: FocusZone, stackScale: number, columns: StackColumn[]) => {
+    const shared = {
+      columns,
+      zone,
+      copies,
+      selectedKey,
+      onSelect: selectCard,
+      onInc: mutations.handleInc,
+      onDec: mutations.handleDec,
+      onSwap: mutations.handleSwap,
+      onMenu: openCardMenu,
+      onHover: zone === 'main' ? hoverMain : hoverSide,
+      onDropCard: (columnId: string, payload: StackDropPayload) => dropOnStacks(zone, columnId, payload),
+      newPileColumn: zone === 'main' ? newPileColumn : undefined,
+      onRenamePile: zone === 'main' ? mutations.handleRenamePile : undefined,
+      onRemovePile: zone === 'main' ? mutations.handleRemovePile : undefined,
+    }
+    return view === 'piles'
+      ? <ArenaCardStacks scale={stackScale} {...shared} />
+      : <DeckCardsView view={view} oneColumn={oneColumn} issueOf={issueOf} onLeave={() => undefined} {...shared} />
+  }
 
   const mainStacks = (stackScale: number) => {
-    if (!creatureRows) return stacksFor('main', stackScale, mainRows.creatures)
+    if (!creatureRows) return cardsFor('main', stackScale, mainRows.creatures)
     return (['creatures', 'others'] as const)
       .filter((row) => mainRows[row].length > 0)
       .map((row) => (
         <div key={row} className="deck-editor-pile-row" data-row={row}>
-          {stacksFor('main', stackScale, mainRows[row])}
+          {cardsFor('main', stackScale, mainRows[row])}
         </div>
       ))
   }
@@ -615,6 +638,30 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
     : null
   const commanderName = commanderCard?.cardName ?? null
 
+  const record = useDeckRecord(deck?.name ?? '')
+  const deckColors = useMemo(() => {
+    const found = new Set(mainAgg.flatMap((card) => metaOf(card)?.colorIdentity ?? []))
+    return ['W', 'U', 'B', 'R', 'G'].filter((c) => found.has(c))
+  }, [mainAgg, metaOf])
+
+  const handleShortcut = useEventCallback((e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !focusCard || phone) return
+    const target = e.target as HTMLElement | null
+    if (target?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="combobox"]')) return
+    if (document.querySelector('[role="dialog"], [role="menu"]')) return
+    const key = zoneKey(focusCard, focusZone)
+    if (e.key === 'p' || e.key === 'P') mutations.handleChangePrinting(focusCard)
+    else if (e.key === 's' || e.key === 'S') mutations.handleSwap(key)
+    else if (e.key === '+' || e.key === '=') mutations.handleInc(key)
+    else if (e.key === '-' || e.key === 'Delete') mutations.handleDec(key)
+    else return
+    e.preventDefault()
+  })
+  useEffect(() => {
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [handleShortcut])
+
   if (!deck) {
     return (
       <div className="deck-builder loading">
@@ -630,7 +677,6 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
     )
   }
 
-  const pilesView = view === 'piles'
   const closePhoneSheet = () => setPhoneSheet(null)
   const openInspector = () => {
     if (phone) setPhoneSheet(null)
@@ -660,6 +706,7 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
       onRemoveAll={(c) => mutations.handleRemove(zoneKey(c, focusZone))}
       onSwapZone={(c) => mutations.handleSwap(zoneKey(c, focusZone))}
       onChangePrinting={mutations.handleChangePrinting}
+      onCustomArt={(c) => setCustomArtCard(c.cardName)}
       onSetCover={mutations.handleSetCover}
       onSetCommander={mutations.handleSetCommander}
       onSetPartner={mutations.handleSetPartner}
@@ -668,17 +715,35 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
     />
   ) : null
 
-  const numbersPanel = (
-    <DeckNumbersPanel
-      cards={mainList}
-      metaOf={metaOf}
-      format={format}
-      metaMap={metaMap}
-      onAddLand={mutations.handleAddBasicLand}
-      onRemoveLand={mutations.handleRemoveBasicLand}
-      onApplySuggestedLands={mutations.handleApplySuggestedLands}
-      onOpenInspector={openInspector}
-    />
+  const stats = { cards: mainList, metaOf, record, onOpenInspector: openInspector }
+
+  const menuEntry = cardMenu ? deckLookup.get(cardMenu.key) ?? null : null
+  const isSlot = (slot: DeckCard | null, card: DeckCard) => slot !== null && deckCardKey(slot) === deckCardKey(card)
+
+  const commanderSlot = isCommanderFormat && commanderCards.length === 0 && (
+    <div
+      className={`deck-commander-slot${commanderDrop ? ` is-${commanderDrop}` : ''}`}
+      data-testid="commander-slot"
+      onDragOver={(e) => {
+        if (!hasDragType(e, DROP_MIME)) return
+        e.preventDefault()
+        e.stopPropagation()
+        e.dataTransfer.dropEffect = e.dataTransfer.effectAllowed === 'move' ? 'move' : 'copy'
+        setCommanderDrop('over')
+      }}
+      onDragLeave={() => setCommanderDrop(null)}
+      onDrop={(e) => {
+        const payload = parseStackPayload(e)
+        setCommanderDrop(null)
+        if (!payload) return
+        e.preventDefault()
+        e.stopPropagation()
+        dropOnCommanderSlot(payload)
+      }}
+    >
+      <Icon name="crown" size={16} />
+      {t('decks', commanderDrop === 'refused' ? 'commander_not_eligible' : commanderDrop === 'over' ? 'commander_drop_here' : 'commander_hint')}
+    </div>
   )
 
   const catalogue = (
@@ -701,7 +766,7 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
           try {
             const data = JSON.parse(rawData)
             if (data.source === 'main' || data.source === 'sideboard') {
-              mutations.handleDec(data.key)
+              mutations.handleDec(data.key, data.pileId)
             }
           } catch {}
         }
@@ -712,22 +777,38 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
           <span><Icon name="trash" size={14} /></span> {t('decks', 'builder_drag_remove_hint')}
         </div>
       )}
-      <Tabs
-        className="builder-left-tabs"
-        variant="segmented"
-        size="sm"
-        value={leftTab}
-        onChange={setLeftTab}
-        items={[
-          { id: 'search', label: t('decks', 'suggestions_tab_search') },
-          {
-            id: 'suggestions',
-            label: t('decks', 'suggestions_tab'),
-            title: !isCommanderFormat ? t('decks', 'suggestions_not_commander') : undefined,
-          },
-        ]}
-      />
-      {leftTab === 'search' ? (
+      <div className="builder-left-head">
+        <Tabs
+          className="builder-left-tabs"
+          variant="segmented"
+          size="sm"
+          label={t('decks', 'card_search')}
+          value={leftTab}
+          onChange={setLeftTab}
+          items={[
+            { id: 'search', label: t('decks', 'suggestions_tab_search') },
+            {
+              id: 'suggestions',
+              label: t('decks', 'suggestions_tab'),
+              title: !isCommanderFormat ? t('decks', 'suggestions_not_commander') : undefined,
+            },
+            { id: 'lands', label: t('decks', 'basic_lands') },
+          ]}
+        />
+        {!phone && <CloseButton size="md" onClick={() => setSetting('deckEditorDrawer', false)} />}
+      </div>
+      {leftTab === 'lands' && (
+        <BasicLandAdder
+          cards={mainList}
+          metaMap={metaMap}
+          format={format}
+          onAddLand={mutations.handleAddBasicLand}
+          onRemoveLand={mutations.handleRemoveBasicLand}
+          onApplySuggestedLands={mutations.handleApplySuggestedLands}
+          defaultOpen
+        />
+      )}
+      {leftTab === 'search' && (
         <SearchPanel
           onAdd={mutations.handleAddFromSearch}
           countMap={countMap}
@@ -737,7 +818,8 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
           gridSize={gridSize}
           onGridSizeChange={setGridSize}
         />
-      ) : (
+      )}
+      {leftTab === 'suggestions' && (
         <SuggestionsPanel
           commanderName={commanderName}
           isCommanderFormat={isCommanderFormat}
@@ -752,41 +834,41 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
     </aside>
   )
 
-  const pilesSection = (
-    <section
-      ref={setPilesEl}
-      className="deck-editor-piles"
-      data-testid="deck-editor-piles"
-      style={pilesStyle}
-      {...mainRegionDrop}
-    >
-      {mainCount === 0 ? mainEmpty : mainStacks(scale / 100)}
-    </section>
-  )
-
-  const sideBand = (
-    <section
-      className={`deck-editor-side-band${sideFolded ? ' is-folded' : ''}`}
-      data-testid="deck-editor-side-band"
-      {...sideRegionDrop}
-    >
-      <header className={`deck-editor-side-head${sideHeadOver ? ' is-drop-target' : ''}`} {...sideHeadDrop}>
-        <span className="deck-editor-side-title">{t('decks', 'sideboard')}</span>
-        <span className={`deck-editor-side-count${sideOver ? ' is-over' : ''}`}>
-          {sideLimit > 0 ? `${sideCount}/${sideLimit}` : sideCount}
-        </span>
-        <IconButton
-          label={t('decks', 'side_band_toggle')}
-          icon={sideFolded ? 'chevronDown' : 'chevronUp'}
-          size="sm"
-          aria-expanded={!sideFolded}
-          onClick={() => setSideFolded((folded) => !folded)}
-        />
-      </header>
-      {!sideFolded && (sideCount === 0 ? sideEmpty : (
-        <div className="deck-editor-side-body">{stacksFor('side', 1, sideColumns)}</div>
-      ))}
-    </section>
+  const zones = (
+    <>
+      <section
+        ref={setPilesEl}
+        className="deck-editor-piles"
+        data-testid="deck-editor-piles"
+        style={pilesStyle}
+        {...mainRegionDrop}
+      >
+        {commanderSlot}
+        {mainCount === 0 ? mainEmpty : mainStacks(scale / 100)}
+      </section>
+      <section
+        className="deck-editor-side-band"
+        data-testid="deck-editor-side-band"
+        style={pilesStyle}
+        {...sideRegionDrop}
+      >
+        <h2 className={`deck-editor-side-head${sideHeadOver ? ' is-drop-target' : ''}`} {...sideHeadDrop}>
+          <Button
+            variant="ghost"
+            icon={sideFolded ? 'chevronRight' : 'chevronDown'}
+            className="deck-editor-side-title"
+            aria-expanded={!sideFolded}
+            onClick={() => setSideFolded((folded) => !folded)}
+          >
+            {t('decks', 'sideboard')}
+          </Button>
+          <span className={`deck-editor-side-count${sideOver ? ' is-over' : ''}`}>
+            {sideLimit > 0 && sideLimit < UNLIMITED_SIDEBOARD ? `${sideCount}/${sideLimit}` : sideCount}
+          </span>
+        </h2>
+        {!sideFolded && (sideCount === 0 ? sideEmpty : cardsFor('side', scale / 100, sideColumns))}
+      </section>
+    </>
   )
 
   const phonePilesSection = (
@@ -798,55 +880,21 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
       style={pilesStyle}
       {...zoneRegionDrop}
     >
+      {phoneZone === 'main' && commanderSlot}
       {phoneZone === 'main'
         ? (mainCount === 0 ? mainEmpty : mainStacks(scale / 100))
-        : (sideCount === 0 ? sideEmpty : stacksFor('side', scale / 100, sideColumns))}
+        : (sideCount === 0 ? sideEmpty : cardsFor('side', scale / 100, sideColumns))}
     </section>
-  )
-
-  const listView = (
-    <div className="deck-editor-list">
-      <DeckListPanel
-        cards={deck.cards}
-        sideboard={deck.sideboard}
-        coverKey={coverCard ? deckCardKey(coverCard) : null}
-        commanderCard={deck.commanderCard}
-        partnerCard={deck.partnerCard}
-        isCommanderFormat={isCommanderFormat}
-        format={format}
-        metaMap={metaMap}
-        commanderEligibilityMap={commanderEligibilityMap}
-        cardIssues={mergedCardIssues}
-        layout={layout}
-        group={group}
-        sort={sort}
-        piles={piles}
-        onInc={stableInc}
-        onDec={stableDec}
-        onRemove={stableRemove}
-        onSetCover={stableSetCover}
-        onSetCommander={stableSetCommander}
-        onSetPartner={stableSetPartner}
-        onHover={stableHover}
-        onLeave={stableLeave}
-        onChangePrinting={stableChangePrinting}
-        onDropCard={stableDropCard}
-        onSwap={stableSwap}
-        onDropFile={mutations.handleDropFile}
-      />
-    </div>
   )
 
   const mainEl = (
     <main className={`deck-editor-main${phone ? ' deck-editor-main--phone' : ''}`}>
-      {pilesView
-        ? (phone ? phonePilesSection : <>{pilesSection}{sideBand}</>)
-        : listView}
+      {phone ? phonePilesSection : zones}
     </main>
   )
 
   return (
-    <div className={`deck-builder${phone ? ' deck-builder--phone' : ''}`}>
+    <div className={`deck-builder${phone ? ' deck-builder--phone' : ''}`} data-view={view}>
       {phone ? (
         <DeckEditorPhoneTopBar
           name={deck.name}
@@ -881,6 +929,7 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
           format={deck.format}
           onFormatChange={(f) => schedulePersist({ ...deck, format: f })}
           coverArtUrl={coverMeta?.artCropUrl}
+          colors={deckColors}
           mainCount={mainCount}
           sideCount={sideCount}
           issues={validationReport.issues}
@@ -897,50 +946,100 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
       <DeckServerIssues issues={serverIssueList} onRepair={handleRepairIssue} />
       <DeckFormatIssues issues={xmageDeckIssues} validator={formatIssues?.validator} />
 
-      {phone ? (pilesView && (
-        <DeckEditorPhoneControls
-          zone={phoneZone}
-          onZoneChange={setPhoneZone}
-          group={group}
-          onGroupChange={(next) => setSetting('deckStacksGroup', next)}
-        />
-      )) : (
-        <DeckEditorToolbar
-          drawerOpen={drawerOpen}
-          onToggleDrawer={() => setSetting('deckEditorDrawer', !drawerOpen)}
-          view={view}
-          onViewChange={(next) => setSetting('deckEditorView', next)}
-          group={group}
-          onGroupChange={(next) => setSetting('deckStacksGroup', next)}
-          copies={copies}
-          onCopiesChange={(next) => setSetting('deckStacksCopies', next)}
-          sort={sort}
-          onSortChange={(next) => setSetting('deckStacksSort', next)}
-          separateCreatures={separateCreatures}
-          onSeparateCreaturesChange={(next) => setSetting('deckStacksSeparateCreatures', next)}
-          scale={scale}
-          onScaleChange={(next) => setSetting('deckStacksScale', normalizeDeckStacksScale(next))}
-          layout={layout}
-          onToggleLayout={() => setLayout((l) => (l === 'vertical' ? 'horizontal' : 'vertical'))}
-        />
+      {phone ? (
+        <>
+          <DeckEditorPhoneControls
+            zone={phoneZone}
+            onZoneChange={setPhoneZone}
+            group={group}
+            onGroupChange={(next) => setSetting('deckStacksGroup', next)}
+          />
+          {mainEl}
+        </>
+      ) : (
+        <>
+          <DeckStatsBar open={statsOpen} onToggle={() => setStatsOpen((open) => !open)} {...stats} />
+          <div className={`deck-editor-tools${drawerOpen ? ' has-drawer' : ''}`}>
+            <DeckEditorToolbar
+              quickAdd={(
+                <QuickAddCard
+                  format={format}
+                  countMap={countMap}
+                  onAdd={mutations.handleAddFromSearch}
+                  onMoreFilters={() => {
+                    setLeftTab('search')
+                    setSetting('deckEditorDrawer', true)
+                  }}
+                />
+              )}
+              drawerOpen={drawerOpen}
+              onToggleDrawer={() => setSetting('deckEditorDrawer', !drawerOpen)}
+              view={view}
+              onViewChange={(next) => setSetting('deckEditorView', next)}
+              group={group}
+              onGroupChange={(next) => setSetting('deckStacksGroup', next)}
+              copies={copies}
+              onCopiesChange={(next) => setSetting('deckStacksCopies', next)}
+              sort={sort}
+              onSortChange={(next) => setSetting('deckStacksSort', next)}
+              separateCreatures={separateCreatures}
+              onSeparateCreaturesChange={(next) => setSetting('deckStacksSeparateCreatures', next)}
+              scale={scale}
+              onScaleChange={(next) => setSetting('deckStacksScale', normalizeDeckStacksScale(next))}
+              oneColumn={oneColumn}
+              onOneColumnChange={(next) => setSetting('deckTextOneColumn', next)}
+            />
+            {drawerOpen && catalogue}
+          </div>
+          <div className="deck-builder-body">
+            {focusPanel && <aside className="deck-editor-panel">{focusPanel}</aside>}
+            {mainEl}
+          </div>
+        </>
       )}
 
-      {phone ? mainEl : (
-        <div className={`deck-builder-body${drawerOpen ? ' has-drawer' : ''}`}>
-          {drawerOpen && catalogue}
-          {mainEl}
-          <aside className="deck-editor-panel">
-            {focusPanel}
-            {numbersPanel}
-          </aside>
-        </div>
+      {cardMenu && menuEntry && (
+        <DeckCardMenu
+          at={cardMenu.at}
+          name={menuEntry.card.cardName}
+          amount={menuEntry.card.amount}
+          zone={menuEntry.zone}
+          isCover={isSlot(coverCard, menuEntry.card)}
+          commander={isCommanderFormat ? {
+            isCommander: isSlot(commanderCard, menuEntry.card),
+            isPartner: isSlot(partnerCard, menuEntry.card),
+            allowed: commanderEligibleFor(commanderEligibilityMap, menuEntry.card.cardName, metaOf(menuEntry.card), format) !== false,
+            hasCommander: commanderCard !== null,
+          } : undefined}
+          onClose={() => setCardMenu(null)}
+          onPrinting={() => mutations.handleChangePrinting(menuEntry.card)}
+          onInc={() => mutations.handleInc(cardMenu.key, cardMenu.pileId)}
+          onAddMore={() => setAddingTo({ key: cardMenu.key, pileId: cardMenu.pileId })}
+          onDec={() => mutations.handleDec(cardMenu.key, cardMenu.pileId)}
+          onRemoveAll={() => mutations.handleRemove(cardMenu.key)}
+          onSwap={() => mutations.handleSwap(cardMenu.key, cardMenu.pileId)}
+          onCover={() => mutations.handleSetCover(menuEntry.card)}
+          onCustomArt={() => setCustomArtCard(menuEntry.card.cardName)}
+          onCommander={() => mutations.handleSetCommander(menuEntry.card)}
+          onPartner={() => mutations.handleSetPartner(menuEntry.card)}
+        />
       )}
+      {addingTo && deckLookup.has(addingTo.key) && (
+        <AddCopiesDialog
+          name={deckLookup.get(addingTo.key)!.card.cardName}
+          onAdd={(n) => {
+            mutations.handleAddCopies(addingTo.key, n, addingTo.pileId)
+            setAddingTo(null)
+          }}
+          onClose={() => setAddingTo(null)}
+        />
+      )}
+      {customArtCard && <CustomArtDialog cardName={customArtCard} onClose={() => setCustomArtCard(null)} />}
 
       {phone && (
         <DeckEditorPhoneBottomBar
           onAddCards={() => setPhoneSheet('catalogue')}
           onCurve={() => setPhoneSheet('curve')}
-          creditsClearance={creditsClearance}
         />
       )}
 
@@ -995,8 +1094,8 @@ export default function DeckBuilder({ deckId, onClose }: { deckId: string; onClo
         </DeckEditorSheet>
       )}
       {phone && phoneSheet === 'curve' && (
-        <DeckEditorSheet variant="bottom" title={t('decks', 'phone_curve')} testId="deck-phone-curve" onClose={closePhoneSheet}>
-          {numbersPanel}
+        <DeckEditorSheet variant="bottom" title={t('decks', 'deck_stats')} testId="deck-phone-curve" onClose={closePhoneSheet}>
+          <DeckStatsDetails {...stats} />
         </DeckEditorSheet>
       )}
       {phone && phoneSheet === 'card' && focus && (

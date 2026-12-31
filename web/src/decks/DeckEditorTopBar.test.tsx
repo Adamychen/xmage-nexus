@@ -27,6 +27,7 @@ function props(overrides: Partial<DeckEditorTopBarProps> = {}): DeckEditorTopBar
     format: 'Modern',
     onFormatChange: vi.fn(),
     coverArtUrl: null,
+    colors: ['R'],
     mainCount: 60,
     sideCount: 15,
     issues: [],
@@ -55,7 +56,7 @@ describe('DeckEditorTopBar', () => {
     expect(container.querySelector('.deck-editor-counts')?.textContent).toBe(
       `60 ${t('decks', 'zone_main')} · 15 ${t('decks', 'sideboard')}`,
     )
-    expect(container.querySelector('.deck-editor-cover img')?.getAttribute('src')).toBe('https://img.test/cover.jpg')
+    expect(container.querySelector('.deck-hero-art')?.getAttribute('src')).toBe('https://img.test/cover.jpg')
   })
 
   it('DCK-5: a legal deck says it is legal in its format', () => {
@@ -142,7 +143,7 @@ describe('DeckEditorTopBar', () => {
 
   it('DCK-5: the export menu writes the deck in the chosen format', () => {
     render(<DeckEditorTopBar {...props()} />)
-    fireEvent.click(screen.getByRole('button', { name: t('decks', 'export_deck') }))
+    fireEvent.click(screen.getByRole('button', { name: t('decks', 'deck_export') }))
     fireEvent.click(screen.getByRole('menuitem', { name: '.dck' }))
     expect((screen.getByTestId('deck-export-text') as HTMLTextAreaElement).value).toContain('4 [M10:146] Lightning Bolt')
   })

@@ -3,9 +3,11 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import {
   SampleHandModal,
   buildDeckInstances,
+  castableByTurn,
   shuffleDeck,
 } from './SampleHandModal'
 import type { DeckCard } from '../lobby/decks'
+import { t } from '../i18n'
 import type { CardStripMeta } from './ArenaCardStrip'
 
 describe('SampleHandModal functions', () => {
@@ -35,41 +37,45 @@ describe('SampleHandModal functions', () => {
     expect(shuffled).toHaveLength(24)
   })
 
-  it('renders SampleHandModal and draws opening hand of 7 cards', () => {
-    const onClose = vi.fn()
-    render(
-      <SampleHandModal
-        deckName="Burn Deck"
-        cards={cards}
-        metaMap={metaMap}
-        onClose={onClose}
-      />
-    )
+  const open = () => render(<SampleHandModal deckName="Burn Deck" cards={cards} metaMap={metaMap} onClose={vi.fn()} />)
+  const hand = () => document.querySelectorAll('.sample-hand-card')
+  const library = () => screen.getByTestId('sample-hand-stats').textContent
+  const keep = () => screen.getByRole('button', { name: t('dialogs', 'mulligan_keep_hand') }) as HTMLButtonElement
+  const mulligan = () => fireEvent.click(document.querySelector('.mulligan-bar-option')!)
 
-    expect(screen.getByText('Simulador de Mano Inicial')).toBeDefined()
-    expect(screen.getByText('Burn Deck')).toBeDefined()
-    expect(screen.getByText(/Cartas:\s*7/)).toBeDefined()
-    expect(screen.getByText(/Biblioteca:\s*17/)).toBeDefined()
+  it('deals an opening hand of 7 cards', () => {
+    open()
+    expect(screen.getByText('Burn Deck')).toBeTruthy()
+    expect(screen.getByText(t('dialogs', 'mulligan_opening_hand'))).toBeTruthy()
+    expect(hand()).toHaveLength(7)
+    expect(library()).toContain(`${t('board', 'zone_library')}: 17`)
   })
 
-  it('allows drawing cards and taking mulligans', () => {
-    const onClose = vi.fn()
-    render(
-      <SampleHandModal
-        deckName="Burn Deck"
-        cards={cards}
-        metaMap={metaMap}
-        onClose={onClose}
-      />
-    )
+  it('keeps the hand and draws a card each turn', () => {
+    open()
+    fireEvent.click(keep())
+    fireEvent.click(screen.getByRole('button', { name: t('game', 'draw_card') }))
+    expect(hand()).toHaveLength(8)
+    expect(library()).toContain(`${t('board', 'zone_library')}: 16`)
+    expect(screen.getByRole('heading').textContent).toBe(`${t('game', 'turn')} 2`)
+  })
 
-    const drawBtn = screen.getByRole('button', { name: /Robar carta/i })
-    fireEvent.click(drawBtn)
-    expect(screen.getByText(/Cartas:\s*8/)).toBeDefined()
-    expect(screen.getByText(/Biblioteca:\s*16/)).toBeDefined()
+  it('a mulligan deals 7 again and keeps only after choosing one card for the bottom', () => {
+    open()
+    mulligan()
+    expect(hand()).toHaveLength(7)
+    expect(keep().disabled).toBe(true)
+    fireEvent.click(hand()[0])
+    expect(keep().disabled).toBe(false)
+    fireEvent.click(keep())
+    expect(hand()).toHaveLength(6)
+    expect(library()).toContain(`${t('board', 'zone_library')}: 18`)
+  })
 
-    const mulliganBtn = screen.getByRole('button', { name: /Mulligan/ })
-    fireEvent.click(mulliganBtn)
-    expect(screen.getByText(/Mulligan.*\(1\)/i)).toBeDefined()
+  it('counts the spells castable with the lands of the hand by each turn', () => {
+    const [bolt] = buildDeckInstances(cards, metaMap)
+    const land = buildDeckInstances(cards, metaMap).find((c) => c.isLand)!
+    expect(castableByTurn([bolt, land]).map((next) => next.cards.length)).toEqual([1, 1, 1])
+    expect(castableByTurn([bolt])[0].cards).toHaveLength(0)
   })
 })

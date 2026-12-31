@@ -29,7 +29,7 @@
 
 .dlg-panel.join-table-modal {
   width: min(980px, 96vw);
-  max-height: 86vh;
+  max-height: var(--dlg-max-h);
   display: flex;
   flex-direction: column;
   overflow: hidden;

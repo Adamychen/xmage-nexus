@@ -5,11 +5,8 @@
 }
 
 .card-size-label {
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--fg-3);
+  font-size: var(--fs-sm);
+  color: var(--fg-2);
 }
 
 .arena-grid-size-slider {
@@ -17,11 +14,12 @@
   padding: var(--sp-2) 0;
   border: 0;
   background: transparent;
-  accent-color: var(--gold-500);
+  accent-color: var(--brand);
   cursor: pointer;
 }
 
 .arena-grid-size-value {
   min-width: 4ch;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }

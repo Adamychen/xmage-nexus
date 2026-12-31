@@ -50,8 +50,6 @@
   padding: 0 var(--sp-1);
   font-size: var(--fs-sm);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--fg-2);
   border-bottom: 1px solid var(--line-1);
   padding-bottom: var(--sp-0h);

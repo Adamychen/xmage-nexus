@@ -1,280 +1,32 @@
-.sample-hand-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgb(var(--ink-rgb) / 0.85);
-  backdrop-filter: blur(12px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--sp-4h);
-  animation: fadeIn 150ms ease;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .sample-hand-backdrop {
-    backdrop-filter: none;
-  }
-}
-
-.sample-hand-stats-chips {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-}
-
-.goldfish-projection {
-  padding: var(--sp-2h) var(--sp-4h);
-  background: rgb(var(--ink-2-rgb) / 0.9);
-  border-bottom: 1px solid var(--veil-2);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.goldfish-title {
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--gold-500);
-}
-
-.goldfish-turns {
-  display: flex;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-}
-
-.goldfish-turn {
-  flex: 1;
-  min-width: 160px;
-  background: var(--veil-1);
-  border: 1px solid var(--veil-2);
-  border-radius: var(--r-base);
-  padding: var(--sp-2) var(--sp-2h);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-}
-
-.goldfish-turn.active-turn {
-  border-color: rgb(var(--gold-rgb) / 0.5);
-  background: rgb(var(--gold-rgb) / 0.08);
-  box-shadow: 0 0 8px rgb(var(--gold-rgb) / 0.18);
-}
-
-.goldfish-turn-label {
-  font-size: var(--fs-xs);
-  font-weight: 800;
+.sample-hand-deck {
   color: var(--fg-2);
-}
-
-.goldfish-turn-count {
   font-size: var(--fs-sm);
-  font-weight: 800;
-  color: var(--fg-1);
+  font-weight: 600;
 }
 
-.goldfish-turn-names {
-  font-size: var(--fs-2xs);
-  color: var(--fg-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.sample-hand-card {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
 }
 
-.sample-card-item.is-playable-now {
-  border-color: rgb(var(--ok-rgb) / 0.85) !important;
-  box-shadow: 0 0 12px rgb(var(--ok-rgb) / 0.35);
-}
-
-/* London Mulligan Banner */
-.mulligan-alert-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--sp-2h) var(--sp-4h);
-  background: linear-gradient(90deg, rgb(var(--warn-rgb) / 0.25) 0%, rgb(var(--warn-rgb) / 0.15) 100%);
-  border-bottom: 1px solid rgb(var(--warn-rgb) / 0.4);
-  color: var(--gold-300);
-  font-size: var(--fs-sm);
-}
-
-/* Cards Area */
-.sample-hand-cards-area {
-  padding: var(--sp-5);
-  flex: 1;
-  overflow-y: auto;
-  min-height: 320px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sample-hand-grid {
-  display: flex;
-  gap: var(--sp-4);
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  max-width: 100%;
-}
-
-.sample-card-item {
-  width: 130px;
-  height: 185px;
-  /* DCK-33: a card of the sample hand is a whole card, so it rounds by the share of its own size
-     the board rounds a card slot by, not by a length that only fits one size. */
+.sample-hand-card .card-slot {
+  display: block;
   border-radius: var(--r-card);
-  background: var(--ink-3);
-  border: 2px solid var(--veil-3);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  position: relative;
-  cursor: pointer;
-  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
-  box-shadow: 0 4px 16px var(--shade-2);
-}
-
-.sample-card-item:hover {
-  transform: translateY(-1.5%) scale(1.04); /* CTL-6 */
-  box-shadow: 0 12px 28px var(--shade-3);
-  border-color: var(--veil-6);
-  z-index: 10;
-}
-
-.sample-card-item.is-land {
-  border-color: rgb(var(--ok-rgb) / 0.35);
-}
-
-.sample-card-item.selected-bottom {
-  border-color: var(--err);
-  opacity: 0.55;
-  transform: translateY(6px);
-}
-
-.sample-card-art {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-  background: var(--ink-1);
-}
-
-.sample-card-art img {
-  width: 100%;
-  height: 100%;
   object-fit: cover;
 }
 
-.sample-card-fallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  font-size: 1.2rem;
-  font-weight: 800;
-  color: var(--fg-3);
+.sample-hand-name {
+  box-sizing: border-box;
+  padding: var(--sp-3);
+  background: var(--ink-3);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: start;
 }
 
-.sample-card-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, var(--shade-1) 0%, transparent 40%, var(--shade-4) 100%);
-}
-
-.sample-card-cost {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  font-size: var(--fs-3xs);
-  font-weight: 800;
-  background: var(--shade-4);
-  padding: var(--sp-0h) var(--sp-1h);
-  border-radius: var(--r-xs);
-  color: var(--gold-300);
-}
-
-.sample-card-footer {
-  padding: var(--sp-1h) var(--sp-2);
-  background: rgb(var(--ink-2-rgb) / 0.95);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-0h);
-}
-
-.sample-card-name {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--fg-1);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.land-indicator {
-  font-size: var(--fs-3xs);
-  color: var(--ok);
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.bottom-badge {
-  position: absolute;
-  inset: 0;
-  background: rgb(var(--err-rgb) / 0.75);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-md);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-/* Hover Dock Preview */
-.sample-hand-preview-dock {
-  position: absolute;
-  right: 20px;
-  bottom: 70px;
-  width: 200px;
-  /* DCK-33 */
-  border-radius: var(--r-card);
-  overflow: hidden;
-  box-shadow: 0 12px 36px var(--shade-4);
-  pointer-events: none;
-  z-index: 50;
-  border: 1px solid var(--veil-5);
-  animation: fadeIn 100ms ease;
-}
-
-.sample-hand-preview-dock img {
-  width: 100%;
-  display: block;
-}
-
-/* Footer Actions */
-.sample-hand-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--sp-3) var(--sp-4h);
-  background: rgb(var(--ink-2-rgb) / 0.95);
-  border-top: 1px solid var(--veil-2);
-  gap: var(--sp-3);
-  flex-wrap: wrap;
-}
-
-.sample-hand-actions-left {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2h);
-}
-
-.sample-hand-footer .reset {
-  background: var(--purple);
-  border-color: var(--purple);
-  color: white;
+@media (max-width: 699px) {
+  .mulligan-backdrop:has(.sample-hand-deck) { padding: var(--sp-3); }
 }

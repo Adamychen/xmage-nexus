@@ -1,10 +1,10 @@
 .arena-filter-bar {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
   padding: var(--sp-2) var(--sp-3);
-  background: rgb(var(--ink-2-rgb) / 0.85);
-  border-bottom: 1px solid var(--veil-2);
+  border-bottom: 1px solid var(--line-1);
   container-type: inline-size;
 }
 
@@ -12,6 +12,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  flex: 1 1 auto;
   flex-wrap: wrap;
 }
 
@@ -20,9 +21,9 @@
   position: relative;
   display: flex;
   align-items: center;
+  flex: 1 1 200px;
   min-width: 160px;
-  flex: 1;
-  max-width: 360px;
+  max-width: 300px;
 }
 
 .arena-filter-clash {
@@ -44,11 +45,11 @@
 .arena-search-input {
   width: 100%;
   padding: var(--sp-2) var(--sp-6) var(--sp-2) var(--sp-6);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-md);
   font-size: var(--fs-md);
 }
 
-.arena-search-clear { position: absolute; right: 6px; }
+.arena-search-clear { position: absolute; right: 34px; }
 
 .arena-search-help-wrap {
   margin-left: var(--sp-1h);
@@ -75,10 +76,8 @@
 
 .help-popover-title {
   font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--gold-500);
+  font-weight: 600;
+  color: var(--fg-1);
 }
 
 .help-popover-examples {
@@ -126,8 +125,8 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border: 2px solid var(--veil-5);
-  background: var(--ink-3);
+  border: 2px solid transparent;
+  background: none;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -194,12 +193,8 @@
 }
 
 .arena-chip-label {
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--fg-3);
-  margin-right: var(--sp-0h);
+  font-size: var(--fs-sm);
+  color: var(--fg-2);
 }
 
 .filter-reset-btn { margin-left: auto; }
@@ -250,17 +245,17 @@
 }
 
 .arena-sort-select {
-  padding-block: var(--sp-1);
-  padding-inline-start: var(--sp-1h);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
+  min-height: 34px;
+  padding-inline-start: var(--sp-2h);
+  font-size: var(--fs-sm);
+  font-weight: 600;
 }
 
 .arena-filter-select {
-  padding-block: var(--sp-1);
-  padding-inline-start: var(--sp-1h);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
+  min-height: 34px;
+  padding-inline-start: var(--sp-2h);
+  font-size: var(--fs-sm);
+  font-weight: 600;
 }
 
 .arena-filter-select-wrap {
@@ -270,12 +265,13 @@
 }
 
 .arena-filter-select.is-active {
-  color: var(--gold-300);
-  background-color: var(--gold-soft);
-  border-color: var(--gold-line);
+  color: var(--fg-hi);
+  background-color: var(--choice-on);
+  border-color: var(--brand);
 }
 
 .filter-advanced-panel {
+  flex: 1 1 100%;
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);

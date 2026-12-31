@@ -1,16 +1,17 @@
-import CloseButton from '../ui/CloseButton'
-import Chip from '../ui/Chip'
-import EmptyState from '../ui/EmptyState'
-import { useState, useMemo, useEffect } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import type { DeckCard } from '../lobby/decks'
 import type { CardStripMeta } from './ArenaCardStrip'
-import { ManaCost } from './ArenaManaSymbols'
-import Icon from '../ui/Icon'
-import DialogShell from '../ui/DialogShell'
+import Button from '../ui/Button'
+import Chip from '../ui/Chip'
+import EmptyState from '../ui/EmptyState'
+import Modal from '../ui/Modal'
 import { useTranslation } from '../i18n'
 import { peekCustomCardArt } from '../cards/customCardArt'
+import '../game/MulliganDialog.css'
 import './SampleHandModal.css'
-import Button from '../ui/Button'
+
+const HAND_SIZE = 7
+const PROJECTED_TURNS = 3
 
 export interface SingleCard {
   instanceId: string
@@ -83,6 +84,14 @@ export function shuffleDeck<T>(array: T[]): T[] {
   return copy
 }
 
+export function castableByTurn(hand: SingleCard[]): { turn: number; cards: SingleCard[] }[] {
+  const lands = hand.filter((c) => c.isLand).length
+  return Array.from({ length: PROJECTED_TURNS }, (_, i) => {
+    const mana = Math.min(i + 1, lands + i)
+    return { turn: i + 1, cards: hand.filter((c) => !c.isLand && cmcForCard(c) <= mana) }
+  })
+}
+
 export function SampleHandModal({
   deckName,
   cards,
@@ -96,229 +105,119 @@ export function SampleHandModal({
 }) {
   const { t } = useTranslation()
   const allInstances = useMemo(() => buildDeckInstances(cards, metaMap), [cards, metaMap])
-
   const [library, setLibrary] = useState<SingleCard[]>([])
   const [hand, setHand] = useState<SingleCard[]>([])
-  const [mulliganCount, setMulliganCount] = useState<number>(0)
-  const [turn, setTurn] = useState<number>(1)
-  const [selectedToBottom, setSelectedToBottom] = useState<Set<string>>(new Set())
-  const [isKeeping, setIsKeeping] = useState<boolean>(false)
-  const [previewCard, setPreviewCard] = useState<SingleCard | null>(null)
+  const [mulligans, setMulligans] = useState(0)
+  const [turn, setTurn] = useState(1)
+  const [toBottom, setToBottom] = useState<ReadonlySet<string>>(new Set())
+  const [kept, setKept] = useState(false)
 
-  const startNewHand = () => {
+  const deal = (taken: number) => {
     const shuffled = shuffleDeck(allInstances)
-    const initialHand = shuffled.slice(0, 7)
-    const initialLib = shuffled.slice(7)
-    setHand(initialHand)
-    setLibrary(initialLib)
-    setMulliganCount(0)
+    setHand(shuffled.slice(0, HAND_SIZE))
+    setLibrary(shuffled.slice(HAND_SIZE))
+    setMulligans(taken)
     setTurn(1)
-    setSelectedToBottom(new Set())
-    setIsKeeping(false)
+    setToBottom(new Set())
+    setKept(false)
   }
 
   useEffect(() => {
-    startNewHand()
+    deal(0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allInstances])
 
-  const handleMulligan = () => {
-    const nextMulligan = mulliganCount + 1
-    const shuffled = shuffleDeck(allInstances)
-    const newHand = shuffled.slice(0, 7)
-    const newLib = shuffled.slice(7)
-
-    setHand(newHand)
-    setLibrary(newLib)
-    setMulliganCount(nextMulligan)
-    setSelectedToBottom(new Set())
-    setIsKeeping(false)
+  const choosing = mulligans > 0 && !kept
+  const toggle = (id: string) => {
+    setToBottom((current) => {
+      const next = new Set(current)
+      if (!next.delete(id) && next.size < mulligans) next.add(id)
+      return next
+    })
   }
-
-  const toggleSelectToBottom = (id: string) => {
-    if (isKeeping) return
-    const next = new Set(selectedToBottom)
-    if (next.has(id)) {
-      next.delete(id)
-    } else {
-      if (next.size < mulliganCount) {
-        next.add(id)
-      }
-    }
-    setSelectedToBottom(next)
+  const keep = () => {
+    setLibrary([...library, ...hand.filter((c) => toBottom.has(c.instanceId))])
+    setHand(hand.filter((c) => !toBottom.has(c.instanceId)))
+    setToBottom(new Set())
+    setKept(true)
   }
-
-  const handleConfirmKeep = () => {
-    if (selectedToBottom.size !== mulliganCount) return
-    const remainingHand = hand.filter((c) => !selectedToBottom.has(c.instanceId))
-    const bottomed = hand.filter((c) => selectedToBottom.has(c.instanceId))
-    setHand(remainingHand)
-    setLibrary([...library, ...bottomed])
-    setSelectedToBottom(new Set())
-    setIsKeeping(true)
-  }
-
-  const handleDrawCard = () => {
-    if (library.length === 0) return
-    const [top, ...rest] = library
-    setHand([...hand, top])
-    setLibrary(rest)
+  const draw = () => {
+    setHand([...hand, library[0]])
+    setLibrary(library.slice(1))
     setTurn(turn + 1)
   }
 
-  const landsInHand = hand.filter((c) => c.isLand).length
-  const spellsInHand = hand.length - landsInHand
-  const mustBottomCount = mulliganCount - selectedToBottom.size
-
-  const goldfish = useMemo(() => {
-    const onPlay = turn % 2 === 1
-    const projected: { turn: number; mana: number; landsAvailable: number; playable: SingleCard[] }[] = []
-    for (let t = 1; t <= 3; t++) {
-      const mana = t
-      const landsAvailable = Math.min(mana, landsInHand + (t - 1))
-      const playable = hand.filter((c) => !c.isLand && cmcForCard(c) <= Math.min(mana, landsAvailable))
-      projected.push({ turn: t, mana, landsAvailable, playable })
-    }
-    const playableNowSet = new Set(projected[Math.min(turn, 3) - 1]?.playable.map((c) => c.instanceId) ?? [])
-    return { projected, playableNowSet, onPlay }
-  }, [hand, landsInHand, turn])
+  const lands = hand.filter((c) => c.isLand).length
+  const sub = !choosing
+    ? t('dialogs', 'mulligan_cards', { count: hand.length })
+    : t('dialogs', 'mulligan_london_chosen', { count: toBottom.size, total: mulligans })
+  const title = kept
+    ? `${t('game', 'turn')} ${turn}`
+    : choosing ? t('decks', 'sample_choose_bottom', { count: mulligans }) : t('dialogs', 'mulligan_opening_hand')
 
   return (
-    <DialogShell
+    <Modal
+      backdropClassName="mulligan-backdrop board-surface"
+      dialogClassName="mulligan-screen"
       labelledBy="sample-hand-title"
-      titleId="sample-hand-title"
-      size="lg"
-      legacyBackdropClass="sample-hand-backdrop"
-      legacyPanelClass="sample-hand-modal"
-      kickerIcon="hand"
-      kickerLabel={deckName}
-      title={t('decks', 'sample_hand')}
-      topRight={(
-        <CloseButton variant="plain" size="md" className="sample-hand-close-btn" onClick={onClose} />
-      )}
-      onBackdropClick={onClose}
+      testId="sample-hand"
       onEscape={onClose}
+      onBackdropClick={onClose}
     >
-        <div className="sample-hand-stats-chips">
-          <Chip size="md" pill>{t('decks', 'total_cards')}: {hand.length}</Chip>
-          <Chip size="md" pill tone="ok" icon="tree">{t('decks', 'lands')}: {landsInHand}</Chip>
-          <Chip size="md" pill tone="brand" icon="sparkles">{t('decks', 'spells')}: {spellsInHand}</Chip>
-          <Chip size="md" pill>{t('board', 'zone_library')}: {library.length}</Chip>
-          <Chip size="md" pill tone="gold">{t('game', 'turn')}: {turn}</Chip>
-        </div>
+      <header className="mulligan-screen-head">
+        <span className="sample-hand-deck">{deckName}</span>
+        <h2 id="sample-hand-title" className="mulligan-screen-title">{title}</h2>
+        <p className="mulligan-screen-sub" role="status">{sub}</p>
+      </header>
 
-        {/* London Mulligan Prompt Banner */}
-        {mulliganCount > 0 && !isKeeping && (
-          <div className="mulligan-alert-banner">
-            <span>
-              {t('decks', 'sample_london')} ({mulliganCount}): {t('decks', 'sample_to_bottom')} {mulliganCount}
-              {mustBottomCount > 0 && ` (${mustBottomCount})`}
-            </span>
-            <Button variant="success"
-              disabled={selectedToBottom.size !== mulliganCount}
-              onClick={handleConfirmKeep}>
-              ✓ {t('common', 'confirm')} ({7 - mulliganCount} {t('decks', 'total_cards')})
+      {hand.length === 0 ? <EmptyState>{t('decks', 'sample_no_cards')}</EmptyState> : (
+        <div className={`mulligan-fan${choosing ? ' is-pickable' : ''}`} data-count={hand.length} data-testid="sample-hand-fan">
+          {hand.map((card, i) => {
+            const chosen = toBottom.has(card.instanceId)
+            const face = card.imageUrl
+              ? <img className="card-slot" src={card.imageUrl} alt={card.cardName} draggable={false} />
+              : <span className="card-slot sample-hand-name">{card.cardName}</span>
+            const props = {
+              className: `mulligan-card-wrap sample-hand-card${chosen ? ' is-chosen' : ''}`,
+              style: { '--fan-i': i, '--fan-mid': (hand.length - 1) / 2 } as CSSProperties,
+            }
+            return choosing
+              ? <button key={card.instanceId} type="button" aria-pressed={chosen} onClick={() => toggle(card.instanceId)} {...props}>{face}</button>
+              : <div key={card.instanceId} {...props}>{face}</div>
+          })}
+        </div>
+      )}
+
+      <div className="mulligan-evaluator" data-testid="sample-hand-stats">
+        <Chip size="sm" icon="mountain">{t('decks', 'lands')}: {lands}</Chip>
+        <Chip size="sm" icon="sparkles">{t('decks', 'spells')}: {hand.length - lands}</Chip>
+        <Chip size="sm" icon="layers">{t('board', 'zone_library')}: {library.length}</Chip>
+        {castableByTurn(hand).map((next) => (
+          <Chip key={next.turn} size="sm" title={next.cards.map((c) => c.cardName).join(', ') || undefined}>
+            {t('decks', 'sample_castable', { turn: next.turn, count: next.cards.length })}
+          </Chip>
+        ))}
+      </div>
+
+      <div className="mulligan-screen-actions">
+        <Button variant="subtle" onClick={onClose}>{t('common', 'close')}</Button>
+        {kept ? (
+          <>
+            <Button variant="subtle" icon="refresh" onClick={() => deal(0)}>{t('decks', 'sample_new_hand')}</Button>
+            <Button variant="primary" className="mulligan-bar-keep" disabled={library.length === 0} onClick={draw}>{t('game', 'draw_card')}</Button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="mulligan-bar-option" title={t('decks', 'sample_london')} disabled={mulligans >= HAND_SIZE - 1} onClick={() => deal(mulligans + 1)}>
+              <span className="mulligan-bar-option-label">{t('dialogs', 'mulligan_btn')}</span>
+              <span className="mulligan-bar-option-hint">{t('dialogs', 'mulligan_down_hint', { count: HAND_SIZE - mulligans - 1 })}</span>
+            </button>
+            <Button variant="primary" className="mulligan-bar-keep" disabled={hand.length === 0 || toBottom.size !== mulligans} onClick={keep}>
+              {t('dialogs', 'mulligan_keep_hand')}
             </Button>
-          </div>
+          </>
         )}
-
-        {/* Goldfish T1-3 projection */}
-        <div className="goldfish-projection">
-          <div className="goldfish-title">Goldfish T1–T3 {goldfish.onPlay ? '(on the play)' : '(on the draw)'} — tierras en mano: {landsInHand}</div>
-          <div className="goldfish-turns">
-            {goldfish.projected.map((g) => (
-              <div key={g.turn} className={`goldfish-turn ${turn === g.turn ? 'active-turn' : ''}`}>
-                <span className="goldfish-turn-label">T{g.turn} ({g.mana} mana, {g.landsAvailable} tierras)</span>
-                <span className="goldfish-turn-count">{g.playable.length} jugables</span>
-                <span className="goldfish-turn-names" title={g.playable.map((c) => `${c.cardName} {${cmcForCard(c)}}`).join(', ')}>
-                  {g.playable.length ? g.playable.slice(0, 3).map((c) => c.cardName).join(', ') + (g.playable.length > 3 ? ` +${g.playable.length - 3}` : '') : '—'}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Hand Cards Area */}
-        <div className="sample-hand-cards-area">
-          {hand.length === 0 ? (
-            <EmptyState fill>{t('decks', 'sample_no_cards')}</EmptyState>
-          ) : (
-            <div className="sample-hand-grid">
-              {hand.map((card) => {
-                const isSelectedForBottom = selectedToBottom.has(card.instanceId)
-                const isPlayableNow = goldfish.playableNowSet.has(card.instanceId) && !card.isLand
-                const img = card.imageUrl || (card.artCropUrl ? card.artCropUrl : null)
-
-                return (
-                  <div
-                    key={card.instanceId}
-                    className={`sample-card-item ${card.isLand ? 'is-land' : ''} ${isSelectedForBottom ? 'selected-bottom' : ''} ${isPlayableNow ? 'is-playable-now' : ''}`}
-                    onClick={() => {
-                      if (mulliganCount > 0 && !isKeeping) {
-                        toggleSelectToBottom(card.instanceId)
-                      }
-                    }}
-                    onMouseEnter={() => setPreviewCard(card)}
-                  >
-                    <div className="sample-card-art">
-                      {img ? (
-                        <img src={img} alt={card.cardName} loading="lazy" />
-                      ) : (
-                        <div className="sample-card-fallback">{card.cardName.slice(0, 3)}</div>
-                      )}
-                      <div className="sample-card-scrim" />
-                      {card.manaCost && (
-                        <span className="sample-card-cost">
-                          <ManaCost manaCost={card.manaCost} size={15} />
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="sample-card-footer">
-                      <span className="sample-card-name" title={card.cardName}>
-                        {card.cardName}
-                      </span>
-                      {card.isLand && <span className="land-indicator">{t('decks', 'sample_land')}</span>}
-                    </div>
-
-                    {isSelectedForBottom && (
-                      <div className="bottom-badge">{t('decks', 'sample_to_bottom')}</div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Floating Preview for hovered card */}
-        {previewCard?.imageUrl && (
-          <div className="sample-hand-preview-dock">
-            <img src={previewCard.imageUrl} alt={previewCard.cardName} />
-          </div>
-        )}
-
-        {/* Actions Footer */}
-        <footer className="sample-hand-footer">
-          <div className="sample-hand-actions-left">
-            <Button variant="subtle" onClick={handleMulligan} title={t('decks', 'sample_london')}>
-              <Icon name="refresh" size={13} /> {t('decks', 'sample_mulligan')} {mulliganCount > 0 ? `(a ${Math.max(1, 7 - mulliganCount - 1)})` : '(a 6)'}
-            </Button>
-            <Button
-              variant="primary"
-              onClick={handleDrawCard}
-              disabled={library.length === 0}
-              title={t('board', 'zone_library')}
-            >
-              <Icon name="plus" size={13} /> {t('game', 'draw_card')} ({t('game', 'turn')} {turn + 1})
-            </Button>
-          </div>
-
-          <div className="sample-hand-actions-right">
-            <Button variant="subtle" className="reset" onClick={startNewHand} title={t('common', 'refresh')}>
-              <Icon name="refresh" size={13} /> {t('common', 'refresh')}
-            </Button>
-          </div>
-        </footer>
-    </DialogShell>
+      </div>
+    </Modal>
   )
 }

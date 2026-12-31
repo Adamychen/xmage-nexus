@@ -5,9 +5,7 @@
   gap: var(--sp-1);
   min-width: 0;
   padding: var(--sp-2) var(--sp-2h);
-  background: var(--ink-3);
-  border-bottom: 2px solid var(--ink-4);
-  border-radius: var(--r-base) var(--r-base) 0 0;
+  border-bottom: 1px solid var(--line-1);
 }
 
 .deck-phone-row {
@@ -26,7 +24,7 @@
   border: 1px solid transparent;
   border-radius: var(--r-xs);
   color: var(--fg-hi);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: var(--fs-lg);
   font-weight: 700;
   text-overflow: ellipsis;
@@ -54,9 +52,7 @@
 .deck-phone-menu-caption {
   padding: var(--sp-2) var(--sp-2h) var(--sp-0h);
   font-size: var(--fs-2xs);
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-weight: 600;
   color: var(--fg-3);
 }
 
@@ -184,7 +180,7 @@
   flex: none;
   gap: var(--sp-2);
   min-width: 0;
-  padding: var(--sp-2) var(--sp-3) calc(var(--sp-2) + var(--credits-clearance, 0px) + env(safe-area-inset-bottom));
+  padding: var(--sp-2) var(--sp-2h);
   background: var(--ink-3);
   border-top: 1px solid var(--veil-3);
 }
@@ -254,7 +250,7 @@
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--sp-3) var(--sp-3) calc(var(--sp-4) + env(safe-area-inset-bottom));
+  padding: var(--sp-3) var(--sp-3) calc(var(--sp-4) + var(--credits-h, 0px));
 }
 
 .deck-sheet--full .deck-sheet-body {
@@ -292,8 +288,10 @@
 }
 
 .deck-sheet-backdrop .card-focus-panel,
-.deck-sheet-backdrop .deck-numbers-panel {
+.deck-sheet-backdrop .deck-stats-details {
   border: 0;
   background: transparent;
   padding: 0;
 }
+
+.deck-sheet .card-focus-panel kbd { display: none; }

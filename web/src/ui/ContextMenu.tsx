@@ -20,7 +20,8 @@ export default function ContextMenu({ at, label, onClose, children }: { at: Menu
   useLayoutEffect(() => {
     const panel = panelRef.current
     if (!panel) return
-    const { width, height } = panel.getBoundingClientRect()
+    const width = panel.offsetWidth
+    const height = panel.offsetHeight + (document.querySelector<HTMLElement>('.app-attribution')?.offsetHeight ?? 0)
     panel.style.left = `${Math.max(VIEWPORT_MARGIN, Math.min(at.x, window.innerWidth - width - VIEWPORT_MARGIN))}px`
     panel.style.top = `${Math.max(VIEWPORT_MARGIN, Math.min(at.y, window.innerHeight - height - VIEWPORT_MARGIN))}px`
   }, [at])

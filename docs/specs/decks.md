@@ -4,24 +4,23 @@ Prefix: `DCK`
 
 The deck screens: the gallery (`web/src/decks/DecksGallery.tsx`) and the deck editor
 (`DeckBuilder.tsx`): its catalogue drawer (search grid and filter bar `ArenaFilterBar.tsx`,
-suggestions), its two views of the deck (Piles, drawn with `ArenaCardStacks.tsx` from
-`stackColumns.ts`, and List, the strips of `DeckListPanel.tsx`), the sideboard band and the card
-panel. Until 2026-10-28 the piles lived in a separate screen, `DeckStacksEditor.tsx` (DCK-5).
+suggestions), its five views of the deck (Piles, drawn with `ArenaCardStacks.tsx`, and Text, Table,
+Grid and Images, drawn with `DeckCardsView.tsx`, all from the columns of `stackColumns.ts`), the
+sideboard band and the card panel. Until 2026-10-28 the piles lived in a separate screen, `DeckStacksEditor.tsx` (DCK-5).
 
-### DCK-1 · The Piles view has a card size slider up to 200%
-The Piles view has a "Card size" slider in the editor toolbar, the same control the catalogue shows
-in its filter bar (label, range input, value as a percentage). It goes from 50% to 200% in steps of
-10%, 100% by default (today's tile size). It scales the cards of the main deck columns: tile width,
-the peek height of each stacked card and the column width grow and shrink together, so a stack
-stays readable at every size. The sideboard band keeps its size. When the columns no longer fit,
-the main area scrolls (both directions as needed) inside itself; the page never scrolls sideways and
-the catalogue drawer, the card panel and the sideboard band keep their place. Clicking, Shift-clicking and the copy-count badge
-behave the same at every size. The value (`deckStacksScale`) is a player setting kept across
-sessions.
+### DCK-1 · The views that draw cards have a card size slider up to 200%
+Piles, Grid and Images have a "Card size" slider in the toolbar's Display menu, the same control the
+catalogue shows in its filter bar (label, range input, value as a percentage). It goes from 50% to
+200% in steps of 10%, 100% by default. It scales the cards of the main deck and of the sideboard
+alike: tile width, the peek height of each stacked card and the column width grow and shrink
+together, so a stack stays readable at every size, and the columns wrap instead of making the page
+scroll sideways. Clicking, Shift-clicking and the copy-count badge behave the same at every size. The
+value (`deckStacksScale`) is a player setting kept across sessions.
 
 - Why: at the default size a 60-card deck's columns are small to read on a large screen, and the
   deck builder already let players choose a card size; the user asked for the same in the stacks
   view, up to 200% (2026-10-24).
+  In the menus rework of 2026-12 the sideboard became part of the same page, so one size serves both.
 - Guard: `src/decks/DeckEditorToolbar.test.tsx` · `src/state/persistence.test.ts` · `e2e/deck-editor-piles.spec.ts` · `src/decks/DeckBuilder.test.tsx`
 
 ### DCK-2 · Picking a deck file imports it and clears the picker, so the same file can be picked again
@@ -39,9 +38,9 @@ Hovering a card in the deck builder, the construct screen, the draft or the side
 enlarged preview (`DeckHoverPreview`): the whole card, never cropped, up to 420 px wide and never
 wider than half the window or taller than the window, with both faces side by side for a
 double-faced card. It opens beside the hovered card, on the side with room, and stays inside the
-window. Its styles live only in `DeckHoverPreview.css`. One exception: in the editor's Piles view,
-hovering a card of the deck or the sideboard shows it in the card panel (DCK-10) instead, so the
-floating preview does not cover the piles; it still opens for the catalogue and the List view.
+window. Its styles live only in `DeckHoverPreview.css`. One exception: in the editor, hovering a card
+of the deck or the sideboard shows it in the card panel (DCK-10) instead, in every view, so the
+floating preview does not cover the deck; it still opens for the catalogue.
 
 - Why: each screen kept its own copy of the preview markup and of the global
   `.arena-floating-preview` rules. When the deck builder preview grew to 420 px (`a594f15186`),
@@ -59,27 +58,32 @@ as before.
   review of 2026-10-25). Offering an alternative to a hover gesture is the rule in ACC-9.
 - Guard: `e2e/decks-touch.spec.ts`
 
-### DCK-5 · One deck editor with two views, Piles and List
-The gallery opens a deck with one button, "Open" (it replaces "Edit" and "Stacks editor"); the separate
-stacks screen is gone. The editor has a top bar and a toolbar. The top bar holds, left to right: back
-to My decks, the cover thumbnail, the editable name, and under it the format selector, the legality
-chip ("Legal in <format>" or what is wrong; clicking it opens today's issue list), the main and
-sideboard counts and the save state (saving, saved, failed with retry); then Import, Export, Sample
-hand and Done. The toolbar holds the catalogue toggle (DCK-12), View (Piles | List), Group and
-Sort (List view groups too, DCK-25), and in Piles view Copies and Card size (DCK-1, DCK-6, DCK-8). List
-view is today's strip list with every strip action; Piles view is DCK-6 to DCK-11. Everything the old
-builder offered stays reachable in both views: server and XMage format issue banners with repair,
-commander and partner, printings, cover, curve, basic lands, the deck inspector, suggestions, dropping
-a deck file. The view is a player setting (`deckEditorView`, default Piles) kept across sessions.
+### DCK-5 · One deck editor with five views
+The gallery opens a deck by clicking its cover. The editor is one page: a header over the cover's art,
+the numbers (DCK-10), a toolbar and the deck. The header holds the way back to My decks, the editable
+name, the format selector, the deck's colours, the main and sideboard counts, the legality ("Legal in
+<format>" or what is wrong; clicking it opens the issue list) and the save state (saving, saved,
+failed with retry); then Sample hand, Import, Export and Done. The toolbar stays in sight while the
+deck scrolls. It holds "Add a card" (DCK-38), the catalogue toggle (DCK-12), the view (Text, Table,
+Piles, Grid, Images), Group and Sort (DCK-6, DCK-25) and the Display menu with what the current view
+offers: copies (DCK-8), card size (DCK-1), separate creatures (DCK-16), text layout (DCK-25) and the
+card language. Text and Table list one line per card; Grid draws whole cards in the groups; Images
+draws every card in one run, without groups. Everything the editor offers is reachable in every view:
+server and XMage format issue banners with repair, commander and partner, printings, cover, custom
+art, curve, basic lands, the deck inspector, suggestions, dropping a deck file. The view is a player
+setting (`deckEditorView`, default Piles) kept across sessions; a List saved by an older version
+opens as Text.
 
 - Why: the review of 2026-10-28 found two screens for one job with different features (the stacks
   screen had no curve, validation, commander, printings or cover; the builder had no piles), and a
   builder that gave the catalogue 70% of the width while the deck showed one card; the user asked
   to implement the single editor of that review.
+  In the menus rework of 2026-12 the user asked for several ways to see the deck, as deck sites offer,
+  keeping every function the editor had.
 - Guard: `src/decks/DeckEditorTopBar.test.tsx` · `src/decks/DeckEditorToolbar.test.tsx` · `src/state/persistence.test.ts` · `src/decks/DecksGallery.test.tsx` · `src/decks/DeckBuilder.test.tsx` · `e2e/deck-editor-piles.spec.ts`
 
 ### DCK-6 · Piles group by type, mana value, colour, rarity or freely
-In Piles view, Group picks how the main deck splits into piles: Type (creatures, planeswalkers,
+Group picks how the main deck splits into piles, or into sections in Text, Table and Grid: Type (creatures, planeswalkers,
 instants, sorceries, artifacts, enchantments, lands, other, as today), Mana value (one pile per
 value 0 to 5, then 6+, with lands in their own last pile), Colour (white, blue, black, red, green,
 multicolour, colourless, then lands), Rarity (mythic, rare, uncommon, common, then any other) or
@@ -131,34 +135,39 @@ player setting (`deckStacksCopies`) kept across sessions.
 - Guard: `src/state/persistence.test.ts` · `src/decks/DeckEditorToolbar.test.tsx` · `src/decks/ArenaCardStacks.test.tsx` · `src/decks/stackLayout.test.ts` · `src/decks/DeckBuilder.test.tsx` · `e2e/deck-editor-piles.spec.ts`
 
 ### DCK-9 · Cards move by dragging, and every drag has a click, key and touch equivalent
-In Piles view a card can be dragged: between piles in Free (DCK-7), from the main deck to the
-sideboard band and back (one copy), from the catalogue onto a pile or the band (adds one copy
-there) and from the deck onto the catalogue (removes one copy). Clicking a card selects it (a gold
-ring) and shows it in the card panel (DCK-10), whose buttons do the rest: −1, +1, Remove all,
-To sideboard or To main, Printing…, Cover, Commander and Partner in commander formats, and in Free,
-Move to pile (each pile, plus New). On a focused card, Enter or Space selects, "-" or Delete removes
-one copy, "+" adds one, "S" moves one copy to the other zone. Right-click still adds one and
-Shift+click still moves one copy to the other zone. On a touch screen a tap selects and the panel
-(the action sheet on a phone, DCK-14) is how a card is changed.
+A card of the deck can be dragged: between piles in Free (DCK-7), from the main deck to the sideboard
+and back (one copy), from the catalogue onto a pile or the sideboard (adds one copy there) and from
+the deck onto the catalogue (removes one copy). Clicking a card selects it (a ring) and shows it in
+the card panel (DCK-10), whose buttons do the rest: −1, +1, move to the other zone, change printing,
+use as cover, custom art, remove all, commander and partner in commander formats, and in Free, Move
+to pile (each pile, plus New). Right-click opens a menu for that card with the same actions, plus
+adding several copies at once; the menu and the panel show the key of the actions that have one. On
+the selected or hovered card "P" changes the printing, "S" moves one copy to the other zone, "+" adds
+one and "-" or Delete removes one; the keys do nothing while a field, a menu or a dialog has the
+focus. Shift+click still moves one copy to the other zone. On a touch screen a tap selects and the
+panel (the action sheet on a phone, DCK-14) is how a card is changed.
 
 - Why: the review of 2026-10-28: the stacks screen's actions (click −1, right-click +1,
   Shift+click move) lived only in a hint line and nothing could be dragged. Selecting first gives
   every card action one visible place, and keyboard and touch get the same reach as a drag (ACC-9).
+  Right-click added one copy until the user asked for a menu there (2026-12).
 - Guard: `src/decks/CardFocusPanel.test.tsx` · `src/decks/ArenaCardStacks.test.tsx` · `src/decks/DeckBuilder.test.tsx` · `e2e/deck-editor-piles.spec.ts`
 
-### DCK-10 · The card panel shows one card and the deck's numbers
-The editor's right panel shows, in Piles view, the selected card, else the last hovered card, else
-the deck's cover: the whole card, its name, type line, rarity, mana value and its counts in the
-main deck and the sideboard, then the actions of DCK-9 and any issue the card has (not implemented
-in XMage, not legal). Under them, in both views, the deck's numbers stay visible: the mana curve of
-the main deck's non-land cards (0 to 6+), creatures, other spells and lands, the average mana
-value, the share of each colour's mana symbols, the basic lands of today's adder (± per colour and
-the suggested basics) and a button that opens the deck inspector. In List view the panel shows only
-the numbers.
+### DCK-10 · The card panel shows one card, and the deck's numbers sit above the deck
+The editor's left panel shows, in every view, the selected card, else the last hovered card, else the
+deck's cover: the whole card, its name, printing and its counts in the main deck and the sideboard,
+then the actions of DCK-9 and any issue the card has (not implemented in XMage, not legal). Above the
+deck a line shows the number of spells (creatures included) and lands, the average mana value and, once
+games have been played with a deck of that name, its win rate. "Deck stats" opens the rest: the mana
+curve of the main deck's non-land cards (0 to 6+), each colour's mana symbols beside the lands that
+make it, the record and the latest results of the games kept in the match history, and a button that
+opens the deck inspector. Basic lands are added from the catalogue (DCK-12), not from the numbers.
 
 - Why: the review of 2026-10-28: the curve, pips and basic lands pushed the deck list off the
   screen in the old builder, and the stacks screen showed none of them.
-- Guard: `src/decks/CardFocusPanel.test.tsx` · `src/decks/DeckNumbersPanel.test.tsx` · `src/decks/DeckBuilder.test.tsx`
+  In the menus rework of 2026-12 the user asked for spells instead of creatures and spells apart, the
+  win rate of the deck, and no land editing inside the numbers.
+- Guard: `src/decks/CardFocusPanel.test.tsx` · `src/decks/DeckStats.test.tsx` · `src/decks/DeckBuilder.test.tsx`
 
 ### DCK-11 · A card whose data is still loading waits in a Loading pile
 Until a card's Scryfall data arrives it is drawn as a card-shaped placeholder with its name, in a
@@ -185,42 +194,43 @@ and say how many are still loading.
   re-armed on every failure, so an unreachable Scryfall serialised the whole queue at one request per
   2 s and held the import's own lookups: the CI run of 2026-10-28 failed the import wizard's
   5 s budget after three unrouted printing lookups (see `docs/lessons.md`).
-- Guard: `src/decks/stackColumns.test.ts` · `src/decks/DeckNumbersPanel.test.tsx` · `src/decks/ArenaCardStacks.test.tsx` · `src/decks/DeckBuilder.test.tsx` · `src/decks/useDeckMetadata.test.ts` · `src/decks/importResolve.test.ts` · `src/cards/scryfallClient.test.ts` · `src/decks/useDeckMutations.edits.test.ts`
+- Guard: `src/decks/stackColumns.test.ts` · `src/decks/DeckStats.test.tsx` · `src/decks/ArenaCardStacks.test.tsx` · `src/decks/DeckBuilder.test.tsx` · `src/decks/useDeckMetadata.test.ts` · `src/decks/importResolve.test.ts` · `src/cards/scryfallClient.test.ts` · `src/decks/useDeckMutations.edits.test.ts`
 
-### DCK-12 · The catalogue is a drawer the deck can take over
-The catalogue (Search and Suggestions tabs, unchanged inside) is a drawer on the left that the
-toolbar's "Add cards" button opens and closes; closed, its width goes to the deck. Whether it is
-open is a player setting (`deckEditorDrawer`, default open) kept across sessions. Dragging a deck
-card onto it removes one copy (DCK-9).
+### DCK-12 · The catalogue opens above the deck
+The catalogue (Search, Suggestions and Basic lands tabs) opens in the toolbar, across the page and
+above the deck, with "Card search"; the same button or its close button shuts it. Before a search it
+takes only the height of its filters. Whether it is open is a player setting (`deckEditorDrawer`,
+default closed) kept across sessions. Dragging a deck card onto it removes one copy (DCK-9).
 
 - Why: the review of 2026-10-28: the catalogue took about 70% of the width at all times, listing
   the whole card pool alphabetically, while the deck being built showed one card.
+  In the menus rework of 2026-12 it stopped being a side drawer: the user did not want a menu opening
+  at the side, and "Add a card" (DCK-38) covers the common case.
 - Guard: `src/state/persistence.test.ts` · `src/decks/DeckEditorToolbar.test.tsx` · `src/decks/DeckBuilder.test.tsx` · `e2e/deck-editor-piles.spec.ts`
 
 ### DCK-13 · The sideboard is a band under the main deck
-In Piles view the sideboard is a band under the main piles, drawn with the same piles and copies
-(DCK-6, DCK-8) at its own size (DCK-1). It is capped at 38% of the editor's height and scrolls
-inside that cap, so the main piles are always the larger region. Its header shows the count against
-the format's limit, in a warning colour above it, and a button that folds the band to its header. A folded band still takes drops on its header, and
-its count updates.
-Cards are dragged in and out of it (DCK-9).
+The sideboard is a band under the main deck, in the same view and at the same size (DCK-1, DCK-5), and
+the page scrolls through both. Its header shows its count, against the format's limit when it has one
+and in a warning colour above it, and a button that folds the band to its header. A folded band still
+takes drops on its header, and its count updates. Cards are dragged in and out of it (DCK-9).
 
 - Why: the old stacks screen drew the sideboard as a 250 px column of names that did not stack
   like the deck, and left half the screen empty (review of 2026-10-28).
   At 1440×900 a 60+15 deck gave the band more height than the main piles (about 290 px); the cap is
   what prevents that.
+  In the menus rework of 2026-12 the page scrolls as a whole, so the band no longer needs the cap that
+  kept it from taking the piles' room.
 - Guard: `src/decks/DeckBuilder.test.tsx` · `e2e/deck-editor-piles.spec.ts`
 
 ### DCK-14 · On a phone the editor shows the deck first
 Below 700 px of width the editor stacks: a top bar with back, the name, the format with counts and
-legality, and a "⋯" menu (Import, Export, Sample hand, card language); a Main | Sideboard
+legality, and a "⋯" menu (Import, Export, Sample hand, the view, card language); a Main | Sideboard
 switch; the Group choices as a row of chips that scrolls sideways; the piles, which scroll
 sideways; and a bottom bar with "+ Add cards", which opens the catalogue as a full-screen sheet, and
-"Curve", which opens the numbers. Tapping a card opens an action sheet with the card, its counts and
+"Deck stats", which opens the numbers. Tapping a card opens an action sheet with the card, its counts and
 −1, +1, To sideboard or To main, and Move to pile in Free. The app's bottom navigation and the
-credits never cover the piles or the sheet. The bottom bar keeps the height of the credits footer
-clear above it (measured, not assumed). The Piles | List choice is one more item of the "⋯" menu,
-so List stays reachable on a phone: the List view replaces the piles, the switch and the chips.
+credits never cover the piles or the sheet. The five views of DCK-5 are items of the "⋯" menu, and the
+zone switch and the chips serve them all.
 
 - Why: the review of 2026-10-28: on a 390 px phone the stacks screen showed only the search panel,
   and the footer and credits covered the sideboard.
@@ -240,7 +250,7 @@ Loading pile (DCK-11).
 - Guard: `src/decks/edhPowerLevel.test.ts` · `src/decks/stackColumns.test.ts` · `src/state/persistence.test.ts` · `src/decks/DeckEditorToolbar.test.tsx`
 
 ### DCK-16 · Creatures can get their own row of piles
-"Separate creatures" (a toolbar toggle, off by default like XMage desktop) draws the main deck in two
+In Piles, "Separate creatures" (in the Display menu, off by default like XMage desktop) draws the main deck in two
 rows: the creatures in the first row and every other card in the second, both rows grouped the same
 way. It applies to every grouping except Type (which already gives creatures their own pile) and Free.
 It is a player setting (`deckStacksSeparateCreatures`) kept across sessions. The sideboard band
@@ -369,23 +379,21 @@ such field.
   hand in the name box, while other deck builders offer the field (report of 2026-11-06).
 - Guard: `src/decks/filterQuery.test.ts` · `src/decks/ArenaFilterBar.test.tsx` · `src/decks/SearchPanel.test.tsx`
 
-### DCK-25 · List view groups and sorts like Piles
-In List view the toolbar shows the same Group as Piles (Type, Mana value, Colour, Rarity, Identity, EDH
-power, Free) and Sort (mana value or name). The grouping is one setting for both views and both list
-layouts, so switching between Piles, List, vertical and horizontal keeps it; Free lists the deck by its
-own piles, and by type while it has none yet. The vertical list makes one section per group, under the
-commander section, and the horizontal list one column per group with the commander column first. The
-horizontal columns are at least 200 px wide and flow like newspaper columns: a group is never split or
-squeezed and never overlaps the next one, so a card's name is never covered by its cost. Grouping by
-rarity uses each card's rarity from Scryfall. The commander's crown sits in the strip's quantity slot,
-beside the name.
+### DCK-25 · Every view groups and sorts like Piles
+Text, Table and Grid show the same Group as Piles (Type, Mana value, Colour, Rarity, Identity, EDH
+power, Free) and Sort (mana value or name); Images draws no groups, so its Group is disabled. The
+grouping is one setting for every view, so switching between them keeps it; Free shows the deck by its
+own piles. Text flows its sections in columns, or in one column when the Display menu says so
+(`deckTextOneColumn`, a player setting): a section is never split between columns, and a card's name is
+never covered by its cost. The commander sits above the groups in every view. Grouping by rarity uses
+each card's rarity from Scryfall.
 
 - Why: List view only grouped by type, the horizontal list always used fixed mana value columns about
   95 px wide where the cost covered the name, grouping by rarity left a whole deck in one "other" column
   because card details dropped the rarity, a long group in the horizontal list was squeezed over the
   next row, and the board's `.commander-badge` style pulled the list's
   crown on top of the commander's name (report of 2026-11-06).
-- Guard: `src/decks/DeckEditorToolbar.test.tsx` · `src/decks/DeckListPanel.test.tsx` · `src/decks/deckCardOps.test.ts` · `src/decks/ArenaCardStrip.test.tsx`
+- Guard: `src/decks/DeckEditorToolbar.test.tsx` · `src/decks/deckCardOps.test.ts` · `src/decks/ArenaCardStrip.test.tsx`
 
 ### DCK-26 · An import never calls a card missing because Scryfall did not answer
 When an import or a resolve has cards XMage did not place, it asks Scryfall about them by name (and by
@@ -522,7 +530,7 @@ A spectator has no cards of their own, so they see every player's choice.
 ### DCK-33 · A card picture keeps the corner it was printed with
 Every deck screen that shows a whole card rounds the picture by a share of its own size, the
 `--r-card` token, and clips it: the grid, the focused card, each printing in the printings dialog,
-the floating preview and the sample hand's docked card. It is the same share the board rounds a
+the floating preview, the tiles of Grid and Images and the sample hand's cards. It is the same share the board rounds a
 card slot by, held in one token so the two cannot drift apart. The grid's card is ringed over the
 picture instead of bordered, because a border insets the picture and the arc then follows the
 wrapper's edge rather than the card's corner.
@@ -639,3 +647,14 @@ with no printing. The English answer is enough to put a card in its group, so ev
   in batches it is 1.9 s and 2.1 s, with two requests to wait for (report of 2026-12-28). The collection
   has only the English cards, which is why the translations come on their own.
 - Guard: `src/decks/useDeckMetadata.test.ts` · `src/decks/DeckInspectorModal.test.tsx`
+
+### DCK-38 · "Add a card" adds by name without opening the catalogue
+The toolbar has a field that looks cards up by name, among those legal in the deck's format, from the
+second letter. It lists up to six, the most played first, each with its cost and how many copies the
+deck has. Clicking one, or Enter for the first, adds a copy to the main deck and keeps the field ready
+for the next name. Escape or a click outside closes the list, and "More filters" opens the catalogue
+(DCK-12).
+
+- Why: adding a card whose name is known took opening the catalogue and reading a grid (menus rework of
+  2026-12).
+- Guard: `src/decks/QuickAddCard.test.tsx`

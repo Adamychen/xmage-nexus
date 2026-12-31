@@ -9,15 +9,12 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--shade-1);
-  border: 1px solid var(--veil-2);
-  border-radius: var(--r-sm);
-  padding: var(--sp-1h);
+  border-radius: var(--r-base);
 }
 
 .arena-stack-col.is-drop-target {
-  border-color: var(--gold-500);
-  box-shadow: 0 0 0 1px var(--gold-500), 0 0 12px rgb(var(--warn-rgb) / 0.25);
+  background: var(--brand-soft);
+  box-shadow: 0 0 0 2px var(--brand);
 }
 
 .arena-stack-col-head {
@@ -26,13 +23,11 @@
   justify-content: space-between;
   gap: var(--sp-1);
   min-width: 0;
-  padding: var(--sp-1) var(--sp-1h);
-  margin-bottom: var(--sp-1h);
-  border-bottom: 1px solid var(--veil-2);
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  padding: 0 var(--sp-1) var(--sp-1h);
+  margin-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--line-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
   color: var(--fg-2);
 }
 
@@ -45,7 +40,7 @@
 
 .arena-stack-col-count {
   flex: none;
-  color: var(--gold-300);
+  font-variant-numeric: tabular-nums;
 }
 
 .arena-stack-col-name {
@@ -99,8 +94,7 @@
 }
 
 .arena-stack-col-new {
-  border-style: dashed;
-  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-1);
 }
 
 .arena-stack-col-hint {

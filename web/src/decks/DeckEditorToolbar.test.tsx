@@ -20,120 +20,103 @@ function props(overrides: Partial<DeckEditorToolbarProps> = {}): DeckEditorToolb
     onSeparateCreaturesChange: vi.fn(),
     scale: 100,
     onScaleChange: vi.fn(),
+    oneColumn: false,
+    onOneColumnChange: vi.fn(),
+    quickAdd: null,
     ...overrides,
   }
 }
 
-function option(control: string, value: string): HTMLElement {
-  const el = document.querySelector<HTMLElement>(`[data-control="${control}"] [data-value="${value}"]`)
-  if (!el) throw new Error(`no ${control} option ${value}`)
-  return el
-}
+const openSelect = (testId: string) => fireEvent.click(screen.getByTestId(testId))
+const optionNames = () => screen.getAllByRole('option').map((el) => el.textContent)
+const openDisplay = () => fireEvent.click(screen.getByTestId('deck-display'))
 
 describe('DeckEditorToolbar', () => {
   afterEach(() => {
     cleanup()
   })
 
-  it('DCK-5: switching to List calls back and hides Copies and the card size in List view', () => {
+  it('DCK-5: the five views are tabs, the current one is marked and picking another calls back', () => {
     const onViewChange = vi.fn()
-    const { container, rerender } = render(<DeckEditorToolbar {...props({ onViewChange })} />)
-    expect(container.querySelector('[data-control="group"]')).not.toBeNull()
-    expect(container.querySelector('[data-control="copies"]')).not.toBeNull()
-    expect(container.querySelector('[data-control="sort"]')).not.toBeNull()
-    expect(screen.getByRole('slider')).toBeTruthy()
+    render(<DeckEditorToolbar {...props({ onViewChange })} />)
+    expect(screen.getAllByRole('tab')).toHaveLength(5)
+    expect(screen.getByTestId('deck-view-piles').getAttribute('aria-selected')).toBe('true')
+    for (const view of ['text', 'table', 'grid', 'images'] as const) {
+      fireEvent.click(screen.getByTestId(`deck-view-${view}`))
+      expect(onViewChange).toHaveBeenLastCalledWith(view)
+    }
+  })
 
-    fireEvent.click(option('view', 'list'))
-    expect(onViewChange).toHaveBeenCalledWith('list')
-
-    rerender(<DeckEditorToolbar {...props({ view: 'list' })} />)
-    expect(option('view', 'list').getAttribute('aria-pressed')).toBe('true')
+  it.each(['text', 'table'] as const)('DCK-5: %s has no copies nor card size', (view) => {
+    const { container } = render(<DeckEditorToolbar {...props({ view })} />)
+    openDisplay()
     expect(container.querySelector('[data-control="copies"]')).toBeNull()
     expect(screen.queryByRole('slider')).toBeNull()
   })
 
-  it('DCK-25: List view offers the same groupings as Piles and keeps the one picked', () => {
+  it('DCK-25: every grouping is offered in Text as in Piles, and Images draws no groups', () => {
     const onGroupChange = vi.fn()
-    const { container, rerender } = render(<DeckEditorToolbar {...props({ view: 'list', group: 'rarity', onGroupChange })} />)
-    expect(container.querySelectorAll('[data-control="group"] [data-value]')).toHaveLength(7)
-    expect(option('group', 'rarity').getAttribute('aria-pressed')).toBe('true')
-    expect(container.querySelector('[data-control="sort"]')).not.toBeNull()
-    fireEvent.click(option('group', 'cmc'))
+    const { rerender } = render(<DeckEditorToolbar {...props({ view: 'text', group: 'rarity', onGroupChange })} />)
+    expect(screen.getByTestId('deck-group').textContent).toContain(t('decks', 'group_rarity'))
+    openSelect('deck-group')
+    expect(screen.getAllByRole('option')).toHaveLength(7)
+    fireEvent.click(screen.getByRole('option', { name: t('decks', 'group_cmc') }))
     expect(onGroupChange).toHaveBeenCalledWith('cmc')
 
-    for (const view of ['piles', 'list'] as const) {
-      rerender(<DeckEditorToolbar {...props({ view, group: 'free' })} />)
-      expect(option('group', 'free').getAttribute('aria-pressed')).toBe('true')
-    }
+    rerender(<DeckEditorToolbar {...props({ view: 'images' })} />)
+    expect((screen.getByTestId('deck-group') as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('DCK-5: the toolbar is the stable hook for the editor controls', () => {
-    const { container } = render(<DeckEditorToolbar {...props()} />)
-    expect(container.querySelector('.deck-editor-toolbar')).not.toBeNull()
-    expect(container.querySelectorAll('[data-control="view"] [data-value]')).toHaveLength(2)
+  it('DCK-25: Text can be laid out in columns or in one column', () => {
+    const onOneColumnChange = vi.fn()
+    render(<DeckEditorToolbar {...props({ view: 'text', onOneColumnChange })} />)
+    openDisplay()
+    fireEvent.click(screen.getByRole('tab', { name: t('decks', 'layout_one') }))
+    expect(onOneColumnChange).toHaveBeenCalledWith(true)
   })
 
-  it('DCK-12: the Add cards toggle shows whether the drawer is open and calls back', () => {
+  it('DCK-12: the Card search toggle shows whether the catalogue is open and calls back', () => {
     const onToggleDrawer = vi.fn()
     const { rerender } = render(<DeckEditorToolbar {...props({ onToggleDrawer })} />)
-    const toggle = screen.getByRole('button', { name: t('decks', 'editor_add_cards') })
-    expect(toggle.getAttribute('aria-pressed')).toBe('true')
-
-    fireEvent.click(toggle)
+    const toggle = () => screen.getByRole('button', { name: t('decks', 'card_search') })
+    expect(toggle().getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(toggle())
     expect(onToggleDrawer).toHaveBeenCalledTimes(1)
-
     rerender(<DeckEditorToolbar {...props({ drawerOpen: false, onToggleDrawer })} />)
-    expect(screen.getByRole('button', { name: t('decks', 'editor_add_cards') }).getAttribute('aria-pressed')).toBe('false')
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('DCK-6: Group offers the five groupings as a labelled group and calls back with the chosen one', () => {
-    const onGroupChange = vi.fn()
-    render(<DeckEditorToolbar {...props({ onGroupChange })} />)
-    const group = screen.getByRole('group', { name: t('decks', 'editor_group') })
-    expect(group.getAttribute('data-control')).toBe('group')
-    expect(option('group', 'type').getAttribute('aria-pressed')).toBe('true')
-    expect(option('group', 'cmc').getAttribute('aria-pressed')).toBe('false')
-
-    fireEvent.click(option('group', 'color'))
-    expect(onGroupChange).toHaveBeenCalledWith('color')
-    fireEvent.click(option('group', 'free'))
-    expect(onGroupChange).toHaveBeenCalledWith('free')
-    const values = Array.from(document.querySelectorAll('[data-control="group"] [data-value]'), (el) => el.getAttribute('data-value'))
-    expect(values).toEqual(expect.arrayContaining(['type', 'cmc', 'color', 'rarity', 'free']))
-  })
-
-  it('DCK-15: Group offers colour identity and EDH power after rarity and before free, and calls back with them', () => {
-    const onGroupChange = vi.fn()
-    render(<DeckEditorToolbar {...props({ onGroupChange })} />)
-    const values = Array.from(document.querySelectorAll('[data-control="group"] [data-value]'), (el) => el.getAttribute('data-value'))
-    expect(values).toEqual(['type', 'cmc', 'color', 'rarity', 'identity', 'edh', 'free'])
-    fireEvent.click(option('group', 'identity'))
-    expect(onGroupChange).toHaveBeenCalledWith('identity')
-    fireEvent.click(option('group', 'edh'))
-    expect(onGroupChange).toHaveBeenCalledWith('edh')
-    expect(option('group', 'edh').textContent).toBe(t('decks', 'group_edh'))
-    expect(option('group', 'identity').textContent).toBe(t('decks', 'group_identity'))
+  it('DCK-15: Group offers the basic groupings, then colour identity and EDH power, then free', () => {
+    render(<DeckEditorToolbar {...props()} />)
+    openSelect('deck-group')
+    expect(optionNames()).toEqual([
+      t('decks', 'group_type'), t('decks', 'group_cmc'), t('decks', 'group_color'), t('decks', 'group_rarity'),
+      t('decks', 'group_identity'), t('decks', 'group_edh'), t('decks', 'group_free'),
+    ])
   })
 
   it('DCK-6: Sort picks mana value or name order and calls back', () => {
     const onSortChange = vi.fn()
     render(<DeckEditorToolbar {...props({ onSortChange })} />)
-    expect(option('sort', 'cmc').getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(option('sort', 'name'))
+    expect(screen.getByTestId('deck-sort').textContent).toContain(t('decks', 'sort_cmc'))
+    openSelect('deck-sort')
+    fireEvent.click(screen.getByRole('option', { name: t('decks', 'sort_name') }))
     expect(onSortChange).toHaveBeenCalledWith('name')
   })
 
   it('DCK-8: Copies picks separate or together and calls back', () => {
     const onCopiesChange = vi.fn()
     render(<DeckEditorToolbar {...props({ onCopiesChange })} />)
-    expect(option('copies', 'separate').getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(option('copies', 'together'))
+    openDisplay()
+    expect(screen.getByRole('tab', { name: t('decks', 'copies_separate') }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByRole('tab', { name: t('decks', 'copies_together') }))
     expect(onCopiesChange).toHaveBeenCalledWith('together')
   })
 
   it('DCK-1: the card size slider runs from 50% to 200% in steps of 10 and calls back with the value', () => {
     const onScaleChange = vi.fn()
     render(<DeckEditorToolbar {...props({ onScaleChange })} />)
+    openDisplay()
     const slider = screen.getByRole('slider', { name: t('decks', 'grid_size') }) as HTMLInputElement
     expect(slider.min).toBe('50')
     expect(slider.max).toBe('200')
@@ -144,34 +127,29 @@ describe('DeckEditorToolbar', () => {
     expect(onScaleChange).toHaveBeenCalledWith(150)
   })
 
-  it.each<DeckStacksGroup>(['cmc', 'color', 'rarity', 'identity', 'edh'])('DCK-16: the separate creatures toggle is shown for the %s grouping', (group) => {
+  it.each<DeckStacksGroup>(['cmc', 'color', 'rarity', 'identity', 'edh'])('DCK-16: separate creatures is offered for the %s grouping', (group) => {
     render(<DeckEditorToolbar {...props({ group })} />)
+    openDisplay()
     expect(document.querySelector('[data-control="separate-creatures"]')).not.toBeNull()
-    expect(screen.getByRole('button', { name: t('decks', 'toggle_separate_creatures') })).toBeTruthy()
   })
 
-  it.each<DeckStacksGroup>(['type', 'free'])('DCK-16: the separate creatures toggle is hidden for the %s grouping', (group) => {
+  it.each<DeckStacksGroup>(['type', 'free'])('DCK-16: separate creatures is hidden for the %s grouping', (group) => {
     render(<DeckEditorToolbar {...props({ group })} />)
+    openDisplay()
     expect(document.querySelector('[data-control="separate-creatures"]')).toBeNull()
   })
 
-  it('DCK-16: the separate creatures toggle is hidden in List view', () => {
-    render(<DeckEditorToolbar {...props({ group: 'cmc', view: 'list' })} />)
+  it('DCK-16: separate creatures is hidden outside Piles', () => {
+    render(<DeckEditorToolbar {...props({ group: 'cmc', view: 'text' })} />)
+    openDisplay()
     expect(document.querySelector('[data-control="separate-creatures"]')).toBeNull()
   })
 
-  it('DCK-16: the separate creatures toggle shows its state and calls back with the opposite', () => {
+  it.each([false, true])('DCK-16: separate creatures at %s calls back with the opposite', (separateCreatures) => {
     const onSeparateCreaturesChange = vi.fn()
-    const { rerender } = render(<DeckEditorToolbar {...props({ group: 'cmc', onSeparateCreaturesChange })} />)
-    const toggle = screen.getByRole('button', { name: t('decks', 'toggle_separate_creatures') })
-    expect(toggle.getAttribute('aria-pressed')).toBe('false')
-
-    fireEvent.click(toggle)
-    expect(onSeparateCreaturesChange).toHaveBeenCalledWith(true)
-
-    rerender(<DeckEditorToolbar {...props({ group: 'cmc', separateCreatures: true, onSeparateCreaturesChange })} />)
-    expect(screen.getByRole('button', { name: t('decks', 'toggle_separate_creatures') }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: t('decks', 'toggle_separate_creatures') }))
-    expect(onSeparateCreaturesChange).toHaveBeenLastCalledWith(false)
+    render(<DeckEditorToolbar {...props({ group: 'cmc', separateCreatures, onSeparateCreaturesChange })} />)
+    openDisplay()
+    fireEvent.click(screen.getByLabelText(t('decks', 'toggle_separate_creatures')))
+    expect(onSeparateCreaturesChange).toHaveBeenCalledWith(!separateCreatures)
   })
 })

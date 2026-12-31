@@ -5,6 +5,7 @@ import {
   Gamepad2, Gauge, Gem, File, Folder, Globe, Hand, Hourglass, House, Inbox, Info, Key, Keyboard, Landmark, Layers, LayoutGrid, List, Lock, LockOpen, LogOut, Map, Maximize, Medal, Minimize, MessageCircle,
   Ellipsis, Minus, MapPin, Mountain, Package, Palette, Pause, Pencil, Play, Plus, RefreshCw, RotateCcw, RotateCw, Save, Scale, ScrollText, Search, Send, Settings,
   Star, Smile, Square, Tag, Hash, Trash, TriangleAlert, TreePine, Trophy, Undo2, Upload, UserCheck, Users, UserX, VolumeX, Wand, Wind, X, Zap, ZoomIn,
+  Columns3, GalleryVerticalEnd, Images, SlidersHorizontal, TableProperties,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -127,6 +128,11 @@ export type IconName =
   | 'chevronLeft'
   | 'chevronRight'
   | 'volume'
+  | 'columns'
+  | 'piles'
+  | 'images'
+  | 'sliders'
+  | 'table'
 
 const LUCIDE_ICONS: Record<string, LucideIcon> = {
   trophy: Trophy,
@@ -223,6 +229,11 @@ const LUCIDE_ICONS: Record<string, LucideIcon> = {
   chevronLeft: ChevronLeft,
   chevronRight: ChevronRight,
   volume: Volume2,
+  columns: Columns3,
+  piles: GalleryVerticalEnd,
+  images: Images,
+  sliders: SlidersHorizontal,
+  table: TableProperties,
 }
 
 interface IconProps extends React.SVGProps<SVGSVGElement> {

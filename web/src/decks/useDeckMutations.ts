@@ -290,6 +290,22 @@ export function useDeckMutations(deps: Deps) {
     schedulePersist(pileId ? editPiles(deck, after, (sp) => addCopies(sp, key, pileId, 1)) : after)
   }
 
+  const handleAddCopies = (k: string, copies: number, pileId?: string) => {
+    if (!deck) return
+    const { isSide, key } = splitKey(k)
+    const before = isSide ? deck.sideboard : deck.cards
+    let list = before
+    for (let i = 0; i < copies; i += 1) list = incrementInList(list, key)
+    if (list === before) return
+    if (isSide) {
+      schedulePersist({ ...deck, sideboard: list })
+      return
+    }
+    const added = copiesOf(list, key) - copiesOf(before, key)
+    const after = { ...deck, cards: list }
+    schedulePersist(pileId ? editPiles(deck, after, (sp) => addCopies(sp, key, pileId, added)) : after)
+  }
+
   const handleDec = (k: string, pileId?: string) => {
     if (!deck) return
     const { isSide, key } = splitKey(k)
@@ -502,7 +518,7 @@ export function useDeckMutations(deps: Deps) {
 
   return {
     handleAddFromSearch, handleSwap, handleDropCardOnDeck,
-    handleInc, handleDec, handleRemove, handleSetCover, handleSetCommander, handleSetPartner,
+    handleInc, handleAddCopies, handleDec, handleRemove, handleSetCover, handleSetCommander, handleSetPartner,
     handleAssignPile, handleRenamePile, handleRemovePile, handleStacksDrop,
     handleAddBasicLand, handleRemoveBasicLand, handleApplySuggestedLands,
     handleChangePrinting, handleApplyPrinting, handleApplyImport, handleDropFile, handleResolvePrintings,

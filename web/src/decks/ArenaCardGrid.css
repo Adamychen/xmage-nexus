@@ -242,6 +242,8 @@
   text-align: center;
 }
 
+.arena-grid-status-box.is-idle { padding-block: var(--sp-3); }
+
 .arena-grid-status-box.is-error {
   color: var(--err);
 }

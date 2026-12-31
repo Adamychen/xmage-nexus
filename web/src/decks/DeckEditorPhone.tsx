@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { DeckV2 } from './types'
 import { ALL_FORMATS } from './formatRules'
 import type { ValidationIssue } from './formatRules'
@@ -6,9 +6,10 @@ import type { DeckExportKind } from './exportDeckFile'
 import { DeckExportDialog } from './DeckExportDialog'
 import { EXPORT_KINDS, legalityOf } from './DeckEditorTopBar'
 import { CardSizeSlider } from './CardSizeSlider'
+import { DECK_GROUPS, VIEW_META } from './DeckEditorToolbar'
 import { canSeparateCreatures } from './stackColumns'
 import { DECK_STACKS_SCALE_MAX, DECK_STACKS_SCALE_MIN, DECK_STACKS_SCALE_STEP } from './stacksScale'
-import type { DeckEditorView, DeckStacksCopies, DeckStacksGroup, DeckStacksSort } from '../state/persistence'
+import { DECK_EDITOR_VIEWS, type DeckEditorView, type DeckStacksCopies, type DeckStacksGroup, type DeckStacksSort } from '../state/persistence'
 import Button from '../ui/Button'
 import Select from '../ui/Select'
 import ChipButton from '../ui/ChipButton'
@@ -22,16 +23,6 @@ import { useTranslation } from '../i18n'
 import './DeckEditorPhone.css'
 
 export type PhoneZone = 'main' | 'side'
-
-const GROUPS: { value: DeckStacksGroup; key: 'group_type' | 'group_cmc' | 'group_color' | 'group_identity' | 'group_edh' | 'group_rarity' | 'group_free' }[] = [
-  { value: 'type', key: 'group_type' },
-  { value: 'cmc', key: 'group_cmc' },
-  { value: 'color', key: 'group_color' },
-  { value: 'rarity', key: 'group_rarity' },
-  { value: 'identity', key: 'group_identity' },
-  { value: 'edh', key: 'group_edh' },
-  { value: 'free', key: 'group_free' },
-]
 
 export interface DeckEditorPhoneTopBarProps {
   name: string
@@ -94,7 +85,7 @@ export function DeckEditorPhoneTopBar({
   const issuesId = useId()
   const [showIssues, setShowIssues] = useState(false)
   const legality = legalityOf(format, mainCount, issues)
-  const piles = view === 'piles'
+  const withCards = view === 'piles' || view === 'grid' || view === 'images'
   const legalText = legality.isValid
     ? t('decks', 'legal_in', { format })
     : legality.shortBy > 0 ? t('decks', 'cards_short', { n: legality.shortBy }) : legality.message
@@ -131,37 +122,41 @@ export function DeckEditorPhoneTopBar({
             </MenuItem>
           ))}
           <MenuItem role="menuitem" icon="hand" onClick={onSample}>{t('decks', 'builder_sample')}</MenuItem>
-          <MenuItem role="menuitem" icon="layers" onClick={() => onViewChange(piles ? 'list' : 'piles')}>
-            {`${t('decks', 'editor_view')}: ${piles ? t('decks', 'editor_view_piles') : t('decks', 'editor_view_list')}`}
+          <MenuCaption>{t('decks', 'editor_view')}</MenuCaption>
+          {DECK_EDITOR_VIEWS.map((id) => (
+            <MenuItem key={id} role="menuitemradio" aria-checked={view === id} icon={VIEW_META[id].icon} selected={view === id} onClick={() => onViewChange(id)}>
+              {t('decks', VIEW_META[id].key)}
+            </MenuItem>
+          ))}
+          <MenuCaption>{t('decks', 'display')}</MenuCaption>
+          <MenuItem role="menuitem" onClick={() => onSortChange(sort === 'cmc' ? 'name' : 'cmc')}>
+            {`${t('decks', 'editor_sort')}: ${sort === 'cmc' ? t('decks', 'sort_cmc') : t('decks', 'sort_name')}`}
           </MenuItem>
-          {piles && (
-            <>
-              <MenuItem role="menuitem" onClick={() => onCopiesChange(copies === 'separate' ? 'together' : 'separate')}>
-                {`${t('decks', 'editor_copies')}: ${copies === 'separate' ? t('decks', 'copies_separate') : t('decks', 'copies_together')}`}
-              </MenuItem>
-              <MenuItem role="menuitem" onClick={() => onSortChange(sort === 'cmc' ? 'name' : 'cmc')}>
-                {`${t('decks', 'editor_sort')}: ${sort === 'cmc' ? t('decks', 'sort_cmc') : t('decks', 'sort_name')}`}
-              </MenuItem>
-              {canSeparateCreatures(group) && (
-                <MenuItem
-                  role="menuitemcheckbox"
-                  aria-checked={separateCreatures}
-                  selected={separateCreatures}
-                  onClick={() => onSeparateCreaturesChange(!separateCreatures)}
-                >
-                  {t('decks', 'toggle_separate_creatures')}
-                </MenuItem>
-              )}
-              <div className="deck-phone-menu-size" onClick={(e) => e.stopPropagation()}>
-                <CardSizeSlider
-                  value={scale}
-                  min={DECK_STACKS_SCALE_MIN}
-                  max={DECK_STACKS_SCALE_MAX}
-                  step={DECK_STACKS_SCALE_STEP}
-                  onChange={onScaleChange}
-                />
-              </div>
-            </>
+          {withCards && (
+            <MenuItem role="menuitem" onClick={() => onCopiesChange(copies === 'separate' ? 'together' : 'separate')}>
+              {`${t('decks', 'editor_copies')}: ${copies === 'separate' ? t('decks', 'copies_separate') : t('decks', 'copies_together')}`}
+            </MenuItem>
+          )}
+          {view === 'piles' && canSeparateCreatures(group) && (
+            <MenuItem
+              role="menuitemcheckbox"
+              aria-checked={separateCreatures}
+              selected={separateCreatures}
+              onClick={() => onSeparateCreaturesChange(!separateCreatures)}
+            >
+              {t('decks', 'toggle_separate_creatures')}
+            </MenuItem>
+          )}
+          {withCards && (
+            <div className="deck-phone-menu-size" onClick={(e) => e.stopPropagation()}>
+              <CardSizeSlider
+                value={scale}
+                min={DECK_STACKS_SCALE_MIN}
+                max={DECK_STACKS_SCALE_MAX}
+                step={DECK_STACKS_SCALE_STEP}
+                onChange={onScaleChange}
+              />
+            </div>
           )}
           <MenuCaption>{t('common', 'card_language')}</MenuCaption>
           {cardLanguages.map((cl) => (
@@ -242,7 +237,7 @@ export function DeckEditorPhoneControls({
         ]}
       />
       <div className="deck-phone-groups" role="group" aria-label={t('decks', 'editor_group')}>
-        {GROUPS.map((g) => (
+        {DECK_GROUPS.map((g) => (
           <ChipButton
             key={g.value}
             size="sm"
@@ -259,31 +254,15 @@ export function DeckEditorPhoneControls({
   )
 }
 
-export function useCreditsClearance(): number {
-  const [clearance, setClearance] = useState(0)
-  useLayoutEffect(() => {
-    const footer = document.querySelector<HTMLElement>('.app-attribution')
-    if (!footer) return
-    const measure = () => setClearance(Math.ceil(footer.getBoundingClientRect().height))
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(footer)
-    return () => observer.disconnect()
-  }, [])
-  return clearance
-}
-
-export function DeckEditorPhoneBottomBar({ onAddCards, onCurve, creditsClearance }: { onAddCards: () => void; onCurve: () => void; creditsClearance: number }) {
+export function DeckEditorPhoneBottomBar({ onAddCards, onCurve }: { onAddCards: () => void; onCurve: () => void }) {
   const { t } = useTranslation()
-  const style = { '--credits-clearance': `${creditsClearance}px` } as CSSProperties
   return (
-    <div className="deck-phone-bar" style={style}>
+    <div className="deck-phone-bar">
       <Button variant="primary" icon="plus" className="deck-phone-add" onClick={onAddCards}>
         {t('decks', 'editor_add_cards')}
       </Button>
       <Button variant="secondary" icon="chart" className="deck-phone-curve" onClick={onCurve}>
-        {t('decks', 'phone_curve')}
+        {t('decks', 'deck_stats')}
       </Button>
     </div>
   )

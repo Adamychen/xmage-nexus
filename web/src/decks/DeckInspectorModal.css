@@ -102,18 +102,16 @@
 
 .inspector-section-title {
   font-size: var(--fs-xs);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--fg-2);
-  text-transform: uppercase;
   margin-bottom: var(--sp-1);
 }
 
 .inspector-section-title--sideboard { margin-top: var(--sp-3); }
 
 .inspector-info-label {
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  text-transform: uppercase;
+  font-size: var(--fs-xs);
+  font-weight: 600;
   color: var(--fg-3);
 }
 .inspector-cover-grid {

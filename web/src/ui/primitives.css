@@ -296,6 +296,9 @@
     box-shadow: none;
   }
   .ui-menu-item:hover:not(:disabled) { color: var(--fg-1); background: var(--ink-3); }
+  .ui-menu-item kbd { margin-inline-start: auto; color: var(--fg-3); font: inherit; font-size: var(--fs-xs); font-weight: 400; }
+  .ui-menu-title { padding: var(--sp-1h) var(--sp-2h); color: var(--fg-3); font-size: var(--fs-xs); }
+  .ui-context-menu { min-width: 230px; }
   .ui-menu-item--danger { color: var(--err); }
   .ui-menu-item--danger:hover:not(:disabled) { color: var(--err); background: var(--err-surface); }
   .ui-menu-item--selected { color: var(--fg-hi); font-weight: 700; background: var(--brand-soft); }

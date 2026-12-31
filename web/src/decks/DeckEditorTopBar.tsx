@@ -1,15 +1,17 @@
 import { useId, useRef, useState } from 'react'
 import type { DeckV2 } from './types'
-import { deckInitials } from './types'
 import { ALL_FORMATS, FORMAT_CONFIGS } from './formatRules'
 import type { ValidationIssue } from './formatRules'
 import type { DeckExportKind } from './exportDeckFile'
 import { DeckExportDialog } from './DeckExportDialog'
+import { ManaPip } from './ArenaManaSymbols'
 import Button from '../ui/Button'
+import Icon from '../ui/Icon'
 import Select from '../ui/Select'
 import DropdownMenu from '../ui/DropdownMenu'
 import MenuItem from '../ui/MenuItem'
-import LanguageSelector from '../i18n/LanguageSelector'
+import { useAnchoredPanel } from '../ui/anchoredPanel'
+import { useEscape } from '../ui/useEscape'
 import { useTranslation } from '../i18n'
 import './DeckEditorTopBar.css'
 
@@ -19,6 +21,7 @@ export interface DeckEditorTopBarProps {
   format: DeckV2['format']
   onFormatChange: (format: DeckV2['format']) => void
   coverArtUrl?: string | null
+  colors: readonly string[]
   mainCount: number
   sideCount: number
   issues: ValidationIssue[]
@@ -52,6 +55,7 @@ export function DeckEditorTopBar({
   format,
   onFormatChange,
   coverArtUrl,
+  colors,
   mainCount,
   sideCount,
   issues,
@@ -66,148 +70,116 @@ export function DeckEditorTopBar({
   const { t } = useTranslation()
   const issuesId = useId()
   const chipRef = useRef<HTMLButtonElement>(null)
-  const [issuesPos, setIssuesPos] = useState<{ x: number; y: number } | null>(null)
+  const issuesRef = useRef<HTMLDivElement>(null)
+  const [issuesOpen, setIssuesOpen] = useState(false)
+  const [exportKind, setExportKind] = useState<DeckExportKind | null>(null)
 
   const legality = legalityOf(format, mainCount, issues)
   const isValid = legality.isValid
   const chipText = isValid ? t('decks', 'legal_in', { format }) : legality.shortBy > 0 ? t('decks', 'cards_short', { n: legality.shortBy }) : legality.message
-  const chipTitle = issues.length > 0 ? issues.map((i) => `• ${i.message}`).join('\n') : undefined
-  const showIssues = issuesPos !== null && issues.length > 0
-
-  const toggleIssues = () => {
-    if (issuesPos) {
-      setIssuesPos(null)
-      return
-    }
-    const rect = chipRef.current?.getBoundingClientRect()
-    if (!rect) return
-    setIssuesPos({
-      x: Math.max(8, Math.min(rect.left, window.innerWidth - 360)),
-      y: rect.bottom + 6,
-    })
-  }
-
-  const [exportKind, setExportKind] = useState<DeckExportKind | null>(null)
-
   const chipClass = `deck-editor-legality ${isValid ? 'is-valid' : 'is-invalid'}`
+  const chipBody = <><Icon name={isValid ? 'check' : 'alert'} size={15} /> {chipText}</>
+  const showIssues = issuesOpen && issues.length > 0
+
+  useEscape(() => {
+    setIssuesOpen(false)
+    chipRef.current?.focus()
+  }, showIssues)
+  useAnchoredPanel(showIssues, chipRef, issuesRef, { align: 'start', matchWidth: false })
 
   return (
-    <header className="deck-editor-topbar">
-      <div className="deck-editor-identity">
-        <Button variant="subtle" size="sm" icon="chevronLeft" className="deck-editor-back builder-back" onClick={onBack}>
+    <header className="deck-hero">
+      {coverArtUrl && <img src={coverArtUrl} alt="" className="deck-hero-art" />}
+      <div className="deck-hero-body">
+        <Button variant="link" icon="chevronLeft" className="deck-hero-back builder-back" onClick={onBack}>
           {t('decks', 'my_decks')}
         </Button>
+        <input
+          className="deck-hero-name"
+          value={name}
+          onChange={(e) => onNameChange(e.target.value)}
+          placeholder={t('decks', 'builder_deck_name_placeholder')}
+          aria-label={t('decks', 'builder_deck_name_placeholder')}
+          title={t('decks', 'builder_deck_name_placeholder')}
+        />
 
-        <div className="deck-editor-cover" aria-hidden="true">
-          {coverArtUrl ? (
-            <img src={coverArtUrl} alt="" className="deck-editor-cover-img" />
-          ) : (
-            <span className="deck-editor-cover-fallback">{name.trim() ? deckInitials(name) : 'MTG'}</span>
-          )}
-        </div>
-
-        <div className="deck-editor-title">
-          <input
-            className="deck-editor-name"
-            value={name}
-            onChange={(e) => onNameChange(e.target.value)}
-            placeholder={t('decks', 'builder_deck_name_placeholder')}
-            aria-label={t('decks', 'builder_deck_name_placeholder')}
-            title={t('decks', 'builder_deck_name_placeholder')}
+        <div className="deck-hero-meta">
+          <Select
+            value={format}
+            onChange={onFormatChange}
+            className="deck-editor-format"
+            aria-label={t('lobby', 'filter_format_label')}
+            options={ALL_FORMATS.map((f) => ({ value: f, label: f }))}
           />
-
-          <div className="deck-editor-meta">
-            <Select
-              value={format}
-              onChange={onFormatChange}
-              className="deck-editor-format"
-              aria-label={t('lobby', 'filter_format_label')}
-              options={ALL_FORMATS.map((f) => ({ value: f, label: f }))}
-            />
-
-            {issues.length > 0 ? (
-              <button
-                type="button"
-                ref={chipRef}
-                className={chipClass}
-                onClick={toggleIssues}
-                aria-expanded={showIssues}
-                aria-controls={showIssues ? issuesId : undefined}
-                title={chipTitle}
-              >
-                {chipText}
-              </button>
-            ) : (
-              <span className={chipClass}>{chipText}</span>
-            )}
-
-            <span className="deck-editor-counts">
-              {mainCount} {t('decks', 'zone_main')} · {sideCount} {t('decks', 'sideboard')}
-            </span>
-
-            <div className="deck-editor-save" role="status" aria-live="polite">
-              {saveState === 'error' && (
-                <button type="button" className="deck-editor-save-retry" onClick={onRetrySave}>
-                  {t('decks', 'save_failed_retry')}
-                </button>
-              )}
-              {(saveState === 'saving' || saveState === 'saved') && (
-                <span className="deck-editor-save-text">
-                  {saveState === 'saving' ? t('decks', 'builder_saving') : t('decks', 'builder_saved')}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {showIssues && (
-            <div
-              className="deck-editor-issues"
-              id={issuesId}
-              role="region"
-              aria-label={t('decks', 'builder_legality_issues')}
-              style={{ left: `${issuesPos.x}px`, top: `${issuesPos.y}px` }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setIssuesPos(null)
-              }}
-            >
-              <div className="deck-editor-issues-title">{t('decks', 'builder_legality_issues')}</div>
-              <ul>
-                {issues.map((issue, idx) => (
-                  <li key={`${issue.type}-${idx}`} className={`is-${issue.severity}`}>
-                    {issue.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {colors.length > 0 && (
+            <span className="deck-hero-pips">{colors.map((c) => <ManaPip key={c} symbol={c} size={17} />)}</span>
           )}
+          <span className="deck-editor-counts">
+            {mainCount} {t('decks', 'zone_main')} · {sideCount} {t('decks', 'sideboard')}
+          </span>
+          {issues.length > 0 ? (
+            <button
+              type="button"
+              ref={chipRef}
+              className={chipClass}
+              onClick={() => setIssuesOpen((open) => !open)}
+              aria-expanded={showIssues}
+              aria-controls={showIssues ? issuesId : undefined}
+            >
+              {chipBody}
+            </button>
+          ) : (
+            <span className={chipClass}>{chipBody}</span>
+          )}
+          <span className="deck-editor-save" role="status" aria-live="polite">
+            {saveState === 'error' && (
+              <Button variant="soft-danger" size="sm" className="deck-editor-save-retry" onClick={onRetrySave}>
+                {t('decks', 'save_failed_retry')}
+              </Button>
+            )}
+            {saveState === 'saving' && t('decks', 'builder_saving')}
+            {saveState === 'saved' && t('decks', 'builder_saved')}
+          </span>
         </div>
-      </div>
 
-      <div className="deck-editor-actions">
-        <DropdownMenu
-          label={t('decks', 'export_deck')}
-          icon="download"
-          direction="down"
-          align="end"
-          className="deck-editor-export"
-          data-testid="deck-editor-export"
-        >
-          {EXPORT_KINDS.map((item) => (
-            <MenuItem key={item.kind} role="menuitem" icon={item.icon} onClick={() => setExportKind(item.kind)}>
-              {item.label}
-            </MenuItem>
-          ))}
-        </DropdownMenu>
-        <Button variant="subtle" size="sm" icon="download" onClick={onImport} title={t('decks', 'import_hint')}>
-          {t('decks', 'import_deck')}
-        </Button>
-        <Button variant="subtle" size="sm" icon="hand" onClick={onSample} title={t('decks', 'sample_london')}>
-          {t('decks', 'builder_sample')}
-        </Button>
-        <Button variant="primary" size="sm" className="deck-editor-done" data-testid="builder-done" onClick={onDone}>
-          {t('common', 'done')}
-        </Button>
-        <LanguageSelector compact showCardLangToggle />
+        {showIssues && (
+          <div
+            ref={issuesRef}
+            className="ui-popover ui-popover--fixed deck-editor-issues"
+            id={issuesId}
+            role="region"
+            aria-label={t('decks', 'builder_legality_issues')}
+          >
+            <b>{t('decks', 'builder_legality_issues')}</b>
+            <ul>
+              {issues.map((issue, idx) => (
+                <li key={`${issue.type}-${idx}`} className={`is-${issue.severity}`}>{issue.message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="deck-hero-actions">
+          <Button icon="hand" onClick={onSample}>{t('decks', 'builder_sample')}</Button>
+          <Button icon="download" onClick={onImport} title={t('decks', 'import_hint')}>{t('decks', 'import_deck')}</Button>
+          <DropdownMenu
+            label={t('decks', 'deck_export')}
+            icon="upload"
+            direction="down"
+            align="start"
+            className="deck-editor-export"
+            data-testid="deck-editor-export"
+          >
+            {EXPORT_KINDS.map((item) => (
+              <MenuItem key={item.kind} role="menuitem" icon={item.icon} onClick={() => setExportKind(item.kind)}>
+                {item.label}
+              </MenuItem>
+            ))}
+          </DropdownMenu>
+          <Button variant="primary" className="deck-editor-done" data-testid="builder-done" onClick={onDone}>
+            {t('common', 'done')}
+          </Button>
+        </div>
       </div>
       {exportKind && <DeckExportDialog deck={deck} kind={exportKind} onClose={() => setExportKind(null)} />}
     </header>

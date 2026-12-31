@@ -41,11 +41,9 @@
   border: 1px solid var(--gold-500);
   color: var(--gold-300);
   font-size: var(--fs-xs);
-  font-weight: 800;
+  font-weight: 600;
   padding: var(--sp-1) var(--sp-2h);
   border-radius: var(--r-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   backdrop-filter: blur(4px);
 }
 

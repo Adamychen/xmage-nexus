@@ -49,6 +49,7 @@ function props(overrides: Partial<CardFocusPanelProps> = {}): CardFocusPanelProp
     onRemoveAll: fn,
     onSwapZone: fn,
     onChangePrinting: fn,
+    onCustomArt: fn,
     onSetCover: fn,
     onSetCommander: fn,
     onSetPartner: fn,
@@ -59,8 +60,12 @@ function props(overrides: Partial<CardFocusPanelProps> = {}): CardFocusPanelProp
 }
 
 function button(name: string): HTMLButtonElement {
-  return screen.getByRole('button', { name }) as HTMLButtonElement
+  const found = screen.getAllByRole('button').find((el) => [el.getAttribute('aria-label'), el.textContent?.replace(/[SP]$/, ''), el.textContent].includes(name))
+  if (!found) throw new Error(`no button ${name}`)
+  return found as HTMLButtonElement
 }
+
+const hasButton = (name: string) => screen.getAllByRole('button').some((el) => el.textContent?.startsWith(name))
 
 describe('CardFocusPanel', () => {
   afterEach(() => {
@@ -69,13 +74,11 @@ describe('CardFocusPanel', () => {
     resetCustomCardArtCache()
   })
 
-  it('DCK-10: shows the card image, name, type line, rarity, mana value and the counts in each zone', () => {
+  it('DCK-10: shows the card image, name, printing and the counts in each zone', () => {
     render(<CardFocusPanel {...props({ inMain: 3, inSide: 1 })} />)
     expect(screen.getByRole('img', { name: 'Lightning Bolt' }).getAttribute('src')).toBe('https://img.example/bolt.jpg')
     expect(screen.getByRole('heading', { name: 'Lightning Bolt' })).toBeTruthy()
-    expect(screen.getByText('Instant')).toBeTruthy()
-    expect(screen.getByText(t('decks', 'pile_cmc', { n: 1 }))).toBeTruthy()
-    expect(screen.getByText(t('decks', 'rarity_common'))).toBeTruthy()
+    expect(screen.getByText('M10 146')).toBeTruthy()
     expect(screen.getByText(t('decks', 'focus_counts', { main: 3, side: 1 }))).toBeTruthy()
   })
 
@@ -140,41 +143,43 @@ describe('CardFocusPanel', () => {
   it('DCK-9: the zone button names the other zone and swaps the card', () => {
     const onSwapZone = vi.fn()
     const { unmount } = render(<CardFocusPanel {...props({ onSwapZone })} />)
-    expect(screen.getByRole('button', { name: t('decks', 'focus_to_side') })).toBeTruthy()
-    fireEvent.click(button(t('decks', 'focus_to_side')))
+    fireEvent.click(button(t('decks', 'strip_move_to_side')))
     expect(onSwapZone).toHaveBeenCalledWith(bolt)
     unmount()
 
     render(<CardFocusPanel {...props({ zone: 'side' })} />)
-    expect(screen.getByRole('button', { name: t('decks', 'focus_to_main') })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: t('decks', 'focus_to_side') })).toBeNull()
+    expect(hasButton(t('decks', 'strip_move_to_main'))).toBe(true)
+    expect(hasButton(t('decks', 'strip_move_to_side'))).toBe(false)
   })
 
-  it('DCK-9: Printing and Cover call their callbacks, Cover shows the current cover', () => {
+  it('DCK-9: Printing, Custom art and Cover call their callbacks, and the current cover is marked', () => {
     const onChangePrinting = vi.fn()
+    const onCustomArt = vi.fn()
     const onSetCover = vi.fn()
-    const { unmount } = render(<CardFocusPanel {...props({ onChangePrinting, onSetCover })} />)
-    fireEvent.click(button(t('decks', 'focus_printing')))
+    const { unmount } = render(<CardFocusPanel {...props({ onChangePrinting, onCustomArt, onSetCover })} />)
+    fireEvent.click(button(t('decks', 'change_printing')))
     expect(onChangePrinting).toHaveBeenCalledWith(bolt)
-    expect(button(t('decks', 'focus_cover')).getAttribute('aria-pressed')).toBe('false')
-    fireEvent.click(button(t('decks', 'focus_cover')))
+    fireEvent.click(button(t('decks', 'custom_art')))
+    expect(onCustomArt).toHaveBeenCalledWith(bolt)
+    expect(button(t('decks', 'strip_cover_use')).getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(button(t('decks', 'strip_cover_use')))
     expect(onSetCover).toHaveBeenCalledWith(bolt)
     unmount()
 
     render(<CardFocusPanel {...props({ isCover: true })} />)
-    expect(button(t('decks', 'focus_cover')).getAttribute('aria-pressed')).toBe('true')
+    expect(button(t('decks', 'strip_cover_current')).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('DCK-9: commander and partner buttons appear only in commander formats', () => {
     const onSetCommander = vi.fn()
     const onSetPartner = vi.fn()
     const { unmount } = render(<CardFocusPanel {...props({ isCommanderFormat: false })} />)
-    expect(screen.queryByRole('button', { name: t('decks', 'pile_commander') })).toBeNull()
-    expect(screen.queryByRole('button', { name: t('decks', 'focus_partner') })).toBeNull()
+    expect(hasButton(t('decks', 'commander_set'))).toBe(false)
+    expect(hasButton(t('decks', 'focus_partner'))).toBe(false)
     unmount()
 
     render(<CardFocusPanel {...props({ isCommanderFormat: true, onSetCommander, onSetPartner })} />)
-    fireEvent.click(button(t('decks', 'pile_commander')))
+    fireEvent.click(button(t('decks', 'commander_set')))
     expect(onSetCommander).toHaveBeenCalledWith(bolt)
     fireEvent.click(button(t('decks', 'focus_partner')))
     expect(onSetPartner).toHaveBeenCalledWith(bolt)
@@ -182,7 +187,7 @@ describe('CardFocusPanel', () => {
 
   it('DCK-9: the commander and partner buttons are disabled when the card cannot be a commander', () => {
     render(<CardFocusPanel {...props({ isCommanderFormat: true, canBeCommander: false })} />)
-    expect((button(t('decks', 'pile_commander'))).disabled).toBe(true)
+    expect((button(t('decks', 'commander_set'))).disabled).toBe(true)
     expect((button(t('decks', 'focus_partner'))).disabled).toBe(true)
   })
 

@@ -1,209 +1,91 @@
-import type { DeckEditorView, DeckStacksCopies, DeckStacksGroup, DeckStacksSort } from '../state/persistence'
+import type { ReactNode } from 'react'
+import { DECK_EDITOR_VIEWS, type DeckEditorView, type DeckStacksGroup, type DeckStacksSort } from '../state/persistence'
 import Button from '../ui/Button'
+import Icon, { type IconName } from '../ui/Icon'
+import Select from '../ui/Select'
+import Tabs from '../ui/Tabs'
 import { useTranslation } from '../i18n'
-import { CardSizeSlider } from './CardSizeSlider'
-import { canSeparateCreatures } from './stackColumns'
-import { DECK_STACKS_SCALE_MAX, DECK_STACKS_SCALE_MIN, DECK_STACKS_SCALE_STEP } from './stacksScale'
+import { DeckDisplayMenu, type DeckDisplayMenuProps } from './DeckDisplayMenu'
 import './DeckEditorToolbar.css'
 
-export interface DeckEditorToolbarProps {
+export interface DeckEditorToolbarProps extends DeckDisplayMenuProps {
+  quickAdd: ReactNode
   drawerOpen: boolean
   onToggleDrawer: () => void
-  view: DeckEditorView
   onViewChange: (view: DeckEditorView) => void
-  group: DeckStacksGroup
   onGroupChange: (group: DeckStacksGroup) => void
-  copies: DeckStacksCopies
-  onCopiesChange: (copies: DeckStacksCopies) => void
   sort: DeckStacksSort
   onSortChange: (sort: DeckStacksSort) => void
-  separateCreatures: boolean
-  onSeparateCreaturesChange: (separate: boolean) => void
-  scale: number
-  onScaleChange: (scale: number) => void
-  layout?: 'vertical' | 'horizontal'
-  onToggleLayout?: () => void
 }
 
-interface SegmentOption<T extends string> {
-  value: T
-  label: string
+export const VIEW_META: Record<DeckEditorView, { icon: IconName; key: 'view_text' | 'view_table' | 'editor_view_piles' | 'view_grid' | 'view_images' }> = {
+  text: { icon: 'columns', key: 'view_text' },
+  table: { icon: 'table', key: 'view_table' },
+  piles: { icon: 'piles', key: 'editor_view_piles' },
+  grid: { icon: 'layoutGrid', key: 'view_grid' },
+  images: { icon: 'images', key: 'view_images' },
 }
 
-function Segmented<T extends string>({
-  control,
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  control: string
-  label: string
-  options: SegmentOption<T>[]
-  value: T
-  onChange: (value: T) => void
-}) {
-  return (
-    <div role="group" aria-label={label} className="deck-editor-group" data-control={control}>
-      <span className="deck-editor-group-label" aria-hidden="true">
-        {label}
-      </span>
-      <div className="deck-editor-seg">
-        {options.map((option) => {
-          const selected = option.value === value
-          return (
-            <button
-              key={option.value}
-              type="button"
-              className={`deck-editor-seg-btn${selected ? ' is-selected' : ''}`}
-              aria-pressed={selected}
-              data-value={option.value}
-              onClick={() => onChange(option.value)}
-            >
-              {option.label}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
+export const DECK_GROUPS: { value: DeckStacksGroup; key: 'group_type' | 'group_cmc' | 'group_color' | 'group_identity' | 'group_edh' | 'group_rarity' | 'group_free' }[] = [
+  { value: 'type', key: 'group_type' },
+  { value: 'cmc', key: 'group_cmc' },
+  { value: 'color', key: 'group_color' },
+  { value: 'rarity', key: 'group_rarity' },
+  { value: 'identity', key: 'group_identity' },
+  { value: 'edh', key: 'group_edh' },
+  { value: 'free', key: 'group_free' },
+]
 
-export function DeckEditorToolbar({
-  drawerOpen,
-  onToggleDrawer,
-  view,
-  onViewChange,
-  group,
-  onGroupChange,
-  copies,
-  onCopiesChange,
-  sort,
-  onSortChange,
-  separateCreatures,
-  onSeparateCreaturesChange,
-  scale,
-  onScaleChange,
-  layout = 'vertical',
-  onToggleLayout,
-}: DeckEditorToolbarProps) {
+export function DeckEditorToolbar({ quickAdd, drawerOpen, onToggleDrawer, onViewChange, onGroupChange, sort, onSortChange, ...display }: DeckEditorToolbarProps) {
   const { t } = useTranslation()
-  const piles = view === 'piles'
+  const { view, group } = display
+  const caption = (name: string, value: string) => <><span className="deck-toolbar-caption">{name}</span> {value}</>
+  const groupKey = DECK_GROUPS.find((g) => g.value === group)?.key ?? 'group_type'
 
   return (
     <div className="deck-editor-toolbar">
-      <Button
-        variant="subtle"
-        size="sm"
-        icon="search"
-        className="deck-editor-drawer-toggle"
-        aria-pressed={drawerOpen}
-        onClick={onToggleDrawer}
-      >
-        {t('decks', 'editor_add_cards')}
+      {quickAdd}
+      <Button variant={drawerOpen ? 'soft' : 'subtle'} icon="sliders" className="deck-editor-drawer-toggle" aria-expanded={drawerOpen} onClick={onToggleDrawer}>
+        {t('decks', 'card_search')}
       </Button>
 
-      <Segmented<DeckEditorView>
-        control="view"
+      <Tabs<DeckEditorView>
+        className="deck-editor-views"
+        variant="segmented"
         label={t('decks', 'editor_view')}
         value={view}
         onChange={onViewChange}
-        options={[
-          { value: 'piles', label: t('decks', 'editor_view_piles') },
-          { value: 'list', label: t('decks', 'editor_view_list') },
-        ]}
+        items={DECK_EDITOR_VIEWS.map((id) => ({
+          id,
+          testId: `deck-view-${id}`,
+          title: t('decks', VIEW_META[id].key),
+          label: <><Icon name={VIEW_META[id].icon} size={16} /><span className="deck-view-name">{t('decks', VIEW_META[id].key)}</span></>,
+        }))}
       />
 
-      {!piles && onToggleLayout && (
-        <Button
-          variant="subtle"
-          size="sm"
-          className="deck-editor-layout"
-          aria-pressed={layout === 'horizontal'}
-          title={layout === 'vertical' ? t('decks', 'builder_layout_horizontal') : t('decks', 'builder_layout_vertical')}
-          onClick={onToggleLayout}
-        >
-          {layout === 'vertical' ? t('decks', 'builder_layout_horizontal') : t('decks', 'builder_layout_vertical')}
-        </Button>
-      )}
-
-      <Segmented<DeckStacksGroup>
-        control="group"
-        label={t('decks', 'editor_group')}
+      <Select
+        className="deck-toolbar-select"
+        data-testid="deck-group"
+        aria-label={t('decks', 'editor_group')}
         value={group}
         onChange={onGroupChange}
+        disabled={view === 'images'}
+        summary={caption(t('decks', 'editor_group'), t('decks', groupKey))}
+        options={DECK_GROUPS.map((g) => ({ value: g.value, label: t('decks', g.key) }))}
+      />
+      <Select
+        className="deck-toolbar-select"
+        data-testid="deck-sort"
+        aria-label={t('decks', 'editor_sort')}
+        value={sort}
+        onChange={onSortChange}
+        summary={caption(t('decks', 'editor_sort'), t('decks', sort === 'cmc' ? 'sort_cmc' : 'sort_name'))}
         options={[
-          { value: 'type', label: t('decks', 'group_type') },
-          { value: 'cmc', label: t('decks', 'group_cmc') },
-          { value: 'color', label: t('decks', 'group_color') },
-          { value: 'rarity', label: t('decks', 'group_rarity') },
-          { value: 'identity', label: t('decks', 'group_identity') },
-          { value: 'edh', label: t('decks', 'group_edh') },
-          { value: 'free', label: t('decks', 'group_free') },
+          { value: 'cmc', label: t('decks', 'sort_cmc') },
+          { value: 'name', label: t('decks', 'sort_name') },
         ]}
       />
-
-      {!piles && (
-        <Segmented<DeckStacksSort>
-          control="sort"
-          label={t('decks', 'editor_sort')}
-          value={sort}
-          onChange={onSortChange}
-          options={[
-            { value: 'cmc', label: t('decks', 'sort_cmc') },
-            { value: 'name', label: t('decks', 'sort_name') },
-          ]}
-        />
-      )}
-
-      {piles && (
-        <>
-
-          <Segmented<DeckStacksCopies>
-            control="copies"
-            label={t('decks', 'editor_copies')}
-            value={copies}
-            onChange={onCopiesChange}
-            options={[
-              { value: 'separate', label: t('decks', 'copies_separate') },
-              { value: 'together', label: t('decks', 'copies_together') },
-            ]}
-          />
-
-          {canSeparateCreatures(group) && (
-            <Button
-              variant="subtle"
-              size="sm"
-              className="deck-editor-separate"
-              data-control="separate-creatures"
-              aria-pressed={separateCreatures}
-              onClick={() => onSeparateCreaturesChange(!separateCreatures)}
-            >
-              {t('decks', 'toggle_separate_creatures')}
-            </Button>
-          )}
-
-          <Segmented<DeckStacksSort>
-            control="sort"
-            label={t('decks', 'editor_sort')}
-            value={sort}
-            onChange={onSortChange}
-            options={[
-              { value: 'cmc', label: t('decks', 'sort_cmc') },
-              { value: 'name', label: t('decks', 'sort_name') },
-            ]}
-          />
-
-          <CardSizeSlider
-            className="deck-editor-scale"
-            value={scale}
-            min={DECK_STACKS_SCALE_MIN}
-            max={DECK_STACKS_SCALE_MAX}
-            step={DECK_STACKS_SCALE_STEP}
-            onChange={onScaleChange}
-          />
-        </>
-      )}
+      <DeckDisplayMenu {...display} />
     </div>
   )
 }

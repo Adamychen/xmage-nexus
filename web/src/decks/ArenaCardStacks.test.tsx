@@ -169,12 +169,13 @@ describe('ArenaCardStacks', () => {
     expect(onInc).not.toHaveBeenCalled()
   })
 
-  it('DCK-9: right click adds one copy without opening the context menu', () => {
-    const { onInc } = renderStacks()
+  it('DCK-9: right click opens the card menu at the pointer instead of the browser one', () => {
+    const onMenu = vi.fn()
+    renderStacks({ onMenu })
     const card = screen.getByRole('button', { name: /Lightning Bolt/ })
-    const notPrevented = fireEvent.contextMenu(card)
+    const notPrevented = fireEvent.contextMenu(card, { clientX: 40, clientY: 60 })
     expect(notPrevented).toBe(false)
-    expect(onInc).toHaveBeenCalledWith(boltKey, undefined)
+    expect(onMenu).toHaveBeenCalledWith(boltKey, { x: 40, y: 60 }, undefined)
   })
 
   it('DCK-9: the selected card rings every copy of it', () => {
@@ -223,7 +224,7 @@ describe('ArenaCardStacks', () => {
     renderStacks({ zone: 'side', onInc: vi.fn() })
     const transfer = dataTransfer()
     fireEvent.dragStart(cardElements(boltKey)[0], { dataTransfer: transfer })
-    expect(transfer.setData).toHaveBeenCalledWith('application/json', JSON.stringify({ source: 'sideboard', key: boltKey }))
+    expect(JSON.parse(transfer.setData.mock.calls[0][1])).toMatchObject({ source: 'sideboard', key: boltKey })
     expect(transfer.effectAllowed).toBe('move')
   })
 
@@ -232,7 +233,7 @@ describe('ArenaCardStacks', () => {
     expect(cardElements(boltKey)[0].draggable).toBe(true)
     const transfer = dataTransfer()
     fireEvent.dragStart(cardElements(boltKey)[0], { dataTransfer: transfer })
-    expect(transfer.setData).toHaveBeenCalledWith('application/json', JSON.stringify({ source: 'main', key: boltKey }))
+    expect(JSON.parse(transfer.setData.mock.calls[0][1])).toMatchObject({ source: 'main', key: boltKey })
   })
 
   it('DCK-9: dropping a card on a column calls onDropCard with the column id and the parsed payload', () => {
@@ -352,7 +353,7 @@ describe('ArenaCardStacks', () => {
     const card = screen.getByRole('button', { name: /Lightning Bolt/ })
     const transfer = dataTransfer()
     fireEvent.dragStart(cardElements(boltKey)[0], { dataTransfer: transfer })
-    expect(transfer.setData).toHaveBeenCalledWith('application/json', JSON.stringify({ source: 'main', key: boltKey, pileId: 'p1' }))
+    expect(JSON.parse(transfer.setData.mock.calls[0][1])).toMatchObject({ source: 'main', key: boltKey, pileId: 'p1' })
     fireEvent.keyDown(card, { key: '-' })
     fireEvent.keyDown(card, { key: '+' })
     fireEvent.keyDown(card, { key: 's' })

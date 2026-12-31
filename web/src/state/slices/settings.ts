@@ -1,4 +1,4 @@
-import { loadAutoAnswers, loadChoiceMemory, loadFxSettings, loadAudioSettings, loadMusicSettings, loadAppearanceSettings, loadManaPayment, loadHandRequestsAllowed, loadPhaseStops, loadGameLogAutoSave, loadBrowserNotifications, loadBoardRewind, loadTurnRecap, loadSmartStops, loadGameplayPreset, loadDeckStacksScale, loadDeckEditorView, loadDeckStacksGroup, loadDeckStacksSort, loadDeckStacksCopies, loadDeckEditorDrawer, loadDeckStacksSeparateCreatures, loadDeckExportPrintings } from '../persistence'
+import { loadAutoAnswers, loadChoiceMemory, loadFxSettings, loadAudioSettings, loadMusicSettings, loadAppearanceSettings, loadManaPayment, loadHandRequestsAllowed, loadPhaseStops, loadGameLogAutoSave, loadBrowserNotifications, loadBoardRewind, loadTurnRecap, loadSmartStops, loadGameplayPreset, loadDeckStacksScale, loadDeckEditorView, loadDeckStacksGroup, loadDeckStacksSort, loadDeckStacksCopies, loadDeckTextOneColumn, loadDeckEditorDrawer, loadDeckStacksSeparateCreatures, loadDeckExportPrintings } from '../persistence'
 import type { ZoomLevel, ManaPaymentStored, DeckEditorView, DeckStacksGroup, DeckStacksSort, DeckStacksCopies } from '../persistence'
 import type { PhaseStops } from '../../net/commands'
 import type { PrioritySoundMode } from '../../audio/prioritySound'
@@ -20,6 +20,7 @@ export interface SettingsState {
   deckStacksGroup: DeckStacksGroup
   deckStacksSort: DeckStacksSort
   deckStacksCopies: DeckStacksCopies
+  deckTextOneColumn: boolean
   deckEditorDrawer: boolean
   deckStacksSeparateCreatures: boolean
   deckExportPrintings: boolean
@@ -111,6 +112,7 @@ export const initialSettings: SettingsSlice = {
     deckStacksGroup: loadDeckStacksGroup(),
     deckStacksSort: loadDeckStacksSort(),
     deckStacksCopies: loadDeckStacksCopies(),
+    deckTextOneColumn: loadDeckTextOneColumn(),
     deckEditorDrawer: loadDeckEditorDrawer(),
     deckStacksSeparateCreatures: loadDeckStacksSeparateCreatures(),
     deckExportPrintings: loadDeckExportPrintings(),

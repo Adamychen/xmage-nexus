@@ -18,6 +18,7 @@ export function BasicLandAdder({
   onAddLand,
   onRemoveLand,
   onApplySuggestedLands,
+  defaultOpen = false,
 }: {
   cards: DeckCard[]
   metaMap: Map<string, CardStripMeta>
@@ -25,6 +26,7 @@ export function BasicLandAdder({
   onAddLand: (preset: BasicLandPreset) => void
   onRemoveLand: (preset: BasicLandPreset) => void
   onApplySuggestedLands: (suggested: { name: string; setCode: string; cardNumber: string; amount: number }[]) => void
+  defaultOpen?: boolean
 }) {
   const { t, lang } = useTranslation()
   const isCommander = format === 'Commander' || format === 'FreeformCommander'
@@ -34,7 +36,7 @@ export function BasicLandAdder({
   useEffect(() => {
     setTargetCount(defaultTarget)
   }, [defaultTarget])
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOpen, setIsOpen] = useState(defaultOpen)
   const [landSet, setLandSet] = useState<string>(() => loadBasicLandSet())
 
   const pips = countManaPips(cards, metaMap)

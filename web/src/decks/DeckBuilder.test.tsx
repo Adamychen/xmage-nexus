@@ -228,15 +228,17 @@ describe('DeckBuilder · the editor with piles', () => {
     resetSettings()
   })
 
-  it('DCK-5: Piles is the default view, and List view shows the strips instead', async () => {
+  it('DCK-5: Piles is the default view, and the other views draw the same cards their own way', async () => {
     const { container } = render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
     await screen.findByTestId('deck-editor-piles')
-    expect(container.querySelector('.arena-deck-list-container')).toBeNull()
+    expect(container.querySelector('.arena-stack-board')).not.toBeNull()
 
-    act(() => setSetting('deckEditorView', 'list'))
-    expect(screen.queryByTestId('deck-editor-piles')).toBeNull()
-    expect(container.querySelector('.arena-deck-list-container')).not.toBeNull()
-    expect(container.querySelector('.deck-numbers-panel')).not.toBeNull()
+    for (const view of ['text', 'table', 'grid', 'images'] as const) {
+      act(() => setSetting('deckEditorView', view))
+      expect(container.querySelector('.arena-stack-board')).toBeNull()
+      expect(container.querySelector(`[data-view="${view}"] [data-card-key="M10:146:Lightning Bolt"]`)).not.toBeNull()
+      expect(container.querySelector('.deck-stats')).not.toBeNull()
+    }
   })
 
   it('DCK-6: Group changes the columns of the main piles', async () => {
@@ -245,7 +247,8 @@ describe('DeckBuilder · the editor with piles', () => {
     expect(document.querySelector('[data-column="creatures"]')).not.toBeNull()
     expect(document.querySelector('[data-column="cmc-1"]')).toBeNull()
 
-    fireEvent.click(document.querySelector('[data-control="group"] [data-value="cmc"]')!)
+    fireEvent.click(screen.getByTestId('deck-group'))
+    fireEvent.click(screen.getByRole('option', { name: t('decks', 'group_cmc') }))
     await waitFor(() => expect(document.querySelector('[data-column="cmc-1"]')).not.toBeNull())
     expect(document.querySelector('[data-column="cmc-2"]')).not.toBeNull()
     expect(document.querySelector('[data-column="creatures"]')).toBeNull()
@@ -362,26 +365,37 @@ describe('DeckBuilder · the editor with piles', () => {
     expect(back.sideboard.find((c) => c.cardName === 'Shock')?.amount).toBe(15)
   })
 
-  it('DCK-10: the panel shows the hovered deck card, and the numbers stay under it', async () => {
+  it('DCK-9: right click opens the card menu, and its entries act on that card', async () => {
+    render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
+    await screen.findByTestId('deck-editor-piles')
+    fireEvent.contextMenu(cardEl('M10:200:Grizzly Bears'))
+    const menu = screen.getByRole('menu')
+    fireEvent.click(within(menu).getByRole('menuitem', { name: new RegExp(t('decks', 'strip_move_to_side')) }))
+    const saved = await savedDeck((d) => d.sideboard.some((c) => c.cardName === 'Grizzly Bears'))
+    expect(saved.cards.some((c) => c.cardName === 'Grizzly Bears')).toBe(false)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('DCK-9: S moves the hovered card, and typing in a field moves nothing', async () => {
     const { container } = render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
     await screen.findByTestId('deck-editor-piles')
-    expect(container.querySelector('.card-focus-panel')).toBeNull()
-    expect(container.querySelector('.deck-numbers-panel')).not.toBeNull()
-
     fireEvent.mouseEnter(cardEl('M10:200:Grizzly Bears'))
-    expect(document.querySelector('.card-focus-name')?.textContent).toBe('Grizzly Bears')
-    expect(document.querySelector('.deck-numbers-panel')).not.toBeNull()
+    fireEvent.keyDown(container.querySelector('.deck-hero-name')!, { key: 's' })
+    expect(mocks.put).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 's' })
+    await savedDeck((d) => d.sideboard.some((c) => c.cardName === 'Grizzly Bears'))
   })
 
-  it('DCK-10: List view shows only the numbers, without the card panel', async () => {
-    const { container } = render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
+  it.each(['piles', 'text', 'grid'] as const)('DCK-10: in %s the panel shows the hovered deck card', async (view) => {
+    render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
     await screen.findByTestId('deck-editor-piles')
-    act(() => setSetting('deckEditorView', 'list'))
-    expect(container.querySelector('.card-focus-panel')).toBeNull()
-    expect(container.querySelector('.deck-numbers-panel')).not.toBeNull()
+    act(() => setSetting('deckEditorView', view))
+
+    fireEvent.mouseEnter(document.querySelector('[data-card-key="M10:200:Grizzly Bears"]')!)
+    expect(document.querySelector('.card-focus-name')?.textContent).toBe('Grizzly Bears')
   })
 
-  it('DCK-10: after a copy is dropped in Free, the next hovered card shows its own name, picture and type line', async () => {
+  it('DCK-10: after a copy is dropped in Free, the next hovered card shows its own name and picture', async () => {
     const foundry: DeckCard = { cardName: 'Sacred Foundry', setCode: 'ZNR', cardNumber: '254', amount: 4 }
     const foundryMeta: CardStripMeta = {
       typeLine: 'Land — Mountain Plains', cmc: 0, manaCost: '', colors: [], rarity: 'rare', imageUrl: 'https://img.test/foundry.jpg',
@@ -420,7 +434,6 @@ describe('DeckBuilder · the editor with piles', () => {
       await waitFor(() => expect(document.querySelector('.card-focus-name')?.textContent).toBe('Sacred Foundry'))
       expect(document.querySelector('.card-focus-image')?.getAttribute('alt')).toBe('Sacred Foundry')
       expect(document.querySelector('.card-focus-image')?.getAttribute('src')).toBe('https://img.test/foundry.jpg')
-      expect(document.querySelector('.card-focus-type')?.textContent).toBe('Land — Mountain Plains')
     } finally {
       fetchSpy.mockRestore()
       setCardLanguage('en')
@@ -448,14 +461,13 @@ describe('DeckBuilder · the editor with piles', () => {
     expect(document.querySelector('[data-column="p1"]')).toBeNull()
   })
 
-  it('DCK-12: the Add cards toggle hides the catalogue drawer and gives the deck its width', async () => {
+  it('DCK-12: the Card search toggle opens and closes the catalogue above the deck', async () => {
     const { container } = render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
     await screen.findByTestId('deck-editor-piles')
     expect(container.querySelector('.builder-left')).not.toBeNull()
 
     fireEvent.click(container.querySelector('.deck-editor-drawer-toggle')!)
     expect(container.querySelector('.builder-left')).toBeNull()
-    expect(container.querySelector('.deck-builder-body.has-drawer')).toBeNull()
 
     fireEvent.click(container.querySelector('.deck-editor-drawer-toggle')!)
     expect(container.querySelector('.builder-left')).not.toBeNull()
@@ -474,16 +486,16 @@ describe('DeckBuilder · the editor with piles', () => {
     expect(fold.getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(fold)
     expect(fold.getAttribute('aria-expanded')).toBe('false')
-    expect(container.querySelector('.deck-editor-side-body')).toBeNull()
+    expect(document.querySelector('[data-card-key="sb:M10:180:Shock"]')).toBeNull()
     fireEvent.click(fold)
-    expect(container.querySelector('.deck-editor-side-body')).not.toBeNull()
+    expect(document.querySelector('[data-card-key="sb:M10:180:Shock"]')).not.toBeNull()
   })
 
   it('DCK-13: a folded band takes a main-deck card dropped on its header, moving one copy and updating the count', async () => {
     const { container } = render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
     await screen.findByTestId('deck-editor-side-band')
     fireEvent.click(container.querySelector<HTMLButtonElement>('.deck-editor-side-head button')!)
-    expect(container.querySelector('.deck-editor-side-body')).toBeNull()
+    expect(document.querySelector('[data-card-key="sb:M10:180:Shock"]')).toBeNull()
 
     const head = container.querySelector<HTMLElement>('.deck-editor-side-head')!
     const dataTransfer = {
@@ -499,7 +511,7 @@ describe('DeckBuilder · the editor with piles', () => {
     expect(saved.cards.find((c) => c.cardName === 'Lightning Bolt')?.amount).toBe(2)
     expect(saved.sideboard.find((c) => c.cardName === 'Lightning Bolt')?.amount).toBe(1)
     expect(saved.sideboard.find((c) => c.cardName === 'Shock')?.amount).toBe(16)
-    expect(container.querySelector('.deck-editor-side-count')?.textContent).toBe('17/99')
+    expect(container.querySelector('.deck-editor-side-count')?.textContent).toBe('17')
   })
 
   it('DCK-13: a folded band takes a catalogue card dropped on its header, adding one copy and updating the count', async () => {
@@ -519,25 +531,29 @@ describe('DeckBuilder · the editor with piles', () => {
     expect(saved.sideboard.find((c) => c.cardName === 'Giant Growth')?.amount).toBe(1)
     expect(saved.cards.find((c) => c.cardName === 'Lightning Bolt')?.amount).toBe(3)
     expect(saved.cards.find((c) => c.cardName === 'Grizzly Bears')?.amount).toBe(1)
-    expect(container.querySelector('.deck-editor-side-count')?.textContent).toBe('17/99')
+    expect(container.querySelector('.deck-editor-side-count')?.textContent).toBe('17')
   })
 
-  it('DCK-1: the size slider scales the main piles and leaves the sideboard band at its size', async () => {
+  it('DCK-1: the size slider scales the main piles and the sideboard band alike', async () => {
     const { container } = render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
     await screen.findByTestId('deck-editor-piles')
 
-    const slider = container.querySelector<HTMLInputElement>('.deck-editor-scale input[type="range"]')!
+    fireEvent.click(screen.getByTestId('deck-display'))
+    const slider = container.querySelector<HTMLInputElement>('.deck-display-panel input[type="range"]')!
     fireEvent.change(slider, { target: { value: '200' } })
 
     expect(screen.getByTestId('deck-editor-piles').style.getPropertyValue('--stack-scale')).toBe('2')
-    expect(screen.getByTestId('deck-editor-side-band').style.getPropertyValue('--stack-scale')).toBe('')
+    expect(screen.getByTestId('deck-editor-side-band').style.getPropertyValue('--stack-scale')).toBe('2')
   })
 
-  it('DCK-3: hovering a deck card in Piles view does not open the floating preview', async () => {
+  it('DCK-3: hovering a deck card does not open the floating preview, in Piles nor in Text', async () => {
     render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
     await screen.findByTestId('deck-editor-piles')
 
     fireEvent.mouseEnter(cardEl('M10:200:Grizzly Bears'))
+    expect(document.querySelector('.arena-floating-preview')).toBeNull()
+    act(() => setSetting('deckEditorView', 'text'))
+    fireEvent.mouseEnter(document.querySelector('[data-card-key="M10:200:Grizzly Bears"]')!)
     expect(document.querySelector('.arena-floating-preview')).toBeNull()
   })
 
@@ -547,7 +563,8 @@ describe('DeckBuilder · the editor with piles', () => {
     act(() => setSetting('deckStacksGroup', 'cmc'))
     expect(document.querySelector('.deck-editor-pile-row')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: t('decks', 'toggle_separate_creatures') }))
+    fireEvent.click(screen.getByTestId('deck-display'))
+    fireEvent.click(screen.getByLabelText(t('decks', 'toggle_separate_creatures')))
 
     const creatures = document.querySelector<HTMLElement>('.deck-editor-piles [data-row="creatures"]')!
     const others = document.querySelector<HTMLElement>('.deck-editor-piles [data-row="others"]')!
@@ -584,32 +601,24 @@ describe('DeckBuilder · the editor with piles', () => {
 
     expect(document.querySelector('.deck-editor-pile-row')).toBeNull()
     expect(screen.getByTestId('deck-editor-piles').querySelectorAll('.arena-stack-board')).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: t('decks', 'toggle_separate_creatures') })).toBeNull()
+    fireEvent.click(screen.getByTestId('deck-display'))
+    expect(screen.queryByLabelText(t('decks', 'toggle_separate_creatures'))).toBeNull()
   })
 
   it('DCK-16: the toggle saves the choice, and turning it off returns to one row', async () => {
     render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
     await screen.findByTestId('deck-editor-piles')
     act(() => setSetting('deckStacksGroup', 'cmc'))
-    const toggle = screen.getByRole('button', { name: t('decks', 'toggle_separate_creatures') })
+    fireEvent.click(screen.getByTestId('deck-display'))
+    const toggle = () => screen.getByLabelText(t('decks', 'toggle_separate_creatures'))
 
-    fireEvent.click(toggle)
+    fireEvent.click(toggle())
     expect(getState().settings.deckStacksSeparateCreatures).toBe(true)
-    expect(screen.getByRole('button', { name: t('decks', 'toggle_separate_creatures') }).getAttribute('aria-pressed')).toBe('true')
     expect(document.querySelectorAll('.deck-editor-piles > .deck-editor-pile-row')).toHaveLength(2)
 
-    fireEvent.click(screen.getByRole('button', { name: t('decks', 'toggle_separate_creatures') }))
+    fireEvent.click(toggle())
     expect(getState().settings.deckStacksSeparateCreatures).toBe(false)
     expect(document.querySelector('.deck-editor-pile-row')).toBeNull()
-  })
-
-  it('DCK-3: in List view hovering a deck card still opens the floating preview', async () => {
-    const { container } = render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
-    await screen.findByTestId('deck-editor-piles')
-    act(() => setSetting('deckEditorView', 'list'))
-
-    fireEvent.mouseEnter(container.querySelector('.arena-card-strip[data-card-key="M10:200:Grizzly Bears"]')!)
-    await waitFor(() => expect(document.querySelector('.arena-floating-preview')).not.toBeNull())
   })
 })
 
@@ -689,13 +698,13 @@ describe('DeckBuilder · the editor on a phone', () => {
     expect(screen.queryByTestId('deck-phone-catalogue')).toBeNull()
   })
 
-  it('DCK-14: Curve opens the numbers in a sheet', async () => {
+  it('DCK-14: Deck stats opens the numbers in a sheet', async () => {
     render(<DeckBuilder deckId="d1" onClose={vi.fn()} />)
     await screen.findByTestId('deck-editor-piles')
 
-    fireEvent.click(screen.getByRole('button', { name: t('decks', 'phone_curve') }))
+    fireEvent.click(screen.getByRole('button', { name: t('decks', 'deck_stats') }))
     const sheet = await screen.findByTestId('deck-phone-curve')
-    expect(sheet.querySelector('.deck-numbers-panel')).not.toBeNull()
+    expect(sheet.querySelector('.deck-stats-details')).not.toBeNull()
   })
 
   it('DCK-16: the more menu toggles separate creatures for the groupings that split, and the rows follow', async () => {

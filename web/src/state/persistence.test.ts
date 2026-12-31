@@ -33,6 +33,7 @@ import {
   loadDeckEditorView,
   saveDeckEditorView,
   DECK_EDITOR_VIEW_KEY,
+  DECK_EDITOR_VIEWS,
   loadDeckStacksGroup,
   saveDeckStacksGroup,
   DECK_STACKS_GROUP_KEY,
@@ -786,14 +787,19 @@ describe('persistence', () => {
       expect(loadDeckEditorView()).toBe('piles')
     })
 
-    it('DCK-5: keeps the chosen view across a save and load', () => {
-      saveDeckEditorView('list')
-      expect(mockStorage[DECK_EDITOR_VIEW_KEY]).toBe('"list"')
-      expect(loadDeckEditorView()).toBe('list')
+    it.each(DECK_EDITOR_VIEWS)('DCK-5: keeps the chosen view %s across a save and load', (view) => {
+      saveDeckEditorView(view)
+      expect(mockStorage[DECK_EDITOR_VIEW_KEY]).toBe(JSON.stringify(view))
+      expect(loadDeckEditorView()).toBe(view)
+    })
+
+    it('DCK-5: the List view of older versions opens as Text', () => {
+      mockStorage[DECK_EDITOR_VIEW_KEY] = '"list"'
+      expect(loadDeckEditorView()).toBe('text')
     })
 
     it.each([
-      ['"grid"'],
+      ['"mosaic"'],
       ['"PILES"'],
       ['null'],
       ['42'],
@@ -805,7 +811,7 @@ describe('persistence', () => {
     })
 
     it('DCK-5: writes an unknown view as the default', () => {
-      saveDeckEditorView('grid' as DeckEditorView)
+      saveDeckEditorView('mosaic' as DeckEditorView)
       expect(mockStorage[DECK_EDITOR_VIEW_KEY]).toBe('"piles"')
     })
   })
@@ -906,30 +912,30 @@ describe('persistence', () => {
   })
 
   describe('deck editor drawer persistence', () => {
-    it('DCK-12: defaults to an open catalogue drawer when nothing is stored', () => {
-      expect(loadDeckEditorDrawer()).toBe(true)
+    it('DCK-12: defaults to a closed catalogue when nothing is stored', () => {
+      expect(loadDeckEditorDrawer()).toBe(false)
     })
 
-    it('DCK-12: keeps a closed drawer across a save and load', () => {
-      saveDeckEditorDrawer(false)
-      expect(mockStorage[DECK_EDITOR_DRAWER_KEY]).toBe('false')
-      expect(loadDeckEditorDrawer()).toBe(false)
+    it('DCK-12: keeps an open catalogue across a save and load', () => {
+      saveDeckEditorDrawer(true)
+      expect(mockStorage[DECK_EDITOR_DRAWER_KEY]).toBe('true')
+      expect(loadDeckEditorDrawer()).toBe(true)
     })
 
     it.each([
       ['"no"'],
       ['0'],
       ['null'],
-      ['"false"'],
+      ['"true"'],
       ['not json'],
-    ])('DCK-12: normalises a stored drawer flag of %s to open', (raw) => {
+    ])('DCK-12: normalises a stored drawer flag of %s to closed', (raw) => {
       mockStorage[DECK_EDITOR_DRAWER_KEY] = raw
-      expect(loadDeckEditorDrawer()).toBe(true)
+      expect(loadDeckEditorDrawer()).toBe(false)
     })
 
-    it('DCK-12: writes a non-boolean flag as open', () => {
+    it('DCK-12: writes a non-boolean flag as closed', () => {
       saveDeckEditorDrawer(undefined as unknown as boolean)
-      expect(mockStorage[DECK_EDITOR_DRAWER_KEY]).toBe('true')
+      expect(mockStorage[DECK_EDITOR_DRAWER_KEY]).toBe('false')
     })
   })
 

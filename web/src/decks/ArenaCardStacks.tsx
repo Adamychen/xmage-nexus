@@ -3,6 +3,7 @@ import type { DeckCard } from '../lobby/decks'
 import type { CardStripMeta, DroppedCardData } from './ArenaCardStrip'
 import Icon from '../ui/Icon'
 import IconButton from '../ui/IconButton'
+import type { MenuPoint } from '../ui/ContextMenu'
 import { useCustomCardArt } from '../cards/customCardArt'
 import { useLocalizedCardName } from '../cards/cardLocalization'
 import { useTranslation } from '../i18n'
@@ -40,6 +41,7 @@ export interface ArenaCardStacksProps {
   onInc?: (key: string, pileId?: string) => void
   onDec?: (key: string, pileId?: string) => void
   onSwap?: (key: string, pileId?: string) => void
+  onMenu?: (key: string, at: MenuPoint, pileId?: string) => void
   onHover?: (card: DeckCard, meta?: CardStripMeta, rect?: DOMRect) => void
   onLeave?: () => void
   onDropCard?: (columnId: string, payload: DroppedCardData) => void
@@ -61,11 +63,22 @@ interface DropHandlers {
   onDrop?: (e: DragEvent<HTMLElement>) => void
 }
 
-const DRAG_TYPE = 'application/json'
+export const DRAG_TYPE = 'application/json'
 const PEEK_PX = 34
 const COPY_OFFSET_PX = 5
 const MIN_COPY_OFFSET_PX = 3
 const FACE_HEIGHT_PER_WIDTH = 680 / 488
+
+export function cardDragPayload(card: DeckCard, key: string, zone: 'main' | 'side', pileId?: string) {
+  return {
+    source: zone === 'side' ? 'sideboard' : 'main',
+    key,
+    pileId,
+    cardName: card.cardName,
+    setCode: card.setCode,
+    cardNumber: card.cardNumber,
+  }
+}
 
 function hasCardPayload(e: DragEvent<HTMLElement>): boolean {
   return Array.from(e.dataTransfer.types ?? []).includes(DRAG_TYPE)
@@ -95,7 +108,7 @@ function useElementWidth(ref: RefObject<HTMLElement | null>): number {
   return width
 }
 
-function useDropTarget(columnId: string, onDropCard: View['onDropCard']) {
+export function useDropTarget(columnId: string, onDropCard: ArenaCardStacksProps['onDropCard']) {
   const [over, setOver] = useState(false)
   const handlers: DropHandlers = onDropCard
     ? {
@@ -120,7 +133,7 @@ function useDropTarget(columnId: string, onDropCard: View['onDropCard']) {
   return { over, handlers }
 }
 
-function PileName({ id, label, onRename }: { id: string; label: string; onRename: (id: string, label: string) => void }) {
+export function PileName({ id, label, onRename }: { id: string; label: string; onRename: (id: string, label: string) => void }) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState<string | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -242,11 +255,11 @@ function StackItemCopies({ item, entries, cardHeight, selected, pileId, view }: 
         },
         onContextMenu: (e: MouseEvent<HTMLDivElement>) => {
           e.preventDefault()
-          view.onInc?.(key, pileId)
+          view.onMenu?.(key, { x: e.clientX, y: e.clientY }, pileId)
         },
         onDragStart: (e: DragEvent<HTMLDivElement>) => {
           view.onLeave?.()
-          e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ source: view.zone === 'side' ? 'sideboard' : 'main', key, pileId }))
+          e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(cardDragPayload(card, key, view.zone, pileId)))
           e.dataTransfer.effectAllowed = 'move'
         },
       }
@@ -272,6 +285,7 @@ function StackItemCopies({ item, entries, cardHeight, selected, pileId, view }: 
             draggable={interactive || undefined}
             className={className}
             data-card-key={key}
+            data-zone={view.zone}
             data-front={front ? 'true' : undefined}
             title={title}
             style={{ top: entry.top, zIndex: entry.z, height: cardHeight }}
@@ -298,7 +312,7 @@ function StackItemCopies({ item, entries, cardHeight, selected, pileId, view }: 
   )
 }
 
-function pileOf(column: StackColumn): string | undefined {
+export function pileOf(column: StackColumn): string | undefined {
   return column.kind === 'pile' || column.kind === 'unsorted' ? column.id : undefined
 }
 

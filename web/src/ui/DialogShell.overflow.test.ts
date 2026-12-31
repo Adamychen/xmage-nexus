@@ -47,20 +47,13 @@ describe('create-table dialog overflow', () => {
     expect(rule(shell, '.dlg-lg')).toContain('max-height: var(--dlg-max-h)')
   })
 
-  // Un solo eje de scroll, y que sea el CUERPO del paso: con el panel entero
-  // desplazándose, el stepper y el botón Crear Mesa se iban fuera de pantalla.
-  it('scrolls the step body, not the whole panel', () => {
-    expect(rule(create, '.create-table-body')).toContain('overflow-y: auto')
+  it('scrolls the form and the room apart, not the whole panel', () => {
     expect(rule(create, '.create-table-body')).toContain('flex: 1 1 auto')
     expect(rule(create, '.create-table-body')).toContain('min-height: 0')
-    expect(rule(create, '.create-table-body')).not.toContain('max-height: 52vh')
+    expect(create).toMatch(/\.create-form,\n\.create-room \{[^}]*overflow-y: auto/)
   })
 
-  it('lays the wizard out as a flex column so the chrome stays put', () => {
+  it('lays the page out as a flex column so the chrome stays put', () => {
     expect(rule(create, '.create-table-dialog')).toContain('flex-direction: column')
-  })
-
-  it('ellipsizes step labels instead of letting them overflow', () => {
-    expect(rule(create, '.wizard-step-text')).toContain('text-overflow: ellipsis')
   })
 })

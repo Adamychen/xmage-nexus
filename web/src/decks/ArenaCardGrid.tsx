@@ -10,11 +10,11 @@ import Icon from '../ui/Icon'
 import { useTranslation, toBcp47Locale } from '../i18n'
 import './ArenaCardGrid.css'
 
-const DECK_DROP = '.arena-deck-list-container'
+const DECK_DROP = '.deck-editor-main'
 
 function flyToDeckRow(source: HTMLElement, card: ScryfallSearchCard) {
   const key = deckCardKey(searchResultCard(card))
-  flyCardTo(source, landingRow(DECK_DROP, '.arena-card-strip[data-zone="main"]', (row) => row.dataset.cardKey === key), { pop: true })
+  flyCardTo(source, landingRow(DECK_DROP, '[data-card-key][data-zone="main"]', (row) => row.dataset.cardKey === key), { pop: true })
 }
 
 function startGridDrag(e: React.DragEvent, card: ScryfallSearchCard, onLeave?: () => void) {
@@ -279,7 +279,7 @@ export function ArenaCardGrid({
               )}
             </div>
           ) : (
-            <div className="arena-grid-status-box">
+            <div className="arena-grid-status-box is-idle">
               <span><Icon name="search" size={13} /> {t('decks', 'builder_search_hint')}</span>
             </div>
           )
