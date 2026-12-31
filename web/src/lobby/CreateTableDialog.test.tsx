@@ -56,6 +56,12 @@ function pickRowKind(row: number, name: RegExp) {
   fireEvent.click(within(screen.getAllByRole('listitem')[row]).getByRole('radio', { name }))
 }
 
+/** Optional groups start folded: opens one by its title. */
+function openGroup(title: RegExp) {
+  const head = screen.getByRole('button', { name: title })
+  expect(head.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(head)
+}
 
 function pick(control: HTMLElement, option: string) {
   fireEvent.click(control)
@@ -78,13 +84,6 @@ describe('CreateTableDialog', () => {
   // Renders the dialog and waits until the async form data (game/deck/player/
   // tournament types) has been applied. Without this the synchronous assertions
   // race the initial data load and fail on slower CI runners.
-  /** Stepper button by its visible label (the step's `title`). */
-  function goToStep(label: string) {
-    const button = document.querySelector<HTMLButtonElement>(`button.wizard-step[title="${label}"]`)
-    expect(button, `stepper button "${label}"`).not.toBeNull()
-    fireEvent.click(button!)
-  }
-
   async function renderDialog(kind: CreateKind = 'match') {
     const utils = render(<CreateTableDialog onClose={onClose} kind={kind} />)
     await waitFor(() => {
@@ -94,22 +93,23 @@ describe('CreateTableDialog', () => {
     return utils
   }
 
-  it('renders modern create table dialog with navigation tabs', async () => {
-    render(<CreateTableDialog onClose={onClose} />)
+  it('LBY-42: a match is created on one page, with the optional groups folded and one primary action', async () => {
+    await renderDialog()
 
-    expect(screen.getByRole('heading', { name: /Crear Mesa|Create Table/ })).toBeDefined()
-    expect(screen.getAllByText(/General/).length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText(/Tiempos & Reglas|Timers & Rules/).length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText(/Restricciones|Restrictions/)).toBeDefined()
-    expect(screen.getAllByText(/Multijugador|Multiplayer/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByRole('heading', { name: /Crear Mesa/ })).toBeDefined()
+    expect(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/)).toBeDefined()
+    expect(screen.getByTestId('seat-node-0')).toBeDefined()
+    for (const title of [/^Tiempos & Reglas/, /^Restricciones/]) {
+      expect(screen.getByRole('button', { name: title }).getAttribute('aria-expanded')).toBe('false')
+    }
+    expect(screen.queryByRole('button', { name: /Siguiente|Revisar/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Crear Mesa/ })).toBeDefined()
   })
 
-  it('allows navigating to Timing tab and setting custom clocks and mulligans', async () => {
+  it('allows opening the timing group and setting custom clocks and mulligans', async () => {
     render(<CreateTableDialog onClose={onClose} />)
 
-    // Switch to Timing step (wizard is linear — clicking stepper jumps)
-    const timingTab = screen.getAllByText(/Tiempos & Reglas|Timers & Rules/)[0]
-    fireEvent.click(timingTab)
+    openGroup(/^Tiempos & Reglas/)
 
     expect(screen.getAllByText(/Reloj de Prioridad por Jugador/i).length).toBeGreaterThanOrEqual(1)
 
@@ -121,21 +121,17 @@ describe('CreateTableDialog', () => {
 
   it('CR 103.5c: preselecciona 1 mulligan gratis en multijugador/Brawl y lo envía', async () => {
     const { container } = await renderDialog()
-    const stepper = screen.getByRole('navigation', { name: /Pasos de creación|Creation steps/ })
-    const goToStep = (i: number) => fireEvent.click(stepper.querySelectorAll('button')[i])
-    const chips = () => Array.from(container.querySelectorAll('.chip-row .ui-chip')) as HTMLButtonElement[]
+    openGroup(/^Tiempos & Reglas/)
+    const chips = () => Array.from(container.querySelectorAll('.chip-row .ui-chip')).filter((c) => /^\d$/.test(c.textContent ?? '')) as HTMLButtonElement[]
     const selectedChip = () => chips().find((c) => c.getAttribute('aria-pressed') === 'true')?.textContent
     const hint = () => screen.queryByText(/recomendado 1|recommended 1/)
 
     // Two Player Duel: sin mulligan gratis y sin recomendación
-    goToStep(1)
     expect(selectedChip()).toBe('0')
     expect(hint()).toBeNull()
 
     // Commander Free For All: preset 1 + hint visible
-    goToStep(0)
     await pickFormat('format-game-type', 'Commander Free For All')
-    goToStep(1)
     expect(selectedChip()).toBe('1')
     expect(hint()).toBeDefined()
 
@@ -144,20 +140,12 @@ describe('CreateTableDialog', () => {
     expect(selectedChip()).toBe('3')
 
     // volver a 1v1 devuelve el default a 0
-    goToStep(0)
     await pickFormat('format-game-type', 'Two Player Duel')
-    goToStep(1)
     expect(selectedChip()).toBe('0')
 
     // y al crear una mesa multijugador se envía freeMulligans: 1
-    goToStep(0)
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Commander Night' } })
     await pickFormat('format-game-type', 'Commander Free For All')
-    for (let i = 0; i < 5; i++) {
-      const nextBtn = screen.queryByRole('button', { name: /Siguiente/ })
-      if (!nextBtn) break
-      fireEvent.click(nextBtn)
-    }
     fireEvent.click(screen.getByRole('button', { name: /Crear Mesa/ }))
 
     await waitFor(() => {
@@ -167,12 +155,10 @@ describe('CreateTableDialog', () => {
     })
   })
 
-  it('allows setting password and permissions in Security tab', async () => {
+  it('allows setting password and permissions in the restrictions group', async () => {
     render(<CreateTableDialog onClose={onClose} />)
 
-    // Switch to Security tab
-    const securityTab = screen.getByText(/Restricciones|Restrictions/)
-    fireEvent.click(securityTab)
+    openGroup(/^Restricciones/)
 
     expect(screen.getByText(/Contraseña de la Mesa/i)).toBeDefined()
     expect(screen.getAllByText(/Permitir Espectadores|Allow Spectators/i).length).toBeGreaterThan(0)
@@ -188,16 +174,12 @@ describe('CreateTableDialog', () => {
     render(<CreateTableDialog onClose={onClose} />)
 
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Private Pod' } })
-    fireEvent.click(screen.getByText(/Restricciones|Restrictions/))
+    openGroup(/^Restricciones/)
 
     const passwordInput = screen.getByPlaceholderText(/Dejar en blanco para mesa pública|Leave blank for public table/i) as HTMLInputElement
     expect(passwordInput.disabled).toBe(false)
     fireEvent.change(passwordInput, { target: { value: 'secret123' } })
 
-    for (let i = 0; i < 5; i++) {
-      const nextBtn = screen.queryByRole('button', { name: /Siguiente/ })
-      if (nextBtn) fireEvent.click(nextBtn)
-    }
     fireEvent.click(screen.getByRole('button', { name: /Crear Mesa/ }))
 
     await waitFor(() => {
@@ -209,17 +191,10 @@ describe('CreateTableDialog', () => {
   it('submits createTable with selected options and joins own seat', async () => {
     render(<CreateTableDialog onClose={onClose} />)
 
-    // Fill table name (step 1 General)
     const nameInput = screen.getByPlaceholderText(/Ej. Modern Casual Bo3/)
     fireEvent.change(nameInput, { target: { value: 'Epic Modern Duel' } })
 
-    // Wizard is linear — navigate to last step via Siguiente
-    for (let i = 0; i < 5; i++) {
-      const nextBtn = screen.queryByRole('button', { name: /Siguiente/ })
-      if (nextBtn) fireEvent.click(nextBtn)
-    }
 
-    // Click submit button (only visible on last step)
     const submitBtn = screen.getByRole('button', { name: /Crear Mesa/ })
     fireEvent.click(submitBtn)
 
@@ -250,10 +225,6 @@ describe('CreateTableDialog', () => {
     vi.mocked(cmds.joinTable).mockResolvedValueOnce({ ok: false, error: 'Invalid deck' } as never)
     render(<CreateTableDialog onClose={onClose} />)
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Broken Deck Duel' } })
-    for (let i = 0; i < 5; i++) {
-      const nextBtn = screen.queryByRole('button', { name: /Siguiente/ })
-      if (nextBtn) fireEvent.click(nextBtn)
-    }
     fireEvent.click(screen.getByRole('button', { name: /Crear Mesa/ }))
 
     await waitFor(() => {
@@ -263,37 +234,34 @@ describe('CreateTableDialog', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('U2: blocks Siguiente on General with an empty name', async () => {
+  it('U2: an empty name blocks the only submit button and says why', async () => {
     render(<CreateTableDialog onClose={onClose} />)
 
+    const submit = () => screen.getByRole('button', { name: /Crear Mesa/ }) as HTMLButtonElement
     const nameInput = screen.getByPlaceholderText(/Ej. Modern Casual Bo3/)
-    fireEvent.change(nameInput, { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: /Siguiente/ }))
-
-    expect(screen.getByText(/necesita un nombre|needs a name/i)).toBeDefined()
-    expect(screen.queryByText(/Mulligans Gratuitos|Free Mulligans/i)).toBeNull()
+    for (const name of ['', '   ']) {
+      fireEvent.change(nameInput, { target: { value: name } })
+      expect(screen.getByText(/necesita un nombre/i).closest('.error-box')).not.toBeNull()
+      expect(submit().disabled).toBe(true)
+    }
+    fireEvent.change(nameInput, { target: { value: 'Mesa' } })
+    expect(screen.queryByText(/necesita un nombre/i)).toBeNull()
+    expect(submit().disabled).toBe(false)
   })
 
   it('F7+F2: sends bannedUsers and per-seat skills on submit', async () => {
     render(<CreateTableDialog onClose={onClose} />)
 
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Skill Table' } })
-    fireEvent.click(screen.getByRole('button', { name: /Siguiente/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Siguiente/ }))
+    openGroup(/^Restricciones/)
     fireEvent.change(
       await screen.findByPlaceholderText(/separados por comas|comma-separated/i),
       { target: { value: 'griefer, troll' } },
     )
-    fireEvent.click(screen.getByRole('button', { name: /Siguiente/ }))
     // default extra seats wait for a human rival; opt into the Mad AI to get a bot seat with skill
     await pickSeatType(1, /IA Mad/)
     pick(await screen.findByTestId('seat-skill-0'), '7')
 
-    for (let i = 0; i < 5; i++) {
-      const nextBtn = screen.queryByRole('button', { name: /Siguiente/ })
-      if (!nextBtn) break
-      fireEvent.click(nextBtn)
-    }
     fireEvent.click(screen.getByRole('button', { name: /Crear Mesa/ }))
 
     await waitFor(() => {
@@ -311,16 +279,8 @@ describe('CreateTableDialog', () => {
     render(<CreateTableDialog onClose={onClose} />)
 
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Humans Only' } })
-    fireEvent.click(screen.getByRole('button', { name: /Siguiente/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Siguiente/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Siguiente/ }))
     await pickSeatType(1, /Humano/)
 
-    for (let i = 0; i < 5; i++) {
-      const nextBtn = screen.queryByRole('button', { name: /Siguiente/ })
-      if (!nextBtn) break
-      fireEvent.click(nextBtn)
-    }
     fireEvent.click(screen.getByRole('button', { name: /Crear Mesa/ }))
 
     await waitFor(() => {
@@ -336,23 +296,13 @@ describe('CreateTableDialog', () => {
     })
   })
 
-  it('TRN-1: a tournament opens on the Format step with three steps and no review', async () => {
+  it('TRN-1: a tournament is created on one page: format, seats and the rules folded, with one primary action', async () => {
     await renderDialog('tourney')
-    expect(document.querySelectorAll('button.wizard-step')).toHaveLength(3)
     expect(screen.getByRole('radio', { name: /Draft de sobres/ }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.queryByRole('button', { name: /Revisar|Review/ })).toBeNull()
-  })
-
-  it('TRN-1: each tournament step has one primary action, Next until the last step, which creates the tournament', async () => {
-    await renderDialog('tourney')
-    expect(screen.getByRole('button', { name: /Siguiente/ })).toBeDefined()
-    expect(screen.queryByRole('button', { name: /Crear torneo/ })).toBeNull()
-    goToStep('Reglas')
-    expect(screen.getByRole('button', { name: /Siguiente/ })).toBeDefined()
-    expect(screen.queryByRole('button', { name: /Crear torneo/ })).toBeNull()
-    goToStep('Plazas')
-    expect(screen.queryByRole('button', { name: /Siguiente/ })).toBeNull()
-    expect(screen.getByRole('button', { name: /Crear torneo/ })).toBeDefined()
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /^Reglas/ }).getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('button', { name: /Siguiente|Revisar/ })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /Crear torneo/ })).toHaveLength(1)
   })
 
   it('T2: draft tournament sends lobby flags (skill/rated/rollback/clocks/single)', async () => {
@@ -360,9 +310,8 @@ describe('CreateTableDialog', () => {
 
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Draft Night' } })
     fireEvent.click(screen.getByRole('button', { name: '4 plazas' }))
-    goToStep('Reglas')
+    openGroup(/^Reglas/)
     fireEvent.click(screen.getByText(/Partida única en lugar de un match|Single game instead of a match/i))
-    goToStep('Plazas')
     // Sin bots: todos los asientos en HUMANO (los bots no entregan el mazo construido)
     pickRowKind(1, /Humano/)
     fireEvent.click(screen.getByRole('button', { name: /Crear torneo/i }))
@@ -395,16 +344,13 @@ describe('CreateTableDialog', () => {
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Timed Draft' } })
     fireEvent.click(screen.getByRole('radio', { name: /Sellado/ }))
     // timing selector hidden for non-draft types
-    goToStep('Reglas')
-    expect(screen.queryByText(/Draft pick time|Tiempo por pick/i)).toBeNull()
-    goToStep('Formato')
+    openGroup(/^Reglas/)
+    expect(screen.queryByLabelText(/Tiempo por pick/i)).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: /Draft de sobres/ }))
-    goToStep('Reglas')
     const timingSelect = await screen.findByLabelText(/Draft pick time|Tiempo por pick/i)
     expect(timingSelect.textContent).toBe('Regular (x1.5)')
     pick(timingSelect, 'Profesional (x1.0)')
     // Sin bots: todos los asientos en HUMANO (los bots no entregan el mazo construido)
-    goToStep('Plazas')
     pickRowKind(1, /Humano/)
     fireEvent.click(screen.getByRole('button', { name: /Crear torneo/i }))
 
@@ -440,8 +386,6 @@ describe('CreateTableDialog', () => {
     // Click Modern Swiss (8P) preset
     fireEvent.click(screen.getByRole('button', { name: /Modern (Suizo|Swiss) \((8J|8P)\)/i }))
 
-    fireEvent.click(screen.getByRole('button', { name: /Siguiente/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Siguiente/ }))
 
     fireEvent.click(screen.getByRole('button', { name: /Crear torneo/i }))
 
@@ -563,9 +507,6 @@ describe('CreateTableDialog', () => {
       expect(screen.getByTestId('format-game-type')).toBeDefined()
     }, { timeout: 5000, interval: 20 })
 
-    const stepper = screen.getByRole('navigation', { name: /Pasos de creación|Creation steps/ })
-    fireEvent.click(stepper.querySelectorAll('button')[3])
-
     const editBtn = await screen.findByTestId('create-edit-deck')
     await waitFor(() => expect((editBtn as HTMLButtonElement).disabled).toBe(false))
 
@@ -589,9 +530,6 @@ describe('CreateTableDialog', () => {
       expect(screen.getByTestId('format-game-type')).toBeDefined()
     }, { timeout: 5000, interval: 20 })
 
-    const stepper = screen.getByRole('navigation', { name: /Pasos de creación|Creation steps/ })
-    fireEvent.click(stepper.querySelectorAll('button')[3])
-
     const editBtn = await screen.findByTestId('create-edit-deck')
     await waitFor(() => expect((editBtn as HTMLButtonElement).disabled).toBe(true))
   })
@@ -602,19 +540,10 @@ describe('CreateTableDialog', () => {
     const nameInput = screen.getByPlaceholderText(/Ej. Modern Casual Bo3/)
     fireEvent.change(nameInput, { target: { value: 'Mad Bot Duel' } })
 
-    // Navigate to Plazas/Seats tab (step 4)
-    for (let i = 0; i < 3; i++) {
-      const nextBtn = screen.queryByRole('button', { name: /Siguiente/ })
-      if (nextBtn) fireEvent.click(nextBtn)
-    }
 
     // Set seat 2 (the first opponent seat, node 1 after my own) to the Mad AI
     await pickSeatType(1, /IA Mad/)
     expect(screen.getByRole('radio', { name: /IA Mad/ }).getAttribute('aria-checked')).toBe('true')
-
-    // Navigate to Summary / last step
-    const nextBtn = screen.queryByRole('button', { name: /Siguiente/ })
-    if (nextBtn) fireEvent.click(nextBtn)
 
     // Submit
     const submitBtn = await screen.findByRole('button', { name: /Crear Mesa/ })
@@ -648,10 +577,6 @@ describe('CreateTableDialog', () => {
     vi.mocked(cmds.getPlayerTypes).mockResolvedValueOnce(['Human', 'Computer - draftbot'])
     await renderDialog()
 
-    for (let i = 0; i < 3; i++) {
-      const nextBtn = screen.queryByRole('button', { name: /Siguiente/ })
-      if (nextBtn) fireEvent.click(nextBtn)
-    }
 
     expect(await screen.findByTestId('seats-no-server-ai')).toBeDefined()
     expect(screen.queryByRole('radio', { name: /Draftbot/i })).toBeNull()
@@ -662,16 +587,13 @@ describe('CreateTableDialog', () => {
     expect(within(seatTypes).queryByRole('radio', { name: /IA/ })).toBeNull()
   })
 
-  it('LM1: match Limited muestra resumen honesto y no ofrece draft', async () => {
-    const { container } = await renderDialog()
-    const reviewText = () => container.querySelector('.create-review')?.textContent ?? ''
+  it('LM1: match Limited avisa de que no genera sobres y no ofrece draft', async () => {
+    await renderDialog()
 
     await pickFormat('format-deck-type', 'Limited')
     expect(await screen.findByText(/no genera sobres/)).toBeDefined()
     expect(screen.queryByPlaceholderText(/Ej\. M21, MH3, BLB/)).toBeNull()
     expect(screen.queryByText(/Crear como torneo Draft/i)).toBeNull()
-    goToStep('Revisar')
-    expect(reviewText()).toMatch(/mazos de 40\+/)
   })
 
   it('T14: el wizard abre con el set repetido por sobre y lo sincroniza al cambiar de sobres', async () => {
@@ -690,7 +612,6 @@ describe('CreateTableDialog', () => {
     render(<CreateTableDialog onClose={onClose} kind="tourney" />)
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Draft con bots' } })
 
-    goToStep('Plazas')
     expect((within(screen.getAllByRole('listitem')[1]).getByRole('radio', { name: /^IA$/ }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText(/nunca llegaría a sus rondas/)).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: /Crear torneo|Create Draft/i }))
@@ -706,7 +627,6 @@ describe('CreateTableDialog', () => {
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Sealed Night' } })
     fireEvent.click(screen.getByRole('radio', { name: /Sellado/ }))
     fireEvent.click(screen.getByRole('button', { name: '4 plazas' }))
-    goToStep('Plazas')
     expect(screen.getByText(/En limitado nadie trae mazo/)).toBeDefined()
     expect(screen.queryByTestId('create-edit-deck')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Crear torneo/i }))
@@ -722,43 +642,12 @@ describe('CreateTableDialog', () => {
   it('TRN-6: a constructed tournament with bots turns them into open human seats when it becomes limited', async () => {
     render(<CreateTableDialog onClose={onClose} kind="tourney" />)
     fireEvent.click(screen.getByRole('radio', { name: /^Construido/ }))
-    goToStep('Plazas')
     pickRowKind(1, /^IA$/)
     expect(screen.getByTestId('seat-type-0')).toBeDefined()
 
-    goToStep('Formato')
     fireEvent.click(screen.getByRole('radio', { name: /Draft de sobres/ }))
-    goToStep('Plazas')
     expect(within(screen.getAllByRole('listitem')[1]).getByRole('radio', { name: /^Humano$/ }).getAttribute('aria-checked')).toBe('true')
     expect(screen.queryByTestId('seat-type-0')).toBeNull()
-  })
-
-  it('el stepper no salta al último paso con el nombre vacío (AUDIT)', async () => {
-    render(<CreateTableDialog onClose={onClose} />)
-    fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: '   ' } })
-    const stepper = screen.getByRole('navigation', { name: /Pasos de creación|Creation steps/ })
-    const steps = stepper.querySelectorAll('button')
-    fireEvent.click(steps[steps.length - 1])
-    await waitFor(() => {
-      expect(screen.getByText(/necesita un nombre|needs a name/i)).toBeDefined()
-    })
-    expect((screen.getByRole('button', { name: /Crear mesa|Create table/i }) as HTMLButtonElement).disabled).toBe(true)
-  })
-  it('marks the General step has-error and shows the reason when the name is cleared on the last step', async () => {
-    render(<CreateTableDialog onClose={onClose} />)
-    for (let i = 0; i < 6; i++) {
-      const nextBtn = screen.queryByRole('button', { name: /Siguiente|Next/ })
-      if (!nextBtn) break
-      fireEvent.click(nextBtn)
-    }
-    const stepper = screen.getByRole('navigation', { name: /Pasos de creación|Creation steps/ })
-    fireEvent.click(stepper.querySelectorAll('button')[0])
-    fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: '' } })
-
-    expect(stepper.querySelectorAll('button')[0].classList.contains('has-error')).toBe(true)
-    expect(stepper.querySelectorAll('button')[0].getAttribute('aria-label')).toMatch(/necesita un nombre|needs a name/i)
-    expect(screen.getByText(/necesita un nombre|needs a name/i).closest('.error-box')).not.toBeNull()
-    expect((screen.getByRole('button', { name: /Crear mesa|Create table/i }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('Reset to defaults restores a fresh form and clears the saved key', async () => {
@@ -799,12 +688,6 @@ describe('CreateTableDialog: tournament summary and rules', () => {
     await waitFor(() => expect(screen.getByRole('radio', { name: /Draft de sobres/ })).toBeDefined(), { timeout: 5000, interval: 20 })
   }
 
-  function goToStep(label: string) {
-    const button = document.querySelector<HTMLButtonElement>(`button.wizard-step[title="${label}"]`)
-    expect(button, `stepper button "${label}"`).not.toBeNull()
-    fireEvent.click(button!)
-  }
-
   const summary = () => screen.getByTestId('trn-summary')
   const summaryPhases = () => Array.from(summary().querySelectorAll('.trn-summary-phases li')).map((li) => li.textContent ?? '')
   const summaryFact = (label: string) => {
@@ -815,14 +698,10 @@ describe('CreateTableDialog: tournament summary and rules', () => {
   const advanced = () => document.querySelector<HTMLDetailsElement>('details.trn-advanced')!
   const sentArgs = () => vi.mocked(cmds.createTournamentTable).mock.calls[0][0] as Record<string, unknown>
 
-  it('TRN-1: the summary sits beside the steps on every step, with the name, the format and the phases of a draft', async () => {
+  it('TRN-1: the summary sits beside the form with the name, the format and the phases of a draft', async () => {
     await openTourney()
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Draft Night' } })
-    for (const step of ['Formato', 'Reglas', 'Plazas']) {
-      goToStep(step)
-      expect(summary().querySelector('.trn-summary-name')?.textContent).toBe('Draft Night')
-    }
-    goToStep('Formato')
+    expect(summary().querySelector('.trn-summary-name')?.textContent).toBe('Draft Night')
     expect(summary().querySelector('.trn-summary-format')?.textContent).toBe('Draft de sobres · Eliminación')
     expect(summaryPhases()).toEqual([
       'Draft: 3 sobres · M21 ×3 · Picks normales',
@@ -848,7 +727,7 @@ describe('CreateTableDialog: tournament summary and rules', () => {
     expect(summaryPhases()).toContain('2 rondas suizas · Bo3')
     expect(summaryPhases()).toContain('Clasificación final por puntos (3/1/0)')
 
-    goToStep('Reglas')
+    openGroup(/^Reglas/)
     fireEvent.click(screen.getByRole('tab', { name: 'Bo5' }))
     expect(summaryPhases()).toContain('2 rondas suizas · Bo5')
     expect(summary().querySelector('.trn-summary-line')?.textContent).toContain('Bo5')
@@ -878,7 +757,7 @@ describe('CreateTableDialog: tournament summary and rules', () => {
 
   it('TRN-8: the rules step groups its fields in Matches, Draft and construction, and Access, with Advanced folded', async () => {
     await openTourney()
-    goToStep('Reglas')
+    openGroup(/^Reglas/)
     expect(panelTitles()).toEqual(['Partidas', 'Draft y construcción', 'Acceso'])
     expect(advanced().open).toBe(false)
     expect(advanced().querySelector('summary')?.textContent).toContain('Avanzado')
@@ -887,25 +766,23 @@ describe('CreateTableDialog: tournament summary and rules', () => {
   it('TRN-8: the draft and construction group is limited only: a constructed tournament has none', async () => {
     await openTourney()
     fireEvent.click(screen.getByRole('radio', { name: /^Construido/ }))
-    goToStep('Reglas')
+    openGroup(/^Reglas/)
     expect(panelTitles()).toEqual(['Partidas', 'Acceso'])
     expect(screen.queryByLabelText(/Tiempo de construcción/)).toBeNull()
   })
 
   it('TRN-8: the game type sits in Advanced for a constructed tournament, and is not offered for a limited one', async () => {
     await openTourney()
-    goToStep('Reglas')
+    openGroup(/^Reglas/)
     expect(screen.queryByTestId('format-game-type')).toBeNull()
-    goToStep('Formato')
     fireEvent.click(screen.getByRole('radio', { name: /^Construido/ }))
-    goToStep('Reglas')
     expect(advanced().querySelector('[data-testid="format-game-type"]')).not.toBeNull()
   })
 
   it('TRN-8: every field of the rules step is sent to createTournamentTable with the value the player chose', async () => {
     await openTourney()
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Every Rule' } })
-    goToStep('Reglas')
+    openGroup(/^Reglas/)
 
     fireEvent.click(screen.getByRole('tab', { name: 'Bo5' }))
     pick(screen.getByLabelText(/Reloj de Prioridad por Jugador/), '30 Minutos')
@@ -925,7 +802,6 @@ describe('CreateTableDialog: tournament summary and rules', () => {
     advanced().open = true
     fireEvent.click(screen.getByText(/Permitir Rebobinar/))
 
-    goToStep('Plazas')
     fireEvent.click(screen.getByRole('button', { name: /Crear torneo/i }))
 
     await waitFor(() => expect(cmds.createTournamentTable).toHaveBeenCalled())
@@ -952,7 +828,7 @@ describe('CreateTableDialog: tournament summary and rules', () => {
 
   it('TRN-8: the options only a match applies (free mulligans, mulligan type, starting life and hand, Planechase, attack and range, EDH power) are not offered for a tournament', async () => {
     await openTourney()
-    goToStep('Reglas')
+    openGroup(/^Reglas/)
     for (const label of [/Mulligans Gratuitos/, /Tipo de Mulligan/, /Vida inicial personalizada/, /Mano inicial personalizada/, /Planechase/, /Opción de Ataque/, /Rango de Influencia/, /Potencia EDH/]) {
       expect(screen.queryAllByText(label), String(label)).toHaveLength(0)
     }
@@ -962,11 +838,11 @@ describe('CreateTableDialog: tournament summary and rules', () => {
   it('TRN-8: the same options are offered for a match, which still applies them', async () => {
     render(<CreateTableDialog onClose={onClose} />)
     await pickFormat('format-game-type', 'Commander Free For All')
-    goToStep('Tiempos & Reglas')
+    openGroup(/^Tiempos & Reglas/)
     expect(screen.queryAllByText(/Mulligans Gratuitos/).length).toBeGreaterThan(0)
     expect(screen.queryAllByText(/Tipo de Mulligan/).length).toBeGreaterThan(0)
     expect(screen.queryAllByText(/Rango de Influencia/).length).toBeGreaterThan(0)
-    goToStep('Restricciones')
+    openGroup(/^Restricciones/)
     expect(screen.queryAllByText(/Potencia EDH/).length).toBeGreaterThan(0)
   })
 
@@ -974,10 +850,9 @@ describe('CreateTableDialog: tournament summary and rules', () => {
     await openTourney()
     fireEvent.change(screen.getByPlaceholderText(/Ej. Modern Casual Bo3/), { target: { value: 'Modern Advanced' } })
     fireEvent.click(screen.getByRole('button', { name: /Modern (Suizo|Swiss) \((8J|8P)\)/i }))
-    goToStep('Reglas')
+    openGroup(/^Reglas/)
     advanced().open = true
     await pickFormat('format-game-type', 'Commander Free For All')
-    goToStep('Plazas')
     fireEvent.click(screen.getByRole('button', { name: /Crear torneo/i }))
 
     await waitFor(() => expect(cmds.createTournamentTable).toHaveBeenCalled())

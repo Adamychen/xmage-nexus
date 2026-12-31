@@ -49,9 +49,9 @@ function tableOf(id: string, name: string, over: Record<string, unknown> = {}) {
 const withTables = (tables: unknown[]) => ({ lobby: { type: 'lobby', tables, users: [], serverMessages: [] } })
 
 describe('LobbyScreen', () => {
-  it('shows the server, the empty tables state and the main navigation', () => {
+  it('shows the brand, the empty tables state and the main navigation', () => {
     show()
-    expect(screen.getByText(/localhost:17171/)).toBeTruthy()
+    expect(document.querySelector('.lobby-main-heading')?.textContent).toMatch(/XMage\s*Nexus/)
     expect(document.querySelector('nav.lobby-top-nav')).not.toBeNull()
     expect(document.querySelector('.tables-list, .empty-state')).not.toBeNull()
   })
@@ -75,14 +75,14 @@ describe('LobbyScreen', () => {
     const nav = document.querySelector<HTMLElement>('nav.lobby-top-nav')!
     const tab = (re: RegExp) => Array.from(nav.querySelectorAll<HTMLButtonElement>('button.top-nav-btn')).find((b) => re.test(b.title))!
     await act(async () => { fireEvent.click(tab(/mazos|decks/i)) })
-    const edit = await screen.findAllByTestId('deckbox-quick-edit', {}, { timeout: 5000 })
-    await act(async () => { fireEvent.click(edit[0]) })
+    const boxes = await screen.findAllByTestId('deckbox-menu', {}, { timeout: 5000 })
+    await act(async () => { fireEvent.click(boxes[0].closest('.deck-box')!.querySelector('.deck-box-open')!) })
     await waitFor(() => expect(document.querySelector('.deck-builder')).not.toBeNull(), { timeout: 5000 })
 
     await act(async () => { fireEvent.click(tab(/mesas|tables/i)) })
     await act(async () => { fireEvent.click(tab(/mazos|decks/i)) })
     expect(document.querySelector('.deck-builder')).toBeNull()
-    expect((await screen.findAllByTestId('deckbox-quick-edit', {}, { timeout: 5000 })).length).toBeGreaterThan(0)
+    expect((await screen.findAllByTestId('deckbox-menu', {}, { timeout: 5000 })).length).toBeGreaterThan(0)
   })
 
   it('LBY-28: the Decks tab itself takes the editor back to my decks', async () => {
@@ -90,13 +90,13 @@ describe('LobbyScreen', () => {
     const nav = document.querySelector<HTMLElement>('nav.lobby-top-nav')!
     const decks = Array.from(nav.querySelectorAll<HTMLButtonElement>('button.top-nav-btn')).find((b) => /mazos|decks/i.test(b.title))!
     await act(async () => { fireEvent.click(decks) })
-    const edit = await screen.findAllByTestId('deckbox-quick-edit', {}, { timeout: 5000 })
-    await act(async () => { fireEvent.click(edit[0]) })
+    const boxes = await screen.findAllByTestId('deckbox-menu', {}, { timeout: 5000 })
+    await act(async () => { fireEvent.click(boxes[0].closest('.deck-box')!.querySelector('.deck-box-open')!) })
     await waitFor(() => expect(document.querySelector('.deck-builder')).not.toBeNull(), { timeout: 5000 })
 
     await act(async () => { fireEvent.click(decks) })
     expect(document.querySelector('.deck-builder')).toBeNull()
-    expect((await screen.findAllByTestId('deckbox-quick-edit', {}, { timeout: 5000 })).length).toBeGreaterThan(0)
+    expect((await screen.findAllByTestId('deckbox-menu', {}, { timeout: 5000 })).length).toBeGreaterThan(0)
   })
 
   it('LBY-24: opens the create-table dialog from the Create menu, not from the header', async () => {
@@ -125,7 +125,7 @@ describe('LobbyScreen', () => {
     expect(screen.getByText('Alpha night')).toBeTruthy()
     expect(screen.getByText('Beta night')).toBeTruthy()
     expect(document.querySelectorAll('.tables-list .table-card').length).toBe(2)
-    expect(screen.getByRole('heading', { level: 2, name: /\(2\)/ })).toBeTruthy()
+    expect(document.querySelector('.tables-group-waiting .tables-group-count')?.textContent === '2').toBeTruthy()
   })
 
   it('does not show the empty state when there are tables', () => {
@@ -181,20 +181,33 @@ describe('LobbyScreen', () => {
     expect(document.querySelector<HTMLInputElement>('.floating-chat input, .floating-chat textarea')?.value).toBe('/w Bora ')
   })
 
-  it('LBY-22: lists waiting tables first, then the ones in progress, and keeps the finished ones folded', async () => {
+  it('LBY-22: lists waiting tables first, then the ones in progress, both as cards, and leaves the finished ones out', async () => {
     show(withTables([
       tableOf('t1', 'Finished night', { tableState: 'FINISHED' }),
       tableOf('t2', 'Dueling night', { tableState: 'DUELING' }),
       tableOf('t3', 'Waiting night'),
     ]))
     const sections = Array.from(document.querySelectorAll('.tables-group')).map((s) => s.className.match(/tables-group-(\w+)/)![1])
-    expect(sections).toEqual(['waiting', 'playing', 'finished'])
+    expect(sections).toEqual(['waiting', 'playing'])
     expect(screen.queryByText('Finished night')).toBeNull()
-    const toggle = document.querySelector<HTMLButtonElement>('.tables-group-finished button')!
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    await act(async () => { fireEvent.click(toggle) })
-    expect(screen.getByText('Finished night')).toBeTruthy()
-    expect(document.querySelector('.tables-group-playing .tables-grid')?.className).toContain('is-rows')
-    expect(document.querySelector('.tables-group-waiting .tables-grid')?.className).not.toContain('is-rows')
+    expect(document.querySelectorAll('.tables-group .tables-grid .table-card').length).toBe(2)
+  })
+
+  it('LBY-23: pressing a table opens its details beside the list, and the X or a second press closes them', async () => {
+    show(withTables([tableOf('t1', 'Alpha night'), tableOf('t2', 'Beta night')]))
+    const details = () => screen.queryByTestId('table-details')
+    const card = (name: string) => screen.getByRole('button', { name })
+    expect(details()).toBeNull()
+
+    await act(async () => { fireEvent.click(card('Alpha night')) })
+    expect(details()?.getAttribute('aria-label')).toBe('Alpha night')
+    await act(async () => { fireEvent.click(card('Beta night')) })
+    expect(details()?.getAttribute('aria-label')).toBe('Beta night')
+    await act(async () => { fireEvent.click(document.querySelector('.table-details-close')!) })
+    expect(details()).toBeNull()
+
+    await act(async () => { fireEvent.click(card('Alpha night')) })
+    await act(async () => { fireEvent.click(card('Alpha night')) })
+    expect(details()).toBeNull()
   })
 })

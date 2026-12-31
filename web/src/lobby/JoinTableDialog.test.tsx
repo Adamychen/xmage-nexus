@@ -63,15 +63,13 @@ describe('JoinTableDialog', () => {
     const onJoin = vi.fn().mockResolvedValue(undefined)
     const onClose = vi.fn()
 
-    const { getByText, getAllByText } = render(
+    const { container, getByText, getAllByText } = render(
       <JoinTableDialog table={MOCK_TABLE} onClose={onClose} onJoin={onJoin} />
     )
 
     expect(getByText("Diana's Modern Arena")).not.toBeNull()
-    expect(getByText('Modern')).not.toBeNull()
-    expect(getByText('Constructed - Modern · Two Player Duel')).not.toBeNull()
-    expect(getByText('Diana')).not.toBeNull()
-    expect(getByText('1/2 jugadores')).not.toBeNull()
+    expect(Array.from(container.ownerDocument.querySelectorAll('.join-facts > span')).map((s) => s.textContent))
+      .toEqual(['Modern', 'Two Player Duel', 'Anfitrión: Diana', '1/2 jugadores'])
     expect(getAllByText(/Mage Web bolt/).length).toBeGreaterThanOrEqual(1)
   })
 
@@ -79,15 +77,15 @@ describe('JoinTableDialog', () => {
     const onJoin = vi.fn().mockResolvedValue(undefined)
     const onClose = vi.fn()
 
-    const { getByPlaceholderText, getByRole, getByText } = render(
+    const { getByPlaceholderText, getByRole } = render(
       <JoinTableDialog table={MOCK_PASSWORD_TABLE} onClose={onClose} onJoin={onJoin} />
     )
 
-    expect(getByText('Requiere contraseña')).not.toBeNull()
     const passwordInput = getByPlaceholderText('Introduce la contraseña para entrar…')
+    const submitBtn = getByRole('button', { name: /Unirse con/i }) as HTMLButtonElement
+    expect(submitBtn.disabled).toBe(true)
     fireEvent.change(passwordInput, { target: { value: 'secret123' } })
-
-    const submitBtn = getByRole('button', { name: /Unirse con/i })
+    expect(submitBtn.disabled).toBe(false)
     fireEvent.click(submitBtn)
 
     await waitFor(() => {

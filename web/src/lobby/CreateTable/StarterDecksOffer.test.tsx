@@ -50,12 +50,8 @@ describe('Create Table for a player with no decks', () => {
     setState({ conn: null, myDeck: null } as never)
   })
 
-  it('offers the starter decks on the seats step and seats me with the first one', async () => {
+  it('offers the starter decks among the seats and seats me with the first one', async () => {
     render(<CreateTableDialog onClose={() => {}} />)
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /Multijugador|Multiplayer/ })
-        .find((b) => (b as HTMLElement).classList.contains('wizard-step'))!,
-    )
     const add = await screen.findByTestId('starter-decks-add')
     fireEvent.click(add)
 
@@ -77,10 +73,6 @@ describe('Create Table for a player with no decks', () => {
     await pickFormat('format-game-type', 'Commander Two Player Duel')
     await pickFormat('format-deck-type', 'Variant Magic - Commander')
     expect(formatValue('format-deck-type')).toBe('Variant Magic - Commander')
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /Multijugador|Multiplayer/ })
-        .find((b) => (b as HTMLElement).classList.contains('wizard-step'))!,
-    )
     fireEvent.click(await screen.findByTestId('starter-decks-add'))
     await waitFor(() => expect(screen.queryByTestId('starter-decks-offer')).toBeNull())
     expect(selectedCard(/Mazo activo|Active deck/i)?.textContent).toContain('Krenko')
@@ -89,10 +81,6 @@ describe('Create Table for a player with no decks', () => {
   it('stays out of the way once the player has decks', async () => {
     stored.decks = [{ id: 'd1', name: 'Mine', cards: [{ cardName: 'Island', setCode: 'LEA', cardNumber: '288', amount: 60 }], sideboard: [], format: 'Modern', colors: ['U'], createdAt: 1, updatedAt: 1, source: 'custom' } as DeckV2]
     render(<CreateTableDialog onClose={() => {}} />)
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /Multijugador|Multiplayer/ })
-        .find((b) => (b as HTMLElement).classList.contains('wizard-step'))!,
-    )
     await waitFor(() => expect(selectedCard(/Mazo activo|Active deck/i)).not.toBeNull())
     expect(screen.queryByTestId('starter-decks-offer')).toBeNull()
   })

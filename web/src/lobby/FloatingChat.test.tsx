@@ -44,29 +44,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('FloatingChat drag (C.13 nit: pos stale)', () => {
-  it('persiste la gota exacta del drag, no la posición anterior', () => {
-    const { container } = render(<Chat />)
-    const header = container.querySelector('.floating-chat-header') as HTMLElement
-    expect(header).not.toBeNull()
-    // jsdom no tiene PointerEvent y fireEvent pierde clientX/Y: despacho manual.
-    const dispatchPointer = (type: string, x: number, y: number) => {
-      const ev = new Event(type, { bubbles: true, cancelable: true }) as Event & { clientX: number; clientY: number; pointerId: number }
-      ev.clientX = x
-      ev.clientY = y
-      ev.pointerId = 1
-      header.dispatchEvent(ev)
-    }
-    dispatchPointer('pointerdown', 200, 200)
-    dispatchPointer('pointermove', 260, 290)
-    dispatchPointer('pointerup', 260, 290)
-    const raw = (globalThis as any).localStorage.getItem('floating_chat_pos')
-    expect(raw).not.toBeNull()
-    // jsdom: rect a 0, ventana 1024×768 → gota en (60, 90)
-    expect(JSON.parse(raw)).toEqual({ left: 60, top: 90 })
-  })
-})
-
 describe('FloatingChat player list', () => {
   const names = () => Array.from(document.querySelectorAll('.user-list-item .user-name-text')).map((el) => el.textContent)
   const marked = () => Array.from(document.querySelectorAll('.user-list-item'))

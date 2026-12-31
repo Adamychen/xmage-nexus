@@ -69,7 +69,7 @@ on screen; the rest of the filters sit behind "Filters", whose badge counts only
   (the ignored-owner join warning is not asserted)
 
 ### LBY-5 · New seats wait for humans; bots are the server's own AI, never SIM
-In the create-table wizard every seat beyond the host's is an open human seat by default. A bot
+When creating a table every seat beyond the host's is an open human seat by default. A bot
 is an explicit choice among the server's native AI types that can play a game (`COMPUTER_MAD`,
 `COMPUTER_MONTE_CARLO`; see LBY-30 for the draft bot), and the client joins each bot seat with a
 checked deck after creating the table. The proxy's `SIM` seat is never offered or sent, and a form
@@ -188,11 +188,11 @@ no life, so the server's own default always wins; the table only mirrors it
   it started at 40 (issue #23 follow-up).
 - Guard: `src/lobby/CreateTable/constants.test.ts` · `src/lobby/CreateTable/CustomOptions.test.tsx`
 
-### LBY-16 · The contributors are credited in a box beside the login card
-The login screen names its contributors in a panel to the right of the login card, vertically
-centred on the card's right edge, under the heading "Contributors" in the player's language. The
-panel is a list of names, never a sentence, ordered by how much each one has worked on the client,
-most first, and it stays out of the card's way: below 1100 px of width it moves under the card
+### LBY-16 · The contributors are credited beside the login form
+The login screen names its contributors in a list to the right of the login form, vertically
+centred on it, under the heading "Contributors" in the player's language. The
+names are a list, never a sentence, ordered by how much each one has worked on the client,
+most first, and it stays out of the form's way: below 1100 px of width it moves under the form
 instead of beside it, centred with it. It does not take focus or clicks.
 
 - Why: the first credit was one sentence pinned to the corner, which read as a footnote and was
@@ -244,8 +244,8 @@ stays in the page for assistive technology, so the lobby is still recognised as 
 - Guard: `e2e/lobby-fit.spec.ts`
 
 ### LBY-20 · A table shows a type badge only for a tournament
-A tournament table carries the TOURNAMENT badge. An ordinary match carries no type badge: the absence of
-TOURNAMENT already says it is a match, so the card does not spend a chip on the default.
+A tournament table carries the Tournament badge. An ordinary match carries no type badge: the absence of
+that badge already says it is a match, so the card does not spend a chip on the default.
 
 - Why: the swords icon on every match card repeated what the card already said, and it was the tenth chip
   in the card's header (review of 2026-10-26).
@@ -256,47 +256,52 @@ Every deck type belongs to exactly one of eight families: Commander (and its var
 Commander, Brawl, Oathbreaker, Tiny Leaders…), Standard (rotating and block constructed), Pioneer,
 Modern, Eternal (Legacy, Vintage, Premodern, Old School), Pauper, Limited (draft, sealed,
 Jumpstart) and Free (Freeform, Momir, Highlander, and any deck type that fits none of the others).
-The family colours the card's banner and stripe, its format name and the dot of the matching format
-chip. The game mode is an icon (1v1, multiplayer, tournament), never a second colour, and the
+The family colours the format name wherever a table or a match is listed and the dot of the matching
+format chip. The game mode is an icon (1v1, multiplayer, tournament), never a second colour, and the
 format name is always written: the colour helps recognise a format, it never carries it alone. Each
-family colour, and the card text over its banner, reaches 4.5:1 in the dark and the light appearance.
+family colour reaches 4.5:1 in the dark and the light appearance.
 
 - Why: the user asked for a colour code for formats like the one ranks have (2026-10-27). Colouring
   the mode too would put two colour codes on one card; with 52 deck types a colour per type could not
   be told apart, so the colour is per family and a new deck type falls into Free instead of having none.
 - Guard: `src/lobby/formatFamily.test.ts` · `src/lobby/TableCard.test.tsx` · `src/lobby/TableFilterBar.test.tsx` · `src/appearance/appearanceContrast.test.ts`
 
-### LBY-22 · The table list is split by state, and finished tables start folded
-Tables waiting for players (waiting or ready to start) come first, as cards; tables in progress come
-next and finished tables last, both as one line per table. The finished section starts folded and
-opens with a button that says how many it holds. The compact density shows every section as lines.
-Inside each section the order of LBY-4 holds.
+### LBY-22 · The table list is split by state, and finished tables are not in it
+Tables waiting for players (waiting or ready to start) come first and tables in progress come next,
+each under a heading with its count and both as cards, three to a row where the width allows it. A
+finished table is not listed and does not count in the Tables tab: its result is in History (LBY-43).
+The compact density shows every section as lines. Inside each section the order of LBY-4 holds.
 
 - Why: the lobby review of 2026-10-27: finished tables were mixed with open ones at full size under
-  "Available tables", and only six tables fitted a 1440×900 screen.
+  "Available tables", and only six tables fitted a 1440×900 screen. The folded section that followed
+  still offered tables nobody can join or watch, so it was dropped (Darío, 2026-12-29).
 - Guard: `src/lobby/LobbyScreen.render.test.tsx`
 
-### LBY-23 · A table card shows what the server says about the table, and nothing it does not know
-The card shows the format, the game mode with its best-of, the free seats, every seat with its
-player (flag, rank emblem, host crown) or its AI type, and the match options the server packs in
+### LBY-23 · A table shows what the server says about it, and nothing it does not know
+The card shows the format, the game mode with its best-of, the taken and free seats, one mark per seat
+(the avatar of its player, an AI, or an open seat; past seven, the rest are one "+N" mark) and the match
+options the server packs in
 `additionalInfoShort`: clock and buffer, range of influence, construction and pick time, custom rules,
 rollbacks and, once a match is running, the score with the players in the server's order. An option the
 client does not recognise is shown as the server wrote it, and the full server text is the facts' tooltip.
 A seat has no "ready" mark (readiness lives in the waiting room, LBY-9) and a human seat no "Human" tag.
-A table closed to spectators says so, and its watch button is disabled unless the player sits at it.
-Each player has a row of their own: the avatar, the name (with the host crown), the flag and the rank
-emblem at full size; the rating number and the history are in the row's tooltip, so the name stays
-readable and nothing spills out of the card. Two or more open seats share one row that counts them.
+Pressing a card opens the table's details beside the list, below the filters; the X, Escape or a second
+press closes them, and with no table chosen the list keeps the whole width. The details draw every seat
+the server reports, open ones included, each with its player (avatar, name, rank emblem, flag, host
+crown) or its AI type; the rating number and the history are in the seat's tooltip. There the table also
+says whether it is closed to spectators, whose watch button is disabled unless the player sits at it.
 
 - Why: the lobby review of 2026-10-27. A first redesign merged the format and the mode and lost the
   mode; the user caught it, so the card keeps every field it showed before. The green "ready" dot was
   lit on every occupied seat whatever the player had done, and the options reached the player only as
-  raw text ("Wins: 2, Time: 20m(+10s), SP").
-- Guard: `src/lobby/tableInfo.test.ts` · `src/lobby/TableCard.test.tsx` · `e2e/lobby-fit.spec.ts`
+  raw text ("Wins: 2, Time: 20m(+10s), SP"). The seat rows left the card for the details panel, which
+  opens only on request because a panel that is always there took room from the list (Darío, 2026-12-29).
+- Guard: `src/lobby/tableInfo.test.ts` · `src/lobby/TableCard.test.tsx` · `src/lobby/TableDetails.test.tsx` · `src/lobby/LobbyScreen.render.test.tsx` · `e2e/lobby-fit.spec.ts`
 
 ### LBY-24 · The header navigates; creating starts from the "Create" menu beside the search
 The lobby header holds the brand, the tabs (Tables with its count, Decks, History, Ranking, underlined
-when active), the active-table shortcut and the player's controls. Creating a match or a tournament is a
+when active), the active-table shortcut and the player's controls; beside the player's name goes the
+round trip to the proxy in milliseconds. Creating a match or a tournament is a
 "Create" menu at the end of the search row. The header is one row from 901 px up
 (the user chip keeps only its avatar below 1180 px) and on a phone, where the tabs live in the bottom bar.
 
@@ -406,7 +411,8 @@ being watched: WATCHGAME names it (`currentTableId`, or `parentTableId` for a to
 and the lobby list describes it. A watch the client already holds is not sent again. With no seat
 information the room says so and draws no seat: the layout is never chosen by a seat count that can
 be zero, and the format label, the seat chip and the "Players" step stay silent rather than count
-seats nobody reported. A table of two Commander seats is still a pod, not a duel. When the server
+seats nobody reported. With seats, it draws exactly the ones the server
+reports, one mat each, whatever the format. When the server
 answers the watch with the board of the start of the game, which the client drops, the room says that
 the game is already in progress and that its board will appear with the next play, in a region screen
 readers announce. Until that view arrives, and in a player's waiting room, it says what it said before.
@@ -464,20 +470,19 @@ the other player is not told.
 - Guard: `src/lobby/playerLists.test.ts` · `src/lobby/UserActionModal.test.tsx` · `src/lobby/PlayerProfileModal.test.tsx` · `e2e/friends.spec.ts`
 
 ### LBY-37 · A friend carries the same mark wherever the lobby lists them
-A friend has a green heart beside their name in the player list and in their seat on a table card. A
-table shown as one line has no seats to mark, so it names the friend who sits there and counts the
-others. The player list switches between everybody and friends, each with how many are online, and says
+A friend has a green heart beside their name in the player list and in their seat in the details of a
+table. A table card draws no names, so it names one friend who sits there and counts the others. The player list switches between everybody and friends, each with how many are online, and says
 whether the list is empty because no friend is online or because there are no friends yet. The mark has a
 text label, so it never depends on the colour alone, and it changes at once when the lists do. An AI seat
 is never a friend, whatever its name.
 
 - Why: the point of the list is to find people to play with, so the lobby has to answer "who is here" and
-  "where are they sitting" without opening each player. On a card the seat already carries the mark, and a
-  second chip in the header would repeat it (LBY-20).
-- Guard: `src/lobby/FloatingChat.test.tsx` · `src/lobby/TableCard.test.tsx` · `e2e/friends.spec.ts`
+  "where are they sitting" without opening each player. In the details the seat already carries the mark, and a
+  second chip above it would repeat it (LBY-20).
+- Guard: `src/lobby/FloatingChat.test.tsx` · `src/lobby/TableCard.test.tsx` · `src/lobby/TableDetails.test.tsx` · `e2e/friends.spec.ts`
 
 ### LBY-38 · The friends online are one press away from the header
-A heart button in the header carries the number of friends online and opens the player list already
+A button with two people in the header carries the number of friends online and opens the player list already
 showing only friends; pressing it again closes the list. With no friend online it shows no number, and
 the list says why it is empty. The chat buttons still open the chat, whatever the friends button
 showed last, and whispering to somebody from the player list switches to the chat with the message
@@ -530,13 +535,14 @@ dropped.
 - Guard: `src/lobby/LoginScreen.test.tsx` · `src/setup/SetupWizard.test.tsx` · `src/lobby/serverPresets.test.ts`
 
 ### LBY-42 · Creating a table is one page of sections
-Creating a match shows its choices on one page: the format and mode, the timing, the rules and
-security, and the seats, each in its own section, with the same order whether the table is a duel or a
-pod. There is no review step: everything the player chose is still on screen when they press "Create".
+Creating a match shows its choices on one page: the name, the format and mode on one side, the seats
+with their decks on the other, and the timing and the restrictions as groups folded by default whose
+heading sums up what they hold. There is no review step and one primary action, "Create", which is
+disabled, with the reason on screen, while something is missing.
 
 - Why: the wizard asked for one screen per topic and then a review page that repeated them, so a table
   with the usual options took five presses (menus redesign of 2026-12-30).
-- Guard: `src/lobby/CreateTable/constants.test.ts`
+- Guard: `src/lobby/CreateTable/constants.test.ts` · `src/lobby/CreateTableDialog.test.tsx`
 
 ### LBY-43 · History has my games, my win rates and the server's matches, with the same row
 History opens on "My games": the games recorded on this device, newest first and grouped by day, under a

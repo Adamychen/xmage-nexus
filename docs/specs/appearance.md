@@ -69,8 +69,9 @@ Scryfall and XMage; the page footer only credits Scryfall and XMage.
 ### APR-5 · The client loads no font from a third-party host
 Every web font the client loads is served by the app itself, so it loads under the proxy's
 Content-Security-Policy (`default-src 'self'`, no font host) and in the desktop app and offline play.
-Cinzel and Merriweather ship as woff2 files sliced by unicode-range, so a page only fetches the slices it
-draws; Merriweather carries the Cyrillic that Cinzel lacks. No page or stylesheet asks a font CDN for
+Cinzel, Merriweather and IBM Plex Sans ship as woff2 files sliced by unicode-range, so a page only
+fetches the slices it draws; Merriweather carries the Cyrillic that Cinzel lacks, and IBM Plex Sans is the
+text face of the menus. No page or stylesheet asks a font CDN for
 anything, and fonts are never inlined as `data:` URLs, which that policy blocks too. Japanese and Chinese
 use the system CJK fonts their stacks list (Hiragino Sans, Yu Gothic, PingFang SC, Microsoft YaHei); the
 Noto Sans JP and SC files are not bundled.

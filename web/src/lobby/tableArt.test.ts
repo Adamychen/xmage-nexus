@@ -10,15 +10,19 @@ describe('tableArtCard', () => {
   })
 
   it('maps commander variants to the commander card before the generic formats', () => {
-    expect(tableArtCard('Freeform Commander Free For All')).toEqual({ cardName: 'Command Tower' })
-    expect(tableArtCard('Constructed - Commander')).toEqual({ cardName: 'Command Tower' })
-    expect(tableArtCard('Variant Magic - Duel Commander')).toEqual({ cardName: 'Command Tower' })
+    expect(tableArtCard('Freeform Commander Free For All')).toMatchObject({ cardName: 'Command Tower' })
+    expect(tableArtCard('Constructed - Commander')).toMatchObject({ cardName: 'Command Tower' })
+    expect(tableArtCard('Variant Magic - Duel Commander')).toMatchObject({ cardName: 'Command Tower' })
+  })
+
+  it('fixes the printing, so a reprint does not change the art of a format', () => {
+    expect(tableArtCard('Constructed - Modern')).toEqual({ cardName: 'Snapcaster Mage', setCode: 'ISD', cardNumber: '78' })
   })
 
   it('maps constructed and limited formats to a representative card', () => {
-    expect(tableArtCard('Constructed - Modern')).toEqual({ cardName: 'Snapcaster Mage' })
-    expect(tableArtCard('Constructed - Pauper')).toEqual({ cardName: 'Lightning Bolt' })
-    expect(tableArtCard('Constructed - Vintage')).toEqual({ cardName: 'Black Lotus' })
-    expect(tableArtCard('Limited')).toEqual({ cardName: 'Serra Angel' })
+    expect(tableArtCard('Constructed - Modern')).toMatchObject({ cardName: 'Snapcaster Mage' })
+    expect(tableArtCard('Constructed - Pauper')).toMatchObject({ cardName: 'Lightning Bolt' })
+    expect(tableArtCard('Constructed - Vintage')).toMatchObject({ cardName: 'Black Lotus' })
+    expect(tableArtCard('Limited')).toMatchObject({ cardName: 'Serra Angel' })
   })
 })

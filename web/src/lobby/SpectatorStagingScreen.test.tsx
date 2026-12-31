@@ -88,14 +88,14 @@ const MOCK_COMMANDER_TABLE: TableView = {
 }
 
 describe('SpectatorStagingScreen', () => {
-  it('renders 1v1 duel staging with player and VS indicator', () => {
-    const { getByText } = render(<SpectatorStagingScreen table={MOCK_DUEL_TABLE} />)
+  it('draws one mat per seat of a duel, with the open one inviting a player', () => {
+    const { container, getByText, getByTestId } = render(<SpectatorStagingScreen table={MOCK_DUEL_TABLE} />)
 
     expect(getByText("Alice's Showdown")).not.toBeNull()
-    expect(getByText('MODO ESPECTADOR')).not.toBeNull()
+    expect(getByText(/MODO ESPECTADOR/)).not.toBeNull()
     expect(getByText('Alice')).not.toBeNull()
-    expect(getByText('VS')).not.toBeNull()
-    expect(getByText('Esperando oponente…')).not.toBeNull()
+    expect(container.querySelectorAll('.staging-seat').length).toBe(2)
+    expect(getByTestId('staging-seat-empty-1')).not.toBeNull()
     expect(getByText('Esperando a que se completen las plazas de la mesa…')).not.toBeNull()
   })
 
@@ -419,7 +419,7 @@ describe('SpectatorStagingScreen', () => {
       setData: (k: string, v: string) => { store[k] = v },
       getData: (k: string) => store[k] ?? '',
     }
-    const occupied = container.querySelectorAll('.ring-seat.occupied')
+    const occupied = container.querySelectorAll('.staging-seat.occupied')
     expect(occupied.length).toBe(4)
     fireEvent.dragStart(occupied[3], { dataTransfer } as never)
     fireEvent.dragOver(occupied[0], { dataTransfer } as never)
@@ -513,17 +513,13 @@ describe('SpectatorStagingScreen', () => {
     expect(queryByText('(1600)')).toBeNull()
   })
   // LBY-33
-  it('LBY-33: una sala sin informacion de asientos no se dibuja como duelo', () => {
+  it('LBY-33: una sala sin informacion de asientos no dibuja ningun asiento', () => {
     setState({ phase: 'spectating_pending', watchingTable: null })
-    const { queryByText, queryByTestId, getByTestId, container } = render(<SpectatorStagingScreen />)
+    const { queryByTestId, getByTestId, container } = render(<SpectatorStagingScreen />)
 
     expect(getByTestId('staging-roster-pending')).not.toBeNull()
-    expect(container.querySelector('.staging-duel-roster')).toBeNull()
-    expect(container.querySelector('.staging-player-card')).toBeNull()
-    expect(container.querySelector('.staging-ring')).toBeNull()
-    expect(queryByText('VS')).toBeNull()
-    expect(queryByText('Esperando jugador…')).toBeNull()
-    expect(queryByText('Esperando oponente…')).toBeNull()
+    expect(queryByTestId('staging-seats')).toBeNull()
+    expect(container.querySelector('.staging-seat')).toBeNull()
     expect(queryByTestId('staging-seat-empty-0')).toBeNull()
   })
 
@@ -537,23 +533,18 @@ describe('SpectatorStagingScreen', () => {
     expect(getByTestId('staging-stepper').textContent).not.toContain('0/0')
   })
 
-  it('LBY-33: una mesa de Commander de dos asientos sigue sin ser un duelo', () => {
+  it('LBY-33: con asientos conocidos dibuja exactamente los que informa el servidor, sea cual sea el formato', () => {
     const twoSeatCommander: TableView = {
       ...MOCK_COMMANDER_TABLE,
       seatsInfo: '2/2',
       seats: MOCK_COMMANDER_TABLE.seats.slice(0, 2),
     }
-    const { container, getByTestId } = render(<SpectatorStagingScreen table={twoSeatCommander} />)
-
-    expect(getByTestId('staging-ring')).not.toBeNull()
-    expect(container.querySelector('.staging-duel-roster')).toBeNull()
-  })
-
-  it('LBY-33: con asientos conocidos vuelve el duelo de siempre', () => {
-    const { container, queryByTestId } = render(<SpectatorStagingScreen table={MOCK_DUEL_TABLE} />)
-
-    expect(container.querySelector('.staging-duel-roster')).not.toBeNull()
-    expect(queryByTestId('staging-roster-pending')).toBeNull()
+    for (const [table, count] of [[twoSeatCommander, 2], [MOCK_DUEL_TABLE, 2], [MOCK_COMMANDER_TABLE, 4]] as const) {
+      const { container, queryByTestId, unmount } = render(<SpectatorStagingScreen table={table} />)
+      expect(container.querySelectorAll('.staging-seat').length, table.tableName).toBe(count)
+      expect(queryByTestId('staging-roster-pending')).toBeNull()
+      unmount()
+    }
   })
 
   describe('LBY-33: what the room says it is waiting for', () => {

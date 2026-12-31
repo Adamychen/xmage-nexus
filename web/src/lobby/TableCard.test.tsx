@@ -46,7 +46,7 @@ const render1 = (over: Record<string, unknown> = {}) =>
   render(<TableCard tTable={tableOf(over)} users={[]} stagingTableId={null} busyTable={null} {...handlers} />)
 
 describe('TableCard contents', () => {
-  it('LBY-37: marks the seats of friends, names them for the one-line table and never marks an AI', () => {
+  it('LBY-37: the card names one friend at the table and counts the others, and never an AI', () => {
     addToPlayerList('friends', 'bora')
     addToPlayerList('friends', 'Chen')
     addToPlayerList('friends', 'Computer')
@@ -55,17 +55,13 @@ describe('TableCard contents', () => {
       seats: ['Alice', 'Bora', 'chen'].map((playerName, seatIndex) => ({ playerName, seatIndex, playerType: 'HUMAN' }))
         .concat({ playerName: 'Computer', seatIndex: 3, playerType: 'COMPUTER_MAD' }),
     })
-    const marked = Array.from(container.querySelectorAll('.seat-badge'))
-      .filter((seat) => seat.querySelector('.friend-mark'))
-      .map((seat) => seat.querySelector('.seat-player-name')?.textContent)
-    expect(marked).toEqual(['Bora', 'chen'])
     const line = container.querySelector('.table-friends')
     expect(line?.textContent).toBe('Bora +1')
     expect(line?.getAttribute('title')).toBe('Amigos en esta mesa: Bora, chen')
 
     cleanup()
     resetPlayerListsForTest()
-    expect(render1({ seats: [{ playerName: 'Bora', seatIndex: 0, playerType: 'HUMAN' }] }).container.querySelector('.friend-mark, .table-friends')).toBeNull()
+    expect(render1({ seats: [{ playerName: 'Bora', seatIndex: 0, playerType: 'HUMAN' }] }).container.querySelector('.table-friends')).toBeNull()
   })
 
   it('LBY-21: the card carries the colour family of its format', () => {
@@ -104,41 +100,26 @@ describe('TableCard contents', () => {
     expect(container.querySelector('.table-fact')?.textContent).toBe('Gus 1 – 0 Heidi')
   })
 
-  it('LBY-23: an occupied seat shows its player and rank emblem, keeps the numbers in its tooltip, and an AI seat names its AI', () => {
-    const { container } = render1({
-      controllerName: 'Alice',
-      seats: [
-        { playerName: 'Alice', seatIndex: 0, playerType: 'HUMAN', flagName: 'es', constructedRating: 1617, history: 'Matches: 8390 (Q:12) (12%)' },
-        { playerName: '', seatIndex: 1, playerType: 'COMPUTER_MAD' },
-      ],
-    })
-    expect(container.querySelector('.seat-ready-indicator')).toBeNull()
-    expect(container.querySelector('.seat-crown')).not.toBeNull()
-    const seat = container.querySelector('.seat-badge.occupied') as HTMLElement
-    expect(seat.querySelector('.seat-rank')).not.toBeNull()
-    expect(seat.textContent).not.toContain('1617')
-    expect(seat.getAttribute('title')).toContain('ELO 1617')
-    expect(container.querySelector('.seat-badge.empty.is-ai')?.textContent).toContain('Mad')
+  it('LBY-23: the card draws one mark per seat and counts the taken ones, and groups the seats that do not fit', () => {
+    const seat = (playerName: string, seatIndex: number, playerType = 'HUMAN') => ({ playerName, seatIndex, playerType })
+    const duel = render1({ seats: [seat('Alice', 0), seat('', 1)] })
+    expect(duel.container.querySelectorAll('.tc-seat').length).toBe(2)
+    expect(duel.container.querySelectorAll('.tc-seat.is-free').length).toBe(1)
+    expect(duel.container.querySelector('.table-seats-count')?.textContent).toBe('1/2')
+    duel.unmount()
+    const pod = render1({ seats: [seat('Alice', 0), seat('', 1, 'COMPUTER_MAD'), ...Array.from({ length: 8 }, (_, i) => seat('', i + 2))] })
+    expect(pod.container.querySelector('.tc-seat.is-ai')).not.toBeNull()
+    expect(pod.container.querySelector('.tc-seat.is-more')?.textContent).toBe('+4')
+    expect(pod.container.querySelector('.table-seats-count')?.textContent).toBe('1/10')
   })
 
-  it('LBY-23: a table closed to spectators says so and cannot be watched from the lobby', () => {
-    const closed = render1({ spectatorsAllowed: false })
-    expect(closed.container.querySelector('.table-tag-no-spectators')).not.toBeNull()
-    expect((closed.container.querySelector('[data-testid="watch-btn"]') as HTMLButtonElement).disabled).toBe(true)
+  it('LBY-23: a table closed to spectators cannot be watched from its card', () => {
+    const watch = (c: HTMLElement) => c.querySelector('[data-testid="watch-btn"]') as HTMLButtonElement
+    const closed = render1({ tableState: 'DUELING', spectatorsAllowed: false })
+    expect(watch(closed.container).disabled).toBe(true)
+    expect(watch(closed.container).title).not.toBe('')
     closed.unmount()
-    const open = render1({ spectatorsAllowed: true })
-    expect(open.container.querySelector('.table-tag-no-spectators')).toBeNull()
-    expect((open.container.querySelector('[data-testid="watch-btn"]') as HTMLButtonElement).disabled).toBe(false)
-  })
-
-  it('a rated table carries a labelled badge and an unrated one says so in its facts', () => {
-    setLanguage('en')
-    expect(render1({ rated: true }).container.querySelector('.table-tag-rated')?.textContent).toBe('Rated')
-    cleanup()
-    const unrated = render1({ rated: false })
-    expect(unrated.container.querySelector('.table-tag-rated')).toBeNull()
-    expect(unrated.container.querySelector('.table-facts')?.textContent).toContain('Unrated')
-    setLanguage('es')
+    expect(watch(render1({ tableState: 'DUELING', spectatorsAllowed: true }).container).disabled).toBe(false)
   })
 })
 

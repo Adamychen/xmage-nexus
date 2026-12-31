@@ -56,7 +56,7 @@ const lightForced = tokens.find((r) => r.prelude === ':root[data-appearance="lig
 
 /** Tokens that paint a thing in the game rather than the app's chrome: a mana symbol, a spell's fire, a seat's
  *  colour, the paper and ink of a card's text box. They are the same in both appearances. */
-const GAME_ELEMENT = /^--(mana-|mat-|spell-|seat-|dial-|ember-|ash-|blood-|toxic|ledger-line|card-paper|card-ink)/
+const GAME_ELEMENT = /^--(mana-|mat-|stage-|spell-|seat-|dial-|ember-|ash-|blood-|toxic|ledger-line|card-paper|card-ink)/
 
 function isLiteralColour(value: string): boolean {
   if (value.includes('var(')) return false

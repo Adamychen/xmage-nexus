@@ -52,7 +52,9 @@ icon and its label, and the open one is marked as the current page (`aria-curren
 dialog opens at Gameplay, the first entry, unless the caller asks for a section. The content side
 starts with the open section's title and a one-line description of what it holds, and the close
 button sits next to that title; there is no "Settings" chip above it and no footer: "Review setup"
-is the last entry of the side menu.
+is the last entry of the side menu. Outside a game the settings take the whole screen, with the
+background of the menus behind them and the credits below; during a game they are a dialog over the
+board.
 
 - Why: the text-only menu, the chip and the large title repeated the same word three times and
   spent about 90 px of height, and a fixed footer held a single link (the review of 2026-10-26).

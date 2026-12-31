@@ -23,18 +23,18 @@ The server's strings are the source of truth. Formats verified in the fork (1.4.
 
 ## Creating a tournament
 
-### TRN-1 · A tournament is created in three steps with a summary that is always visible
-Creating a tournament has three steps: Format, Rules and Seats (plus a collapsed developer section
-inside Seats in dev builds). Beside the steps, a "Your tournament" summary is always visible and updates
+### TRN-1 · A tournament is created on one page with a summary that is always visible
+Creating a tournament is one page: the format, the seats, and the rules as a group folded by default
+whose heading sums up the clock. Beside them, a "Your tournament" summary is always visible and updates
 as the player edits: the name, the format in words, the phases the tournament will go through (draft
 or sealed or jumpstart or registration, then construction for limited, then the rounds, then the final
 standings or the champion) and the key facts (seats, rounds, clock, access, rated). There is no
-separate review step, and the footer has one primary action: "Next" on the first two steps, "Create
-tournament" on the last. Each step tab shows a one-line summary of its choices. Creating a regular
-match keeps its own wizard (LBY).
+review step, and the footer has one primary action, "Create tournament". Creating a regular match is
+one page too (LBY-42).
 
 - Why: the old wizard had 7 steps (Dev and Review included) for one task, two competing primary actions
-  from step 1, and a Review page of ~30 rows that never said how the tournament would run.
+  from step 1, and a Review page of ~30 rows that never said how the tournament would run. The three
+  steps that replaced it became one page in the menus redesign of 2026-12-30.
 - Guard: `src/lobby/CreateTable/constants.test.ts` · `src/lobby/CreateTable/tourneyFormat.test.ts` · `src/lobby/CreateTableDialog.test.tsx`
 
 ### TRN-2 · The tournament type is chosen as modality × pairing × packs, and maps to one server type

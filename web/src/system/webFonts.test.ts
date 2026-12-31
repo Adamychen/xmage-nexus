@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest'
 const WEB = fileURLToPath(new URL('../..', import.meta.url))
 const read = (path: string) => readFileSync(join(WEB, path), 'utf8')
 const FONT_HOST = /https?:\/\/fonts\.(?:googleapis|gstatic)\.com/
-const BUNDLED = ['Cinzel', 'Merriweather']
+const DISPLAY = ['Cinzel', 'Merriweather']
+const BUNDLED = ['Cinzel', 'IBM Plex Sans', 'Merriweather']
 
 function webSources(): string[] {
   const src = (readdirSync(join(WEB, 'src'), { recursive: true, encoding: 'utf8' }) as string[])
@@ -37,7 +38,7 @@ describe('fonts served by the app', () => {
     expect(remoteFaces).toEqual([])
   })
 
-  it('APR-5: Cinzel and Merriweather come from bundled woff2 files, sliced by unicode-range', () => {
+  it('APR-5: Cinzel, Merriweather and IBM Plex Sans come from bundled woff2 files, sliced by unicode-range', () => {
     expect(read('src/main.tsx')).toContain("import './system/webFonts.css'")
     const sheets = importedFaceSheets()
     expect(sheets.length).toBeGreaterThan(0)
@@ -59,7 +60,7 @@ describe('fonts served by the app', () => {
     }
     expect([...families].sort()).toEqual(BUNDLED)
     const display = /--font-display:\s*([^;]+);/.exec(read('src/styles.css'))?.[1] ?? ''
-    for (const family of BUNDLED) expect(display).toContain(`'${family}'`)
+    for (const family of DISPLAY) expect(display).toContain(`'${family}'`)
   })
 
   it('APR-5: the build never inlines a font as a data: URL', async () => {
