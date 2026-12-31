@@ -236,8 +236,8 @@ interface TableFilterBarProps {
   filters: TableFilters
   onChange: (newFilters: TableFilters) => void
   onReset: () => void
-  className?: string
-  /** Controls at the end of the search row (the active deck, the create menu). */
+  title: string
+  /** Controls at the end of the title row (the create menu). */
   trailing?: ReactNode
   /** Controls at the end of the filter row (the density toggle). */
   controlsEnd?: ReactNode
@@ -249,7 +249,7 @@ function countAdvancedFilters(filters: TableFilters): number {
     + (filters.mode === 'tourney' && filters.tourneyKind !== 'all' ? 1 : 0)
 }
 
-export default function TableFilterBar({ tables, filters, onChange, onReset, className, trailing, controlsEnd }: TableFilterBarProps) {
+export default function TableFilterBar({ tables, filters, onChange, onReset, title, trailing, controlsEnd }: TableFilterBarProps) {
   const [showAdvanced, setShowAdvanced] = useState(false)
 
   // Count active tables per popular format
@@ -275,44 +275,18 @@ export default function TableFilterBar({ tables, filters, onChange, onReset, cla
   const isOtherFormatSelected = !POPULAR_FORMATS.some((p) => p.id === filters.format)
 
   return (
-    <div className={`table-filter-bar-container${className ? ` ${className}` : ''}`}>
+    <div className="table-filter-bar-container">
       <div className="tfb-row tfb-top-row">
-        <div className="tfb-search-box">
-          <span className="tfb-search-icon"><Icon name="search" size={14} /></span>
-          <input
-            type="text"
-            className="tfb-search-input"
-            placeholder={t('lobby.filter_search_placeholder')}
-            value={filters.searchQuery}
-            onChange={(e) => onChange({ ...filters, searchQuery: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') onChange({ ...filters, searchQuery: '' })
-            }}
-          />
-          {filters.searchQuery && (
-            <CloseButton
-              variant="plain"
-              size="sm"
-              className="tfb-clear-search-btn"
-              label={t('common.clear')}
-              onClick={() => onChange({ ...filters, searchQuery: '' })}
-            />
-          )}
-        </div>
-        {trailing}
-      </div>
-
-      <div className="tfb-row tfb-controls-row">
+        <h2 className="tfb-title">{title}</h2>
         <div className="tfb-segment" role="group" aria-label={t('lobby', 'filter_status_label')}>
           <ChipButton active={filters.availability === 'all'} onClick={() => onChange({ ...filters, availability: 'all' })}>
             {t('common', 'all')}
           </ChipButton>
-          <ChipButton activeTone="ok" active={filters.availability === 'open'} onClick={() => onChange({ ...filters, availability: 'open' })}>
-            <span className="tfb-pill-dot open-dot" />
+          <ChipButton active={filters.availability === 'open'} onClick={() => onChange({ ...filters, availability: 'open' })}>
             {t('lobby', 'filter_status_open')}
           </ChipButton>
           <ChipButton active={filters.availability === 'dueling'} onClick={() => onChange({ ...filters, availability: 'dueling' })}>
-            <Icon name="eye" size={13} /> {t('lobby.in_game')}
+            {t('lobby.in_game')}
           </ChipButton>
         </div>
 
@@ -321,23 +295,26 @@ export default function TableFilterBar({ tables, filters, onChange, onReset, cla
             {t('lobby', 'filter_mode_all')}
           </ChipButton>
           <ChipButton active={filters.mode === '1v1'} onClick={() => onChange({ ...filters, mode: '1v1' })}>
-            <Icon name="swords" size={13} /> {t('lobby', 'mode_1v1')}
+            {t('lobby', 'mode_1v1')}
           </ChipButton>
           <ChipButton active={filters.mode === 'multi'} onClick={() => onChange({ ...filters, mode: 'multi' })}>
-            <Icon name="users" size={13} /> {t('lobby', 'create_tab_multi')}
+            {t('lobby', 'create_tab_multi')}
           </ChipButton>
           <ChipButton active={filters.mode === 'tourney'} onClick={() => onChange({ ...filters, mode: 'tourney' })}>
-            <Icon name="trophy" size={13} /> {t('lobby', 'tournament_badge')}
+            {t('lobby', 'tournament_badge')}
           </ChipButton>
         </div>
 
+        {trailing}
+      </div>
+
+      <div className="tfb-row tfb-controls-row">
         <div className="tfb-format-chips" role="group" aria-label={t('lobby', 'filter_format_label')}>
           {POPULAR_FORMATS.map((pf) => {
             const count = formatCounts[pf.id] ?? 0
             const isActive = filters.format === pf.id
             return (
               <ChipButton
-                activeTone="gold"
                 active={isActive}
                 key={pf.id}
                 onClick={() => onChange({ ...filters, format: pf.id })}
@@ -365,6 +342,28 @@ export default function TableFilterBar({ tables, filters, onChange, onReset, cla
               ]}
             />
           </div>
+        </div>
+        <div className="tfb-search-box">
+          <span className="tfb-search-icon"><Icon name="search" size={14} /></span>
+          <input
+            type="text"
+            className="tfb-search-input"
+            placeholder={t('lobby.filter_search_placeholder')}
+            value={filters.searchQuery}
+            onChange={(e) => onChange({ ...filters, searchQuery: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') onChange({ ...filters, searchQuery: '' })
+            }}
+          />
+          {filters.searchQuery && (
+            <CloseButton
+              variant="plain"
+              size="sm"
+              className="tfb-clear-search-btn"
+              label={t('common.clear')}
+              onClick={() => onChange({ ...filters, searchQuery: '' })}
+            />
+          )}
         </div>
         <div className="tfb-segment-tail">
           <ChipButton

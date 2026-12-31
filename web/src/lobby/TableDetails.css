@@ -1,0 +1,93 @@
+.table-details {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 44%;
+  max-width: 640px;
+  min-height: 0;
+  margin: var(--sp-3h) var(--sp-4h) var(--sp-4) 0;
+  overflow: hidden;
+  color: var(--fg-1);
+  background: radial-gradient(120% 70% at 50% 100%, var(--stage-glow) 0%, var(--ink-1) 60%, var(--ink-0) 100%);
+  border-radius: var(--r-xl);
+  box-shadow: 0 0 0 1px var(--line-3);
+}
+
+.table-details-close.ui-close {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+}
+
+.table-details-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-5) var(--sp-3);
+}
+
+.table-details-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-0h) var(--sp-2);
+  margin: 0;
+  padding-inline-end: var(--sp-6);
+  color: var(--fg-2);
+  font-size: var(--fs-md);
+}
+
+.table-details h2 {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.table-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1h);
+}
+
+.table-details .table-facts { color: var(--fg-2); }
+
+.table-details .seat-mats {
+  flex: 1;
+  grid-auto-rows: minmax(min-content, 1fr);
+  min-height: 0;
+  padding: 0 var(--sp-4);
+  overflow-y: auto;
+}
+
+.table-details .table-actions {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding: var(--sp-3h) var(--sp-4);
+}
+
+.table-details .table-actions .ui-btn { min-height: 44px; }
+.table-details .table-primary-action { flex: 1 1 200px; font-size: var(--fs-base); }
+
+@media (max-width: 900px) {
+  .table-details {
+    position: fixed;
+    inset: 62px 0 var(--credits-h);
+    z-index: 21;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .table-details { inset: 58px 0 calc(var(--credits-h) + var(--mobile-nav-h)); }
+  .table-details .seat-mats { grid-auto-rows: auto; }
+}

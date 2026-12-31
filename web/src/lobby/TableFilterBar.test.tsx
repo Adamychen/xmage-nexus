@@ -245,7 +245,7 @@ describe('filterTables logic', () => {
 
     const onChange = vi.fn()
     const { getByText, container } = render(
-      <TableFilterBar tables={MOCK_TABLES} filters={friendsOnly} onChange={onChange} onReset={vi.fn()} />,
+      <TableFilterBar title="Mesas" tables={MOCK_TABLES} filters={friendsOnly} onChange={onChange} onReset={vi.fn()} />,
     )
     expect(container.querySelector('.tfb-active-badge')?.textContent).toBe('1')
     fireEvent.click(container.querySelector('.tfb-advanced-trigger')!)
@@ -334,7 +334,7 @@ describe('TableFilterBar component', () => {
     const onReset = vi.fn()
 
     const { getByPlaceholderText, getByText } = render(
-      <TableFilterBar
+      <TableFilterBar title="Mesas"
         tables={MOCK_TABLES}
         filters={INITIAL_TABLE_FILTERS}
         onChange={onChange}
@@ -360,7 +360,7 @@ describe('TableFilterBar component', () => {
     const onReset = vi.fn()
 
     const { getByText, getByRole } = render(
-      <TableFilterBar
+      <TableFilterBar title="Mesas"
         tables={MOCK_TABLES}
         filters={INITIAL_TABLE_FILTERS}
         onChange={onChange}
@@ -384,7 +384,7 @@ describe('TableFilterBar component', () => {
 
   it('LBY-21: each popular format chip carries the colour dot of its family', () => {
     const { container } = render(
-      <TableFilterBar tables={MOCK_TABLES} filters={INITIAL_TABLE_FILTERS} onChange={vi.fn()} onReset={vi.fn()} />,
+      <TableFilterBar title="Mesas" tables={MOCK_TABLES} filters={INITIAL_TABLE_FILTERS} onChange={vi.fn()} onReset={vi.fn()} />,
     )
     const dots = Array.from(container.querySelectorAll('.tfb-format-dot')).map((d) => d.className.replace('tfb-format-dot ', ''))
     expect(dots).toEqual(['fmt-commander', 'fmt-modern', 'fmt-pioneer', 'fmt-standard', 'fmt-pauper', 'fmt-limited'])

@@ -363,13 +363,13 @@ html.fx-off .leaderboard-row.is-podium {
   border-radius: var(--r-2xs);
 }
 
-.status-playing {
+.ranking-view .status-playing {
   color: var(--gold-300);
   font-weight: 600;
   font-size: var(--fs-2xs);
 }
 
-.status-idle {
+.ranking-view .status-idle {
   color: var(--fg-3);
   font-size: var(--fs-2xs);
 }

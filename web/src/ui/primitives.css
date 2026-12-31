@@ -22,7 +22,7 @@
   .ui-btn--block { width: 100%; }
 
   .ui-btn--primary {
-    color: var(--fg-hi);
+    color: var(--on-brand);
     border-color: var(--brand-fg);
     background: linear-gradient(180deg, var(--brand) 0%, var(--brand-strong) 100%);
     box-shadow: var(--sheen), 0 6px 18px rgb(var(--brand-rgb) / 0.28);

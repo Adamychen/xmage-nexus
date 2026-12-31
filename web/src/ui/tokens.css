@@ -123,8 +123,6 @@
   --medal-silver: #cfd6e4;
   --medal-bronze: #e09a5f;
   --chat-fab-clearance: 68px;
-  --credits-h: 0px;
-  --mobile-nav-h: 60px;
 
   --ok-rgb: 61 220 151;
   --ok: #3ddc97;
@@ -201,12 +199,26 @@
   --menu-control: rgb(6 9 16 / 0.72);
   --menu-panel: rgb(13 19 34 / 0.78);
   --choice-on: #243050;
+  --rank-ink: 100%;
+  --on-brand: #ffffff;
+  --mat-0: #38245f;
+  --mat-1: #4d2a1c;
+  --mat-2: #12463b;
+  --mat-3: #4a1f3d;
+  --mat-4: #1d3f5c;
+  --mat-5: #4a3d16;
+  --mat-6: #3a2222;
+  --mat-end: #0c1120;
+  --stage-glow: #16264c;
   --brand-mark: #7fb4ff;
   --brand-silver: linear-gradient(180deg, #ffffff 30%, #b9c6e2 95%);
   --brand-gold: linear-gradient(180deg, #fff0c2 8%, #f0c65f 48%, #b87d22 92%);
 }
 
 :root {
+  --credits-h: 0px;
+  --mobile-nav-h: 60px;
+
   /* The UI font is a token so the geometry guards can run it against a wider
      face than the one this machine happens to resolve. `system-ui` on Linux
      resolves to a face ~7 % wider than macOS's, and a layout that only fits
@@ -390,6 +402,8 @@
     --menu-control: rgb(236 241 248 / 0.86);
     --menu-panel: rgb(247 249 252 / 0.8);
     --choice-on: #d6e2f7;
+    --rank-ink: 48%;
+    --on-brand: #ffffff;
     --brand-mark: #1d5fd1;
     --brand-silver: linear-gradient(180deg, #22304f 20%, #0f172a 90%);
     --brand-gold: linear-gradient(180deg, #a8730f 10%, #744a00 90%);
@@ -505,6 +519,8 @@
     --menu-control: rgb(236 241 248 / 0.86);
     --menu-panel: rgb(247 249 252 / 0.8);
     --choice-on: #d6e2f7;
+    --rank-ink: 48%;
+    --on-brand: #ffffff;
     --brand-mark: #1d5fd1;
     --brand-silver: linear-gradient(180deg, #22304f 20%, #0f172a 90%);
     --brand-gold: linear-gradient(180deg, #a8730f 10%, #744a00 90%);

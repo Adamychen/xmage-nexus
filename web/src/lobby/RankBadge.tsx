@@ -21,11 +21,7 @@ export default function RankBadge({ elo, showElo = false, compact = false, iconO
   return (
     <div
       className={`rank-badge ${rank.tier.toLowerCase()} ${compact ? 'compact' : ''} ${iconOnly ? 'icon-only' : ''} ${className}`}
-      style={{
-        backgroundColor: iconOnly ? undefined : rank.bg,
-        borderColor: rank.border,
-        color: rank.color,
-      }}
+      style={{ ['--rank' as string]: rank.color }}
       title={`${t('lobby', 'leaderboard_col_tier')}: ${label} (${numericElo})`}
     >
       <span className="rank-badge-icon"><RankEmblem tier={rank.tier} /></span>

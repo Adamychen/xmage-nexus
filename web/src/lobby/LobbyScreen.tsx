@@ -3,7 +3,7 @@ import { useNotificationPermissionAsk } from '../game/attentionAlerts'
 import EmptyState from '../ui/EmptyState'
 import { useLobby, useStore, openStagingTable, clearError } from '../state/store'
 import * as cmds from '../net/commands'
-import type { UsersView } from '../net/types'
+import type { TableView, UsersView } from '../net/types'
 import { cacheAvatar } from './avatarCache'
 import CreateTableDialog from './CreateTableDialog'
 import type { CreateKind } from './CreateTableDialog'
@@ -23,6 +23,7 @@ import LobbyHeader from './LobbyHeader'
 import LobbyMobileNav from './LobbyMobileNav'
 import FloatingChat, { type ChatView } from './FloatingChat'
 import TableCard from './TableCard'
+import TableDetails from './TableDetails'
 import EndedMatchesBar from './EndedMatchesBar'
 import ActiveTablesBar from './ActiveTablesBar'
 import './FloatingChat.css'
@@ -38,6 +39,7 @@ import HelpWikiModal from '../game/HelpWikiModal'
 import ReportDialog from '../game/ReportDialog'
 import { useNewsBadge } from '../system/useNewsBadge'
 import './LobbyScreen.css'
+import './TablesView.css'
 import './TournamentBracket.css'
 import Button from '../ui/Button'
 import IconButton from '../ui/IconButton'
@@ -97,7 +99,7 @@ export default function LobbyScreen() {
   const [compactTables, setCompactTables] = useState(() => {
     try { return localStorage.getItem('tables_density') === 'compact' } catch { return false }
   })
-  const [showFinished, setShowFinished] = useState(false)
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(null)
 
   const tableActions = useTableActions(conn)
   const { joiningTable, setJoiningTable, joinPassword, setJoinPassword, busyTable, notice, setNotice } = tableActions
@@ -151,11 +153,22 @@ export default function LobbyScreen() {
   }, [tables, filters, conn?.username, stagingTableId, playerLists])
 
   const tableGroups = useMemo(() => {
-    const order: TableGroup[] = ['waiting', 'playing', 'finished']
+    const order: TableGroup[] = ['waiting', 'playing']
     return order
       .map((id) => ({ id, tables: filteredTables.filter((tb) => tableGroup(tb) === id) }))
       .filter((g) => g.tables.length > 0)
   }, [filteredTables])
+  const listedTables = tableGroups.reduce((n, g) => n + g.tables.length, 0)
+  const selectedTable = selectedTableId ? tables.find((tb) => tb.tableId === selectedTableId) : undefined
+  const tableHandlers = {
+    onJoinHuman: tableActions.joinHuman,
+    onJoinAi: tableActions.joinAi,
+    onStart: tableActions.startTable,
+    onWatch: tableActions.watchTable,
+    onResume: tableActions.resumeGame,
+    onOpenBracket: bracket.openBracket,
+    onRemove: (tb: TableView) => void tableActions.removeTable(tb),
+  }
 
   // Cachear automáticamente el avatar real del usuario conectado
   useEffect(() => {
@@ -185,7 +198,7 @@ export default function LobbyScreen() {
         onOpenProfile={openProfile}
         activeTab={activeTab}
         onTabChange={changeTab}
-        tableCount={tables.length}
+        tableCount={tables.filter((tb) => tableGroup(tb) !== 'finished').length}
         activeTableCount={myActiveTables.length}
         onGoToActiveTable={() => {
           changeTab('tables')
@@ -224,13 +237,8 @@ export default function LobbyScreen() {
             {activeTab === 'tables' && (
               <div className="lobby-tables-view">
                 <section className="tables-panel">
-                  <h2 className="visually-hidden">
-                    {t('lobby.tables_heading')} ({filteredTables.length}
-                    {filteredTables.length !== tables.length ? ` / ${tables.length}` : ''})
-                  </h2>
-
                   <TableFilterBar
-                    className="in-panel"
+                    title={t('lobby.nav_tables')}
                     tables={tables}
                     filters={filters}
                     onChange={(f) => { setFilters(f); try { localStorage.setItem('lobby_filters', JSON.stringify(f)) } catch {} }}
@@ -292,80 +300,77 @@ export default function LobbyScreen() {
                     />
                   )}
 
-                  <div className={`tables-list${compactTables ? ' is-compact' : ''}`}>
-                    {tableGroups.map((group) => {
-                      const collapsed = group.id === 'finished' && !showFinished
-                      return (
+                  <div className={`tables-split${selectedTable ? ' is-open' : ''}`}>
+                    <div className={`tables-list${compactTables ? ' is-compact' : ''}`}>
+                      {tableGroups.map((group) => (
                         <section key={group.id} className={`tables-group tables-group-${group.id}`} aria-labelledby={`tables-group-${group.id}`}>
-                          <div className="tables-group-header">
-                            <h3 id={`tables-group-${group.id}`} className="tables-group-title">
-                              {t('lobby', `section_${group.id}`)}
-                              <span className="tables-group-count">{group.tables.length}</span>
-                            </h3>
-                            <span className="tables-group-rule" aria-hidden="true" />
-                            {group.id === 'finished' && (
-                              <Button variant="link" size="sm" aria-expanded={!collapsed} onClick={() => setShowFinished((v) => !v)}>
-                                {collapsed ? t('lobby', 'finished_show', { count: group.tables.length }) : t('lobby', 'finished_hide')}
-                              </Button>
-                            )}
+                          <h3 id={`tables-group-${group.id}`} className="tables-group-title">
+                            {t('lobby', `section_${group.id}`)}
+                            <span className="tables-group-count">{group.tables.length}</span>
+                          </h3>
+                          <div className={`tables-grid${group.id === 'waiting' ? '' : ' is-rows'}`}>
+                            {group.tables.map((tTable) => (
+                              <TableCard
+                                key={tTable.tableId}
+                                tTable={tTable}
+                                users={users}
+                                username={conn?.username}
+                                avatarId={conn?.avatarId}
+                                stagingTableId={stagingTableId}
+                                busyTable={busyTable}
+                                selected={selectedTableId === tTable.tableId}
+                                onSelect={(tb) => setSelectedTableId((id) => (id === tb.tableId ? null : tb.tableId))}
+                                {...tableHandlers}
+                              />
+                            ))}
                           </div>
-                          {!collapsed && (
-                            <div className={`tables-grid${group.id === 'waiting' ? '' : ' is-rows'}`}>
-                              {group.tables.map((tTable) => (
-                                <TableCard
-                                  key={tTable.tableId}
-                                  tTable={tTable}
-                                  users={users}
-                                  username={conn?.username}
-                                  avatarId={conn?.avatarId}
-                                  stagingTableId={stagingTableId}
-                                  busyTable={busyTable}
-                                  onJoinHuman={tableActions.joinHuman}
-                                  onJoinAi={tableActions.joinAi}
-                                  onStart={tableActions.startTable}
-                                  onWatch={tableActions.watchTable}
-                                  onResume={tableActions.resumeGame}
-                                  onOpenBracket={bracket.openBracket}
-                                  onSelectUser={setSelectedUser}
-                                  onRemove={(t) => void tableActions.removeTable(t)}
-                                />
-                              ))}
-                            </div>
-                          )}
                         </section>
-                      )
-                    })}
+                      ))}
 
-                    {filteredTables.length === 0 && tables.length === 0 && (
-                      <EmptyState
-                        size="lg"
-                        icon="castle"
-                        iconSize={30}
-                        title={t('lobby','empty_tables')}
-                        action={
-                          <Button variant="primary" onClick={() => setCreateKind('match')}>
-                            <Icon name="plus" size={13} /> {t('lobby','create_table_btn')}
-                          </Button>
-                        }
-                      >
-                        {t('lobby','tables_deck_hint')}
-                      </EmptyState>
-                    )}
+                      {listedTables === 0 && filteredTables.length === tables.length && (
+                        <EmptyState
+                          size="lg"
+                          icon="castle"
+                          iconSize={30}
+                          title={t('lobby','empty_tables')}
+                          action={
+                            <Button variant="primary" onClick={() => setCreateKind('match')}>
+                              <Icon name="plus" size={13} /> {t('lobby','create_table_btn')}
+                            </Button>
+                          }
+                        >
+                          {t('lobby','tables_deck_hint')}
+                        </EmptyState>
+                      )}
 
-                    {filteredTables.length === 0 && tables.length > 0 && (
-                      <EmptyState
-                        size="lg"
-                        boxed
-                        icon="search"
-                        title={t('lobby','empty_filtered')}
-                        action={
-                          <Button size="sm" onClick={() => setFilters(INITIAL_TABLE_FILTERS)}>
-                            {t('lobby','filter_reset')}
-                          </Button>
-                        }
-                      >
-                        {t('lobby','no_tables_found')}
-                      </EmptyState>
+                      {listedTables === 0 && filteredTables.length < tables.length && (
+                        <EmptyState
+                          size="lg"
+                          icon="search"
+                          title={t('lobby','empty_filtered')}
+                          action={
+                            <Button size="sm" onClick={() => setFilters(INITIAL_TABLE_FILTERS)}>
+                              {t('lobby','filter_reset')}
+                            </Button>
+                          }
+                        >
+                          {t('lobby','no_tables_found')}
+                        </EmptyState>
+                      )}
+                    </div>
+                    {selectedTable && (
+                      <TableDetails
+                        key={selectedTable.tableId}
+                        table={selectedTable}
+                        users={users}
+                        username={conn?.username}
+                        avatarId={conn?.avatarId}
+                        stagingTableId={stagingTableId}
+                        busy={busyTable === selectedTable.tableId}
+                        onSelectUser={setSelectedUser}
+                        onClose={() => setSelectedTableId(null)}
+                        {...tableHandlers}
+                      />
                     )}
                   </div>
                 </section>

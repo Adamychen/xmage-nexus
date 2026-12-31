@@ -24,56 +24,32 @@ import { confirmDialog } from '../ui/confirmDialog'
 import { prepareDeckForXMage } from '../decks/deckNormalize'
 import AvatarImage from './AvatarImage'
 import { extractLobbyUsers } from './lobbyUtils'
-import { tableFormatProfile, deckCoverCard, deckMainSize, type JoinDeck } from './joinDeckFit'
+import { tableFormatProfile, deckCoverCard, type JoinDeck } from './joinDeckFit'
 import { useCardArtUrl } from '../decks/useCardArtUrl'
-import { tableArtCard } from './tableArt'
 import { colorIdentityFromCards } from '../decks/types'
 import { ManaPip } from '../decks/ArenaManaSymbols'
+import { formatFamily } from './formatFamily'
+import { BrandCircle, BrandName } from '../menu/BrandMark'
+import './LobbyHeader.css'
+import './TableSeats.css'
 import './SpectatorStagingScreen.css'
 
 type Readiness = 'empty' | 'ready' | 'preparing'
-
-function SeatAvatar({ seat, avatarId, readiness, size = 'huge' }: {
-  seat?: SeatView
-  avatarId?: number
-  readiness: Readiness
-  size?: 'large' | 'huge'
-}) {
-  const isBot = !!seat?.playerType && seat.playerType !== 'HUMAN'
-  return (
-    <span className={`seat-avatar-wrap ${readiness} size-${size}`}>
-      {!seat?.playerName ? (
-        <span className="seat-avatar-empty"><Icon name="plus" size={size === 'huge' ? 22 : 16} /></span>
-      ) : isBot ? (
-        <span className="seat-avatar-bot"><Icon name="bot" size={size === 'huge' ? 28 : 20} /></span>
-      ) : (
-        <AvatarImage avatarId={avatarId} username={seat.playerName} size={size} />
-      )}
-      {readiness !== 'empty' && (
-        <span className="seat-avatar-status" aria-hidden="true">
-          <Icon name={readiness === 'ready' ? 'check' : 'hourglass'} size={10} />
-        </span>
-      )}
-    </span>
-  )
-}
 
 function SeatDeck({ deck, onClick }: { deck: JoinDeck; onClick: () => void }) {
   const { t } = useTranslation()
   const art = useCardArtUrl(deckCoverCard(deck))
   const colors = deck.colors ?? colorIdentityFromCards(deck.cards)
   return (
-    <Button variant="ghost" className="seat-deck" onClick={onClick} title={t('lobby', 'staging_btn_change_deck')}>
-      {art && <img src={art} alt="" className="seat-deck-art" loading="lazy" />}
-      <span className="seat-deck-scrim" />
+    <Button variant="ghost" className="seat-deck" data-testid="staging-change-deck" onClick={onClick} title={t('lobby', 'staging_btn_change_deck')}>
+      {art ? <img src={art} alt="" loading="lazy" /> : <span className="seat-deck-noart"><Icon name="layers" size={16} /></span>}
       <span className="seat-deck-text">
-        <span className="seat-deck-label">{t('lobby', 'staging_your_deck')} · {deckMainSize(deck)}</span>
         <span className="seat-deck-name">{deck.name}</span>
+        <span className="seat-deck-line">
+          {(colors.length ? colors : ['C']).map((c) => <ManaPip key={c} symbol={c} size={13} />)}
+          <span className="seat-deck-change">{t('lobby', 'staging_btn_change_deck')}</span>
+        </span>
       </span>
-      <span className="seat-deck-colors">
-        {(colors.length ? colors : ['C']).map((c) => <ManaPip key={c} symbol={c} size={13} />)}
-      </span>
-      <span className="seat-deck-swap" aria-hidden="true"><Icon name="swap" size={12} /></span>
     </Button>
   )
 }
@@ -102,7 +78,6 @@ export default function SpectatorStagingScreen({
     [mode, stagingTableId, lobby?.tables],
   )
   const activeTable = table || stagedTable || storeTable
-  const tableArt = useCardArtUrl(tableArtCard(activeTable?.deckType))
   const hostName = activeTable?.controllerName ? activeTable.controllerName.split(',')[0].trim() : ''
   const isOwner = !!hostName && !!conn?.username
     && hostName.toLowerCase() === conn.username.toLowerCase()
@@ -214,7 +189,7 @@ export default function SpectatorStagingScreen({
   const swappedClass = (idx: number) =>
     lastSwap && (lastSwap.a === idx || lastSwap.b === idx) ? ' seat-just-moved' : ''
 
-  const renderSeatOrder = (idx: number, occupied: boolean, variant: 'linear' | 'ring' = 'linear') => {
+  const renderSeatOrder = (idx: number, occupied: boolean) => {
     if (!canOrder || !occupied) return null
     const locked = !isReady
     const title = (labelKey: 'staging_seat_move_up' | 'staging_seat_move_down') =>
@@ -224,10 +199,7 @@ export default function SpectatorStagingScreen({
         data-testid={testId}
         disabled={locked || (dir < 0 ? idx <= 0 : idx >= seats.length - 1)}
         onClick={() => void handleSwapSeats(idx, dir)}>
-        <Icon
-          name={variant === 'ring' ? (dir < 0 ? 'rotateCcw' : 'rotateCw') : dir < 0 ? 'chevronUp' : 'chevronDown'}
-          size={12}
-        />
+        <Icon name={dir < 0 ? 'chevronLeft' : 'chevronRight'} size={14} />
       </IconButton>
     )
     return (
@@ -254,11 +226,7 @@ export default function SpectatorStagingScreen({
     window.setTimeout(() => setJoinedSeats([]), 1400)
   }, [seats])
   const joinedClass = (idx: number) => (joinedSeats.includes(idx) ? ' seat-just-joined' : '')
-  // A table nobody has described yet is not a duel: its seat count is 0, which `<= 2` used to
-  // read as "two seats", so a Commander pod was drawn with two invented seats and a VS. The
-  // layout is chosen from what the screen actually knows (LBY-33).
   const seatsKnown = seats.length > 0
-  const is1v1 = seatsKnown && seats.length <= 2 && !activeTable?.gameType?.toLowerCase().includes('commander')
   const hasEmptySeats = seats.some((s) => !s.playerName)
 
   const avatarFor = (seat?: SeatView): number | undefined => {
@@ -288,7 +256,7 @@ export default function SpectatorStagingScreen({
     return (
       <span className="player-seat-meta">
         {seat.flagName ? <CountryFlag flagName={seat.flagName} className="seat-flag" /> : null}
-        {rating > 0 ? <RankBadge elo={rating} compact showElo /> : null}
+        {rating > 0 ? <RankBadge elo={rating} showElo /> : null}
         {historyInfo.short ? (
           <span className="player-seat-history" title={historyInfo.full || `${t('lobby','leaderboard_col_history')}: ${historyInfo.short}`}>
             <Icon name="trophy" size={11} /> {historyInfo.short}
@@ -380,15 +348,15 @@ export default function SpectatorStagingScreen({
     setShowChangeDeck(false)
   }
 
-  const getSkillBadge = (skill?: string): { label: string; stars: number; className: string } | null => {
+  const getSkillBadge = (skill?: string): { label: string } | null => {
     if (!skill) return null
     switch (skill.toUpperCase()) {
       case 'BEGINNER':
-        return { label: t('lobby', 'create_skill_beginner'), stars: 1, className: 'skill-beginner' }
+        return { label: t('lobby', 'create_skill_beginner') }
       case 'CASUAL':
-        return { label: t('lobby', 'create_skill_casual'), stars: 2, className: 'skill-casual' }
+        return { label: t('lobby', 'create_skill_casual') }
       case 'SERIOUS':
-        return { label: t('lobby', 'create_skill_competitive'), stars: 3, className: 'skill-serious' }
+        return { label: t('lobby', 'create_skill_competitive') }
       default:
         return null
     }
@@ -415,349 +383,212 @@ export default function SpectatorStagingScreen({
     void startStagedMatch().finally(() => setStarting(false))
   }
 
-  const statusLabel = (readiness: Readiness, emptyLabel: string) =>
-    readiness === 'empty'
-      ? emptyLabel
-      : readiness === 'preparing'
-      ? t('lobby', 'staging_status_preparing')
-      : t('lobby', 'staging_status_ready')
+  const family = activeTable ? formatFamily(activeTable) : 'casual'
 
-  const renderSeatCard = (idx: number, emptyLabel: string, emptyStatus: string) => {
-    const seat = seats[idx]
-    const occupied = !!seat?.playerName
-    const isMe = occupied && !!myUsername && seat.playerName.toLowerCase() === myUsername
-    const isHost = occupied && !!hostName && seat.playerName.toLowerCase() === hostName.toLowerCase()
+  const renderSeat = (seat: SeatView, idx: number) => {
+    const position = t('lobby', 'staging_seat_number', { number: idx + 1 })
+    if (!seat.playerName) {
+      return (
+        <div key={idx} className="staging-seat empty" data-testid={`staging-seat-empty-${idx}`} title={position}>
+          <span className="seat-disc"><Icon name={seat.playerType && seat.playerType !== 'HUMAN' ? 'bot' : 'user'} size={30} /></span>
+          <span className="staging-seat-main">
+            <span className="staging-seat-open">{t('lobby', 'staging_seat_available')}</span>
+            <span className="staging-seat-hint">{t('lobby', 'staging_empty_invite_hint')}</span>
+          </span>
+        </div>
+      )
+    }
+    const isBot = !!seat.playerType && seat.playerType !== 'HUMAN'
+    const isMe = !!myUsername && seat.playerName.toLowerCase() === myUsername
+    const isHost = !!hostName && seat.playerName.toLowerCase() === hostName.toLowerCase()
     const readiness = getSeatReadiness(seat)
     return (
       <div
         key={idx}
-        className={`staging-player-card ${occupied ? 'occupied' : 'empty'} ${readiness}${isMe ? ' my-seat' : ''}${swappedClass(idx)}${joinedClass(idx)}${dropClass(idx)}`}
-        {...seatDnD(idx, occupied)}
+        className={`staging-seat occupied ${readiness} mat-${idx % 7}${isMe ? ' my-seat' : ''}${swappedClass(idx)}${joinedClass(idx)}${dropClass(idx)}`}
+        title={position}
+        {...seatDnD(idx, true)}
       >
-        <span className="seat-index" title={t('lobby', 'staging_seat_number', { number: idx + 1 })}>{idx + 1}</span>
-        {isMe && <span className="seat-you">{t('lobby', 'staging_you')}</span>}
-        <SeatAvatar seat={seat} avatarId={avatarFor(seat)} readiness={readiness} />
-        <div className="player-meta">
-          <span className="player-card-name">
-            <span className="player-card-name-text">{occupied ? seat.playerName : emptyLabel}</span>
-            {isHost && (
-              <span className="player-crown" title={t('lobby', 'staging_host_crown')}><Icon name="crown" size={13} /></span>
-            )}
-            {renderSeatOrder(idx, occupied)}
+        {isBot
+          ? <span className="seat-disc"><Icon name="bot" size={30} /></span>
+          : <AvatarImage avatarId={avatarFor(seat)} username={seat.playerName} className="seat-disc" />}
+        <div className="staging-seat-main">
+          <span className="staging-seat-name">
+            <span>{seat.playerName}</span>
+            {isMe && <span className="seat-you">{t('lobby', 'staging_you')}</span>}
           </span>
           {renderSeatMeta(seat)}
-          <span className={`player-status-tag ${readiness}`}>{statusLabel(readiness, emptyStatus)}</span>
+          <span className="staging-seat-state">
+            {isHost && (
+              <span className="player-crown" title={t('lobby', 'staging_host_crown')}><Icon name="crown" size={13} /> {t('lobby.host')}</span>
+            )}
+            <span className={`player-status-tag ${readiness}`}>
+              {t('lobby', readiness === 'ready' ? 'staging_status_ready' : 'staging_status_preparing')}
+            </span>
+          </span>
         </div>
-        {isMe && mode === 'player' && myDeck && (
-          <SeatDeck deck={myDeck} onClick={() => setShowChangeDeck(true)} />
+        {renderSeatOrder(idx, true)}
+        {isMe && mode === 'player' && (
+          <div className="staging-seat-own" data-testid="staging-player-actions">
+            {myDeck
+              ? <SeatDeck deck={myDeck} onClick={() => setShowChangeDeck(true)} />
+              : (
+                <Button data-testid="staging-change-deck" icon="layers" onClick={() => setShowChangeDeck(true)}>
+                  {t('lobby', 'staging_btn_change_deck')}
+                </Button>
+              )}
+            <Button
+              className={`staging-ready-btn ${myIsReady ? 'ready-toggle-on' : 'ready-toggle-off'}`}
+              data-testid="staging-toggle-ready"
+              onClick={handleToggleReady}
+            >
+              {t('lobby', myIsReady ? 'staging_btn_not_ready' : 'staging_btn_ready')}
+            </Button>
+          </div>
         )}
-        {!occupied && <span className="seat-empty-hint">{t('lobby', 'staging_empty_invite_hint')}</span>}
       </div>
     )
   }
 
-  const statusTone = isReady ? (allPlayersReady ? 'go' : 'wait') : 'fill'
+  const headline = gameRunning
+    ? t('lobby', 'staging_game_running')
+    : isReady
+    ? t('lobby', allPlayersReady ? 'staging_all_ready' : 'staging_waiting_players_ready')
+    : t('lobby', hasEmptySeats ? 'staging_waiting_seats' : 'staging_preparing')
+  const steps = [
+    { key: 'table', label: t('lobby', 'staging_step_table'), state: 'done' },
+    {
+      key: 'players',
+      label: seatsKnown
+        ? t('lobby', 'staging_step_players', { filled: filledSeats, total: seats.length })
+        : t('lobby', 'staging_step_players_pending'),
+      state: isReady || allPlayersReady ? 'done' : 'active',
+    },
+    { key: 'ready', label: t('lobby', 'staging_step_ready'), state: allPlayersReady ? 'done' : isReady ? 'active' : 'todo' },
+    { key: 'play', label: t('lobby', 'staging_step_play'), state: allPlayersReady ? 'active' : 'todo' },
+  ]
 
   return (
     <div className="spectator-staging-screen">
-      <header className="staging-top-header">
-        <div className="staging-brand">
-          <img src="/logo.jpeg" alt="XMage Nexus" className="staging-logo" />
-          <div className="staging-titles">
-            <h1 className="staging-main-title">XMage Nexus</h1>
-            <span className="staging-subtitle">{t('lobby', 'staging_title')}</span>
+      <header className="lobby-topstrip staging-top-header">
+        <div className="lobby-brand-col">
+          <BrandCircle className="lobby-brand-logo" />
+          <div className="lobby-brand-titles">
+            <h1 className="lobby-main-heading"><BrandName /></h1>
+            <span className="staging-subtitle">
+              {t('lobby', 'staging_title')} · {t('lobby', mode === 'player' ? 'staging_mode_player' : 'staging_mode_spectator')}
+            </span>
           </div>
         </div>
-
         {/* LBY-34: the colour says what the button does. For a player this one only closes the
             waiting room and keeps the seat, so it is quiet; for a spectator it does leave the
             room, and there it is the red one. */}
         <Button variant={mode === 'player' ? 'subtle' : 'soft-danger'}
+          icon="chevronLeft"
           onClick={handleLeave}
           data-testid="staging-back"
           title={mode === 'player' ? t('lobby', 'staging_back_hint') : t('lobby', 'staging_leave_hint')}>
-          <span><Icon name="logout" size={13} /> {t('lobby', 'staging_back_lobby')}</span>
+          {t('lobby', 'staging_back_lobby')}
         </Button>
       </header>
 
-      <main className="staging-main-container">
-        <div
-          className={`staging-arena-card panel family-${profile.family}${allPlayersReady ? ' all-ready' : ''}`}
-          style={tableArt ? { ['--card-art' as string]: `url("${tableArt}")` } : undefined}
-        >
-          <div className="staging-card-header">
-            <span className="staging-emblem" aria-hidden="true"><Icon name={profile.icon} size={26} /></span>
+      <div className="staging-body board-surface">
+        <main className={`staging-room fmt-${family}`}>
+          <div className="staging-head">
             <div className="staging-heading">
-              <div className="staging-title-row">
-                <Chip tone="brand" icon={mode === 'player' ? 'chair' : 'eye'}>{mode === 'player' ? t('lobby', 'staging_mode_player') : t('lobby', 'staging_mode_spectator')}</Chip>
-                {profile.label && <span className="staging-format-name" title={activeTable?.deckType}>{profile.label}</span>}
-              </div>
+              <p className="staging-line">
+                {profile.label && <span className="tc-format-name staging-format-name" title={activeTable?.deckType}>{profile.label}</span>}
+                <span>{activeTable?.gameType}</span>
+              </p>
               <h2 className="staging-table-name">{activeTable?.tableName || t('lobby', 'staging_waiting_fallback')}</h2>
               <div className="staging-tags-row">
-                {activeTable?.gameType && (
-                  <Chip icon="gamepad" className="staging-tag tag-game">{activeTable.gameType}</Chip>
-                )}
-                {skill && (
-                  <Chip className={`staging-tag tag-skill ${skill.className}`}>
-                    <span className="staging-skill-stars">
-                      {Array.from({ length: skill.stars }, (_, i) => <Icon key={i} name="star" size={11} />)}
-                    </span>
-                    {skill.label}
-                  </Chip>
-                )}
-                {activeTable?.rated ? (
-                  <Chip tone="gold" icon="medal" className="staging-tag tag-rated">{t('lobby', 'tag_rated')}</Chip>
-                ) : (
-                  <Chip className="staging-tag tag-unrated">{t('lobby', 'tag_unrated')}</Chip>
-                )}
-                {activeTable?.passworded && (
-                  <Chip tone="warn" icon="lock" className="staging-tag tag-private">{t('lobby', 'tag_private')}</Chip>
-                )}
+                {skill && <Chip className="staging-tag">{skill.label}</Chip>}
+                {activeTable?.rated
+                  ? <Chip tone="gold" icon="medal" className="staging-tag">{t('lobby', 'tag_rated')}</Chip>
+                  : <Chip className="staging-tag">{t('lobby', 'tag_unrated')}</Chip>}
+                {activeTable?.passworded && <Chip tone="warn" icon="lock" className="staging-tag">{t('lobby', 'tag_private')}</Chip>}
                 {(activeTable?.seatsInfo || seatsKnown) && (
-                  <Chip icon="users" className="staging-tag tag-seats">
+                  <Chip icon="users" className="staging-tag">
                     {activeTable?.seatsInfo || t('lobby', 'staging_seats_count', { count: seats.length })}
                   </Chip>
                 )}
               </div>
             </div>
-            <div className="staging-invite">
+            <div className="staging-head-actions">
               <InviteLinkButton tableId={activeTable?.tableId} />
+              {mode === 'player' && (
+                <Button variant="soft-danger" icon="logout" data-testid="staging-leave" onClick={() => void leaveStagingTable()}>
+                  {t('lobby', 'staging_leave_table')}
+                </Button>
+              )}
+              {mode === 'player' && isOwner && (
+                <Button variant="soft-danger" icon="trash" data-testid="staging-remove" onClick={() => void removeStagingTable()}>
+                  {t('lobby', 'staging_remove_table')}
+                </Button>
+              )}
             </div>
-          </div>
-
-          <div className="staging-roster-area">
-            {!seatsKnown ? (
-              <div className="staging-roster-pending" data-testid="staging-roster-pending">
-                <div className="pulse-spinner" />
-                <span className="roster-pending-text">{t('lobby', 'staging_seats_pending')}</span>
-              </div>
-            ) : is1v1 ? (
-              <div className="staging-duel-roster">
-                {renderSeatCard(0, t('lobby', 'staging_waiting_player'), t('lobby', 'staging_seat_available'))}
-                <div className="staging-vs-emblem">
-                  <span className="vs-line" />
-                  <span className="vs-text">{t('lobby', 'staging_vs')}</span>
-                  <span className="vs-line" />
-                </div>
-                {renderSeatCard(1, t('lobby', 'staging_waiting_opponent'), t('lobby', 'staging_waiting_opponent_short'))}
-              </div>
-            ) : seats.length <= 6 ? (
-              <div className="staging-ring" data-testid="staging-ring">
-                <div className="ring-table" aria-hidden="true" />
-                <div className="ring-center">
-                  <span className="ring-count">{filledSeats}/{seats.length}</span>
-                  <span className="ring-label">{t('lobby', 'staging_seats_count', { count: seats.length })}</span>
-                </div>
-                {seats.map((s, idx) => {
-                  const angle = (idx / seats.length) * Math.PI * 2 - Math.PI / 2
-                  const x = 50 + 38 * Math.cos(angle)
-                  const y = 50 + 30 * Math.sin(angle)
-                  const isHost = !!hostName && !!s.playerName && s.playerName.toLowerCase() === hostName.toLowerCase()
-                  const isOccupied = !!s.playerName
-                  const isMe = isOccupied && !!myUsername && (s.playerName as string).toLowerCase() === myUsername
-                  const readiness = getSeatReadiness(s)
-                  if (!isOccupied) {
-                    return (
-                      <div
-                        key={idx}
-                        className="ring-seat empty"
-                        data-testid={`staging-seat-empty-${idx}`}
-                        style={{ left: `${x}%`, top: `${y}%` }}
-                        title={t('lobby', 'staging_seat_number', { number: idx + 1 })}
-                      >
-                        <span className="ring-seat-index">{idx + 1}</span>
-                        <span className="ring-empty-plus"><Icon name="plus" size={12} /></span>
-                        <span className="ring-empty-label">{t('lobby', 'staging_available')}</span>
-                      </div>
-                    )
-                  }
-                  return (
-                    <div
-                      key={idx}
-                      className={`ring-seat occupied ${readiness}${isMe ? ' my-seat' : ''}${swappedClass(idx)}${joinedClass(idx)}${dropClass(idx)}`}
-                      style={{ left: `${x}%`, top: `${y}%` }}
-                      title={s.playerName}
-                      {...seatDnD(idx, true)}
-                    >
-                      <span className="ring-seat-index">{idx + 1}</span>
-                      {isMe && <span className="seat-you">{t('lobby', 'staging_you')}</span>}
-                      <span className="ring-avatar">
-                        <SeatAvatar seat={s} avatarId={avatarFor(s)} readiness={readiness} size="large" />
-                      </span>
-                      <span className="ring-name">
-                        <span className="ring-name-text">{s.playerName}</span>
-                        {isHost && <span className="player-crown" title={t('lobby', 'staging_host_crown')}><Icon name="crown" size={11} /></span>}
-                      </span>
-                      {renderSeatMeta(s)}
-                      {readiness === 'preparing' && (
-                        <span className="player-status-tag mini preparing">
-                          {t('lobby', 'staging_status_preparing')}
-                        </span>
-                      )}
-                      {renderSeatOrder(idx, true, 'ring')}
-                    </div>
-                  )
-                })}
-              </div>
-            ) : (
-              <div className="staging-multi-grid">
-                {seats.map((s, idx) => {
-                  if (!s.playerName) {
-                    return (
-                      <div
-                        key={idx}
-                        className="staging-seat-empty-chip"
-                        data-testid={`staging-seat-empty-${idx}`}
-                        title={t('lobby', 'staging_seat_number', { number: idx + 1 })}
-                      >
-                        <span className="seat-empty-plus"><Icon name="plus" size={13} /></span>
-                        <span className="seat-empty-label">
-                          {t('lobby', 'staging_seat_number', { number: idx + 1 })} · {t('lobby', 'staging_available')}
-                        </span>
-                      </div>
-                    )
-                  }
-                  return renderSeatCard(idx, '', '')
-                })}
-              </div>
-            )}
           </div>
 
           {stagingError && (
-            <ErrorBanner
-              message={stagingError}
-              onClose={clearError}
-              className="staging-error-banner"
-              testId="staging-error"
-            />
+            <ErrorBanner message={stagingError} onClose={clearError} className="staging-error-banner" testId="staging-error" />
           )}
 
-          <div className={`staging-status tone-${statusTone}`}>
-            <div className="staging-pulse-banner">
-              <div className="pulse-spinner" />
-              <div className="pulse-text-group" role={mode === 'spectator' ? 'status' : undefined}>
-                <span className="pulse-headline">
-                  {gameRunning
-                    ? (<><Icon name="hourglass" size={13} /> {t('lobby', 'staging_game_running')}</>)
-                    : isReady
-                    ? allPlayersReady
-                      ? (<><Icon name="sparkles" size={13} /> {t('lobby', 'staging_all_ready')}</>)
-                      : (<><Icon name="hourglass" size={13} /> {t('lobby', 'staging_waiting_players_ready')}</>)
-                    : hasEmptySeats
-                    ? (<><Icon name="hourglass" size={13} /> {t('lobby', 'staging_waiting_seats')}</>)
-                    : (<><Icon name="hourglass" size={13} /> {t('lobby', 'staging_preparing')}</>)}
-                </span>
-                <span className="pulse-subline">
-                  {mode === 'player'
-                    ? t('lobby', 'staging_player_hint')
-                    : gameRunning
-                    ? t('lobby', 'staging_board_next_play')
-                    : t('lobby', 'staging_auto_connect')}
-                </span>
-              </div>
+          {seatsKnown ? (
+            <div
+              className={`staging-seats${seats.length > 4 ? ' is-many' : ''}`}
+              data-testid="staging-seats"
+              style={{ ['--seat-cols' as string]: seats.length > 4 ? Math.ceil(seats.length / 2) : seats.length }}
+            >
+              {seats.map(renderSeat)}
             </div>
-            <div className="staging-stepper" data-testid="staging-stepper">
-              {[
-                { key: 'table', label: t('lobby', 'staging_step_table'), state: 'done' as const },
-                {
-                  key: 'players',
-                  label: seatsKnown
-                    ? t('lobby', 'staging_step_players', { filled: filledSeats, total: seats.length })
-                    : t('lobby', 'staging_step_players_pending'),
-                  state: (isReady || allPlayersReady ? 'done' : 'active') as 'done' | 'active',
-                },
-                {
-                  key: 'ready',
-                  label: t('lobby', 'staging_step_ready'),
-                  state: (allPlayersReady ? 'done' : isReady ? 'active' : 'todo') as 'done' | 'active' | 'todo',
-                },
-                {
-                  key: 'play',
-                  label: t('lobby', 'staging_step_play'),
-                  state: (allPlayersReady ? 'active' : 'todo') as 'active' | 'todo',
-                },
-              ].map((step, i, arr) => (
-                <div key={step.key} className={`staging-step ${step.state}`}>
-                  <span className="staging-step-dot">
-                    {step.state === 'done' ? <Icon name="check" size={11} /> : <span>{i + 1}</span>}
-                  </span>
-                  <span className="staging-step-label">{step.label}</span>
-                  {i < arr.length - 1 && <span className="staging-step-line" />}
-                </div>
+          ) : (
+            <div className="staging-roster-pending" data-testid="staging-roster-pending">
+              <span className="staging-spinner" />
+              {t('lobby', 'staging_seats_pending')}
+            </div>
+          )}
+
+          <div className="staging-status">
+            <div className="staging-status-text" role={mode === 'spectator' ? 'status' : undefined}>
+              <span className="staging-headline">{headline}</span>
+              <span className="staging-subline">
+                {t('lobby', mode === 'player' ? 'staging_player_hint' : gameRunning ? 'staging_board_next_play' : 'staging_auto_connect')}
+              </span>
+            </div>
+            {mode === 'player' && isReady && isOwner && (
+              <Button
+                variant="primary"
+                size="lg"
+                icon="play"
+                className="staging-start-btn"
+                data-testid="staging-start"
+                onClick={handleStart}
+                disabled={starting}
+                title={!allPlayersReady ? t('lobby', 'staging_start_unready_confirm') : undefined}
+              >
+                {t('lobby', 'start_match_btn')}
+              </Button>
+            )}
+            <ol className="staging-stepper" data-testid="staging-stepper">
+              {steps.map((step) => (
+                <li key={step.key} className={`staging-step ${step.state}`}>
+                  {step.state === 'done' && <Icon name="check" size={13} />}{step.label}
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
+        </main>
 
-          {mode === 'player' && (
-            <div className="staging-player-actions" data-testid="staging-player-actions">
-              <div className="staging-actions-secondary">
-                <Button
-                  variant="subtle"
-                  className="staging-action-btn danger"
-                  data-testid="staging-leave"
-                  title={t('lobby', 'staging_leave_table')}
-                  aria-label={t('lobby', 'staging_leave_table')}
-                  onClick={() => void leaveStagingTable()}
-                >
-                  <Icon name="logout" size={13} /> <span className="staging-btn-label">{t('lobby', 'staging_leave_table')}</span>
-                </Button>
-                {isOwner && (
-                  <Button
-                    variant="subtle"
-                    className="staging-action-btn danger"
-                    data-testid="staging-remove"
-                    title={t('lobby', 'staging_remove_table')}
-                    aria-label={t('lobby', 'staging_remove_table')}
-                    onClick={() => void removeStagingTable()}
-                  >
-                    <Icon name="trash" size={13} /> <span className="staging-btn-label">{t('lobby', 'staging_remove_table')}</span>
-                  </Button>
-                )}
-              </div>
-              <div className="staging-actions-primary">
-                <Button
-                  variant="subtle"
-                  className="staging-action-btn"
-                  data-testid="staging-change-deck"
-                  onClick={() => setShowChangeDeck(true)}
-                >
-                  <Icon name="layers" size={13} /> {t('lobby', 'staging_btn_change_deck')}
-                </Button>
-                <Button
-                  className={`staging-action-btn ${myIsReady ? 'ready-toggle-on' : 'ready-toggle-off'}`}
-                  data-testid="staging-toggle-ready"
-                  onClick={handleToggleReady}
-                >
-                  {myIsReady ? (<><Icon name="hourglass" size={13} /> {t('lobby', 'staging_btn_not_ready')}</>) : (<><Icon name="check" size={13} /> {t('lobby', 'staging_btn_ready')}</>)}
-                </Button>
-                {isReady && isOwner && (
-                  <Button
-                    variant="success"
-                    className="staging-action-btn staging-start-btn"
-                    data-testid="staging-start"
-                    onClick={handleStart}
-                    disabled={starting}
-                    title={!allPlayersReady ? t('lobby', 'staging_start_unready_confirm') : undefined}
-                  >
-                    <Icon name="play" size={14} /> {t('lobby', 'start_match_btn')}
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="staging-chat-card panel">
+        <aside className="staging-chat">
           <div className="staging-chat-header">
-            <h3><Icon name="chat" size={15} /> {t('lobby', tableChatId ? 'staging_table_chat_title' : 'staging_chat_title')}</h3>
+            <h3>{t('lobby', tableChatId ? 'staging_table_chat_title' : 'staging_chat_title')}</h3>
             <span className="chat-hint">{t('lobby', tableChatId ? 'staging_table_chat_hint' : 'staging_table_chat_unavailable')}</span>
           </div>
           <div className="staging-chat-body">
             <ChatBox chatIdOverride={tableChatId} />
           </div>
-        </div>
-      </main>
-
+        </aside>
+      </div>
       {showChangeDeck && activeTable && (
         <JoinTableDialog
           table={activeTable}

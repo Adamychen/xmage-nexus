@@ -4,16 +4,15 @@
   gap: var(--sp-1);
   padding: var(--sp-0h) var(--sp-2);
   border-radius: var(--r-sm);
-  border: 1px solid transparent;
-  font-size: var(--fs-2xs);
+  color: color-mix(in srgb, var(--rank) var(--rank-ink), black);
+  background: color-mix(in srgb, var(--rank) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rank) 48%, transparent);
+  font-size: var(--fs-xs);
   font-weight: 700;
-  letter-spacing: 0.02em;
   white-space: nowrap;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  box-shadow: 0 1px 4px var(--shade-1);
-  transition: all 0.15s ease;
   vertical-align: middle;
 }
 
@@ -48,47 +47,11 @@
 }
 
 .rank-badge-name {
-  font-weight: 800;
-  text-transform: uppercase;
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
 }
 
 .rank-badge-elo {
-  font-size: var(--fs-2xs);
-  opacity: 0.85;
-  font-family: var(--font-mono, monospace);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
-}
-
-/* Specific Tier Glows */
-.rank-badge.mythic {
-  box-shadow: 0 0 10px rgb(var(--warn-rgb) / 0.4);
-  animation: pulse-mythic 3s infinite alternate;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rank-badge.mythic {
-    animation: none;
-  }
-}
-
-.rank-badge.diamond {
-  box-shadow: 0 0 8px rgb(var(--brand-rgb) / 0.35);
-}
-
-.rank-badge.platinum {
-  box-shadow: 0 0 6px rgb(var(--brand-rgb) / 0.3);
-}
-
-.rank-badge.gold {
-  box-shadow: 0 0 6px rgb(var(--warn-rgb) / 0.3);
-}
-
-@keyframes pulse-mythic {
-  0% {
-    box-shadow: 0 0 6px rgb(var(--warn-rgb) / 0.3);
-  }
-  100% {
-    box-shadow: 0 0 14px rgb(var(--warn-rgb) / 0.7);
-  }
 }
