@@ -695,7 +695,6 @@
   padding: var(--sp-0h);
 }
 
-/* SET-4: outside a game the settings take the whole screen above the credits. */
 @media (min-width: 561px) {
   :root[data-screen='menu'] {
     .settings-backdrop {

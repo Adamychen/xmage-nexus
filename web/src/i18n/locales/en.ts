@@ -129,7 +129,6 @@ export const en = {
     nav_aria_mobile: 'Mobile navigation',
     tables_density_compact: 'Compact list',
     tables_density_cards: 'Card view',
-    tables_deck_hint: 'Select your active deck to join any game instantly',
     active_deck: 'Active deck:',
     empty_tables: 'No tables available right now.',
     waiting_players: 'Waiting for players...',

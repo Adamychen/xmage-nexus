@@ -308,20 +308,24 @@
 
 @media (max-width: 900px) {
   .lobby-topstrip { padding: 0 var(--sp-3); }
-  .lobby-brand-titles { display: none; }
-  .top-nav-active-label { display: none; }
-}
-
-@media (max-width: 600px) {
-  .lobby-topstrip { height: 58px; padding: 0 var(--sp-1h) 0 var(--sp-3h); gap: var(--sp-1); }
-  .lobby-brand-logo,
-  .lobby-top-center,
-  .lobby-chat-btn.ui-btn { display: none; }
-  .lobby-brand-titles { display: block; }
+  .lobby-brand-logo { display: none; }
   .lobby-main-heading { font-size: var(--fs-base); }
   .conn-info-text { display: none; }
   .conn-info-count { display: inline; }
   .conn-info-count::before { display: none; }
+  .top-nav-active-label { display: none; }
+}
+
+@media (max-width: 760px) {
+  .lobby-brand-col { flex: none; }
+  .top-nav-btn { padding: 0 var(--sp-1h); font-size: var(--fs-sm); }
+  .lobby-user-badge { padding: 0; }
+}
+
+@media (max-width: 600px) {
+  .lobby-topstrip { height: 58px; padding: 0 var(--sp-1h) 0 var(--sp-3h); gap: var(--sp-1); }
+  .lobby-top-center,
+  .lobby-chat-btn.ui-btn { display: none; }
   .lobby-user-badge { padding: 0 var(--sp-1); }
 }
 

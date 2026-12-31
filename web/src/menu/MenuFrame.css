@@ -9,7 +9,7 @@
   height: 100%;
 }
 
-.menu-frame.is-menu > .screen-root > * {
+.menu-frame.is-menu > .screen-root > :not(.dlg-backdrop) {
   position: relative;
   flex: 1 1 0;
   min-height: 0;
@@ -21,6 +21,7 @@
   flex: none;
   display: grid;
   place-items: center;
+  margin-block-start: auto;
   height: var(--credits-h);
   padding: 0 var(--sp-4) env(safe-area-inset-bottom, 0px);
   color: var(--fg-2);

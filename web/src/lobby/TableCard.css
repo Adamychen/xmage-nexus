@@ -253,7 +253,14 @@
     grid-template-areas: 'art title seats status actions';
   }
 
-  .is-compact :is(.table-time-ago, .tc-meta) { display: none; }
+  .is-compact .table-card:has(.table-friends) {
+    grid-template-rows: auto auto;
+    grid-template-areas: 'art title seats status actions' 'art meta seats status actions';
+  }
+
+  .is-compact .table-time-ago,
+  .is-compact .tc-meta:not(:has(.table-friends)),
+  .is-compact .tc-meta > :not(.table-friends) { display: none; }
 }
 
 @container tables (max-width: 860px) {
@@ -273,6 +280,14 @@
   .table-card :is(.tc-title, .tc-seats, .tc-status, .table-actions) { align-self: center; padding: 0; }
   .table-card :is(.tc-meta, .table-time-ago, .tc-mode-bo) { display: none; }
   .table-card .table-name-text { font-size: var(--fs-base); }
+
+  .table-card:has(.table-friends) {
+    grid-template-rows: auto auto;
+    grid-template-areas: 'art title seats status actions' 'art meta seats status actions';
+  }
+
+  .table-card .tc-meta:has(.table-friends) { display: flex; padding: 0; }
+  .table-card .tc-meta > :not(.table-friends) { display: none; }
 }
 
 @container tables (max-width: 600px) {
@@ -282,6 +297,11 @@
     grid-template-rows: auto auto;
     grid-template-areas: 'art title actions' 'art status actions';
     column-gap: var(--sp-2h);
+  }
+
+  .table-card:has(.table-friends) {
+    grid-template-rows: auto auto auto;
+    grid-template-areas: 'art title actions' 'art status actions' 'art meta actions';
   }
 
   .table-card .tc-status { flex-direction: row; justify-content: flex-start; gap: var(--sp-2); }

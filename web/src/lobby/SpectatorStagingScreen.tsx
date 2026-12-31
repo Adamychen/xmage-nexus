@@ -385,6 +385,26 @@ export default function SpectatorStagingScreen({
 
   const family = activeTable ? formatFamily(activeTable) : 'casual'
 
+  const isMySeat = (seat: (typeof seats)[number]) => !!myUsername && seat.playerName.toLowerCase() === myUsername
+  const ownActions = mode === 'player' && (
+    <div className="staging-seat-own" data-testid="staging-player-actions">
+      {myDeck
+        ? <SeatDeck deck={myDeck} onClick={() => setShowChangeDeck(true)} />
+        : (
+          <Button data-testid="staging-change-deck" icon="layers" onClick={() => setShowChangeDeck(true)}>
+            {t('lobby', 'staging_btn_change_deck')}
+          </Button>
+        )}
+      <Button
+        className={`staging-ready-btn ${myIsReady ? 'ready-toggle-on' : 'ready-toggle-off'}`}
+        data-testid="staging-toggle-ready"
+        onClick={handleToggleReady}
+      >
+        {t('lobby', myIsReady ? 'staging_btn_not_ready' : 'staging_btn_ready')}
+      </Button>
+    </div>
+  )
+
   const renderSeat = (seat: SeatView, idx: number) => {
     const position = t('lobby', 'staging_seat_number', { number: idx + 1 })
     if (!seat.playerName) {
@@ -399,7 +419,7 @@ export default function SpectatorStagingScreen({
       )
     }
     const isBot = !!seat.playerType && seat.playerType !== 'HUMAN'
-    const isMe = !!myUsername && seat.playerName.toLowerCase() === myUsername
+    const isMe = isMySeat(seat)
     const isHost = !!hostName && seat.playerName.toLowerCase() === hostName.toLowerCase()
     const readiness = getSeatReadiness(seat)
     return (
@@ -428,24 +448,7 @@ export default function SpectatorStagingScreen({
           </span>
         </div>
         {renderSeatOrder(idx, true)}
-        {isMe && mode === 'player' && (
-          <div className="staging-seat-own" data-testid="staging-player-actions">
-            {myDeck
-              ? <SeatDeck deck={myDeck} onClick={() => setShowChangeDeck(true)} />
-              : (
-                <Button data-testid="staging-change-deck" icon="layers" onClick={() => setShowChangeDeck(true)}>
-                  {t('lobby', 'staging_btn_change_deck')}
-                </Button>
-              )}
-            <Button
-              className={`staging-ready-btn ${myIsReady ? 'ready-toggle-on' : 'ready-toggle-off'}`}
-              data-testid="staging-toggle-ready"
-              onClick={handleToggleReady}
-            >
-              {t('lobby', myIsReady ? 'staging_btn_not_ready' : 'staging_btn_ready')}
-            </Button>
-          </div>
-        )}
+        {isMe && ownActions}
       </div>
     )
   }
@@ -555,6 +558,7 @@ export default function SpectatorStagingScreen({
                 {t('lobby', mode === 'player' ? 'staging_player_hint' : gameRunning ? 'staging_board_next_play' : 'staging_auto_connect')}
               </span>
             </div>
+            {!seats.some(isMySeat) && ownActions}
             {mode === 'player' && isReady && isOwner && (
               <Button
                 variant="primary"

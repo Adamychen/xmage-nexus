@@ -197,6 +197,10 @@
   pointer-events: none;
 }
 
+@media (hover: none) {
+  .deck-line-steps { display: inline-flex; }
+}
+
 @media (pointer: coarse) {
   .deck-line { min-height: 44px; }
   .deck-line-steps .ui-icon-btn { width: 38px; height: 38px; }

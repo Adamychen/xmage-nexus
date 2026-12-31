@@ -49,9 +49,9 @@ floating preview does not cover the deck; it still opens for the catalogue.
   assumed a 255 px preview, so the larger one could cover the hovered card or leave the window.
 - Guard: `src/decks/DeckHoverPreview.test.tsx` · `src/decks/hoverPreviewCss.test.ts` · `src/decks/DeckBuilder.test.tsx`
 
-### DCK-4 · On a touch screen the deck strip actions are always shown
-Each card in the deck strip has its actions (move, add, remove, print, favourite, commander) shown without
-a hover on a screen that has no hover. On a pointer device they stay hidden until hover or keyboard focus,
+### DCK-4 · On a touch screen the actions of a deck line are always shown
+Each line of the deck has its actions (one copy more, one copy less and the card's menu) shown without a
+hover on a screen that has no hover. On a pointer device they stay hidden until hover or keyboard focus,
 as before.
 
 - Why: the actions only appeared on hover or focus-within, so a phone player could not reach them (the

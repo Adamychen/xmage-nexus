@@ -95,7 +95,8 @@ keyboard focus shows the preview and blur hides it. Every deck-builder preview i
 touch screen: a touch press opens the preview itself through its pointer event, and does not wait for the
 browser's emulated mouse events, whose order relative to the click is not fixed. A preview opened by a touch
 stays until the next touch press: the emulated mouse-leave that follows the tap does not close it, and a real
-mouse movement releases it again. Battlefield
+mouse movement releases it again. In the deck itself a tap shows the card in the card panel, next to its
+buttons. Battlefield
 permanents are reached by tap; they are not made keyboard-focusable here, because that would add a tab
 stop to every permanent and is a change to the board's focus model, not to its previews (known gap,
 see the Why).

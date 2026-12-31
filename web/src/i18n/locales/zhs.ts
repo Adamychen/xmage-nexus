@@ -131,7 +131,6 @@ export const zhs: TranslationSchema = {
     nav_aria_mobile: '移动端导航',
     tables_density_compact: '紧凑列表',
     tables_density_cards: '卡片视图',
-    tables_deck_hint: '选择当前使用的套牌以快速加入任何对局',
     active_deck: '当前套牌：',
     empty_tables: '当前暂无对战桌。',
     waiting_players: '等待玩家中...',

@@ -338,9 +338,7 @@ export default function LobbyScreen() {
                               <Icon name="plus" size={13} /> {t('lobby','create_table_btn')}
                             </Button>
                           }
-                        >
-                          {t('lobby','tables_deck_hint')}
-                        </EmptyState>
+                        />
                       )}
 
                       {listedTables === 0 && filteredTables.length < tables.length && (

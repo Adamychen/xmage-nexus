@@ -131,7 +131,6 @@ export const ja: TranslationSchema = {
     nav_aria_mobile: 'モバイルナビゲーション',
     tables_density_compact: 'コンパクト表示',
     tables_density_cards: 'カード表示',
-    tables_deck_hint: 'アクティブなデッキを選択してすぐに参加',
     active_deck: 'アクティブデッキ:',
     empty_tables: '現在利用可能なテーブルはありません。',
     waiting_players: '対戦相手を待っています...',

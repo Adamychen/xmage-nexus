@@ -131,7 +131,6 @@ export const ru: TranslationSchema = {
     nav_aria_mobile: 'Навигация для мобильных',
     tables_density_compact: 'Компактный список',
     tables_density_cards: 'Карточки',
-    tables_deck_hint: 'Выберите активную колоду для быстрого входа',
     active_deck: 'Активная колода:',
     empty_tables: 'На данный момент столов нет.',
     waiting_players: 'Ожидание игроков...',

@@ -131,7 +131,6 @@ export const pt: TranslationSchema = {
     nav_aria_mobile: 'Navegação móvel',
     tables_density_compact: 'Lista compacta',
     tables_density_cards: 'Visualização em cartões',
-    tables_deck_hint: 'Selecione seu deck ativo para entrar rapidamente',
     active_deck: 'Deck ativo:',
     empty_tables: 'Nenhuma mesa disponível no momento.',
     waiting_players: 'Aguardando jogadores...',

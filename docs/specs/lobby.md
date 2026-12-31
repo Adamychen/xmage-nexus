@@ -120,6 +120,8 @@ Leaving the waiting room keeps the seat, and "Return to table" goes back to it. 
 client posts in the table chat (the server has no ready state); only a mark sent by the player it
 names counts, and an AI seat counts as ready. Only the table owner can start or delete the table.
 Starting while someone is not ready asks for confirmation instead of refusing.
+The player's own deck and the ready button sit in their seat, and under the seats while the server has
+not listed them in one yet, so they are never missing.
 
 - Why: the desktop waiting dialog has no ready toggle and lets the owner start a ready table at
   any time; the mark adds information, not a gate (decision U4-9, `289ab7edb6`).

@@ -322,6 +322,12 @@
   align-items: center;
 }
 
+@media (max-width: 600px) {
+  .wizard-actions { flex-wrap: wrap-reverse; justify-content: center; }
+  .wizard-actions-right { flex: 1 1 100%; }
+  .wizard-actions-right > .ui-btn { flex: 1; }
+}
+
 .dev-demo-box {
   background: rgb(var(--ink-2-rgb) / 0.7);
   border: 1px solid rgb(var(--brand-rgb) / 0.3);

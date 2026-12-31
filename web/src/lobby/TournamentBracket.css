@@ -36,8 +36,6 @@
   gap: var(--sp-1h);
   font-size: var(--fs-2xs);
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--gold-300);
 }
 
@@ -107,8 +105,6 @@
   margin: 0 0 var(--sp-2);
   font-size: var(--fs-2xs);
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--fg-2);
 }
 
@@ -351,8 +347,6 @@
   margin: 0;
   font-size: var(--fs-2xs);
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--gold-300);
 }
 
@@ -393,8 +387,6 @@
   text-align: left;
   font-size: var(--fs-2xs);
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--fg-2);
   padding: var(--sp-1h) var(--sp-1h);
   border-bottom: 1px solid var(--veil-2);
@@ -471,8 +463,6 @@
 
 .standings-profile-title {
   font-size: var(--fs-2xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--gold-300);
 }
 
@@ -674,8 +664,6 @@
   align-items: center;
   font-size: var(--fs-2xs);
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--fg-2);
   white-space: nowrap;
   overflow: hidden;
@@ -884,8 +872,6 @@
 .trn-construct-status {
   font-size: var(--fs-2xs);
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--fg-2);
   white-space: nowrap;
 }
@@ -985,8 +971,6 @@
 .trn-podium-rank {
   font-size: var(--fs-2xs);
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .trn-podium-name {

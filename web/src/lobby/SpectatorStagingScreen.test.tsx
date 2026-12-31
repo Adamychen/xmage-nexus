@@ -184,6 +184,18 @@ describe('SpectatorStagingScreen', () => {
     expect(queryByTestId('staging-leave')).not.toBeNull()
   })
 
+  it('LBY-9: a player the server has not seated yet can already get ready and change deck', () => {
+    setState({
+      conn: { username: 'Newcomer' } as never,
+      stagingTableId: MOCK_COMMANDER_TABLE.tableId,
+      lobby: { type: 'lobby', tables: [MOCK_COMMANDER_TABLE] } as never,
+    })
+    const { getAllByTestId } = render(<SpectatorStagingScreen mode="player" />)
+
+    expect(getAllByTestId('staging-player-actions')).toHaveLength(1)
+    expect(getAllByTestId('staging-toggle-ready')).toHaveLength(1)
+  })
+
   it('permite alternar estado de preparación (Listo / No listo) y refleja Preparándose', () => {
     setState({
       conn: { username: 'Bob' } as never,
