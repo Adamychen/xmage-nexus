@@ -11,7 +11,7 @@ import { DECK } from '../fixtures/deck-names'
 import { test, expect } from './fixtures'
 fakeOnly()
 import { humanLosesScenario } from '../fixtures/scenarios/humanLosesGame2'
-import { SIM_NAME } from '../fixtures/scenarios/humanGame'
+import { HUMAN_NAME, SIM_NAME } from '../fixtures/scenarios/humanGame'
 import { withFakeServer } from './support/fake-backend'
 import { startGame } from './support/start-game'
 import { currentGameId, framesOf, gameEndedIn, parseFrames, parsedLen, parseSent, sentOf, waitFrame, waitFrameAt } from './support/frames'
@@ -56,7 +56,7 @@ test('derrota: el Sim gana 2-0 y el match termina con "won the match"', { tag: '
       20_000,
     )
     expect((end1.data as { wins?: number } | null)?.wins, 'wins=0 tras game 1').toBe(0)
-    expect((end1.data as { loses?: number } | null)?.loses, 'loses=1 tras game 1').toBe(1)
+    expect((end1.data as { matchView?: { result?: string } } | null)?.matchView?.result, '0-1 tras game 1').toContain(`${HUMAN_NAME} [0-1]`)
 
     // el match continúa (winsNeeded=2, humano tiene 0 wins)
     const sideboard1 = await waitFrameAt(page, (f) => f.method === 'SIDEBOARD', 'SIDEBOARD tras game 1')
@@ -71,7 +71,7 @@ test('derrota: el Sim gana 2-0 y el match termina con "won the match"', { tag: '
     await expect(page.locator('.end-dialog')).toContainText(new RegExp(`${SIM_NAME} (?:won the match!|gana el match)`, 'i'), { timeout: 20_000 })
     await expect(page.locator('#end-title')).toHaveText('Derrota')
     const end2 = [...parseFrames(framesOf(page))].reverse().find((f) => f.method === 'END_GAME_INFO')
-    expect((end2?.data as { loses?: number } | null)?.loses, 'loses=2 al perder el match').toBe(2)
+    expect((end2?.data as { matchView?: { result?: string } } | null)?.matchView?.result, '0-2 al perder el match').toContain(`${HUMAN_NAME} [0-2]`)
     expect((end2?.data as { matchInfo?: string } | null)?.matchInfo ?? '', 'matchInfo marca derrota').toMatch(/won the match/i)
 
     await page.getByRole('button', { name: 'Volver al lobby' }).click()

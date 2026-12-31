@@ -34,6 +34,11 @@ export function everyoneElseLeft(players: readonly PlayerView[] | null | undefin
   return others.length > 0 && others.every((p) => p.hasLeft === true)
 }
 
+export function gamesLostBy(name: string | undefined, end: Pick<GameEndInfo, 'matchView'>): number {
+  const record = end.matchView?.result?.split('], ').find((r) => r.startsWith(`${name} [`))
+  return Number(record?.match(/-(\d+)\]?$/)?.[1] ?? 0)
+}
+
 export function matchIsOver(end: Pick<GameEndInfo, 'matchView' | 'matchInfo'> | null | undefined): boolean {
   if (!end) return false
   return end.matchView?.endTime != null || /won the match/i.test(end.matchInfo ?? '')
