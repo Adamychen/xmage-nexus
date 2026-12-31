@@ -93,6 +93,7 @@ describe('galería de estados (P3)', () => {
   it('FX-12: animation entries: each has the action its state needs and a base that can show it', () => {
     const withAction = [
       'anim:untap-wave',
+      'anim:played-without-picture',
       'anim:life-5',
       'anim:life-2',
       'anim:token-pop',

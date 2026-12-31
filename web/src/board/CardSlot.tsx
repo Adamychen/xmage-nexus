@@ -6,6 +6,7 @@ import { artCropUrl } from '../cards/cardImageUris'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
 import RenderedCard from '../cards/rendered/RenderedCard'
 import { getPreviousCardPosition, getPreviousCardSize, getPreviousCardZone, recordCardPosition } from './cardPositionRegistry'
+import { pictureIn } from './pictureIn'
 import { abilitySourceOrigin } from './stackLinks'
 import { startCardFlight, onFlightLanded, getActiveFlights, subscribeFlights, noteFlightEvent, flightLandingDelay, ENTER_FLIGHT_MS } from './flightManager'
 import { combatHoldRemaining, isOffBattlefield } from './combatStrikes'
@@ -14,6 +15,11 @@ import { COMMAND_FLIGHT_MS, commandReturnSource } from './commandFx'
 import { ANIMATE_FLIGHT_MS, SETTLE_FLIGHT_MS, animateTint, creatureShiftOf } from './creatureShiftFx'
 import { DamageNumbers } from './DamageNumber'
 import { useCombatHeld } from './useCombatHeld'
+import { cardManaColors } from './impactFx'
+import PlayedBack from './PlayedBack'
+import { entryFlightPending } from './playedFaces'
+import { usePlayedFace } from './usePlayedFace'
+import { useImageReady } from './useImageReady'
 import { fxMotionAllowed, fxMotionDuration } from './fx'
 import { counterPulseClass as pulseClass, useCounterPulse } from './useCounterPulse'
 import { counterTip } from './counterName'
@@ -61,9 +67,28 @@ const PENDING_ACK_MS = 3000
 /** Grace after the clone's landing time before the real card is revealed anyway. */
 const FLIGHT_BACKSTOP_MARGIN_MS = 40
 const FLIGHT_LAND_FADE_MS = 180
+/** How long a permanent keeps its place empty for a flight that has not started yet. */
+const ENTRY_WAIT_MS = 120
 const seenKeywordsByCard = new Map<string, string>()
 const KEYWORD_GAIN_MS = 900
 const FACE_DOWN_KINDS = [['morphed', 'morph'], ['manifested', 'manifest'], ['disguised', 'disguise'], ['cloaked', 'cloak']] as const
+
+/** FX-21: a compact tile has no room for the card's text, so without art it is a field of its mana, with its symbols. */
+function PlayedTile({ card, className }: { card: CardView; className: string }) {
+  const made = manaSourceSymbols(card).filter((s) => s !== 'ANY')
+  const symbols = made.length > 0 ? made : cardManaColors(card).map((c) => c.toUpperCase())
+  const shown = symbols.length > 0 ? symbols : ['C']
+  const tint = (symbol: string) => symbol === 'C' ? 'var(--gold-rgb)' : `var(--mana-${symbol.toLowerCase()}-rgb)`
+  return (
+    <div
+      className={`played-tile${className}`}
+      data-played-tile
+      style={{ ['--tint-a' as string]: tint(shown[0]!), ['--tint-b' as string]: tint(shown.at(-1)!) }}
+    >
+      {shown.slice(0, 2).map((symbol) => <ManaPip key={symbol} symbol={symbol} size={34} />)}
+    </div>
+  )
+}
 
 interface CardSlotProps {
   cardId?: string
@@ -132,8 +157,13 @@ export default function CardSlot({
   const isFaceDownCard = faceDown || card.faceDown === true
   const drawnAsText = settings.cardRender === 'rendered' && !compact && !demo
   // BRD-89: a card drawn as text does not wait for a picture; one with no picture to wait for is only a back.
-  const showBack = faceDown || (card.faceDown === true && !imgUrl && !(drawnAsText && cardKey(card) !== null))
-  const renderedFace = drawnAsText && !showBack
+  const isBack = faceDown || (card.faceDown === true && !imgUrl && !(drawnAsText && cardKey(card) !== null))
+  const { played, face, from: leavingFace, comingIn } = usePlayedFace(isBack || isDemo ? null : cardId || card.id, imgUrl !== null, !drawnAsText)
+  // FX-21: a card just played waits behind its back for its picture, and without one it is its text.
+  const waitsForArt = played && !drawnAsText && face === 'back'
+  const showBack = isBack || waitsForArt
+  const readsAsText = played && !compact && face === 'text'
+  const renderedFace = (drawnAsText || readsAsText) && !showBack
   const cropUrl = compact ? (demo ? demo.artUrl : artCropUrl(imgUrl)) : null
   const [cropFailed, setCropFailed] = useState<string | null>(null)
   const [pendingAck, setPendingAck] = useState<'pending' | 'chosen-pending' | null>(null)
@@ -145,6 +175,7 @@ export default function CardSlot({
   const [entering, setEntering] = useState(false)
   const [flightState, setFlightState] = useState<'none' | 'hidden' | 'landing'>('none')
   const [flightId, setFlightId] = useState<string | null>(null)
+  const [awaitingFlight, setAwaitingFlight] = useState(false)
   const [held, setHeld] = useState(false)
   const [hold, setHold] = useState<{ ms: number } | null>(null)
   const holdFlyRef = useRef<((rect: DOMRect) => void) | null>(null)
@@ -210,6 +241,29 @@ export default function CardSlot({
     const release = setTimeout(() => setEntering(false), 250)
     return () => clearTimeout(release)
   }, [entering])
+
+  // FX-21: the board flies in a card that left no trace of its own (an opponent's hand); its place is
+  // empty until the clone lands on it, as on the stack (FX-14).
+  useEffect(() => {
+    if (!awaitingFlight) return
+    const take = () => {
+      const flight = getActiveFlights().find((f) => f.cardId === effectiveId)
+      if (!flight) return
+      setAwaitingFlight(false)
+      setFlightState('hidden')
+      setFlightId(flight.flightId)
+    }
+    take()
+    const unsub = subscribeFlights(take)
+    const giveUp = setTimeout(() => {
+      setAwaitingFlight(false)
+      setEntering(true)
+    }, ENTRY_WAIT_MS)
+    return () => {
+      unsub()
+      clearTimeout(giveUp)
+    }
+  }, [awaitingFlight, effectiveId])
 
   useEffect(() => {
     if (flightState !== 'landing') return
@@ -293,7 +347,8 @@ export default function CardSlot({
         } else {
           const mountZone = el.closest('.opponent-zone, .player-zone, .stack-zone, .hand-zone')
           noteFlightEvent({ kind: 'skip', reason: 'no-prev', cardId: String(effectiveId), detail: `slot-mount:${mountZone ? mountZone.className.split(' ')[0] : '?'}` })
-          setEntering(true)
+          if (fxMotionAllowed() && el.closest('.creatures-band, .permanents-band') && entryFlightPending(String(effectiveId))) setAwaitingFlight(true)
+          else setEntering(true)
         }
       }
     }
@@ -308,7 +363,7 @@ export default function CardSlot({
           zoneClass,
           // BRD-81: without a size the flight reads the wide box as a turned card, which is how it was seen.
           el.classList.contains('is-sideways') ? undefined : { w: el.offsetWidth, h: el.offsetHeight, compact: el.classList.contains('is-compact') },
-          el.querySelector('img')?.currentSrc || undefined,
+          pictureIn(el),
         )
       }
     }
@@ -435,7 +490,8 @@ const showPtBadge =
     && isRealCreature && perm.power != null && perm.toughness != null
     && (damaged || ptBadgeMode === 'always' || !ptBaseKnown || pt.power !== 'same' || pt.toughness !== 'same')
   const hasCornerStat = showPtBadge || (isPlaneswalker && loyaltyVal > 0) || (isBattle && defenseVal > 0)
-  const tileArt = cropUrl && cropFailed !== cropUrl ? cropUrl : null
+  const cropReady = useImageReady(compact && played ? cropUrl : null)
+  const tileArt = cropUrl && cropFailed !== cropUrl && (!played || cropReady) ? cropUrl : null
   // BRD-42: the loyalty, the defense and the chapter already have their own
   // badge, so the counter the server sends for them is dropped instead of
   // drawn twice.
@@ -547,7 +603,9 @@ const showPtBadge =
         showManaPill && !compact ? 'has-mana-pill' : '',
         onClick ? 'clickable' : '',
         entering ? 'entering' : '',
-        flightState === 'hidden' || held ? 'flight-hidden' : '',
+        waitsForArt ? 'waits-for-art' : '',
+        leavingFace === 'back' && !compact ? 'is-turning-up' : '',
+        flightState === 'hidden' || awaitingFlight || held ? 'flight-hidden' : '',
         flightState === 'landing' ? 'flight-land' : '',
         swell ? 'fx-designation-swell' : '',
         className,
@@ -565,7 +623,8 @@ const showPtBadge =
       onContextMenu={handleContextMenu}
       style={style}
     >
-      {showBack ? (
+      {leavingFace === 'text' && !drawnAsText && (compact ? <PlayedTile card={card} className=" played-under" /> : <RenderedCard card={card} className="played-under" />)}
+      {waitsForArt ? null : showBack ? (
         sleeve.kind === 'css' ? (
           <div className="sleeve-css-back" style={{ background: sleeve.css }} data-sleeve-id={sleeve.id} title={sleeve.name}>
             <span className="sleeve-emblem" style={{ color: sleeve.accent }}>{sleeve.emblem}</span>
@@ -575,7 +634,7 @@ const showPtBadge =
         )
       ) : renderedFace ? (
         <>
-          <RenderedCard card={card} />
+          <RenderedCard card={card} className={comingIn.trim()} />
           <span className="visually-hidden">{stableCardName(card)}</span>
         </>
       ) : imgUrl ? (
@@ -583,7 +642,7 @@ const showPtBadge =
           <img
             src={compact && tileArt ? tileArt : imgUrl}
             alt={visibleCardName(card)}
-            className={compact ? (tileArt ? 'card-image card-art-crop' : 'card-image card-art-fallback') : sideways ? 'card-image sideways-art' : 'card-image'}
+            className={`${compact ? (tileArt ? 'card-image card-art-crop' : 'card-image card-art-fallback') : sideways ? 'card-image sideways-art' : 'card-image'}${comingIn}`}
             draggable={false}
             onError={tileArt ? () => setCropFailed(tileArt) : undefined}
           />
@@ -592,11 +651,15 @@ const showPtBadge =
               estar localizado; este span oculto conserva el inglés estable. */}
           <span className="visually-hidden">{stableCardName(card)}</span>
         </>
+      ) : played ? (
+        <PlayedTile card={card} className={comingIn} />
       ) : (
         <div className="card-placeholder">
           {!compact && <span className="card-placeholder-name">{visibleCardName(card)}</span>}
         </div>
       )}
+
+      {(waitsForArt || leavingFace === 'back') && <PlayedBack playerId={card.controllerId} leaving={!waitsForArt} />}
 
       {sideways && roomDoors && <RoomLocks doors={roomDoors} />}
 

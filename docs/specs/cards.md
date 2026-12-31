@@ -176,7 +176,7 @@ Scryfall does not answer, the cards on screen do not wait out the pause of the b
 had no answer in 4 s is given up on and sent again. A card is asked for again for 90 s, and then
 every 30 s for as long as it stays on screen; only an answer that says the printing does not exist
 makes the client look the card up by name. The game and the deck editor share what they have looked
-up.
+up. A card counts as having its art once the image is downloaded, one face of a double-faced card too.
 
 - Why: a player reported art taking 5 to 10 s to appear (25-dec-2026). The art of the table waited in
   the background queue, and four things held it there. Measured with a simulated Scryfall that

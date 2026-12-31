@@ -459,8 +459,9 @@ async function lookUp(key: string, ask: Ask): Promise<string | null> {
     if (faces && faces.length > 1) {
       const frontUrl = cardImageUrl(faces[0]?.image_uris)
       const backUrl = cardImageUrl(faces[1]?.image_uris)
-      if (frontUrl) memory.set(cleanKey, frontUrl)
-      if (backUrl) memory.set(`${cleanKey}#back`, backUrl)
+      // Not the face asked for: it counts as known once its image has been downloaded.
+      if (frontUrl && cleanKey !== key) memory.set(cleanKey, frontUrl)
+      if (backUrl && !isBack) memory.set(`${cleanKey}#back`, backUrl)
     }
 
     const searchFirst = data.data?.[0]

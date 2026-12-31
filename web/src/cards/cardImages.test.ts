@@ -485,6 +485,37 @@ describe('double-faced and transform card resolution', () => {
   })
 })
 
+describe('a card with two faces', () => {
+  let downloaded: Array<() => void> = []
+
+  beforeEach(() => {
+    resetCardImageCache()
+    downloaded = []
+    vi.stubGlobal('Image', class {
+      src = ''
+      decode = () => new Promise<void>((done) => downloaded.push(done))
+    })
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('CRD-11: its face is not taken as drawn before its image has been downloaded', async () => {
+    const front = { name: 'Delver of Secrets', expansionSetCode: 'ISD', cardNumber: '51' } as unknown as CardView
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ card_faces: [{ image_uris: { normal: 'https://img.test/front.jpg' } }, { image_uris: { normal: 'https://img.test/back.jpg' } }] }),
+    }))
+    const asked = awaitImageUrl(front)
+    await vi.waitFor(() => expect(downloaded).toHaveLength(1))
+    expect(peekImageUrl(cardKey(front))).toBeNull()
+
+    downloaded[0]!()
+    await expect(asked).resolves.toBe('https://img.test/front.jpg')
+    expect(peekImageUrl(cardKey(front))).toBe('https://img.test/front.jpg')
+  })
+})
+
 describe('card art preference', () => {
   beforeEach(() => {
     resetCardImageCache()

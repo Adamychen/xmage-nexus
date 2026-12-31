@@ -332,16 +332,6 @@ html.fx-off .stack-tl-node.node-top {
   display: block;
 }
 
-.stack-thumb-placeholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-heading);
-  opacity: 0.5;
-}
-
 /* ── Info ── */
 .stack-tl-info {
   flex: 1;
@@ -751,21 +741,6 @@ html.fx-off .stack-halo { display: none; }
    sits inset from the box's corners, and the rounding that clips those corners then never reaches
    the white the file carries outside the card's own arc. */
 .stack-card .stack-thumb-img { object-fit: cover; display: block; }
-
-.stack-card .stack-thumb-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-1);
-  width: 100%;
-  height: 100%;
-  padding: var(--sp-2);
-  color: var(--fg-1);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  text-align: center;
-}
 
 /* Only the front card is read: the ones behind it show a sliver, which carries no text. */
 .stack-card:not(.is-top) .stack-card-bar { display: none; }
