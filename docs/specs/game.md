@@ -125,3 +125,12 @@ is over and the board is gone.
   server ended with the defeat sound, spectators included. The result is in `END_GAME_INFO` (`won`,
   and `gameInfo` for a draw).
 - Guard: `src/state/events/game.test.ts` · `src/game/GameEndDialog.test.tsx`
+
+### GME-9 · The score counts the games I lost
+The score of the end-of-game dialog is the games I have won and the games I have lost in the match:
+losing the first game of a best-of-three reads 0–1. A drawn game counts for neither side.
+
+- Why: the server's end-of-game report has a `loses` field that XMage never fills, so against a real
+  server every lost game read as 0. The games lost come from `matchView.result`, which lists each
+  player as `Name [won-lost]`, or `Name [won-drawn-lost]` once a game of the match is drawn.
+- Guard: `src/game/GameEndDialog.test.tsx`

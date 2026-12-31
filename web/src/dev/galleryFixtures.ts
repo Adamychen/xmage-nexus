@@ -3111,15 +3111,17 @@ const STAGING_CHAT: ChatMessageEvent[] = [
   { chatId: 'gallery-staging-chat', username: 'bora-the-bold', message: '[NEXUS_READY] bora-the-bold', time: GALLERY_EPOCH + 1000 },
 ]
 
+const GAME_END_ME = GANG_BLOCK_FRAME?.gameView.players?.find((p) => p.controlled)?.name ?? LONG_ME
+
 const GAME_END_GAME: GameEndInfo = {
   won: false,
   gameInfo: `${LONG_OPP} has won the game`,
   wins: 0,
-  loses: 1,
+  loses: 0,
   winsNeeded: 2,
   startTime: GALLERY_ISO,
   endTime: GALLERY_ISO_END,
-  matchView: { matchId: 'gallery-match-1', result: '', players: `${LONG_ME} vs ${LONG_OPP}`, games: ['1'], startTime: GALLERY_ISO, endTime: null },
+  matchView: { matchId: 'gallery-match-1', result: `${LONG_OPP} [1-0], ${GAME_END_ME} [0-1]`, players: `${LONG_ME} vs ${LONG_OPP}`, games: ['1'], startTime: GALLERY_ISO, endTime: null },
 }
 
 const GAME_END_MATCH: GameEndInfo = {
@@ -3127,11 +3129,11 @@ const GAME_END_MATCH: GameEndInfo = {
   gameInfo: `${LONG_ME} has won the game`,
   matchInfo: `${LONG_ME} has won the match 2-1`,
   wins: 2,
-  loses: 1,
+  loses: 0,
   winsNeeded: 2,
   startTime: GALLERY_ISO,
   endTime: GALLERY_ISO_END,
-  matchView: { matchId: 'gallery-match-1', result: '2-1', players: `${LONG_ME} vs ${LONG_OPP}`, games: ['1', '2', '3'], startTime: GALLERY_ISO, endTime: GALLERY_ISO_END },
+  matchView: { matchId: 'gallery-match-1', result: `${LONG_OPP} [1-2], ${GAME_END_ME} [2-1]`, players: `${LONG_ME} vs ${LONG_OPP}`, games: ['1', '2', '3'], startTime: GALLERY_ISO, endTime: GALLERY_ISO_END },
 }
 
 // Estado real del wire: `TournamentView.tournamentState` es el texto del

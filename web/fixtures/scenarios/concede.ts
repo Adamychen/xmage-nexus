@@ -44,7 +44,7 @@ export function concedeScenario(): ReturnType<HumanGame['scenario']> {
               wins: 0,
               loses: 0,
               winsNeeded: 1,
-              matchView: { games: [game.gameId], endTime: Date.now() },
+              matchView: { result: `${HUMAN_NAME} [0-1], ${SIM_NAME} [1-0]`, games: [game.gameId], endTime: Date.now() },
             },
             game.gameId,
           )
