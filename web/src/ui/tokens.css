@@ -200,6 +200,8 @@
   --menu-panel: rgb(13 19 34 / 0.78);
   --choice-on: #243050;
   --rank-ink: 100%;
+  --deck-edge-1: #39466a;
+  --deck-edge-2: #252f4b;
   --on-brand: #ffffff;
   --mat-0: #38245f;
   --mat-1: #4d2a1c;
@@ -403,6 +405,8 @@
     --menu-panel: rgb(247 249 252 / 0.8);
     --choice-on: #d6e2f7;
     --rank-ink: 48%;
+    --deck-edge-1: #b9c4da;
+    --deck-edge-2: #ccd5e6;
     --on-brand: #ffffff;
     --brand-mark: #1d5fd1;
     --brand-silver: linear-gradient(180deg, #22304f 20%, #0f172a 90%);
@@ -520,6 +524,8 @@
     --menu-panel: rgb(247 249 252 / 0.8);
     --choice-on: #d6e2f7;
     --rank-ink: 48%;
+    --deck-edge-1: #b9c4da;
+    --deck-edge-2: #ccd5e6;
     --on-brand: #ffffff;
     --brand-mark: #1d5fd1;
     --brand-silver: linear-gradient(180deg, #22304f 20%, #0f172a 90%);

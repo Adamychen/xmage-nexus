@@ -2,17 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import DialogShell from '../ui/DialogShell'
 import Button from '../ui/Button'
 import Checkbox from '../ui/Checkbox'
+import Tabs from '../ui/Tabs'
 import { useTranslation } from '../i18n'
-import type { DeckV2 } from './types'
 import { setSetting } from '../state/actions'
 import { useSettings } from '../state/selectors'
-import { deckExportText, downloadDeckExport, EXPORT_PRINTINGS, exportKeepsPrintings, type DeckExportKind } from './exportDeckFile'
+import { deckExportText, downloadDeckExport, EXPORT_PRINTINGS, exportKeepsPrintings, type DeckExportKind, type ExportableDeck } from './exportDeckFile'
 import './DeckExportDialog.css'
 
 const KIND_LABELS: Record<DeckExportKind, string> = { dck: '.dck', arena: 'Arena', txt: 'Plain', dek: '.dek' }
+const EXPORT_KINDS: DeckExportKind[] = ['arena', 'dck', 'txt', 'dek']
 
-export function DeckExportDialog({ deck, kind, onClose }: { deck: DeckV2; kind: DeckExportKind; onClose: () => void }) {
+export function DeckExportDialog({ deck, kind: initialKind = 'arena', onClose }: { deck: ExportableDeck; kind?: DeckExportKind; onClose: () => void }) {
   const { t } = useTranslation()
+  const [kind, setKind] = useState<DeckExportKind>(initialKind)
   const { deckExportPrintings } = useSettings()
   const printings = EXPORT_PRINTINGS[kind]
   const text = useMemo(() => deckExportText(deck, kind, deckExportPrintings), [deck, kind, deckExportPrintings])
@@ -40,9 +42,7 @@ export function DeckExportDialog({ deck, kind, onClose }: { deck: DeckV2; kind: 
       labelledBy="deck-export-title"
       titleId="deck-export-title"
       testId="deck-export-dialog"
-      kickerIcon="download"
-      kickerLabel={deck.name}
-      title={`${t('decks', 'export_deck')} · ${KIND_LABELS[kind]}`}
+      title={`${t('decks', 'deck_export')} · ${deck.name}`}
       onClose={onClose}
       onBackdropClick={onClose}
       actions={(
@@ -56,6 +56,15 @@ export function DeckExportDialog({ deck, kind, onClose }: { deck: DeckV2; kind: 
         </>
       )}
     >
+      <Tabs
+        variant="segmented"
+        size="sm"
+        className="deck-export-kinds"
+        label={t('decks', 'export_deck')}
+        value={kind}
+        onChange={setKind}
+        items={EXPORT_KINDS.map((id) => ({ id, label: KIND_LABELS[id] }))}
+      />
       <textarea
         ref={textRef}
         className="deck-export-text"

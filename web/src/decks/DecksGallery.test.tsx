@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import DecksGallery, { mergeEnrichedColors, pruneSelectedId } from './DecksGallery'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import DecksGallery, { mergeEnrichedColors } from './DecksGallery'
 import { cloneDeckForEdit } from './cloneDeck'
 import type { DeckV2 } from './types'
 import { alertDialog } from '../ui/confirmDialog'
@@ -51,6 +51,11 @@ const customDeck = (over: Partial<DeckV2> = {}): DeckV2 => ({
   source: 'custom',
   ...over,
 }) as DeckV2
+
+const deckMenuItem = async (deckName: string, item: string) => {
+  fireEvent.contextMenu(await screen.findByRole('button', { name: deckName }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: item }))
+}
 
 beforeEach(() => {
   storeState.decks = []
@@ -131,23 +136,7 @@ describe('mergeEnrichedColors (AUDIT)', () => {
   })
 })
 
-describe('pruneSelectedId (C.13-mayores §2)', () => {
-  const decks = [{ id: 'a' }, { id: 'b' }] as DeckV2[]
-
-  it('conserva el seleccionado si sigue existiendo', () => {
-    expect(pruneSelectedId(decks, 'a')).toBe('a')
-  })
-
-  it('limpia el seleccionado si ya no existe tras load()', () => {
-    expect(pruneSelectedId(decks, 'fantasma')).toBeNull()
-  })
-
-  it('null se queda en null', () => {
-    expect(pruneSelectedId(decks, null)).toBeNull()
-  })
-})
-
-describe('DecksGallery footer (C.13-mayores §1–§2)', () => {
+describe('DecksGallery deck menu', () => {
   const openMoreMenu = async () => {
     fireEvent.click(await screen.findByTestId('decks-more-menu'))
   }
@@ -166,54 +155,53 @@ describe('DecksGallery footer (C.13-mayores §1–§2)', () => {
     expect((backupOne.closest('button') as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('etiqueta restore como restaurar copia y favorito con ★ visible', async () => {
-    storeState.decks = [customDeck({ favorite: true })]
+  it('restores a backup from the same menu', async () => {
     render(<DecksGallery onEdit={() => {}} />)
     await openMoreMenu()
     expect(await screen.findByText('Restaurar copia de seguridad (.json)')).not.toBeNull()
-    const favBtn = document.querySelector('.decks-footer-actions .decks-footer-btn') as HTMLButtonElement
-    expect(favBtn.getAttribute('aria-pressed')).toBe('true')
-    expect(favBtn?.textContent).toContain('Favorito')
   })
 
-  it('agrupa los formatos de exportación en un menú que descarga el mazo elegido', async () => {
+  it('DCK-20: Export in the deck menu opens the export window, where the format is chosen', async () => {
     storeState.decks = [customDeck()]
     render(<DecksGallery onEdit={() => {}} />)
-    const trigger = await screen.findByTestId('decks-export-menu')
-    expect((trigger as HTMLButtonElement).disabled).toBe(false)
-    fireEvent.click(trigger)
-    for (const fmt of ['.dck', 'Arena', 'Plain', '.dek']) {
-      expect(await screen.findByRole('menuitem', { name: fmt })).not.toBeNull()
-    }
-  })
-
-  it('DCK-20: a format from the export menu opens the export window with the selected deck', async () => {
-    storeState.decks = [customDeck()]
-    render(<DecksGallery onEdit={() => {}} />)
-    fireEvent.click(await screen.findByTestId('decks-export-menu'))
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Plain' }))
+    await deckMenuItem('Mi Burn', t('decks', 'deck_export'))
     const text = (await screen.findByTestId('deck-export-text')) as HTMLTextAreaElement
-    expect(text.value).toContain('4 Lightning Bolt')
+    expect(text.value).toContain('4 Lightning Bolt (M10) 146')
+    fireEvent.click(screen.getByRole('tab', { name: 'Plain' }))
+    expect(text.value.trim()).toBe('4 Lightning Bolt')
     fireEvent.click(screen.getByTestId('deck-export-dialog-close'))
     await waitFor(() => expect(screen.queryByTestId('deck-export-dialog')).toBeNull())
+  })
+
+  it('DCK-23: Rename saves the new name and never an empty one', async () => {
+    storeState.decks = [customDeck()]
+    render(<DecksGallery onEdit={() => {}} />)
+    await deckMenuItem('Mi Burn', t('decks', 'deck_rename'))
+    const input = (await screen.findByLabelText(t('decks', 'deck_name'))) as HTMLInputElement
+    expect(input.value).toBe('Mi Burn')
+    const save = screen.getByRole('button', { name: t('common', 'save') }) as HTMLButtonElement
+    fireEvent.change(input, { target: { value: '   ' } })
+    expect(save.disabled).toBe(true)
+    fireEvent.change(input, { target: { value: ' Rojo ' } })
+    fireEvent.click(save)
+    await waitFor(() => expect(storeState.decks[0].name).toBe('Rojo'))
+    expect(screen.queryByTestId('deck-rename-dialog')).toBeNull()
   })
 
   it('el confirm de borrado muestra el NOMBRE del mazo', async () => {
     storeState.decks = [customDeck()]
     render(<DecksGallery onEdit={() => {}} />)
-    const delBtn = await screen.findByText('Eliminar')
-    fireEvent.click(delBtn.closest('button')!)
+    await deckMenuItem('Mi Burn', t('common', 'delete'))
     await waitFor(() => expect(confirmState.calls.length).toBe(1))
     expect(confirmState.calls[0]).toContain('Mi Burn')
     await waitFor(() => expect(storeState.decks.length).toBe(0))
   })
 
-  it('el borrado de precon queda deshabilitado con marca visible', async () => {
+  it('DCK-23: a deck that comes with the app can be copied and exported, not renamed or deleted', async () => {
     render(<DecksGallery onEdit={() => {}} />)
-    fireEvent.click(await screen.findByText('Mage Web bolt'))
-    const delBtn = await screen.findByText('Eliminar')
-    expect((delBtn.closest('button') as HTMLButtonElement).disabled).toBe(true)
-    expect(delBtn.closest('button')?.getAttribute('title')).toContain('Precon')
+    fireEvent.contextMenu(await screen.findByRole('button', { name: 'Mage Web bolt' }))
+    const labels = (await screen.findAllByRole('menuitem')).map((el) => el.textContent)
+    expect(labels).toEqual([t('decks', 'deck_edit'), t('common', 'copy'), t('decks', 'deck_export')])
   })
 })
 
@@ -281,14 +269,13 @@ describe('DecksGallery empty state (gallery polish)', () => {
     storeState.decks = [customDeck()]
     render(<DecksGallery onEdit={() => {}} />)
     await screen.findAllByText('Mi Burn')
-    const compact = await screen.findByTestId('decks-density-compact')
-    const comfort = await screen.findByTestId('decks-density-comfort')
+    const compact = await screen.findByTestId('decks-density')
     expect(document.querySelector('.decks-grid')?.classList.contains('decks-grid--compact')).toBe(false)
     fireEvent.click(compact)
     await waitFor(() => expect(document.querySelector('.decks-grid')?.classList.contains('decks-grid--compact')).toBe(true))
     expect(compact.getAttribute('aria-pressed')).toBe('true')
     if (safeGet() !== null) expect(safeGet()).toBe('compact')
-    fireEvent.click(comfort)
+    fireEvent.click(compact)
     await waitFor(() => expect(document.querySelector('.decks-grid')?.classList.contains('decks-grid--compact')).toBe(false))
     if (safeGet() !== null) expect(safeGet()).toBe('comfortable')
   })
@@ -304,25 +291,19 @@ describe('DecksGallery empty state (gallery polish)', () => {
     expect(screen.queryAllByText('Mi Burn')).toHaveLength(0)
   })
 
-  it('DCK-5: the gallery opens a deck with one Open button', async () => {
+  it('DCK-5: a click on a deck opens it in the editor', async () => {
     const onEdit = vi.fn()
     storeState.decks = [customDeck()]
     render(<DecksGallery onEdit={onEdit} />)
-    await screen.findAllByText('Mi Burn')
-    expect(document.querySelector('.decks-stacks-btn')).toBeNull()
-    const open = screen.getAllByRole('button', { name: t('decks', 'editor_open') })
-    expect(open).toHaveLength(1)
-    expect(open[0].classList.contains('decks-edit-btn')).toBe(true)
-    fireEvent.click(open[0])
+    fireEvent.click(await screen.findByRole('button', { name: 'Mi Burn' }))
     await waitFor(() => expect(onEdit).toHaveBeenCalledWith('c1'))
     expect(onEdit).toHaveBeenCalledTimes(1)
   })
 
-  it('DCK-5: Open on a precon clones it first and opens the clone', async () => {
+  it('DCK-5: opening a precon clones it first and opens the clone', async () => {
     const onEdit = vi.fn()
     render(<DecksGallery onEdit={onEdit} />)
-    fireEvent.click(await screen.findByText('Mage Web bolt'))
-    fireEvent.click(screen.getByRole('button', { name: t('decks', 'editor_open') }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Mage Web bolt' }))
     await waitFor(() => expect(onEdit).toHaveBeenCalledTimes(1))
     const openedId = onEdit.mock.calls[0][0] as string
     expect(openedId.startsWith('precon-')).toBe(false)
@@ -334,8 +315,7 @@ describe('DecksGallery · a new deck is a draft until it gets a card', () => {
   it('DCK-17: Create deck stores the new deck as a draft and opens it', async () => {
     const onEdit = vi.fn()
     render(<DecksGallery onEdit={onEdit} />)
-    await waitFor(() => expect(document.querySelector('.deck-box-create')).not.toBeNull())
-    fireEvent.click(document.querySelector('.deck-box-create')!)
+    fireEvent.click(await screen.findByTestId('decks-create'))
     await waitFor(() => expect(onEdit).toHaveBeenCalledOnce())
     expect(storeState.decks).toHaveLength(1)
     expect(storeState.decks[0]).toMatchObject({ id: onEdit.mock.calls[0][0], draft: true, cards: [], sideboard: [] })
@@ -357,50 +337,30 @@ describe('DecksGallery · a new deck is a draft until it gets a card', () => {
 })
 
 describe('DecksGallery · why a deck is not legal', () => {
-  it('DCK-19: selecting a deck that is not legal shows why under its name', async () => {
+  it('DCK-19: a deck that is not legal says so under its name, with every reason', async () => {
     storeState.decks = [customDeck({ id: 'short', name: 'Corto', format: 'Commander' })]
     render(<DecksGallery onEdit={() => {}} />)
-    const box = await waitFor(() => {
-      const el = document.querySelector('.deck-box[aria-label="Corto"]')
-      expect(el).not.toBeNull()
-      return el as HTMLElement
-    })
-    fireEvent.click(box)
-    const issue = await screen.findByTestId('decks-footer-issue')
+    const issue = within(await screen.findByRole('button', { name: 'Corto' })).getByTestId('deckbox-issue')
     expect(issue.textContent).toContain('4/100')
     expect(issue.getAttribute('title')).toContain(t('decks', 'commander_hint'))
+    expect(issue.textContent).toContain(t('decks', 'commander_hint'))
   })
 
-  it('DCK-23: My decks has no equip action, and selecting a deck leaves the deck in play alone', async () => {
-    setState({ ...initialState, myDeck: null } as never)
-    storeState.decks = [customDeck({ id: 'burn', name: 'Mi Burn' }), customDeck({ id: 'krenko', name: 'Krenko' })]
+  it('DCK-19: a legal deck shows its format and no reason', async () => {
+    storeState.decks = [customDeck({ id: 'burn', name: 'Mi Burn' })]
     render(<DecksGallery onEdit={() => {}} />)
-    const box = await waitFor(() => {
-      const el = document.querySelector('.deck-box[aria-label="Krenko"]')
-      expect(el).not.toBeNull()
-      return el as HTMLElement
-    })
+    const box = await screen.findByRole('button', { name: 'Mi Burn' })
+    expect(box.textContent).toContain('Freeform')
+    expect(box.querySelector('[data-testid="deckbox-issue"]')).toBeNull()
+  })
 
-    fireEvent.click(box)
-    await waitFor(() => expect(box.getAttribute('aria-selected')).toBe('true'))
-
-    expect(screen.queryByTestId('decks-equip')).toBeNull()
-    expect(screen.queryByTestId('deckbox-equipped')).toBeNull()
+  it('DCK-23: My decks has no equip action, and opening a deck leaves the deck in play alone', async () => {
+    setState({ ...initialState, myDeck: null } as never)
+    storeState.decks = [customDeck({ id: 'burn', name: 'Mi Burn' })]
+    render(<DecksGallery onEdit={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Mi Burn' }))
     expect(screen.queryByRole('button', { name: /equip/i })).toBeNull()
     expect(getState().myDeck).toBeNull()
     setState({ ...initialState } as never)
-  })
-
-  it('DCK-19: a legal deck shows no reason', async () => {
-    storeState.decks = [customDeck({ id: 'burn', name: 'Mi Burn' })]
-    render(<DecksGallery onEdit={() => {}} />)
-    const box = await waitFor(() => {
-      const el = document.querySelector('.deck-box[aria-label="Mi Burn"]')
-      expect(el).not.toBeNull()
-      return el as HTMLElement
-    })
-    fireEvent.click(box)
-    await waitFor(() => expect(document.querySelector('.decks-footer-name')?.textContent).toBe('Mi Burn'))
-    expect(screen.queryByTestId('decks-footer-issue')).toBeNull()
   })
 })

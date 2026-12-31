@@ -1,13 +1,17 @@
-import type { CSSProperties } from 'react'
+import { useCallback, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import type { DeckV2 } from './types'
 import { deckInitials } from './types'
 import { useDeckLegality } from './deckLegality'
 import { useCardArtUrl } from './useCardArtUrl'
 import { ManaPip } from './ArenaManaSymbols'
+import Button from '../ui/Button'
+import ContextMenu, { type MenuPoint } from '../ui/ContextMenu'
 import Icon from '../ui/Icon'
 import IconButton from '../ui/IconButton'
 import { useTranslation } from '../i18n'
 import './DeckBox.css'
+
+export type DeckCoverData = Pick<DeckV2, 'name' | 'colors' | 'cards' | 'coverCard'>
 
 function identityStyle(colors: DeckV2['colors']): CSSProperties {
   const [first, second] = colors
@@ -17,120 +21,103 @@ function identityStyle(colors: DeckV2['colors']): CSSProperties {
   return style as CSSProperties
 }
 
-function useDeckCoverUrl(deck: DeckV2): string | null {
-  return useCardArtUrl(deck.coverCard ?? deck.cards[0])
-}
-
-export function DeckBox({
+export function DeckTile({
   deck,
-  selected,
-  onSelect,
-  onDoubleClick,
-  onEdit,
-  onInspect,
-  onClone,
+  meta,
+  menu,
+  onOpen,
+  favorite,
   onToggleFavorite,
 }: {
-  deck: DeckV2
-  selected?: boolean
-  onSelect?: () => void
-  onDoubleClick?: () => void
-  onEdit?: () => void
-  onInspect?: () => void
-  onClone?: () => void
+  deck: DeckCoverData
+  meta: ReactNode
+  menu: ReactNode
+  onOpen: () => void
+  favorite?: boolean
   onToggleFavorite?: () => void
 }) {
   const { t } = useTranslation()
-  const coverUrl = useDeckCoverUrl(deck)
-  const colors = deck.colors
-  const { isValid, reasons, total, minRequired } = useDeckLegality(deck)
-  const issueTooltip = reasons.map((r) => `• ${r}`).join('\n')
+  const coverUrl = useCardArtUrl(deck.coverCard ?? deck.cards[0])
+  const [menuAt, setMenuAt] = useState<MenuPoint | null>(null)
+  const closeMenu = useCallback(() => setMenuAt(null), [])
+  const colors = deck.colors.length > 0 ? deck.colors : (['C'] as const)
+
+  const openAtPointer = (e: MouseEvent) => {
+    e.preventDefault()
+    setMenuAt({ x: e.clientX, y: e.clientY })
+  }
+
+  const openAtButton = (e: MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    setMenuAt({ x: rect.left, y: rect.bottom + 4 })
+  }
 
   return (
-    <div
-      className={`deck-box ${selected ? 'selected' : ''}`}
-      onClick={onSelect}
-      onDoubleClick={onDoubleClick}
-      tabIndex={0}
-      aria-label={deck.name}
-      aria-selected={!!selected}
-      onKeyDown={(e) => e.key === 'Enter' && onSelect?.()}
-    >
-      <div className="deck-box-art">
-        {coverUrl ? <img src={coverUrl} alt={deck.name} loading="lazy" /> : <div className="deck-box-art-fallback" style={identityStyle(colors)}>{deckInitials(deck.name)}</div>}
-        <div className="deck-box-art-scrim" />
-        {(onEdit || onInspect || onClone || onToggleFavorite) && (
-          <div className="deck-box-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-            {onEdit && (
-              <IconButton label={t('common', 'edit')} data-testid="deckbox-quick-edit" className="deck-box-action" onClick={(e) => { e.stopPropagation(); onEdit() }}>
-                <Icon name="pencil" size={14} />
-              </IconButton>
-            )}
-            {onInspect && (
-              <IconButton label={t('decks', 'inspect_double_click')} data-testid="deckbox-quick-inspect" className="deck-box-action" onClick={(e) => { e.stopPropagation(); onInspect() }}>
-                <Icon name="eye" size={14} />
-              </IconButton>
-            )}
-            {onClone && (
-              <IconButton label={t('common', 'copy')} data-testid="deckbox-quick-clone" className="deck-box-action" onClick={(e) => { e.stopPropagation(); onClone() }}>
-                <Icon name="copy" size={14} />
-              </IconButton>
-            )}
-            {onToggleFavorite && (
-              <IconButton label={t('decks', 'favorite')} data-testid="deckbox-quick-fav" className={`deck-box-action ${deck.favorite ? 'fav-active' : ''}`} aria-pressed={!!deck.favorite} onClick={(e) => { e.stopPropagation(); onToggleFavorite() }}>
-                <Icon name="star" size={14} />
-              </IconButton>
-            )}
-          </div>
-        )}
-        <div className="deck-box-format-badge" title={issueTooltip || `${deck.format} ${t('decks', 'format_legal')}`}>
-          {isValid ? (
-            <span className="format-badge-valid">✓ {deck.format}</span>
-          ) : (
-            <span className="format-badge-invalid">
-              <Icon name="alert" size={11} /> {total < minRequired ? `${total}/${minRequired}` : deck.format}
-            </span>
-          )}
-        </div>
-      </div>
-      <div className="deck-box-footer">
+    <div className="deck-box" onContextMenu={openAtPointer}>
+      <Button variant="ghost" className="deck-box-open" aria-label={deck.name} onClick={onOpen}>
+        <span className="deck-box-art">
+          {coverUrl
+            ? <img src={coverUrl} alt="" loading="lazy" />
+            : <span className="deck-box-art-fallback" style={identityStyle(deck.colors)}>{deckInitials(deck.name)}</span>}
+        </span>
         <span className="deck-box-name" title={deck.name}>{deck.name}</span>
-        {colors.length > 0 && (
-          <span className="deck-box-colors">
-            {colors.map((c) => (
-              <ManaPip key={c} symbol={c} size={16} />
-            ))}
-          </span>
-        )}
-        {colors.length === 0 && (
-          <span className="deck-box-colors">
-            <ManaPip symbol="C" size={16} />
-          </span>
-        )}
-      </div>
-      <div className="deck-box-meta">
-        <span className="deck-box-count">{total} {t('decks', 'total_cards')}</span>
-        {deck.favorite && <span className="deck-box-fav">★</span>}
-        {deck.source === 'precon' && <span className="deck-box-precon">Precon</span>}
-      </div>
-      {selected && <div className="deck-box-ring" />}
-      {coverUrl && (
-        <div className="deckbox-preview" data-testid="deckbox-preview" aria-hidden="true">
-          <img src={coverUrl} alt="" loading="lazy" />
-        </div>
+        <span className="deck-box-meta">
+          <span className="deck-box-colors">{colors.map((c) => <ManaPip key={c} symbol={c} size={16} />)}</span>
+          {meta}
+        </span>
+      </Button>
+      {onToggleFavorite && (
+        <IconButton
+          label={t('decks', 'favorite')}
+          data-testid="deckbox-quick-fav"
+          className={`deck-box-fav board-surface ${favorite ? 'fav-active' : ''}`}
+          aria-pressed={!!favorite}
+          onClick={onToggleFavorite}
+        >
+          <Icon name="star" size={16} />
+        </IconButton>
       )}
+      <IconButton
+        label={t('decks', 'deck_actions')}
+        data-testid="deckbox-menu"
+        className="deck-box-more"
+        aria-haspopup="menu"
+        aria-expanded={menuAt !== null}
+        onClick={openAtButton}
+      >
+        <Icon name="ellipsis" size={18} />
+      </IconButton>
+      {menuAt && <ContextMenu at={menuAt} label={deck.name} onClose={closeMenu}>{menu}</ContextMenu>}
     </div>
   )
 }
 
-export function DeckBoxCreate({ onClick }: { onClick: () => void }) {
+export function DeckBox({ deck, menu, onOpen, onToggleFavorite }: { deck: DeckV2; menu: ReactNode; onOpen: () => void; onToggleFavorite?: () => void }) {
   const { t } = useTranslation()
+  const { isValid, reasons, total, minRequired } = useDeckLegality(deck)
+  const meta = isValid
+    ? <span className="deck-box-format">{deck.format}</span>
+    : (
+      <span className="deck-box-issue" data-testid="deckbox-issue" title={reasons.map((r) => `• ${r}`).join('\n')}>
+        <Icon name="alert" size={13} /> {total < minRequired ? `${total}/${minRequired}` : deck.format}
+        <span className="visually-hidden">{reasons.join('. ')}</span>
+      </span>
+    )
+
   return (
-    <div className="deck-box deck-box-create" onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onClick()}>
-      <div className="deck-box-create-inner">
-        <span className="deck-box-create-plus">+</span>
-        <span className="deck-box-create-label">{t('decks', 'box_create')}</span>
-      </div>
-    </div>
+    <DeckTile
+      deck={deck}
+      menu={menu}
+      onOpen={onOpen}
+      favorite={deck.favorite}
+      onToggleFavorite={onToggleFavorite}
+      meta={(
+        <>
+          {meta}
+          {isValid && <span className="deck-box-count">{t('decks', 'deck_count', { n: total })}</span>}
+          {deck.source === 'precon' && <span className="deck-box-precon">Precon</span>}
+        </>
+      )}
+    />
   )
 }

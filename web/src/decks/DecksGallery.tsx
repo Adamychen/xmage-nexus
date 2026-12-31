@@ -7,23 +7,22 @@ import CloseButton from '../ui/CloseButton'
 import IconButton from '../ui/IconButton'
 import ChipButton from '../ui/ChipButton'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { DeckBox, DeckBoxCreate } from './DeckBox'
-import { useDeckLegality } from './deckLegality'
+import { DeckBox } from './DeckBox'
+import ColorFilter from './ColorFilter'
+import RenameDeckDialog from './RenameDeckDialog'
 import { fetchCardJson } from '../cards/scryfallCards'
 import { getDeckStorage } from './storage'
 import type { DeckV2 } from './types'
-import { MAX_DECKS, deckMainCount, isEmptyDraft, makeDeckId } from './types'
+import { MAX_DECKS, isEmptyDraft, makeDeckId } from './types'
 import { ALL_FORMATS } from './formatRules'
 import { bundledDecks, type DeckCard } from '../lobby/decks'
 import Icon from '../ui/Icon'
 import { DeckBrowser } from './DeckBrowser'
 import { cloneDeckForEdit } from './cloneDeck'
-import { DeckInspectorModal } from './DeckInspectorModal'
 import { DeckExportDialog } from './DeckExportDialog'
-import type { DeckExportKind } from './exportDeckFile'
+import type { ExportableDeck } from './exportDeckFile'
 import { ImportDeckDialog } from './ImportDeckDialog'
 import type { MetaDeckItem } from './metaDeckCatalog'
-import { ManaPip } from './ArenaManaSymbols'
 import { useTranslation } from '../i18n'
 import { alertDialog, confirmDialog } from '../ui/confirmDialog'
 import { downloadBlob } from '../utils/download'
@@ -67,15 +66,6 @@ function cardsFingerprint(cards: DeckCard[]): string {
 }
 
 /**
- * Conserva el seleccionado solo si sigue existiendo tras recargar (evita
- * `selected` stale cuando el mazo se borró en otra pestaña/ventana).
- */
-export function pruneSelectedId(decks: DeckV2[], selectedId: string | null): string | null {
-  if (!selectedId) return null
-  return decks.some((d) => d.id === selectedId) ? selectedId : null
-}
-
-/**
  * Fusiona los colores enriquecidos por id contra el estado ACTUAL: solo se
  * aplican si el mazo no cambió por debajo (mismas cartas) y sigue sin colores.
  * Así una edición del usuario durante los fetches nunca se pierde.
@@ -100,9 +90,10 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
   const [search, setSearch] = useState('')
   const [colorFilter, setColorFilter] = useState<Set<string>>(new Set())
   const [formatFilter, setFormatFilter] = useState<string>('All Decks')
+  const [onlyFavorites, setOnlyFavorites] = useState(false)
   const [sortBy, setSortBy] = useState<'updated' | 'name' | 'size'>('updated')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [inspectingDeck, setInspectingDeck] = useState<DeckV2 | null>(null)
+  const [renaming, setRenaming] = useState<DeckV2 | null>(null)
+  const [exporting, setExporting] = useState<ExportableDeck | null>(null)
   const [showImportDialog, setShowImportDialog] = useState(false)
   const [importPrefill, setImportPrefill] = useState<{ text: string; name: string } | null>(null)
   const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
@@ -122,10 +113,6 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
     const custom = await storage.list()
     const loaded = [...custom, ...precon]
     setDecks(loaded)
-    setSelectedId((prev) => {
-      if (pruneSelectedId(loaded, prev)) return prev
-      return custom.length > 0 ? custom[0].id : null
-    })
   }
   useEffect(() => {
     void (async () => {
@@ -134,8 +121,6 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
       await load()
     })()
   }, [])
-
-  const selected = useMemo(() => decks.find((d) => d.id === selectedId) ?? null, [decks, selectedId])
 
   const toggleColor = (c: string) => {
     const next = new Set(colorFilter)
@@ -157,10 +142,8 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
       const q = search.trim().toLowerCase()
       out = out.filter((d) => d.name.toLowerCase().includes(q) || d.cards.some((cc) => cc.cardName.toLowerCase().includes(q)))
     }
-    if (formatFilter !== 'All Decks') {
-      if (formatFilter === 'Favoritos') out = out.filter((d) => d.favorite)
-      else out = out.filter((d) => d.format === formatFilter)
-    }
+    if (formatFilter !== 'All Decks') out = out.filter((d) => d.format === formatFilter)
+    if (onlyFavorites) out = out.filter((d) => d.favorite)
     if (colorFilter.size > 0) {
       out = out.filter((d) => d.colors.length === 0 || [...colorFilter].every((c) => d.colors.includes(c as never)))
     }
@@ -168,7 +151,7 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
     else if (sortBy === 'size') out.sort((a, b) => b.cards.reduce((s, c) => s + c.amount, 0) - a.cards.reduce((s, c) => s + c.amount, 0))
     else out.sort((a, b) => b.updatedAt - a.updatedAt)
     return out
-  }, [decks, search, colorFilter, formatFilter, sortBy])
+  }, [decks, search, colorFilter, formatFilter, onlyFavorites, sortBy])
 
   const customCount = decks.filter((d) => d.source !== 'precon').length
 
@@ -243,7 +226,6 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
     const v2 = cloneDeckForEdit(d)
     await storage.put(v2)
     await load()
-    setSelectedId(v2.id)
     return v2
   }
 
@@ -262,15 +244,13 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
   const handleImportedDeck = async (deck: DeckV2) => {
     await storage.put(deck)
     await load()
-    setSelectedId(deck.id)
     setMainView('my-decks')
   }
 
-  const handleDelete = async () => {
-    if (!selected || selected.source === 'precon') return
-    if (!(await confirmDialog(`${t('common', 'delete')} "${selected.name}"?`, { danger: true }))) return
-    await storage.del(selected.id)
-    setSelectedId(null)
+  const handleDelete = async (deck: DeckV2) => {
+    if (deck.source === 'precon') return
+    if (!(await confirmDialog(`${t('common', 'delete')} "${deck.name}"?`, { danger: true }))) return
+    await storage.del(deck.id)
     await load()
   }
 
@@ -278,7 +258,6 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
     const clone: DeckV2 = { ...deck, id: makeDeckId(), name: `${deck.name} ${t('common', 'copy')}`, createdAt: Date.now(), updatedAt: Date.now(), source: 'custom' as const }
     await storage.put(clone)
     await load()
-    setSelectedId(clone.id)
   }
 
   const toggleFavoriteDeck = async (deck: DeckV2) => {
@@ -286,28 +265,12 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
     const upd: DeckV2 = { ...deck, favorite: !deck.favorite, updatedAt: Date.now() }
     await storage.put(upd)
     await load()
-    setSelectedId(upd.id)
   }
 
-  const handleSelectCover = async (card: DeckV2['cards'][number]) => {
-    if (!inspectingDeck || inspectingDeck.source === 'precon') return
-    const upd: DeckV2 = { ...inspectingDeck, coverCard: card, updatedAt: Date.now() }
-    await storage.put(upd)
-    setInspectingDeck(upd)
+  const renameDeck = async (deck: DeckV2, name: string) => {
+    setRenaming(null)
+    await storage.put({ ...deck, name, updatedAt: Date.now() })
     await load()
-    setSelectedId(upd.id)
-  }
-
-  const handleClone = async () => {
-    if (!selected) return
-    await cloneDeck(selected)
-  }
-
-  const [exportKind, setExportKind] = useState<DeckExportKind | null>(null)
-
-  const handleFavorite = async () => {
-    if (!selected || selected.source === 'precon') return
-    await toggleFavoriteDeck(selected)
   }
 
   const handleBackupAll = async () => {
@@ -375,61 +338,72 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
     setShowImportDialog(true)
   }
 
+  const deckMenu = (deck: DeckV2) => (
+    <>
+      <MenuItem role="menuitem" icon="pencil" onClick={() => void openForEdit(deck)}>{t('decks', 'deck_edit')}</MenuItem>
+      {deck.source !== 'precon' && (
+        <MenuItem role="menuitem" icon="tag" onClick={() => setRenaming(deck)}>{t('decks', 'deck_rename')}</MenuItem>
+      )}
+      <MenuItem role="menuitem" icon="copy" onClick={() => void cloneDeck(deck)}>{t('common', 'copy')}</MenuItem>
+      <MenuItem role="menuitem" icon="download" onClick={() => setExporting(deck)}>{t('decks', 'deck_export')}</MenuItem>
+      {deck.source !== 'precon' && (
+        <MenuItem role="menuitem" icon="trash" danger onClick={() => void handleDelete(deck)}>{t('common', 'delete')}</MenuItem>
+      )}
+    </>
+  )
+
   return (
     <div className="decks-gallery">
-      <header className="decks-gallery-top">
-        <div className="decks-gallery-header-row">
-          <div className="decks-gallery-header-left">
-            <h1 className="decks-title">{t('decks', 'my_decks').toUpperCase()}</h1>
-
-            <Tabs
-              variant="segmented"
-              size="sm"
-              className="gallery-view-tabs"
-              value={mainView}
-              onChange={setMainView}
-              items={[
-                { id: 'my-decks', icon: 'package', label: `${t('decks', 'my_decks')} (${customCount})` },
-                { id: 'browser', icon: 'globe', label: t('decks', 'popular_meta') },
-              ]}
-            />
-          </div>
-
-          <div className="decks-gallery-header-right">
-            <div className="decks-density" role="group" aria-label="density">
-              <IconButton
-                label={t('decks', 'gallery_density_comfortable')}
-                data-testid="decks-density-comfort"
-                className={`decks-density-btn ${density === 'comfortable' ? 'active' : ''}`}
-                aria-pressed={density === 'comfortable'}
-                onClick={() => setDensityMode('comfortable')}
-              >
-                <Icon name="grid" size={14} />
-              </IconButton>
-              <IconButton
-                label={t('decks', 'gallery_density_compact')}
-                data-testid="decks-density-compact"
-                className={`decks-density-btn ${density === 'compact' ? 'active' : ''}`}
-                aria-pressed={density === 'compact'}
-                onClick={() => setDensityMode('compact')}
-              >
-                <Icon name="layers" size={14} />
-              </IconButton>
-            </div>
-            <Button variant="primary" size="sm" data-testid="decks-import-cta" onClick={() => setShowImportDialog(true)}>
-              <Icon name="download" size={14} /> {t('decks', 'import_deck')}
+      <header className="menu-toolbar decks-gallery-top">
+        <div className="menu-toolbar-row">
+          <h1 className="menu-title">{t('lobby.nav_decks')}</h1>
+          <Tabs
+            variant="segmented"
+            size="sm"
+            className="gallery-view-tabs"
+            value={mainView}
+            onChange={setMainView}
+            items={[
+              { id: 'my-decks', label: t('decks', 'my_decks') },
+              { id: 'browser', label: t('decks', 'popular_meta') },
+            ]}
+          />
+          {mainView === 'my-decks' && <span className="decks-counter">{customCount}/{MAX_DECKS}</span>}
+          {enriching && mainView === 'my-decks' && (
+            <span className="decks-enriching" role="status" aria-live="polite">{t('common', 'loading')}…</span>
+          )}
+          <div className="menu-toolbar-end">
+            <DropdownMenu
+              label={<Icon name="ellipsis" size={16} />}
+              hideChevron
+              variant="ghost"
+              align="end"
+              aria-label={t('decks', 'filter_more')}
+              data-testid="decks-more-menu"
+            >
+              <MenuItem role="menuitem" icon="package" disabled={customCount === 0} title={t('decks', 'backup_all_hint')} onClick={handleBackupAll}>
+                {t('decks', 'export_backup_count', { count: customCount })}
+              </MenuItem>
+              <MenuItem role="menuitem" icon="download" title={t('decks', 'restore_backup_hint')} onClick={() => restoreInputRef.current?.click()}>
+                {t('decks', 'import_backup_json')}
+              </MenuItem>
+            </DropdownMenu>
+            <Button variant="subtle" icon="download" data-testid="decks-import-cta" onClick={() => setShowImportDialog(true)}>
+              {t('decks', 'import_deck')}
             </Button>
-            {mainView === 'my-decks' && (
-              <div className="decks-counter">{customCount}/{MAX_DECKS}</div>
-            )}
-            {enriching && mainView === 'my-decks' && (
-              <span className="decks-enriching" role="status" aria-live="polite">{t('common', 'loading')}…</span>
-            )}
+            <Button variant="primary" icon="plus" data-testid="decks-create" disabled={customCount >= MAX_DECKS} onClick={() => void handleCreate()}>
+              {t('decks', 'box_create')}
+            </Button>
           </div>
         </div>
 
         {mainView === 'my-decks' && (
-          <div className="decks-filters">
+          <div className="menu-toolbar-row decks-filters">
+            <label className="menu-search">
+              <Icon name="search" size={15} />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('common', 'search')} aria-label={t('common', 'search')} className="decks-search" />
+              {search && <CloseButton variant="plain" size="sm" className="decks-search-clear" label={t('common', 'clear')} onClick={() => setSearch('')} />}
+            </label>
             <Select
               value={formatFilter}
               onChange={setFormatFilter}
@@ -438,7 +412,6 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
               options={[
                 { value: 'All Decks', label: t('decks', 'gallery_all_formats') },
                 ...ALL_FORMATS.map((f) => ({ value: f, label: f })),
-                { value: 'Favoritos', label: `★ ${t('decks', 'favorite')}` },
               ]}
             />
             <Select
@@ -448,36 +421,29 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
               aria-label={t('decks', 'sort_by')}
               options={[
                 { value: 'updated', label: t('decks', 'gallery_recent') },
-                { value: 'name', label: `${t('common', 'search')} A–Z` },
+                { value: 'name', label: 'A–Z' },
                 { value: 'size', label: t('decks', 'total_cards') },
               ]}
             />
-            <div className="decks-search-wrap">
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('common', 'search')} className="decks-search" />
-              {search && <CloseButton variant="plain" size="sm" className="decks-search-clear" label={t('common', 'clear')} onClick={() => setSearch('')} />}
-            </div>
-            <div className="decks-mana-filter">
-              {(['W', 'U', 'B', 'R', 'G'] as const).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={`mana-filter-btn ${colorFilter.has(c) ? 'active' : ''}`}
-                  onClick={() => toggleColor(c)}
-                  title={c}
-                >
-                  <ManaPip symbol={c} size={18} />
-                </button>
-              ))}
-              <ChipButton
-                data-testid="decks-fav-filter"
-                className="decks-fav-chip"
-                active={formatFilter === 'Favoritos'}
-                title={t('decks', 'favorite')}
-                onClick={() => setFormatFilter((f) => (f === 'Favoritos' ? 'All Decks' : 'Favoritos'))}
-              >
-                <span aria-hidden="true">★</span> {t('decks', 'favorite')}
-              </ChipButton>
-            </div>
+            <ColorFilter selected={colorFilter} onToggle={toggleColor} />
+            <ChipButton
+              data-testid="decks-fav-filter"
+              className="decks-fav-chip"
+              active={onlyFavorites}
+              onClick={() => setOnlyFavorites((on) => !on)}
+            >
+              <Icon name="star" size={14} /> {t('decks', 'favorite')}
+            </ChipButton>
+            <IconButton
+              label={t('decks', density === 'compact' ? 'gallery_density_comfortable' : 'gallery_density_compact')}
+              data-testid="decks-density"
+              className="decks-density"
+              variant="subtle"
+              aria-pressed={density === 'compact'}
+              onClick={() => setDensityMode(density === 'compact' ? 'comfortable' : 'compact')}
+            >
+              <Icon name="grid" size={15} />
+            </IconButton>
           </div>
         )}
       </header>
@@ -489,17 +455,12 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
             const f = e.dataTransfer.files?.[0]
             if (f) await handleFile(f)
           }}>
-            <DeckBoxCreate onClick={handleCreate} />
             {filtered.map((d) => (
               <DeckBox
                 key={d.id}
                 deck={d}
-                selected={selectedId === d.id}
-                onSelect={() => setSelectedId(d.id)}
-                onDoubleClick={() => setInspectingDeck(d)}
-                onEdit={() => void openForEdit(d)}
-                onInspect={() => setInspectingDeck(d)}
-                onClone={() => void cloneDeck(d)}
+                menu={deckMenu(d)}
+                onOpen={() => void openForEdit(d)}
                 onToggleFavorite={d.source === 'precon' ? undefined : () => void toggleFavoriteDeck(d)}
               />
             ))}
@@ -520,7 +481,7 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
                   </Button>
                 </div>
                 {search.trim() && (
-                  <Button variant="subtle" size="sm" className="decks-empty-clear" onClick={() => { setSearch(''); setFormatFilter('All Decks'); setColorFilter(new Set()) }}>
+                  <Button variant="subtle" size="sm" className="decks-empty-clear" onClick={() => { setSearch(''); setFormatFilter('All Decks'); setColorFilter(new Set()); setOnlyFavorites(false) }}>
                     {t('common', 'clear')}
                   </Button>
                 )}
@@ -528,53 +489,21 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
             )}
           </div>
 
-          <footer className="decks-footer">
-            <div className="decks-footer-selection">
-              {selected && (
-                <>
-                  <span className="decks-footer-name" title={selected.name}>{selected.name}</span>
-                  <span className="decks-footer-meta">{deckMainCount(selected)} {t('decks', 'total_cards')} · {selected.format}</span>
-                  <SelectedDeckIssue deck={selected} />
-                </>
-              )}
-            </div>
-            <div className="decks-footer-actions">
-              <DropdownMenu label={t('decks', 'filter_more')} direction="up" align="end" data-testid="decks-more-menu">
-                <MenuItem role="menuitem" icon="package" disabled={customCount === 0} title={t('decks', 'backup_all_hint')} onClick={handleBackupAll}>
-                  {t('decks', 'export_backup_count', { count: customCount })}
-                </MenuItem>
-                <MenuItem role="menuitem" icon="download" title={t('decks', 'restore_backup_hint')} onClick={() => restoreInputRef.current?.click()}>
-                  {t('decks', 'import_backup_json')}
-                </MenuItem>
-              </DropdownMenu>
-              <Button variant="subtle" size="sm" className={`decks-footer-btn ${selected?.favorite ? 'fav-active' : ''}`} disabled={!selected || selected?.source === 'precon'} aria-pressed={!!selected?.favorite} onClick={handleFavorite}><span aria-hidden="true">★</span> {t('decks', 'favorite')}</Button>
-              <Button variant="subtle" size="sm" className="decks-footer-btn" icon="copy" disabled={!selected} onClick={handleClone}>{t('common', 'copy')}</Button>
-              <DropdownMenu label={t('decks', 'export_deck')} icon="download" direction="up" align="end" disabled={!selected} className="decks-footer-btn" data-testid="decks-export-menu">
-                <MenuItem role="menuitem" icon="save" onClick={() => setExportKind('dck')}>.dck</MenuItem>
-                <MenuItem role="menuitem" icon="clipboard" onClick={() => setExportKind('arena')}>Arena</MenuItem>
-                <MenuItem role="menuitem" icon="file" onClick={() => setExportKind('txt')}>Plain</MenuItem>
-                <MenuItem role="menuitem" icon="file" onClick={() => setExportKind('dek')}>.dek</MenuItem>
-              </DropdownMenu>
-              <Button variant="soft-danger" size="sm" className="decks-footer-btn" icon="trash" disabled={!selected || selected?.source === 'precon'} title={selected?.source === 'precon' ? t('decks', 'browser_filter_precon') : undefined} onClick={handleDelete}>{t('common', 'delete')}</Button>
-              <Button variant="primary" className="decks-edit-btn" icon="pencil" disabled={!selected} onClick={() => selected && void openForEdit(selected)}>{t('decks', 'editor_open')}</Button>
-            </div>
-            <input ref={restoreInputRef} type="file" accept=".json" hidden onChange={async (e) => {
-              const input = e.currentTarget
-              const f = e.target.files?.[0]
-              if (f) await handleRestoreBackup(f)
-              input.value = ''
-            }} />
-          </footer>
+          <input ref={restoreInputRef} type="file" accept=".json" hidden onChange={async (e) => {
+            const input = e.currentTarget
+            const f = e.target.files?.[0]
+            if (f) await handleRestoreBackup(f)
+            input.value = ''
+          }} />
         </>
       ) : (
-        <div className="decks-browser-pane">
-          <Suspense fallback={null}>
-            <DeckBrowser
-              onCloneDeck={handleCloneFromBrowser}
-              onOpenBuilder={(deckId) => onEdit(deckId)}
-            />
-          </Suspense>
-        </div>
+        <Suspense fallback={null}>
+          <DeckBrowser
+            onCloneDeck={handleCloneFromBrowser}
+            onOpenBuilder={(deckId) => onEdit(deckId)}
+            onExport={setExporting}
+          />
+        </Suspense>
       )}
 
       {showImportDialog && (
@@ -589,32 +518,11 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
         />
       )}
 
-      {inspectingDeck && (
-        <DeckInspectorModal
-          deck={inspectingDeck}
-          onClose={() => setInspectingDeck(null)}
-          onEdit={(deckToEdit) => {
-            setInspectingDeck(null)
-            void openForEdit(deckToEdit)
-          }}
-          onCopy={handleClone}
-          onSelectCover={inspectingDeck.source === 'precon' ? undefined : handleSelectCover}
-        />
+      {renaming && (
+        <RenameDeckDialog name={renaming.name} onRename={(name) => void renameDeck(renaming, name)} onClose={() => setRenaming(null)} />
       )}
 
-      {selected && exportKind && (
-        <DeckExportDialog deck={selected} kind={exportKind} onClose={() => setExportKind(null)} />
-      )}
+      {exporting && <DeckExportDialog deck={exporting} onClose={() => setExporting(null)} />}
     </div>
-  )
-}
-
-function SelectedDeckIssue({ deck }: { deck: DeckV2 }) {
-  const { isValid, reasons } = useDeckLegality(deck)
-  if (isValid || reasons.length === 0) return null
-  return (
-    <span className="decks-footer-issue" data-testid="decks-footer-issue" title={reasons.join('\n')}>
-      <Icon name="alert" size={12} /> {reasons[0]}{reasons.length > 1 ? ` (+${reasons.length - 1})` : ''}
-    </span>
   )
 }

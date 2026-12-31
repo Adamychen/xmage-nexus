@@ -1,17 +1,14 @@
-import { use, useState, useMemo, type ReactNode } from 'react'
-import Chip from '../ui/Chip'
+import { use, useState, useMemo } from 'react'
+import ColorFilter from './ColorFilter'
+import { DeckTile } from './DeckBox'
+import MenuItem from '../ui/MenuItem'
 import type { MetaDeckItem } from './metaDeckCatalog'
 import { DeckInspectorModal } from './DeckInspectorModal'
 import type { DeckV2 } from './types'
 import { ALL_FORMATS } from './formatRules'
-import { ManaPip } from './ArenaManaSymbols'
 import Icon from '../ui/Icon'
-import { clickableProps } from '../ui/clickable'
 import { useTranslation } from '../i18n'
-import { useCardArtUrl } from './useCardArtUrl'
-import type { DeckCard } from '../lobby/decks'
 import './DeckBrowser.css'
-import Button from '../ui/Button'
 import Select from '../ui/Select'
 
 let catalogLoad: Promise<MetaDeckItem[]> | undefined
@@ -21,21 +18,14 @@ function loadDeckCatalog(): Promise<MetaDeckItem[]> {
   return (catalogLoad ??= import('./metaDeckCatalog').then((m) => m.META_DECK_CATALOG))
 }
 
-function BrowserDeckArt({ cover, children }: { cover: DeckCard; children: ReactNode }) {
-  const artUrl = useCardArtUrl(cover)
-  return (
-    <div className="browser-deck-art-header" style={artUrl ? { backgroundImage: `url(${artUrl})` } : undefined}>
-      {children}
-    </div>
-  )
-}
-
 export function DeckBrowser({
   onCloneDeck,
   onOpenBuilder,
+  onExport,
 }: {
   onCloneDeck: (deck: MetaDeckItem | DeckV2) => Promise<DeckV2 | void>
   onOpenBuilder: (deckId: string) => void
+  onExport: (deck: MetaDeckItem) => void
 }) {
   const { t } = useTranslation()
   const catalog = use(loadDeckCatalog())
@@ -84,21 +74,21 @@ export function DeckBrowser({
 
   return (
     <div className="deck-browser-container">
-      {/* Filters Bar */}
-      <div className="browser-filters-bar">
-        <div className="browser-search-wrap">
+      <div className="menu-toolbar-row browser-filters-bar">
+        <label className="menu-search">
+          <Icon name="search" size={15} />
           <input
-            className="browser-search-input"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('common', 'search')}
+            aria-label={t('common', 'search')}
           />
-        </div>
+        </label>
 
         <Select
           value={formatFilter}
           onChange={setFormatFilter}
-          className="browser-select"
+          className="decks-select"
           aria-label={t('lobby', 'filter_format_label')}
           options={[
             { value: 'All Formats', label: t('decks', 'filter_all_formats') },
@@ -109,7 +99,7 @@ export function DeckBrowser({
         <Select
           value={archetypeFilter}
           onChange={setArchetypeFilter}
-          className="browser-select"
+          className="decks-select"
           aria-label={t('decks', 'browser_filter_archetype')}
           options={[
             { value: 'All Archetypes', label: t('common', 'all') },
@@ -123,69 +113,26 @@ export function DeckBrowser({
           ]}
         />
 
-        <div className="deck-browser-colors">
-          {(['W', 'U', 'B', 'R', 'G'] as const).map((c) => (
-            <button
-              key={c}
-              type="button"
-              className={`mana-filter-btn ${colorFilter.has(c) ? 'active' : ''} pip-${c.toLowerCase()}`}
-              onClick={() => toggleColor(c)}
-              title={`${t('decks', 'filter_cmc')} ${c}`}
-            >
-              <ManaPip symbol={c} size={16} />
-            </button>
-          ))}
-        </div>
+        <ColorFilter selected={colorFilter} onToggle={toggleColor} />
       </div>
 
-      {/* Decks Grid */}
-      <div className="browser-decks-grid">
-        {filteredCatalog.map((deck) => {
-          const cover = deck.coverCard
-
-          return (
-            <div
-              key={deck.id}
-              className="browser-deck-card"
-              onClick={() => setInspectingDeck(deck)}
-              {...clickableProps(() => setInspectingDeck(deck))}
-            >
-              {/* Card Art Header */}
-              <BrowserDeckArt cover={cover}>
-                <div className="browser-deck-art-gradient" />
-                <div className="browser-deck-badges-overlay">
-                  <Chip solid tone="gold" pill>{deck.format}</Chip>
-                  <Chip tone="brand" pill>{deck.archetype}</Chip>
-                </div>
-              </BrowserDeckArt>
-
-              {/* Content */}
-              <div className="browser-deck-content">
-                <h3 className="browser-deck-name" title={deck.name}>
-                  {deck.name}
-                </h3>
-                <p className="browser-deck-desc">{deck.description}</p>
-
-                <div className="browser-deck-actions" onClick={(e) => e.stopPropagation()}>
-                  <Button variant="subtle" size="sm" className="browser-deck-btn" onClick={() => setInspectingDeck(deck)}>
-                    <Icon name="eye" size={12} /> {t('common', 'search')}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="browser-deck-btn"
-                    onClick={() => handleCopy(deck)}
-                  >
-                    <Icon name="copy" size={12} /> {t('common', 'copy')}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )
-        })}
+      <div className="decks-grid">
+        {filteredCatalog.map((deck) => (
+          <DeckTile
+            key={deck.id}
+            deck={deck}
+            onOpen={() => setInspectingDeck(deck)}
+            meta={<><span className="deck-box-format">{deck.format}</span><span className="deck-box-count">{deck.archetype}</span></>}
+            menu={(
+              <>
+                <MenuItem role="menuitem" icon="copy" onClick={() => void handleCopy(deck)}>{t('decks', 'deck_copy_mine')}</MenuItem>
+                <MenuItem role="menuitem" icon="download" onClick={() => onExport(deck)}>{t('decks', 'deck_export')}</MenuItem>
+              </>
+            )}
+          />
+        ))}
       </div>
 
-      {/* Deck Inspection Modal */}
       {inspectingDeck && (
         <DeckInspectorModal
           deck={inspectingDeck}

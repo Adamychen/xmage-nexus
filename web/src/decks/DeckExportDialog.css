@@ -21,3 +21,5 @@
 .deck-export-printings:has(input:disabled) .ui-check-label {
   color: var(--fg-3);
 }
+
+.deck-export-kinds { margin-bottom: var(--sp-3); }

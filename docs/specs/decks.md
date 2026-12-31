@@ -281,8 +281,8 @@ Campground) stays out of it. Suggestions filter the same way by colour identity.
 A deck's format badge in My decks takes XMage's DeckValidator verdict, the same one the editor shows and
 the server applies at a table, whenever the proxy is connected and the format has a validator; the local
 check against Scryfall's legalities is only the fallback without it. Each saved version of a deck is
-validated once, one deck at a time. Selecting a deck that is not legal shows the first reason under its
-name in the footer, with how many more there are, and all of them on hover.
+validated once, one deck at a time. A deck that is not legal shows a warning under its name in place of
+its format, with its card count when it is short, and every reason on hover and to screen readers.
 
 - Why: a Commander deck led by Gargantos, the Endbringer was legal in the editor and not legal in My
   decks, with nothing on screen saying why (report of 2026-11-01). The list only ran the local check, and
@@ -291,8 +291,8 @@ name in the footer, with how many more there are, and all of them on hover.
 - Guard: `src/decks/deckLegality.test.ts` · `src/decks/DecksGallery.test.tsx`
 
 ### DCK-20 · Exporting opens a window to copy the deck, and downloads only on request
-Choosing a format to export a deck (.dck, Arena, Plain, .dek), from the editor on any screen size or from
-My decks, opens a window with the deck written in that format. Copy puts the text on the clipboard and
+Exporting a deck, from the editor on any screen size or from My decks, opens a window with the deck
+written in the chosen format (Arena, .dck, Plain, .dek), which can be changed there. Copy puts the text on the clipboard and
 the button says it was copied for a moment; when the browser refuses the clipboard, the text is selected
 so it can be copied by hand. Download saves the file in that format, and nothing is downloaded or copied
 until one of the two is pressed.
@@ -340,20 +340,22 @@ dropdown that filters is highlighted and names what it filters by ("Creature +1"
   custom ones (reports of 2026-11-01 and 2026-11-06).
 - Guard: `src/decks/ArenaFilterBar.test.tsx` · `src/decks/filterQuery.test.ts`
 
-### DCK-23 · There is no equipped deck, and the tile label stays clear of the buttons
-Neither My decks nor the editor has an Equip button, and no tile carries an "Equipped" mark: the deck
+### DCK-23 · My decks has no equipped deck and no selection: a click opens, the menu does the rest
+Neither My decks nor the editor has an Equip button, and no deck carries an "Equipped" mark: the deck
 you play is the one you pick when you create a table, join one or change deck in the waiting room, and
-the lobby shows no "Playing with" badge. Selecting a deck in My decks only selects it. The last deck
-sent to a table is still kept as the deck in play, for the deck tracker, the mulligan help and the
-match history, and as the dialogs' starting suggestion. On a tile, the format label moves below the
-quick actions whenever they show (hover, focus, the selected tile, and always on touch screens), so
-the buttons never cover it.
+the lobby shows no "Playing with" badge. The last deck sent to a table is still kept as the deck in play,
+for the deck tracker, the mulligan help and the match history, and as the dialogs' starting suggestion.
+A click on a deck opens it in the editor. A right click, or the three dots under its cover (always
+visible on touch screens), opens its menu: Edit deck, Rename, Copy, Export and Delete. The decks that
+come with the app have no Rename and no Delete, and are copied before they are edited. A popular deck
+opens its preview on click, and its menu has Copy to my decks and Export. Creating a deck, importing one
+and the backup of every deck are in the bar at the top, and there is no bar at the bottom.
 
 - Why: the server never reads an equipped deck (every join carries the deck picked in its dialog), so
   equipping only changed which deck the dialogs preselected, and players who equipped one deck and
-  picked another believed they had played the wrong one (report of 2026-11-12). The quick actions sat
-  on top of the format label on narrow tiles (report of 2026-11-06).
-- Guard: `src/decks/DecksGallery.test.tsx` · `src/decks/DeckEditorTopBar.test.tsx` · `e2e/decks-gallery.spec.ts`
+  picked another believed they had played the wrong one (report of 2026-11-12). A bar at the bottom for
+  the selected deck was far from it and took room from the covers (menus rework of 2026-12).
+- Guard: `src/decks/DeckBox.test.tsx` · `src/decks/DecksGallery.test.tsx` · `src/decks/DeckEditorTopBar.test.tsx` · `e2e/decks-gallery.spec.ts`
 
 ### DCK-24 · The editor's search can look for words in the rules text
 The advanced filters of the editor's search have a "Rules text" field. Each word typed there must appear
