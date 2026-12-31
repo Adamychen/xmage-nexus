@@ -111,10 +111,10 @@ answering them those same wordings read as nothing, so two Reflecting Pools do n
 other. It matches
 coloured and hybrid pips, reassigning sources when a greedy pick would strand a later pip;
 colourless sources pay generic before coloured ones and any-colour sources are kept for last.
-Among equal choices it keeps open the last producer of a colour an instant or flash card in your
-hand needs, weighted by the mana your opponents have untapped, but that reserve never makes a
-payable cost unpayable. It uses only your hand, your board and the opponents' visible untapped
-mana.
+What your hand can still cast comes before that order (MNA-14). Among equal choices it keeps open
+the last producer of a colour an instant or flash card in your hand needs, weighted by the mana
+your opponents have untapped, but that reserve never makes a payable cost unpayable. It uses only
+your hand, your command zone, your board and the opponents' visible untapped mana.
 
 - Why: `canPlayObjects` is empty in non-cast payments, so sources come from the battlefield
   `rules`; a client-side helper must not use hidden information (`d92e29804f`,
@@ -141,7 +141,7 @@ is left. For a coloured pip it is used as usual: that damage is the price of the
 - Why: tapping sends only the permanent's UUID, and for a generic remainder the engine fires the
   first usable mana ability without asking, so a Llanowar Wastes tapped for generic could deal
   damage for nothing (`b4f7cd72b9`, `docs/lessons.md`).
-- Guard: `src/game/smartManaPayment.test.ts`
+- Guard: `src/game/smartManaPayment.test.ts` · `src/game/smartManaPayment.hand.test.ts`
 
 ### MNA-10 · X is announced as a number, and only a value in range is sent
 The value of X is asked before the payment as an amount prompt (`GAME_GET_AMOUNT`). Confirm is
@@ -227,3 +227,36 @@ card no longer freezes the whole payment.
   starting a payment it could never finish, which on an optional cost (an attack tax, a kicker)
   would waste the lands it tapped.
 - Guard: `src/game/smartManaPayment.test.ts`
+
+### MNA-14 · Smart payment leaves open the mana the rest of the hand can use
+Before each tap it looks for the set of cards you could still cast *together* with what the payment
+leaves, and only taps a source that keeps that set castable. The best set is the one that spends
+most mana; then the one with more cards; then, if an opponent has an untapped source, the one with
+more mana at instant speed; then the one with more coloured pips. When several taps keep it, it
+takes the one after which more cards are each still castable on their own, then the order of MNA-8,
+then the colour the castable cards ask for least, then the colour with most sources left, and the
+id of the permanent only when nothing else tells them apart.
+
+What counts as castable: on your own turn, until the end step, every card in hand and your
+commander in the command zone with its tax, whatever is on the stack; in your end step and on
+another player's turn, only instants and flash. Either half of a split card, an adventure or a
+modal double-faced card counts. {X} is priced as one mana. A card whose own ability is being paid
+(cycling) does not count. The hand only ever chooses between ways of paying: it never makes a
+payable cost unpayable, and it never spends a pain land on generic while a painless one is open
+(MNA-9).
+
+It does not know about cost reductions (the server never sends a card's modified cost), about a
+land still to be played (the view does not say whether you have played one), or about abilities
+of permanents that cost mana.
+
+- Why: with three Plains, a Forest and a Mountain, a Renewed Solidarity ({2}{W}) was paid with the
+  three Plains and a Hare Apparent ({1}{W}) stayed in hand with two useless lands open (report of
+  31-dec-2026). All basics had the same score and the random id of the permanent broke the tie, so
+  it was luck. Mana comes before number of cards because an open land that nothing can use is the
+  waste that was reported. The stack does not have to be empty because the question is what the
+  lands are good for before they untap, not what can be cast this instant: a spell being paid is
+  always on the stack, and an attack tax is paid with a second main phase still to come. The plan
+  cannot change its mind between prompts: a tap that keeps the chosen set castable only rules
+  other sets out. The search stops at 1024 combinations, cheapest cards first, which keeps a prompt
+  at 1 to 3 ms with 36 to 60 sources and 10 to 14 cards (14 ms the first time).
+- Guard: `src/game/smartManaPayment.hand.test.ts`
