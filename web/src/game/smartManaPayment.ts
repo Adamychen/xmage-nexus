@@ -555,3 +555,61 @@ export function nextSmartManaAction(game: GameView, message: string, pool: Recor
     spellsStillCastable(game, me, message),
   )
 }
+
+/** What is left of `cost` once `source` has paid, spent as the engine spends it: a pip first, and
+ *  generic with the rest. Between two pips it can pay, the one that leaves the others payable. */
+function costAfterTap(source: ManaSource, cost: ParsedCost, others: ManaSource[]): ParsedCost {
+  let pips = cost.pips
+  let mana = source.amount
+  while (mana > 0) {
+    const payable = pips.filter((pip) => source.produces.some((c) => pip.options.includes(c)))
+    if (payable.length === 0) break
+    const without = (pip: ManaPip) => pips.filter((p) => p !== pip)
+    pips = without(payable.find((pip) => matchPips(without(pip), others).size === pips.length - 1) ?? payable[0])
+    mana--
+  }
+  return { ...cost, pips, generic: Math.max(0, cost.generic - mana) }
+}
+
+/** Whether the server lists casting this card among what can be done with it now, and not only
+ *  playing it as a land or an ability it has in hand (cycling). A half of a split card is not a
+ *  basic cast; its record reads "Cast <name>". */
+function canCastNow(game: GameView, id: string): boolean {
+  const playable = game.canPlayObjects?.objects?.[id]
+  return (playable?.basicCastAbilities ?? []).length > 0 || (playable?.other ?? []).some((r) => /^Cast\b/i.test(r.value ?? ''))
+}
+
+/**
+ * MNA-15: the permanents smart payment would tap to cast a card of the hand or the command zone,
+ * found by playing the whole payment out with the same steps `nextSmartManaAction` takes. It goes
+ * as far as the payment itself would, so a cost it cannot finish shows the part it does pay.
+ */
+export function smartPaymentPreview(game: GameView, cardId: string): string[] {
+  const me = (game.players ?? []).find((p) => p.controlled)
+  if (!me || !canCastNow(game, cardId)) return []
+  const commander = commandZoneCommanders(me).get(cardId)
+  const card = game.myHand?.[cardId] ?? commander
+  if (!card) return []
+  let cost = parseRemainingManaCost((card.manaCostLeftStr ?? []).join(''))
+  if (commander) cost.generic += commanderTax(commanderPlaysCount(card))
+
+  const board = boardManaContext(me, game)
+  const hand = Object.fromEntries(Object.entries(game.myHand ?? {}).filter(([id]) => id !== cardId))
+  const spells = spellsStillCastable({ ...game, myHand: hand }, me).filter((s) => s.key !== cardId)
+  const reserved = reservedColorsForInstants(hand)
+  const opponentOpenMana = opponentOpenManaCount(game)
+  const unknown = unknownManaSourceCount(me, board)
+  let sources = ownManaSources(me, me.manaPool, board)
+  const tapped: string[] = []
+  // Every step uses a source up, so the board itself bounds the loop.
+  while (sources.length > 0) {
+    const action = computeNextManaAction(cost, sources, reserved, opponentOpenMana, unknown, spells)
+    if (!action) break
+    const used = sources.find((s) => (action.kind === 'payPool' ? s.poolColor === action.color : s.id === action.id))
+    if (!used) break
+    sources = sources.filter((s) => s !== used)
+    cost = costAfterTap(used, cost, sources)
+    if (used.kind === 'tap') tapped.push(used.id as string)
+  }
+  return tapped
+}

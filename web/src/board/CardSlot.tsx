@@ -152,6 +152,7 @@ export default function CardSlot({
   const effectiveId = cardId || card.id
   const recapMark = useStore((s) => (effectiveId ? s.turnRecap?.marks[effectiveId] : undefined))
   const isPromptSource = useStore((s) => !!effectiveId && s.feedback?.sourceId === effectiveId)
+  const paysHovered = useStore((s) => (effectiveId ? s.manaPreview.includes(effectiveId) : false))
   const enteredThisTurn = useStore((s) => (effectiveId ? s.enteredThisTurn[effectiveId] === true : false))
   const shownDamage = useCombatHeld(effectiveId ? String(effectiveId) : null, (card as PermanentView).damage ?? 0)
   const targetOptional = useStore((s) => s.feedback?.method === 'GAME_TARGET' && s.feedback.required === false)
@@ -522,7 +523,7 @@ const showPtBadge =
       data-entered={enteredThisTurn ? 'turn' : undefined}
       data-counters={showCounters && counters.length > 0 ? counters.map((c) => `${c.name}:${c.count}`).join('|') : undefined}
       /* BRD-70: one state at a time, decided here and not by the order of the stylesheet. */
-      data-state={isChosen ? 'chosen' : isTarget ? 'target' : isPlayable ? 'playable' : undefined}
+      data-state={isChosen ? 'chosen' : isTarget ? 'target' : paysHovered ? 'pays' : isPlayable ? 'playable' : undefined}
       className={[
         'card-slot',
         tapped ? 'tapped' : '',

@@ -263,3 +263,23 @@ of permanents that cost mana.
   other sets out. The search stops at 1024 combinations, cheapest cards first, which keeps a prompt
   at 1 to 3 ms with 36 to 60 sources and 10 to 14 cards (14 ms the first time).
 - Guard: `src/game/smartManaPayment.hand.test.ts`
+
+### MNA-15 · Pointing at a card shows what smart payment would tap for it
+While the pointer (or the keyboard) is on a card of the own hand, or on the commander drawn with it,
+that the server lists as castable, the permanents smart payment would tap light up in white. The
+light goes when the pointer leaves, when the card leaves the hand or when a dialog opens. It is the
+whole payment played out by the solver that will do it, with that card no longer in the hand, so
+what is lit is what gets tapped. Nothing is lit when smart payment is off, because then the player
+chooses.
+
+It lights what the payment would do, not what the card needs: if a Treasure has to be sacrificed
+the lands are lit and the Treasure is not (MNA-8, MNA-13), and with {X}, which smart payment leaves
+to the player, nothing is. The price is the printed one plus the commander tax, of the main half of
+a card with two; a cost reduction, a tax like Thalia's or a kicker is not known before casting. In
+those cases only the hint is off: the payment is planned again with the cost the server asks for.
+On a phone there is no pointer, so there is no preview.
+
+- Why: asked for as MTG Arena does it, in white (31-dec-2026), so the player sees before casting
+  whether the lands they want to keep are the ones that go. White is the one colour no other state
+  of a card has (BRD-70).
+- Guard: `src/game/smartManaPayment.hand.test.ts` · `src/board/useBoardPresenter.test.ts` · `src/board/CardSlot.test.tsx` · `e2e/mana-preview.spec.ts`

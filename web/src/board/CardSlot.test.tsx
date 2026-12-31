@@ -525,6 +525,17 @@ describe('CardSlot target feedback (C1)', () => {
     expect(stateOf({}), 'a card at rest carries no state at all').toBeNull()
   })
 
+  it('MNA-15: a source of the hovered card is marked over playable, and never over a question', () => {
+    const stateOf = (props: Record<string, boolean>) =>
+      render(<CardSlot card={target} {...props} />).container.querySelector('.card-slot')!.getAttribute('data-state')
+    setState({ manaPreview: ['tgt-1'] })
+    expect(stateOf({ isPlayable: true })).toBe('pays')
+    expect(stateOf({ isTarget: true })).toBe('target')
+    setState({ manaPreview: ['another'] })
+    expect(stateOf({})).toBeNull()
+    setState({ manaPreview: [] })
+  })
+
   it('TGT-2: an optional target keeps the static border: no beacon', () => {
     setState({ feedback: choice(false) })
     const slot = render(<CardSlot card={target} isTarget />).container.querySelector('.card-slot')!
