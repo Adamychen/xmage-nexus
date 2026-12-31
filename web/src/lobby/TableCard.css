@@ -278,10 +278,14 @@
 @container tables (max-width: 600px) {
   .table-card,
   .is-compact .table-card {
-    grid-template-columns: 52px minmax(0, 1fr) auto auto;
-    grid-template-areas: 'art title status actions';
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    grid-template-areas: 'art title actions' 'art status actions';
     column-gap: var(--sp-2h);
   }
+
+  .table-card .tc-status { flex-direction: row; justify-content: flex-start; gap: var(--sp-2); }
+  .table-card .tc-art { align-self: center; }
 
   .table-card .tc-seats { display: none; }
 }

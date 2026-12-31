@@ -10,7 +10,7 @@ const SELF = fileURLToPath(import.meta.url)
 const BASELINE = join(SRC, 'a11yStyleBaseline.json')
 const TOKENS = join(SRC, 'ui/tokens.css')
 const PRIMITIVES = join(SRC, 'ui/primitives.css')
-const STYLES = join(SRC, 'styles.css')
+
 const INDEX_HTML = join(WEB, 'index.html')
 const PUBLIC = join(WEB, 'public')
 
@@ -334,12 +334,12 @@ it('ACC-5: the primary icon button reaches a 44 px hit area on a coarse pointer'
   expect(hitSize(rules, '.ui-icon-btn--primary'), '.ui-icon-btn--primary hit area on a coarse pointer').toBeGreaterThanOrEqual(44)
 })
 
-it('ACC-6: the .app-attribution footer offsets its bottom edge by the safe-area inset', () => {
-  const rules = parseRules(stripComments(readFileSync(STYLES, 'utf8')))
+it('ACC-6: the .app-attribution footer keeps its text above the safe-area inset', () => {
+  const rules = parseRules(stripComments(readFileSync(join(SRC, 'menu', 'MenuFrame.css'), 'utf8')))
   const footer = rules.filter((r) => r.selectors.includes('.app-attribution'))
   expect(
-    footer.some((r) => (r.decls.get('bottom') ?? '').includes('env(safe-area-inset-bottom')),
-    '.app-attribution bottom must include env(safe-area-inset-bottom',
+    footer.some((r) => (r.decls.get('padding') ?? '').includes('env(safe-area-inset-bottom')),
+    '.app-attribution padding must include env(safe-area-inset-bottom',
   ).toBe(true)
 })
 

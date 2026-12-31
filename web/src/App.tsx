@@ -30,6 +30,7 @@ import EliminatedDialog from './game/EliminatedDialog'
 import ConfirmHost from './ui/ConfirmHost'
 import DraftScreen from './game/DraftScreen'
 import ConstructScreen from './game/ConstructScreen'
+import { BrandName } from './menu/BrandMark'
 import MenuFrame from './menu/MenuFrame'
 import LoginRetryHint from './system/LoginRetryHint'
 
@@ -211,10 +212,10 @@ export default function App() {
           </Suspense>
         ) : phase === 'connecting' ? (
           <div className="login-wrap">
-            <div className="login-card panel connecting-splash">
+            <div className="login-card connecting-splash">
               <div className="login-header">
-                <img src="/logo.jpeg" alt="XMage Nexus" className="login-logo-img" />
-                <p className="subtitle">{t('common', 'connecting_server')}</p>
+                <h1><BrandName /></h1>
+                <p className="login-tagline">{t('common', 'connecting_server')}</p>
               </div>
               <ManaPips />
               {loginRetry && <LoginRetryHint attempt={loginRetry.attempt} max={loginRetry.max} until={loginRetry.until} />}

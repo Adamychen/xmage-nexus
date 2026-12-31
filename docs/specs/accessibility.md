@@ -60,12 +60,12 @@ layout does not move. A primary icon button (`variant="primary"`) reaches 44 × 
 - Guard: `src/a11yStyle.test.ts`
 
 ### ACC-6 · Fixed chrome on a screen edge clears the safe area
-A `position: fixed` element pinned to a screen edge (the app attribution footer, toasts, the chat button)
-adds `env(safe-area-inset-<edge>, 0px)` to its offset from that edge. On a device that reports no inset
-the offset is unchanged.
+An element pinned to a screen edge (toasts, the phone navigation) adds `env(safe-area-inset-<edge>, 0px)`
+to its offset from that edge, and the attribution footer at the bottom of every menu adds it to its own
+padding and height. On a device that reports no inset nothing moves.
 
 - Why: Apple's Layout guidance makes the safe area essential, so system UI and hardware never cover
-  controls. The attribution footer is fixed at `bottom: 4px` with no inset (`styles.css`).
+  controls. The attribution footer was fixed at the bottom edge with no inset.
 - Guard: `src/a11yStyle.test.ts`
 
 ### ACC-7 · The login screen at phone width shows one attribution, no overlap, no truncated labels

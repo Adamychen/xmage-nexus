@@ -352,7 +352,7 @@
   .history-summary { gap: var(--sp-3) var(--sp-5); padding-inline: 0; }
   .history-strip { order: 3; flex: 1 1 100%; }
   .history-tabs { order: 3; flex: 1 1 100%; }
-  .history-tabs .ui-tab { flex: 1; }
+  .history-tabs .ui-tab { flex: 1 0 auto; padding-inline: var(--sp-2h); }
   .history-day h2 { padding-inline: 0; }
   .match-art { width: 62px; height: 48px; }
   .match-row { grid-template-columns: 62px minmax(0, 1fr) auto; gap: var(--sp-3); padding-inline: 0; }

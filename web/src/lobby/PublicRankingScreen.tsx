@@ -24,7 +24,7 @@ export default function PublicRankingScreen() {
 
   return (
     <div className="login-wrap public-ranking-wrap">
-      <div className="login-card panel public-ranking" data-testid="public-ranking">
+      <div className="login-card public-ranking" data-testid="public-ranking">
         <header className="public-ranking-header">
           <Button
             variant="subtle"

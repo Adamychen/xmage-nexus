@@ -78,7 +78,7 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
         await expect(page.getByTestId('login-password')).toHaveCount(count)
         await page.getByTestId('login-flag').focus()
         await page.keyboard.press('Tab')
-        await expect(count ? page.getByTestId('login-password') : page.locator('.login-submit-btn')).toBeFocused()
+        await expect(count ? page.getByTestId('login-password') : page.getByTestId('login-server-current')).toBeFocused()
         const spare = await page.locator('.login-user-section').evaluate((section) => {
           const style = getComputedStyle(section)
           const bottoms = [...section.querySelectorAll('input, .ui-select-trigger, .user-avatar-preview')].map((el) => el.getBoundingClientRect().bottom)

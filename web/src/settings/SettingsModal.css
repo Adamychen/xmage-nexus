@@ -42,7 +42,7 @@
 }
 
 .settings-brand {
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: var(--fs-xl);
   font-weight: 700;
   color: var(--fg-hi);
@@ -59,7 +59,7 @@
   border-radius: var(--r-base);
   background: var(--ink-2);
   border: 1px solid var(--line-2);
-  color: var(--fg-3);
+  color: var(--fg-2);
 }
 
 .settings-search:focus-within {
@@ -86,7 +86,7 @@
   box-shadow: none;
 }
 
-.settings-search input::placeholder { color: var(--fg-3); }
+.settings-search input::placeholder { color: var(--fg-2); }
 
 .settings-nav {
   display: flex;
@@ -102,11 +102,9 @@
 
 .settings-nav-group-label {
   padding: 0 var(--sp-2h) var(--sp-1);
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--fg-3);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--fg-2);
 }
 
 .settings-nav-item {
@@ -138,7 +136,7 @@
 .settings-nav-icon {
   flex: none;
   display: inline-flex;
-  color: var(--fg-3);
+  color: var(--fg-2);
 }
 
 .settings-nav-item.active .settings-nav-icon,
@@ -151,7 +149,7 @@
 
 .settings-review {
   margin-top: auto;
-  color: var(--fg-3);
+  color: var(--fg-2);
   font-size: var(--fs-sm);
 }
 
@@ -181,7 +179,7 @@
 
 .settings-title {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: var(--fs-xl);
   font-weight: 700;
   color: var(--dlg-title-fg, var(--fg-hi));
@@ -190,7 +188,7 @@
 .settings-desc {
   margin: 0;
   font-size: var(--fs-sm);
-  color: var(--fg-3);
+  color: var(--fg-2);
 }
 
 .settings-back { display: none; }
@@ -215,18 +213,16 @@
 
 .settings-group-title {
   margin: 0 var(--sp-1) var(--sp-2);
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--fg-3);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--fg-1);
 }
 
 .settings-group-hint {
   margin: calc(-1 * var(--sp-1)) var(--sp-1) var(--sp-2h);
   font-size: var(--fs-xs);
   line-height: 1.45;
-  color: var(--fg-3);
+  color: var(--fg-2);
 }
 
 .settings-group-body {
@@ -279,7 +275,7 @@
 .settings-row-hint {
   font-size: var(--fs-xs);
   line-height: 1.45;
-  color: var(--fg-3);
+  color: var(--fg-2);
 }
 
 .settings-row.is-disabled .settings-row-text { opacity: 0.45; }
@@ -426,7 +422,7 @@
 }
 
 .settings-card-label { font-size: var(--fs-sm); font-weight: 800; color: var(--fg-1); padding-right: var(--sp-4); }
-.settings-card-desc { font-size: var(--fs-2xs); line-height: 1.4; color: var(--fg-3); }
+.settings-card-desc { font-size: var(--fs-2xs); line-height: 1.4; color: var(--fg-2); }
 
 .settings-card-check,
 .settings-board .sleeve-check,
@@ -541,7 +537,7 @@
 .phase-stop-head-name {
   font-size: var(--fs-2xs);
   line-height: 1.2;
-  color: var(--fg-3);
+  color: var(--fg-2);
   overflow-wrap: anywhere;
 }
 
@@ -565,7 +561,7 @@
   height: 38px;
   border-radius: var(--r-md);
   background: var(--veil-2);
-  color: var(--fg-3);
+  color: var(--fg-2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -622,7 +618,7 @@
 .settings-search-none {
   margin: var(--sp-6) 0;
   text-align: center;
-  color: var(--fg-3);
+  color: var(--fg-2);
   font-size: var(--fs-md);
 }
 
@@ -699,6 +695,79 @@
   padding: var(--sp-0h);
 }
 
+/* SET-4: outside a game the settings take the whole screen above the credits. */
+@media (min-width: 561px) {
+  :root[data-screen='menu'] {
+    .settings-backdrop {
+      inset: 0 0 var(--credits-h);
+      padding: 0;
+      background: none;
+      backdrop-filter: none;
+    }
+
+    .screen-root:has(.settings-backdrop) > * { visibility: hidden; background: none; }
+    .settings-backdrop { visibility: visible; }
+
+    .dlg-panel.settings-modal {
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      max-height: none;
+      background: none;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .settings-side {
+      width: 280px;
+      padding: var(--sp-5) var(--sp-3h);
+      background: var(--menu-panel);
+    }
+
+    .settings-head {
+      padding: var(--sp-5) var(--sp-6) var(--sp-3);
+      border-bottom: 0;
+    }
+
+    .settings-title { font-size: var(--fs-2xl); }
+    .settings-desc { font-size: var(--fs-md); }
+
+    .settings-content { padding: var(--sp-2) var(--sp-6) var(--sp-6); }
+    .settings-content > * { box-sizing: border-box; width: 100%; max-width: 1080px; }
+
+    .settings-group-body,
+    .settings-card { background: var(--menu-card); }
+
+    .settings-picker > .settings-group-body { background: none; }
+
+    .settings-nav-item { min-height: 46px; border-radius: var(--r-md); }
+
+    .settings-nav-item.active {
+      background: var(--menu-control);
+      box-shadow: inset 0 0 0 1px var(--line-1);
+    }
+
+    .settings-search {
+      height: 40px;
+      padding-block: 0;
+      background: var(--menu-control);
+      border-color: var(--line-1);
+    }
+
+    .settings-nav-value {
+      display: block;
+      max-width: 42%;
+      overflow: hidden;
+      color: var(--fg-2);
+      font-size: var(--fs-sm);
+      font-weight: 400;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
 /* SET-9: on a phone the dialog fills the screen and drills from a list into one section. */
 @media (max-width: 560px) {
   .dlg-backdrop.settings-backdrop { padding: 0; }
@@ -754,12 +823,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--fg-3);
+    color: var(--fg-2);
     font-size: var(--fs-sm);
     font-weight: 500;
   }
 
-  .settings-nav-chevron { display: inline-flex; color: var(--fg-3); }
+  .settings-nav-chevron { display: inline-flex; color: var(--fg-2); }
 
   .settings-review {
     margin-top: 0;

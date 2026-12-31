@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import IconButton from '../ui/IconButton'
 import CloseButton from '../ui/CloseButton'
 import { clearError, doConnect, useStore, loadConn, clearActiveGame, clearActiveDraft, clearActiveConstruct, isSameAccount, setStoreError } from '../state/store'
@@ -20,23 +20,8 @@ import { draftOf, isOfficialHost, parsePort, problemOf, rememberCustomServer, wi
 import { PUBLIC_RANKING_HASH } from './publicRankingRoute'
 import type { ConnectionInfo } from '../state/persistence'
 import ManaPips from './ManaPips'
-import { usePointerVars } from './usePointerVars'
+import { BrandName } from '../menu/BrandMark'
 import './LoginScreen.css'
-
-const MOTES = [
-  { color: 'w', left: '8%', size: 10, duration: 19, delay: -4 },
-  { color: 'u', left: '18%', size: 6, duration: 23, delay: -11 },
-  { color: 'b', left: '29%', size: 8, duration: 17, delay: -2 },
-  { color: 'r', left: '41%', size: 12, duration: 26, delay: -9 },
-  { color: 'g', left: '53%', size: 7, duration: 21, delay: -15 },
-  { color: 'w', left: '64%', size: 9, duration: 18, delay: -7 },
-  { color: 'u', left: '75%', size: 11, duration: 24, delay: -13 },
-  { color: 'r', left: '86%', size: 6, duration: 20, delay: -5 },
-  { color: 'g', left: '94%', size: 8, duration: 27, delay: -17 },
-  { color: 'b', left: '13%', size: 7, duration: 22, delay: -21 },
-  { color: 'w', left: '36%', size: 5, duration: 16, delay: -10 },
-  { color: 'u', left: '58%', size: 9, duration: 25, delay: -6 },
-] as const
 
 const TAGLINE_KEYS = ['tagline_1', 'tagline_2', 'tagline_3'] as const
 const TAGLINE_MS = 4200
@@ -96,14 +81,8 @@ export default function LoginScreen() {
   const [showAbout, setShowAbout] = useState(false)
   const { unseen: unseenNews, refresh: refreshNews } = useNewsBadge()
   const pendingDeepLink = useStore((s) => s.pendingDeepLink)
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const avatarRef = useRef<HTMLDivElement>(null)
-  const submitRef = useRef<HTMLButtonElement>(null)
   const reducedMotion = usePrefersReducedMotion()
   const [taglineIdx, setTaglineIdx] = useState(0)
-  usePointerVars(wrapRef)
-  usePointerVars(avatarRef)
-  usePointerVars(submitRef)
 
   useEffect(() => {
     if (reducedMotion) return
@@ -178,25 +157,7 @@ export default function LoginScreen() {
   }
 
   return (
-    <div className="login-wrap" ref={wrapRef}>
-      <div className="login-mana-clip" aria-hidden="true">
-        <div className="login-mana-field">
-          {MOTES.map((m, i) => (
-            <span
-              key={i}
-              className="mana-mote"
-              data-color={m.color}
-              style={{
-                left: m.left,
-                width: `${m.size}px`,
-                height: `${m.size}px`,
-                animationDuration: `${m.duration}s`,
-                animationDelay: `${m.delay}s`,
-              }}
-            />
-          ))}
-        </div>
-      </div>
+    <div className="login-wrap">
       <div className="login-top-bar">
         <LanguageSelector showCardLangToggle={true} />
         <IconButton label={t('lobby', 'public_open_link')} icon="trophy" size="lg"
@@ -214,81 +175,52 @@ export default function LoginScreen() {
           data-testid="open-about" />
       </div>
 
-      <div className="login-bg-glow login-bg-glow-1" />
-      <div className="login-bg-glow login-bg-glow-2" />
-
       <div className="login-stage">
-        <form className="login-card panel" onSubmit={submit}>
-          <div className="login-header">
-            <div className="login-hero" aria-hidden="true">
-              <span className="hero-card hero-card-1" />
-              <span className="hero-card hero-card-2" />
-              <span className="hero-card hero-card-3" />
-            </div>
-            <img src="/logo.jpeg" alt="XMage Nexus" className="login-logo-img" />
+        <form className="login-card" onSubmit={submit}>
+          <header className="login-header">
+            <h1><BrandName /></h1>
             <p className="login-tagline" key={taglineIdx} data-testid="login-tagline">
               {t('login', TAGLINE_KEYS[taglineIdx])}
             </p>
-            <p className="subtitle">{t('login.subtitle')}</p>
-          </div>
-  
+          </header>
+
           {pendingDeepLink && (
             <div className="login-invite-banner" data-testid="login-invite-banner">
               <span className="invite-icon"><Icon name="send" size={14} /></span>
               <span>{t('lobby', 'invite_login_hint')}</span>
             </div>
           )}
-  
-          {/* Server Preset Selector */}
-          <div className="login-presets-container">
-            <span className="login-presets-title">{t('login.server_target')}</span>
-            <ServerPicker
-              idPrefix="login"
-              value={server}
-              problem={problem}
-              onChange={(next) => {
-                setServer(next)
-                setProblem(null)
-              }}
-            />
-          </div>
-  
-          {/* User Identity Section */}
+
           <div className="login-user-section">
             <div
-              ref={avatarRef}
               className="user-avatar-preview"
               onClick={() => setShowAvatarPicker(true)}
               title={t('lobby', 'avatar_pick_title')}
               {...clickableProps(() => setShowAvatarPicker(true))}
             >
-              <AvatarImage avatarId={avatarId} username={username} size="large" />
-              <div className="user-avatar-flag-pill">
-                <CountryFlag flagName={flagName} />
-              </div>
-              <span className="user-avatar-badge-edit"><Icon name="pencil" size={12} /></span>
+              <AvatarImage avatarId={avatarId} username={username} size="huge" />
+              <span className="user-avatar-badge-edit"><Icon name="pencil" size={14} /></span>
+              <span className="user-avatar-flag-pill"><CountryFlag flagName={flagName} /></span>
             </div>
             <div className="user-inputs-col">
-              <div className="user-name-and-flag-grid">
-                <Field className="login-field-username" label={t('login.username')}>
-                  <input
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    maxLength={14}
-                    placeholder={t('login.username')}
-                    autoComplete="username"
-                    required
-                  />
-                </Field>
-                <Field className="login-field-flag" label={t('login.flag')}>
-                  <Select
-                    value={flagName}
-                    onChange={setFlagName}
-                    options={sortedFlags(lang).map((f) => ({ value: f.code, label: `${f.emoji} ${countryName(f.code, lang)}`, text: countryName(f.code, lang) }))}
-                    data-testid="login-flag"
-                  />
-                </Field>
-              </div>
+              <Field className="login-field-username" label={t('login.username')}>
+                <input
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  maxLength={14}
+                  placeholder={t('login.username')}
+                  autoComplete="username"
+                  required
+                />
+              </Field>
+              <Field className="login-field-flag" label={t('login.flag')}>
+                <Select
+                  value={flagName}
+                  onChange={setFlagName}
+                  options={sortedFlags(lang).map((f) => ({ value: f.code, label: `${f.emoji} ${countryName(f.code, lang)}`, text: countryName(f.code, lang) }))}
+                  data-testid="login-flag"
+                />
+              </Field>
               {usesPassword && (
                 <Field label={t('login.password')}>
                   <input
@@ -303,7 +235,20 @@ export default function LoginScreen() {
               )}
             </div>
           </div>
-  
+
+          <div className="login-presets-container">
+            <span className="ui-field-label">{t('login.server_target')}</span>
+            <ServerPicker
+              idPrefix="login"
+              value={server}
+              problem={problem}
+              onChange={(next) => {
+                setServer(next)
+                setProblem(null)
+              }}
+            />
+          </div>
+
           {error && (
             <div className="error-box">
               <span className="error-icon"><Icon name="alert" size={14} /></span>
@@ -311,8 +256,8 @@ export default function LoginScreen() {
               <CloseButton variant="plain" size="sm" onClick={clearError} />
             </div>
           )}
-  
-          <Button ref={submitRef} variant="primary" className="login-submit-btn" disabled={busy} type="submit">
+
+          <Button variant="primary" size="lg" className="login-submit-btn" disabled={busy} type="submit">
             {busy ? (
               <span className="btn-connecting-wrap">
                 <ManaPips />
@@ -325,12 +270,10 @@ export default function LoginScreen() {
           <Button variant="link" size="sm" onClick={openSetupWizard} data-testid="login-open-setup">
             {t('setup', 'first_time')}
           </Button>
-          <div className="login-attribution">
-            {t('login.attribution')}
-          </div>
+          <p className="login-note">{t('login.subtitle')}</p>
         </form>
 
-        <aside className="login-contributors panel" data-testid="login-contributors">
+        <aside className="login-contributors" data-testid="login-contributors">
           <h2 className="login-contributors-title">{t('login.contributors_title')}</h2>
           <ul className="login-contributors-list">
             {contributorsByWork().map((name) => (

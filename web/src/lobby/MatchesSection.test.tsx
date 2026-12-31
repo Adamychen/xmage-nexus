@@ -77,7 +77,7 @@ describe('MatchesSection', () => {
     await matchHistoryStore.add(record(3))
     renderSection()
     await waitFor(() => expect(document.querySelectorAll('.match-row')).toHaveLength(3))
-    fireEvent.click(screen.getByRole('tab', { name: 'Porcentajes de victoria' }))
+    fireEvent.click(screen.getByRole('tab', { name: '% de victorias' }))
 
     expect(rowTitles()).toEqual(['Burn', 'Elves'])
     expect(document.querySelector('.win-rate')?.textContent).toContain('100%')

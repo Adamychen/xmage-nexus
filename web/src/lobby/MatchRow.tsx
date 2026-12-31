@@ -58,7 +58,7 @@ export function MatchRow({
           {result}
           <span className="match-when">{when}</span>
         </span>
-        <Icon name="chevronRight" size={16} className="match-open" />
+        <span className="match-open"><Icon name="chevronRight" size={16} /></span>
       </button>
     </li>
   )

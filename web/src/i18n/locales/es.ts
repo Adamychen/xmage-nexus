@@ -96,7 +96,7 @@ export const es: TranslationSchema = {
     history_server: 'Partidas del servidor',
     history_mine: 'Mis estadísticas',
     history_games: 'Mis partidas',
-    history_winrates: 'Porcentajes de victoria',
+    history_winrates: '% de victorias',
     history_filter_mine: 'Mías',
     history_average: 'Partida media',
     history_turns: '{count} turnos',
