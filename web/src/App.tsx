@@ -30,7 +30,7 @@ import EliminatedDialog from './game/EliminatedDialog'
 import ConfirmHost from './ui/ConfirmHost'
 import DraftScreen from './game/DraftScreen'
 import ConstructScreen from './game/ConstructScreen'
-import Attribution from './system/Attribution'
+import MenuFrame from './menu/MenuFrame'
 import LoginRetryHint from './system/LoginRetryHint'
 
 // P3: galería de estados (solo dev). El import dinámico queda tras
@@ -177,7 +177,7 @@ export default function App() {
   }
 
   if (publicRanking) {
-    return <PublicRankingScreen />
+    return <MenuFrame menu><PublicRankingScreen /></MenuFrame>
   }
 
   const screenKey = phase === 'lobby'
@@ -197,6 +197,7 @@ export default function App() {
           {t('common', banner.key, { n: banner.n })}
         </div>
       )}
+      <MenuFrame menu={phase !== 'game'}>
       <div key={screenKey} className={screenKey === 'game' ? 'screen-root' : 'screen-root screen-enter'}>
         {phase === 'lobby' ? (
           <LobbyScreen />
@@ -223,6 +224,7 @@ export default function App() {
           <LoginScreen />
         )}
       </div>
+      </MenuFrame>
       <DraftScreen />
       <ConstructScreen />
       <GameEndDialog />
@@ -230,11 +232,6 @@ export default function App() {
       <ConfirmHost />
       <DeckIssuesDialog />
       {showSetup && <SetupWizard onClose={() => setShowSetup(false)} />}
-      {phase !== 'game' && screenKey !== 'login' && (
-        <footer className="app-attribution">
-          <Attribution />
-        </footer>
-      )}
     </>
   )
 }

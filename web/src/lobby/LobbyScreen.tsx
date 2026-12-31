@@ -20,7 +20,7 @@ import { t as tStatic, translateError } from '../i18n'
 import { useTranslation, plural } from '../i18n'
 import { setState } from '../state/state'
 import LobbyHeader from './LobbyHeader'
-import { LobbyMobileNav } from './LobbySidebar'
+import LobbyMobileNav from './LobbyMobileNav'
 import FloatingChat, { type ChatView } from './FloatingChat'
 import TableCard from './TableCard'
 import EndedMatchesBar from './EndedMatchesBar'
@@ -205,6 +205,9 @@ export default function LobbyScreen() {
         onlineFriendCount={users.filter((u) => listHas(playerLists.friends, u.userName)).length}
         friendsOpen={friendsOpen}
         onToggleFriends={() => (friendsOpen ? setMobileChatOpen(false) : openChat('friends'))}
+        chatOpen={mobileChatOpen && !friendsOpen}
+        unreadChat={unreadChat}
+        onToggleChat={() => setChatOpen(!mobileChatOpen || friendsOpen)}
       />
 
       <ErrorBanner
@@ -215,10 +218,7 @@ export default function LobbyScreen() {
       />
       {notice && <div className="notice panel lobby-notice-banner">{notice}</div>}
 
-      {/* Single-column main area: nav lives in the topstrip, chat is floating */}
-      <div className="lobby-columns lobby-columns-single">
-
-        {/* CENTER: Main tab content */}
+      <div className="lobby-columns">
         <main className={`lobby-main ${deckBuilderId ? 'has-deck-builder' : activeTab === 'decks' ? 'has-decks-gallery' : ''}`}>
           <div key={deckBuilderId ? 'deck-builder' : activeTab} className={`lobby-tab-view${activeTab === 'decks' ? '' : ' is-animated'}`}>
             {activeTab === 'tables' && (

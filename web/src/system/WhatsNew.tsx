@@ -121,6 +121,7 @@ export default function WhatsNewButton({ unseen, onSeen, className = '' }: { uns
       <IconButton
         label={t('system', 'news_tab')}
         size="lg"
+        variant="ghost"
         className={`whats-new-btn ${className}`.trim()}
         aria-expanded={open}
         aria-haspopup="dialog"

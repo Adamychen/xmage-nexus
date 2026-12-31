@@ -10,9 +10,12 @@ import AvatarImage from './AvatarImage'
 import PingBadge from './PingBadge'
 import RankBadge from './RankBadge'
 import Icon from '../ui/Icon'
-import { useTranslation, plural } from '../i18n'
+import { useTranslation } from '../i18n'
 import type { LobbyTab } from './lobbyUtils'
 import WhatsNewButton from '../system/WhatsNew'
+import { BrandCircle, BrandName } from '../menu/BrandMark'
+import ConnectionStatus from './ConnectionStatus'
+import './LobbyHeader.css'
 
 interface Props {
   conn: ConnectionInfo | null
@@ -35,19 +38,22 @@ interface Props {
   onlineFriendCount: number
   friendsOpen: boolean
   onToggleFriends: () => void
+  chatOpen: boolean
+  unreadChat: number
+  onToggleChat: () => void
 }
 
 export default function LobbyHeader({
   conn, myUser, onlineCount, confirmDisconnect, onConfirmDisconnect,
   onOpenSettings, onOpenReport, onOpenProfile, activeTab, onTabChange,
   tableCount, activeTableCount = 0, onGoToActiveTable, onOpenAbout, onOpenWiki, hasNews, onNewsSeen,
-  onlineFriendCount, friendsOpen, onToggleFriends,
+  onlineFriendCount, friendsOpen, onToggleFriends, chatOpen, unreadChat, onToggleChat,
 }: Props) {
   const { t, lang } = useTranslation()
   const navRef = useRef<HTMLElement>(null)
   const [indicator, setIndicator] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
 
-  // The sliding pill tracks the active tab button. It is measured after layout
+  // The sliding bar tracks the active tab button. It is measured after layout
   // (labels change width with counts and language) and re-measured when the nav
   // itself resizes (wrapping at narrow widths).
   useLayoutEffect(() => {
@@ -71,15 +77,15 @@ export default function LobbyHeader({
   return (
     <header className="lobby-topstrip">
       <div className="lobby-brand-col">
-        <img src="/logo.jpeg" alt="XMage Nexus" className="lobby-brand-logo" />
+        <BrandCircle className="lobby-brand-logo" />
         <div className="lobby-brand-titles">
-          <h1 className="lobby-main-heading">XMage Nexus</h1>
-          <span className="conn-info">
-            <span className="conn-status-dot" />
-            <span className="conn-info-text">
-              {conn?.serverHost}:{conn?.port} · {onlineCount} {plural('lobby', 'online_count', onlineCount)}
-            </span>
-          </span>
+          <h1 className="lobby-main-heading"><BrandName /></h1>
+          <ConnectionStatus
+            conn={conn}
+            onlineCount={onlineCount}
+            infoPing={myUser?.infoPing}
+            onChangeServer={() => onConfirmDisconnect(true)}
+          />
         </div>
       </div>
 
@@ -99,7 +105,6 @@ export default function LobbyHeader({
             onClick={() => onTabChange('tables')}
             title={`${t('lobby.nav_tables')} (${tableCount})`}
           >
-            <Icon name="swords" size={14} />
             <span>{t('lobby.nav_tables')}</span>
             {tableCount > 0 && <span className="top-nav-count">{tableCount}</span>}
           </button>
@@ -109,7 +114,6 @@ export default function LobbyHeader({
             onClick={() => onTabChange('decks')}
             title={t('lobby.nav_decks')}
           >
-            <Icon name="layers" size={14} />
             <span>{t('lobby.nav_decks')}</span>
           </button>
           <button
@@ -119,7 +123,6 @@ export default function LobbyHeader({
             title={t('lobby.nav_history')}
             data-testid="top-nav-matches"
           >
-            <Icon name="scrollText" size={14} />
             <span>{t('lobby.nav_history')}</span>
           </button>
           <button
@@ -129,7 +132,6 @@ export default function LobbyHeader({
             title={t('lobby.nav_ranking')}
             data-testid="top-nav-ranking"
           >
-            <Icon name="trophy" size={14} />
             <span>{t('lobby.nav_ranking')}</span>
           </button>
         </nav>
@@ -162,10 +164,23 @@ export default function LobbyHeader({
               <span className="lobby-username">{conn?.username}</span>
               {myUser?.infoPing && <PingBadge infoPing={myUser.infoPing} compact />}
             </div>
-            <RankBadge elo={myUser?.constructedRating ?? 1500} compact />
+            <RankBadge elo={myUser?.constructedRating ?? 1500} />
           </div>
         </button>
-        <IconButton label={t('lobby', 'friends_button', { count: onlineFriendCount })} icon="heart" size="lg"
+        <Button
+          variant="ghost"
+          icon="chat"
+          className="lobby-chat-btn"
+          aria-expanded={chatOpen}
+          aria-label={t('lobby', 'global_chat')}
+          title={t('lobby', 'global_chat')}
+          onClick={onToggleChat}
+          data-testid="open-chat"
+        >
+          <span className="lobby-chat-label">{t('game', 'tab_chat')}</span>
+          {unreadChat > 0 && <span className="aside-unread-badge">{unreadChat > 9 ? '9+' : unreadChat}</span>}
+        </Button>
+        <IconButton label={t('lobby', 'friends_button', { count: onlineFriendCount })} icon="heart" size="lg" variant="ghost"
           className="lobby-appearance-btn"
           aria-expanded={friendsOpen}
           onClick={onToggleFriends}
@@ -173,21 +188,19 @@ export default function LobbyHeader({
           {onlineFriendCount > 0 && <span className="lobby-friend-count" aria-hidden="true">{onlineFriendCount > 9 ? '9+' : onlineFriendCount}</span>}
         </IconButton>
         <WhatsNewButton unseen={hasNews} onSeen={onNewsSeen} className="lobby-appearance-btn" />
-        <IconButton label={t('common', 'settings')} icon="settings" size="lg"
+        <IconButton label={t('common', 'settings')} icon="settings" size="lg" variant="ghost"
           className="lobby-appearance-btn"
           onClick={onOpenSettings}
           data-testid="open-settings" />
         <DropdownMenu
           label={<Icon name="ellipsis" size={16} />}
           hideChevron
+          variant="ghost"
           align="end"
           aria-label={t('lobby', 'more_options')}
           className="lobby-more-menu"
           data-testid="lobby-more-menu"
         >
-          <MenuItem icon="trophy" className="lobby-more-ranking" onClick={() => onTabChange('ranking')} data-testid="open-ranking-menu">
-            {t('lobby.nav_ranking')}
-          </MenuItem>
           <MenuItem icon="bug" onClick={onOpenReport} data-testid="open-report">
             {t('system', 'report_title')}
           </MenuItem>

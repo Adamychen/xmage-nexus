@@ -80,6 +80,10 @@ html { font-size: calc(16px * var(--cjk-boost)); }
   font-family: var(--font-ui);
 }
 
+:root[data-screen='menu']:not(:lang(ja)):not(:lang(zh)) {
+  --font-ui: var(--font-menu);
+}
+
 html:lang(ja) body, html:lang(zh) body {
   letter-spacing: 0.02em;
   line-height: 1.55;
@@ -241,49 +245,6 @@ select option { background: var(--ink-2); color: var(--fg-1); }
   text-align: center;
   padding: var(--sp-1h) var(--sp-3);
   font-size: var(--fs-sm);
-}
-
-.app-attribution {
-  position: fixed;
-  bottom: calc(4px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 40;
-  font-size: var(--fs-2xs);
-  color: var(--fg-3);
-  background: rgb(var(--ink-rgb) / 0.65);
-  border: 1px solid var(--veil-2);
-  border-radius: var(--r-pill);
-  padding: var(--sp-0h) var(--sp-2h);
-  pointer-events: none;
-  backdrop-filter: blur(6px);
-}
-
-.app-attribution a {
-  pointer-events: auto;
-  color: rgb(var(--brand-rgb) / 0.85);
-  text-decoration: none;
-}
-
-.app-attribution a:hover {
-  text-decoration: underline;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .app-attribution {
-    backdrop-filter: none;
-    background: rgb(var(--ink-rgb));
-  }
-}
-
-@media (max-width: 600px) {
-  .app-attribution {
-    max-width: calc(100vw - 24px);
-    text-align: center;
-  }
-  body:has(.lobby-mobile-bottom-nav) .app-attribution {
-    bottom: calc(64px + env(safe-area-inset-bottom));
-  }
 }
 
 /* Custom scrollbars */

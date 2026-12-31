@@ -1,0 +1,53 @@
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--ink-0);
+  pointer-events: none;
+}
+
+.menu-backdrop-art {
+  position: absolute;
+  top: 0;
+  width: 44%;
+  height: 100%;
+  background-position: center;
+  background-size: cover;
+  opacity: 0.55;
+}
+
+.menu-backdrop-art.is-swamp {
+  left: 0;
+  mask-image: linear-gradient(90deg, var(--mask-opaque) 55%, transparent);
+}
+
+.menu-backdrop-art.is-island {
+  left: 28%;
+  mask-image: linear-gradient(90deg, transparent, var(--mask-opaque) 35%, var(--mask-opaque) 65%, transparent);
+}
+
+.menu-backdrop-art.is-forest {
+  right: 0;
+  mask-image: linear-gradient(90deg, transparent, var(--mask-opaque) 45%);
+}
+
+.menu-backdrop-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(var(--menu-veil-rgb) / var(--menu-veil-top)) 0%,
+    rgb(var(--menu-veil-rgb) / var(--menu-veil-mid)) 45%,
+    rgb(var(--menu-veil-rgb) / var(--menu-veil-low)) 100%
+  );
+}
+
+@media (max-width: 900px) {
+  .menu-backdrop-art { width: 60%; }
+  .menu-backdrop-art.is-island { left: 20%; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .menu-backdrop-art { display: none; }
+}

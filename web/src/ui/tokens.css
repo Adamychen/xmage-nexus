@@ -123,6 +123,8 @@
   --medal-silver: #cfd6e4;
   --medal-bronze: #e09a5f;
   --chat-fab-clearance: 68px;
+  --credits-h: 0px;
+  --mobile-nav-h: 60px;
 
   --ok-rgb: 61 220 151;
   --ok: #3ddc97;
@@ -188,6 +190,20 @@
   --fmt-limited: #f5ab55;
   --fmt-casual: #a8b3c9;
   --fmt-tint: 16%;
+
+  --menu-veil-rgb: 8 12 23;
+  --menu-veil-top: 0.46;
+  --menu-veil-mid: 0.66;
+  --menu-veil-low: 0.86;
+  --menu-card-rgb: 15 22 38;
+  --menu-card: rgb(var(--menu-card-rgb) / 0.86);
+  --menu-card-hi: rgb(24 33 54 / 0.94);
+  --menu-control: rgb(6 9 16 / 0.72);
+  --menu-panel: rgb(13 19 34 / 0.78);
+  --choice-on: #243050;
+  --brand-mark: #7fb4ff;
+  --brand-silver: linear-gradient(180deg, #ffffff 30%, #b9c6e2 95%);
+  --brand-gold: linear-gradient(180deg, #fff0c2 8%, #f0c65f 48%, #b87d22 92%);
 }
 
 :root {
@@ -196,6 +212,7 @@
      resolves to a face ~7 % wider than macOS's, and a layout that only fits
      the narrow one is a layout bug, not a test bug. */
   --font-ui: 'Twemoji Country Flags', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-menu: 'Twemoji Country Flags', 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --font-serif: 'Twemoji Country Flags', 'Merriweather', Georgia, serif;
 
   --fs-3xs: 0.625rem;
@@ -362,6 +379,20 @@
     --fmt-limited: #94530d;
     --fmt-casual: #4a5568;
     --fmt-tint: 10%;
+
+    --menu-veil-rgb: 234 239 246;
+    --menu-veil-top: 0.72;
+    --menu-veil-mid: 0.85;
+    --menu-veil-low: 0.95;
+    --menu-card-rgb: 255 255 255;
+    --menu-card: rgb(var(--menu-card-rgb) / 0.92);
+    --menu-card-hi: #ffffff;
+    --menu-control: rgb(236 241 248 / 0.86);
+    --menu-panel: rgb(247 249 252 / 0.8);
+    --choice-on: #d6e2f7;
+    --brand-mark: #1d5fd1;
+    --brand-silver: linear-gradient(180deg, #22304f 20%, #0f172a 90%);
+    --brand-gold: linear-gradient(180deg, #a8730f 10%, #744a00 90%);
   }
 }
 
@@ -463,6 +494,20 @@
     --fmt-limited: #94530d;
     --fmt-casual: #4a5568;
     --fmt-tint: 10%;
+
+    --menu-veil-rgb: 234 239 246;
+    --menu-veil-top: 0.72;
+    --menu-veil-mid: 0.85;
+    --menu-veil-low: 0.95;
+    --menu-card-rgb: 255 255 255;
+    --menu-card: rgb(var(--menu-card-rgb) / 0.92);
+    --menu-card-hi: #ffffff;
+    --menu-control: rgb(236 241 248 / 0.86);
+    --menu-panel: rgb(247 249 252 / 0.8);
+    --choice-on: #d6e2f7;
+    --brand-mark: #1d5fd1;
+    --brand-silver: linear-gradient(180deg, #22304f 20%, #0f172a 90%);
+    --brand-gold: linear-gradient(180deg, #a8730f 10%, #744a00 90%);
   }
 
 @media (prefers-color-scheme: light) and (prefers-contrast: more) {

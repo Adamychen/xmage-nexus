@@ -3,10 +3,14 @@
    a unicode-range, so the browser only fetches the slices a page draws.
    Cinzel has no Cyrillic; Merriweather draws the Cyrillic titles of the ru locale.
    Noto Sans JP and SC are not bundled: ja and zh use the system CJK fonts their stacks list.
-   Source: @fontsource/cinzel and @fontsource/merriweather (Google Fonts files, SIL OFL 1.1,
+   IBM Plex Sans is the text face of the menus; the game keeps the system face.
+   Source: @fontsource/cinzel, @fontsource/ibm-plex-sans and @fontsource/merriweather (Google Fonts files, SIL OFL 1.1,
    license text in each package). */
 @import '@fontsource/cinzel/400.css';
 @import '@fontsource/cinzel/600.css';
 @import '@fontsource/cinzel/700.css';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans/700.css';
 @import '@fontsource/merriweather/400.css';
 @import '@fontsource/merriweather/700.css';

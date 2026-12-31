@@ -10,6 +10,7 @@ import GameScreen from '../game/gameChunk'
 import GameEndDialog from '../game/GameEndDialog'
 import HelpWikiModal from '../game/HelpWikiModal'
 import LoginScreen from '../lobby/LoginScreen'
+import MenuFrame from '../menu/MenuFrame'
 import LobbyScreen from '../lobby/LobbyScreen'
 import CreateTableDialog from '../lobby/CreateTableDialog'
 import SpectatorStagingScreen from '../lobby/SpectatorStagingScreen'
@@ -45,6 +46,14 @@ function writeCollapsed(collapsed: boolean): void {
   } catch {
     /* storage unavailable: the choice lasts until reload */
   }
+}
+
+const MENU_SCREENS = ['lobby', 'decks', 'setup', 'wizard', 'staging', 'settings', 'about', 'help']
+
+function isMenuEntry(entry: GalleryEntry | undefined) {
+  if (!entry) return false
+  if (entry.screen) return MENU_SCREENS.includes(entry.screen)
+  return entry.phase === 'idle' || entry.phase === 'connecting'
 }
 
 function stageOf(entry: GalleryEntry | undefined) {
@@ -276,7 +285,11 @@ export default function GalleryScreen() {
       </aside>
       <main className="gallery-stage" data-gallery-stage={active?.id ?? ''}>
         {active?.connecting && <div className="reconnect-banner">{t('common', 'reconnecting')}</div>}
-        <Fragment key={active?.id ?? ''}>{stageOf(active)}</Fragment>
+        <Fragment key={active?.id ?? ''}>
+          <MenuFrame menu={isMenuEntry(active)}>
+            <div className="screen-root">{stageOf(active)}</div>
+          </MenuFrame>
+        </Fragment>
         <div className="gallery-overlay-root" data-overlay-root="" />
       </main>
     </div>

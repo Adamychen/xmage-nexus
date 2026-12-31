@@ -1,0 +1,22 @@
+.brand-circle {
+  display: block;
+  flex: none;
+  color: var(--brand-mark);
+  filter: drop-shadow(0 0 4px rgb(var(--brand-rgb) / 0.55));
+}
+
+.brand-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.brand-name-silver,
+.brand-name-gold {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand-name-silver { background-image: var(--brand-silver); }
+.brand-name-gold { background-image: var(--brand-gold); }
