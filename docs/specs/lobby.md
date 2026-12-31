@@ -139,8 +139,9 @@ with a "searching" note, then reported as gone.
 - Guard: `src/lobby/useInviteLink.test.tsx` · `src/lobby/deepLink.test.ts` · `src/lobby/JoinTableDialog.test.tsx` · `e2e/invite-link.spec.ts`
 
 ### LBY-11 · A finished match shows every player
-The history tab shows each finished match with all of its players (a four-player Commander pod
-shows four), their wins, one winner crown and the quit or timeout markers. A result with draws is
+"Server matches" in the history tab shows each finished match with all of its players (a four-player
+Commander pod shows four) and one marked winner; its details add their wins and the quit or timeout
+markers. A result with draws is
 read in the server's `[wins-draws-losses]` order.
 
 - Why: `13382dbe99`. The panel showed only the first two players of a pod and read a result with
@@ -527,3 +528,36 @@ dropped.
   at `localhost`, so a new player who chose the official server or XDHS there could not connect. Both
   screens now read one list (`serverPresets.ts`).
 - Guard: `src/lobby/LoginScreen.test.tsx` · `src/setup/SetupWizard.test.tsx` · `src/lobby/serverPresets.test.ts`
+
+### LBY-42 · Creating a table is one page of sections
+Creating a match shows its choices on one page: the format and mode, the timing, the rules and
+security, and the seats, each in its own section, with the same order whether the table is a duel or a
+pod. There is no review step: everything the player chose is still on screen when they press "Create".
+
+- Why: the wizard asked for one screen per topic and then a review page that repeated them, so a table
+  with the usual options took five presses (menus redesign of 2026-12-30).
+- Guard: `src/lobby/CreateTable/constants.test.ts`
+
+### LBY-43 · History has my games, my win rates and the server's matches, with the same row
+History opens on "My games": the games recorded on this device, newest first and grouped by day, under a
+summary with the win rate, the record, the last results and the average length. "Win rates" groups the
+same games by deck, format or opponent, and "Server matches" lists the matches the server reports
+(LBY-11). The three lists share one row: the picture (the deck's cover, or the format's card), what was
+played, who was there and the result. Opening a row shows every player of that game. A game played here
+shows only what was recorded, so an opponent has no deck or life total, and in a pod that was lost no
+winner is named.
+
+- Why: the player's own games were a table of numbers behind a second tab, and the server's matches were
+  large cards in another style (menus redesign of 2026-12-30).
+- Guard: `src/lobby/MatchesSection.test.tsx`
+
+### LBY-44 · The leaderboard groups players by tier and marks their division
+The leaderboard lists the players of the room, or the published all-time ranking, under one heading per
+tier, highest first, with the players without a rating last. Each row carries the division numeral on a
+plate, so III and IV are told apart at a glance, and the place each player holds in the whole list, also
+while a search hides the others. Beside the list, the player's own rank shows the rating, the place in
+the room and how far the next tier is, over the ladder of tiers with their ratings.
+
+- Why: the numerals were small and hard to tell apart, and the tier guide took the top half of the screen
+  before the first player (menus redesign of 2026-12-30).
+- Guard: `src/lobby/RankingView.test.tsx`

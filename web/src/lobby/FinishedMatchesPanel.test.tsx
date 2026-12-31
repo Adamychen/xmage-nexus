@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import FinishedMatchesPanel, {
   parseMatchResult,
   formatMatchDuration,
@@ -60,7 +60,7 @@ const mockMatches: MatchView[] = [
   },
 ]
 
-const mockUsers: UsersView[] = [
+const roomUsers: UsersView[] = [
   {
     userName: 'Alice',
     avatarId: 10,
@@ -90,6 +90,14 @@ const mockUsers: UsersView[] = [
     infoPing: '45ms',
   },
 ]
+
+const mockUsers = new Map(roomUsers.map((u) => [u.userName.toLowerCase(), u]))
+
+const rowOf = (text: string) => {
+  const row = screen.getAllByText(text)[0].closest<HTMLElement>('.match-row')
+  if (!row) throw new Error(`no row with ${text}`)
+  return row
+}
 
 describe('FinishedMatchesPanel helpers', () => {
   it('parses standard match result and determines winner', () => {
@@ -164,92 +172,73 @@ describe('FinishedMatchesPanel component', () => {
     cleanup()
   })
 
-  it('renders finished matches cards with player names and scores', async () => {
+  it('shows each match with its winner, format, tags and score', async () => {
     render(<FinishedMatchesPanel roomId="room-1" users={mockUsers} />)
 
-    await waitFor(() => {
-      expect(screen.getAllByText('Alice').length).toBeGreaterThan(0)
-      expect(screen.getAllByText('Bob').length).toBeGreaterThan(0)
-      expect(screen.getAllByText('Chandra').length).toBeGreaterThan(0)
-    })
-
-    expect(screen.getAllByText(/Constructed - Standard/i).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(new RegExp(`${t('lobby', 'tag_rated')}`, 'i')).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(new RegExp(`${t('lobby', 'tournament_badge')}`, 'i')).length).toBeGreaterThan(0)
-    expect(document.querySelector('.finished-matches-list')).toBeTruthy()
+    await waitFor(() => expect(document.querySelectorAll('.match-row')).toHaveLength(3))
+    const alice = rowOf('Standard')
+    expect(alice.querySelector('.match-title')?.textContent).toBe('Alice vs Bob')
+    expect(alice.querySelector('.match-line')?.textContent).toContain(t('lobby', 'tag_rated'))
+    expect(alice.querySelector('.match-result')?.textContent).toBe('2-1')
+    expect(alice.querySelectorAll('.is-winner')).toHaveLength(1)
+    expect(document.querySelectorAll('.match-line')[1].textContent).toContain(t('lobby', 'tournament_badge'))
     expect(document.querySelector('.ui-empty')).toBeNull()
   })
 
   it('LBY-11: renders every player of a multiplayer match', async () => {
     render(<FinishedMatchesPanel roomId="room-1" users={mockUsers} />)
 
-    await waitFor(() => {
-      expect(screen.getAllByText('Ari').length).toBeGreaterThan(0)
-    })
+    await waitFor(() => expect(document.querySelectorAll('.match-row')).toHaveLength(3))
+    const pod = rowOf('Commander')
+    expect(pod.querySelectorAll('.match-people img')).toHaveLength(4)
+    fireEvent.click(pod)
 
-    for (const name of ['Ari', 'Bea', 'Cid', 'Dora']) {
-      expect(screen.getAllByText(name).length).toBeGreaterThan(0)
-    }
-
-    const boards = document.querySelectorAll('.match-scoreboard.is-multi')
-    expect(boards).toHaveLength(1)
-    expect(boards[0].querySelectorAll('.player-slot')).toHaveLength(4)
-    expect(boards[0].querySelectorAll('.player-slot.winner')).toHaveLength(1)
-    expect(boards[0].querySelector('.player-quit-tag')).toBeTruthy()
+    const dialog = within(screen.getByTestId('match-details'))
+    for (const name of ['Ari', 'Bea', 'Cid', 'Dora']) expect(dialog.getByRole('button', { name })).toBeDefined()
+    expect(document.querySelectorAll('.match-details li.is-winner')).toHaveLength(1)
+    expect(document.querySelectorAll('.match-details .player-quit-tag')).toHaveLength(1)
   })
 
-  it('renders the empty state without the scrollable list when there are no matches', async () => {
+  it('says so when there are no finished matches', async () => {
     vi.mocked(commands.getFinishedMatches).mockResolvedValue([])
     render(<FinishedMatchesPanel roomId="room-1" users={mockUsers} />)
 
-    await waitFor(() => {
-      expect(document.querySelector('.ui-empty')).toBeTruthy()
-    })
-    expect(document.querySelector('.finished-matches-list')).toBeNull()
+    await waitFor(() => expect(screen.getByText(t('lobby', 'matches_empty'))).toBeDefined())
+    expect(document.querySelector('.match-row')).toBeNull()
   })
 
   it('filters matches by search query', async () => {
     render(<FinishedMatchesPanel roomId="room-1" users={mockUsers} />)
+    await waitFor(() => expect(document.querySelectorAll('.match-row')).toHaveLength(3))
 
-    await waitFor(() => {
-      expect(screen.getAllByText('Alice').length).toBeGreaterThan(0)
-    })
+    const search = screen.getByRole('searchbox')
+    fireEvent.change(search, { target: { value: 'Chandra' } })
+    expect(document.querySelectorAll('.match-row')).toHaveLength(1)
+    expect(document.querySelector('.match-title')?.textContent).toContain('Chandra')
 
-    const searchInput = screen.getAllByPlaceholderText(/Buscar/i)[0]
-    fireEvent.change(searchInput, { target: { value: 'Chandra' } })
-
-    expect(screen.getAllByText('Chandra').length).toBeGreaterThan(0)
-    expect(screen.queryByText('Alice')).toBeNull()
+    fireEvent.change(search, { target: { value: 'nobody' } })
+    expect(screen.getByText(t('lobby', 'history_no_match'))).toBeDefined()
   })
 
-  it('filters matches by filter chips (Ranked and Torneos)', async () => {
-    render(<FinishedMatchesPanel roomId="room-1" users={mockUsers} />)
+  it('filters by rated, tournament and the matches of the player', async () => {
+    render(<FinishedMatchesPanel roomId="room-1" users={mockUsers} username="bob" />)
+    await waitFor(() => expect(document.querySelectorAll('.match-row')).toHaveLength(3))
+    const titles = () => Array.from(document.querySelectorAll('.match-title')).map((el) => el.textContent)
 
-    await waitFor(() => {
-      expect(screen.getAllByText('Alice').length).toBeGreaterThan(0)
-    })
-
-    // Click Ranked filter chip (the button element)
-    const rankedChip = screen.getAllByRole('button', { name: new RegExp(`${t('lobby', 'tag_rated')}`, 'i') })[0]
-    fireEvent.click(rankedChip)
-    expect(screen.getAllByText('Alice').length).toBeGreaterThan(0)
-    expect(screen.queryByText('Chandra')).toBeNull()
-
-    // Click Torneos filter chip (the button element)
-    const torneosChip = screen.getAllByRole('button', { name: new RegExp(`${t('lobby', 'tournament_badge')}`, 'i') })[0]
-    fireEvent.click(torneosChip)
-    expect(screen.getAllByText('Chandra').length).toBeGreaterThan(0)
-    expect(screen.queryByText('Alice')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: t('lobby', 'tag_rated') }))
+    expect(titles()).toEqual(['Alice vs Bob'])
+    fireEvent.click(screen.getByRole('tab', { name: t('lobby', 'tournament_badge') }))
+    expect(titles()).toEqual(['Chandra vs Jace'])
+    fireEvent.click(screen.getByRole('tab', { name: t('lobby', 'history_filter_mine') }))
+    expect(titles()).toEqual(['Alice vs Bob'])
   })
 
-  it('triggers replay on button click', async () => {
+  it('plays the replay of a game from the match details', async () => {
     render(<FinishedMatchesPanel roomId="room-1" users={mockUsers} />)
+    await waitFor(() => expect(document.querySelectorAll('.match-row')).toHaveLength(3))
 
-    await waitFor(() => {
-      expect(screen.getAllByText(/Repetición J1/i).length).toBeGreaterThan(0)
-    })
-
-    fireEvent.click(screen.getAllByText(/Repetición J1/i)[0])
+    fireEvent.click(rowOf('Standard'))
+    fireEvent.click(screen.getByRole('button', { name: /Repetición J1/i }))
     expect(commands.replayGame).toHaveBeenCalledWith('g1')
   })
 })

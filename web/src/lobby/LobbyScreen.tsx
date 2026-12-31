@@ -390,6 +390,8 @@ export default function LobbyScreen() {
             {activeTab === 'matches' && (
               <MatchesSection
                 users={users}
+                username={conn?.username ?? ''}
+                avatarId={conn?.avatarId}
                 onInspectUser={openProfile}
               />
             )}

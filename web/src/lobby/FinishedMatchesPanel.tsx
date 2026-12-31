@@ -1,17 +1,16 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Button from '../ui/Button'
-import ChipButton from '../ui/ChipButton'
-import Chip from '../ui/Chip'
-import CloseButton from '../ui/CloseButton'
 import EmptyState from '../ui/EmptyState'
+import Icon from '../ui/Icon'
+import IconButton from '../ui/IconButton'
+import Tabs from '../ui/Tabs'
 import type { MatchView, UsersView } from '../net/types'
 import { getFinishedMatches, replayGame } from '../net/commands'
-import AvatarImage from './AvatarImage'
-import CountryFlag from './CountryFlag'
-import Icon from '../ui/Icon'
-import { useTranslation, plural } from '../i18n'
-import { t as tStatic } from '../i18n'
-import './FinishedMatchesPanel.css'
+import { plural, t as tStatic, useTranslation } from '../i18n'
+import MatchDetails from './MatchDetails'
+import { groupByDay } from './matchDays'
+import { MatchArt, MatchFormat, MatchRow } from './MatchRow'
+import './History.css'
 
 export interface ParsedPlayerScore {
   name: string
@@ -121,80 +120,64 @@ export function formatRelativeTime(timestamp?: number | string): string {
   return tStatic('lobby', 'time_ago_d', { count: String(diffDays) })
 }
 
+type ServerFilter = 'all' | 'mine' | 'ranked' | 'tournament'
+
+const REFRESH_MS = 10_000
+
+const timeOf = (value?: number | string) => (typeof value === 'string' ? new Date(value).getTime() : value) || 0
+
+const endOf = (m: MatchView) => timeOf(m.endTime) || timeOf(m.startTime)
+
 interface FinishedMatchesPanelProps {
   roomId?: string
-  users?: UsersView[]
+  users?: Map<string, UsersView>
+  username?: string
   onInspectUser?: (username: string) => void
 }
 
-export default function FinishedMatchesPanel({
-  roomId,
-  users = [],
-  onInspectUser,
-}: FinishedMatchesPanelProps) {
-  const { t } = useTranslation()
-  const [matches, setMatches] = useState<MatchView[]>([])
+export default function FinishedMatchesPanel({ roomId, users, username = '', onInspectUser = () => undefined }: FinishedMatchesPanelProps) {
+  const { t, lang } = useTranslation()
+  const [matches, setMatches] = useState<MatchView[] | null>(null)
   const [loading, setLoading] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [filterType, setFilterType] = useState<'all' | 'ranked' | 'tournament'>('all')
+  const [filter, setFilter] = useState<ServerFilter>('all')
   const [replayingGameId, setReplayingGameId] = useState<string | null>(null)
+  const [openKey, setOpenKey] = useState<string | null>(null)
 
   const fetchMatches = useCallback(async () => {
     setLoading(true)
     try {
-      const data = await getFinishedMatches(roomId)
-      setMatches(data)
+      setMatches(await getFinishedMatches(roomId))
     } catch {
-      // Ignore transient errors
+      setMatches((current) => current ?? [])
     } finally {
       setLoading(false)
     }
   }, [roomId])
 
   useEffect(() => {
-    fetchMatches()
-    const interval = setInterval(fetchMatches, 10000)
+    void fetchMatches()
+    const interval = setInterval(() => void fetchMatches(), REFRESH_MS)
     return () => clearInterval(interval)
   }, [fetchMatches])
 
-  const userMap = useMemo(() => {
-    const map = new Map<string, UsersView>()
-    for (const u of users) {
-      map.set(u.userName.toLowerCase(), u)
-    }
-    return map
-  }, [users])
-
-  const filteredMatches = useMemo(() => {
-    let list = [...matches]
-
-    if (filterType === 'ranked') {
-      list = list.filter((m) => m.rated)
-    } else if (filterType === 'tournament') {
-      list = list.filter((m) => m.isTournament)
-    }
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim()
-      list = list.filter(
-        (m) =>
-          (m.matchName && m.matchName.toLowerCase().includes(q)) ||
-          (m.gameType && m.gameType.toLowerCase().includes(q)) ||
-          (m.deckType && m.deckType.toLowerCase().includes(q)) ||
-          (m.players && m.players.toLowerCase().includes(q)) ||
-          (m.result && m.result.toLowerCase().includes(q)),
-      )
-    }
-
-    // Sort newest first
-    list.sort((a, b) => {
-      const timeA = typeof a.endTime === 'string' ? new Date(a.endTime).getTime() : (a.endTime ?? 0)
-      const timeB = typeof b.endTime === 'string' ? new Date(b.endTime).getTime() : (b.endTime ?? 0)
-      return timeB - timeA
-    })
-
-    return list
-  }, [matches, filterType, searchQuery])
+  const rows = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim()
+    const me = username.toLowerCase()
+    return (matches ?? [])
+      .map((match, index) => ({
+        key: match.matchId || match.tableId || `match-${index}`,
+        match,
+        scores: parseMatchResult(match.result, match.players),
+      }))
+      .filter(({ match, scores }) => {
+        if (filter === 'ranked' && !match.rated) return false
+        if (filter === 'tournament' && !match.isTournament) return false
+        if (filter === 'mine' && !scores.some((s) => s.name.toLowerCase() === me)) return false
+        return !q || [match.matchName, match.gameType, match.deckType, match.players, match.result].some((text) => text?.toLowerCase().includes(q))
+      })
+      .sort((a, b) => endOf(b.match) - endOf(a.match))
+  }, [matches, filter, searchQuery, username])
 
   const handleReplay = async (gameId: string) => {
     setReplayingGameId(gameId)
@@ -205,232 +188,100 @@ export default function FinishedMatchesPanel({
     }
   }
 
+  const userOf = (name: string) => users?.get(name.toLowerCase())
+  const titleOf = (scores: ParsedPlayerScore[], match: MatchView) => {
+    const winner = scores.find((s) => s.isWinner)
+    if (!winner) return <>{scores.map((s) => s.name).join(', ') || match.result || t('lobby', 'match_no_result')}</>
+    const others = scores.filter((s) => s !== winner).map((s) => s.name).join(', ')
+    return <>{winner.name} <span className="match-title-rest">{t('lobby', 'staging_vs').toLowerCase()} {others}</span></>
+  }
+  const resultOf = (scores: ParsedPlayerScore[]) => {
+    if (scores.length === 2) return `${Math.max(scores[0].wins, scores[1].wins)}-${Math.min(scores[0].wins, scores[1].wins)}`
+    return t('lobby', 'match_concluded')
+  }
+  const tagsOf = (match: MatchView) => [match.rated && t('lobby', 'tag_rated'), match.isTournament && t('lobby', 'tournament_badge')].filter((tag) => typeof tag === 'string')
+  const open = rows.find((row) => row.key === openKey)
+
   return (
     <div className="finished-matches-panel">
-      {/* Header & Controls */}
-      <div className="finished-matches-header">
-        <div className="finished-matches-title-wrap">
-          <div className="finished-matches-title-row">
-            <span className="finished-matches-icon"><Icon name="scrollText" size={18} /></span>
-            <h2 className="finished-matches-title">{t('lobby', 'matches_title')}</h2>
-            <Chip tone="brand">{filteredMatches.length}</Chip>
-          </div>
-          <p className="finished-matches-subtitle">
-            {t('lobby', 'matches_subtitle')}
-          </p>
-        </div>
-
-        <div className="finished-matches-actions">
-          <div className="matches-search-wrap">
-            <input
-              type="text"
-              className="matches-search-input"
-              placeholder={t('common', 'search')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery && (
-              <CloseButton variant="plain" size="sm" className="matches-search-clear" label={t('common', 'clear')} onClick={() => setSearchQuery('')} />
-            )}
-          </div>
-
-          <div className="matches-filter-chips">
-            <ChipButton
-              active={filterType === 'all'}
-              onClick={() => setFilterType('all')}
-            >
-              {t('lobby', 'matches_filter_all', { count: String(matches.length) })}
-            </ChipButton>
-            <ChipButton
-              active={filterType === 'ranked'}
-              onClick={() => setFilterType('ranked')}
-            >
-              <Icon name="star" size={12} /> {t('lobby', 'tag_rated')}
-            </ChipButton>
-            <ChipButton
-              active={filterType === 'tournament'}
-              onClick={() => setFilterType('tournament')}
-            >
-              <Icon name="trophy" size={12} /> {t('lobby', 'tournament_badge')}
-            </ChipButton>
-          </div>
-
-          <Button variant="subtle"
-            className={`matches-refresh-btn ${loading ? 'spinning' : ''}`}
-            onClick={fetchMatches}
-            disabled={loading}
-            title={t('common', 'refresh')}>
-            <span className="refresh-icon"><Icon name="refresh" size={13} /></span>
-            <span>{loading ? t('common', 'loading') : t('common', 'refresh')}</span>
-          </Button>
-        </div>
+      <div className="history-filters">
+        <Tabs<ServerFilter>
+          variant="segmented"
+          label={t('lobby', 'history_server')}
+          value={filter}
+          onChange={setFilter}
+          items={[
+            { id: 'all', label: t('lobby', 'matches_filter_all', { count: matches?.length ?? 0 }) },
+            { id: 'mine', label: t('lobby', 'history_filter_mine') },
+            { id: 'ranked', label: t('lobby', 'tag_rated') },
+            { id: 'tournament', label: t('lobby', 'tournament_badge') },
+          ]}
+        />
+        <label className="menu-search history-search">
+          <Icon name="search" size={15} />
+          <input
+            type="search"
+            value={searchQuery}
+            placeholder={t('lobby', 'history_search')}
+            aria-label={t('lobby', 'history_search')}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </label>
+        <IconButton icon="refresh" size="md" label={t('common', 'refresh')} disabled={loading} onClick={() => void fetchMatches()} />
       </div>
 
-      {/* Matches Grid */}
-      {filteredMatches.length > 0 && (
-        <div className="finished-matches-list">
-          {filteredMatches.map((m, index) => {
-            const scores = parseMatchResult(m.result, m.players)
-            const duration = formatMatchDuration(m.startTime, m.endTime)
-            const relativeTime = formatRelativeTime(m.endTime || m.startTime)
-            const matchKey = m.matchId || m.tableId || `match-${index}`
+      {groupByDay(rows, (row) => endOf(row.match), lang).map((day) => (
+        <section key={day.key} className="history-day">
+          <h2>{day.label}</h2>
+          <ul>
+            {day.items.map(({ key, match, scores }) => (
+              <MatchRow
+                key={key}
+                art={<MatchArt deckType={match.deckType} icon="swords" />}
+                title={titleOf(scores, match)}
+                line={(
+                  <>
+                    <MatchFormat deckType={match.deckType} />
+                    <span>{[...tagsOf(match), formatMatchDuration(match.startTime, match.endTime)].filter(Boolean).join(' · ')}</span>
+                  </>
+                )}
+                people={scores.map((s) => ({ name: s.name, avatarId: userOf(s.name)?.avatarId, won: s.isWinner }))}
+                result={<span className="match-result">{resultOf(scores)}</span>}
+                when={formatRelativeTime(match.endTime || match.startTime)}
+                onOpen={() => setOpenKey(key)}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
 
-            return (
-              <div key={matchKey} className="match-card">
-                {/* Match Card Header */}
-                <div className="match-card-header">
-                  <div className="match-meta-left">
-                    <span className="match-game-type">{m.gameType || 'Duelo MTG'}</span>
-                    {m.deckType && <span className="match-deck-type">{m.deckType}</span>}
-                  </div>
+      {matches === null && <EmptyState>{t('common', 'loading')}</EmptyState>}
+      {matches?.length === 0 && <EmptyState size="lg" icon="inbox" title={t('lobby', 'matches_empty')} />}
+      {matches && matches.length > 0 && rows.length === 0 && <EmptyState>{t('lobby', 'history_no_match')}</EmptyState>}
 
-                  <div className="match-meta-right">
-                    {m.rated && <Chip tone="gold" icon="star">{t('lobby', 'tag_rated')}</Chip>}
-                    {m.isTournament && <Chip tone="err" icon="trophy">{t('lobby', 'tournament_badge')}</Chip>}
-                    {duration && <span className="match-duration"><Icon name="clock" size={11} /> {duration}</span>}
-                    {relativeTime && <span className="match-time-ago">{relativeTime}</span>}
-                  </div>
-                </div>
-
-                {/* Match Players & Score Board */}
-                <div className={`match-scoreboard ${scores.length > 2 ? 'is-multi' : ''}`}>
-                  {scores.length >= 2 ? (
-                    scores.length === 2 ? (
-                      <>
-                        {/* Player 1 (Left) */}
-                        <div className={`player-slot ${scores[0].isWinner ? 'winner' : ''}`}>
-                          <div
-                            className={`player-info-wrap${onInspectUser ? ' is-clickable' : ''}`}
-                            onClick={() => onInspectUser?.(scores[0].name)}
-                          >
-                            <AvatarImage
-                              avatarId={userMap.get(scores[0].name.toLowerCase())?.avatarId ?? 10}
-                              username={scores[0].name}
-                              size="medium"
-                            />
-                            <div className="player-name-col">
-                              <div className="player-name-line">
-                                {userMap.get(scores[0].name.toLowerCase())?.flagName && (
-                                  <CountryFlag
-                                    flagName={userMap.get(scores[0].name.toLowerCase())!.flagName}
-                                  />
-                                )}
-                                <span className="player-name">{scores[0].name}</span>
-                                {scores[0].isWinner && <span className="winner-crown"><Icon name="crown" size={13} /></span>}
-                              </div>
-                              <PlayerQuitTag score={scores[0]} />
-                            </div>
-                          </div>
-                          <div className="player-score-box">{scores[0].wins}</div>
-                        </div>
-
-                        {/* Center VS Indicator */}
-                        <div className="match-vs-divider">
-                          <span className="vs-text">{t('lobby', 'staging_vs')}</span>
-                        </div>
-
-                        {/* Player 2 (Right) */}
-                        <div className={`player-slot right ${scores[1].isWinner ? 'winner' : ''}`}>
-                          <div className="player-score-box">{scores[1].wins}</div>
-                          <div
-                            className={`player-info-wrap${onInspectUser ? ' is-clickable' : ''}`}
-                            onClick={() => onInspectUser?.(scores[1].name)}
-                          >
-                            <div className="player-name-col right-align">
-                              <div className="player-name-line">
-                                {scores[1].isWinner && <span className="winner-crown"><Icon name="crown" size={13} /></span>}
-                                <span className="player-name">{scores[1].name}</span>
-                                {userMap.get(scores[1].name.toLowerCase())?.flagName && (
-                                  <CountryFlag
-                                    flagName={userMap.get(scores[1].name.toLowerCase())!.flagName}
-                                  />
-                                )}
-                              </div>
-                              <PlayerQuitTag score={scores[1]} />
-                            </div>
-                            <AvatarImage
-                              avatarId={userMap.get(scores[1].name.toLowerCase())?.avatarId ?? 10}
-                              username={scores[1].name}
-                              size="medium"
-                            />
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      /* Multiplayer pod (3+ players, e.g. Commander) */
-                      scores.map((score, scoreIndex) => {
-                        const player = userMap.get(score.name.toLowerCase())
-                        return (
-                          <div
-                            key={`${score.name}-${scoreIndex}`}
-                            className={`player-slot ${score.isWinner ? 'winner' : ''}`}
-                          >
-                            <div
-                              className={`player-info-wrap${onInspectUser ? ' is-clickable' : ''}`}
-                              onClick={() => onInspectUser?.(score.name)}
-                            >
-                              <AvatarImage
-                                avatarId={player?.avatarId ?? 10}
-                                username={score.name}
-                                size="medium"
-                              />
-                              <div className="player-name-col">
-                                <div className="player-name-line">
-                                  {player?.flagName && <CountryFlag flagName={player.flagName} />}
-                                  <span className="player-name">{score.name}</span>
-                                  {score.isWinner && <span className="winner-crown"><Icon name="crown" size={13} /></span>}
-                                </div>
-                                <PlayerQuitTag score={score} />
-                              </div>
-                            </div>
-                            <div className="player-score-box">{score.wins}</div>
-                          </div>
-                        )
-                      })
-                    )
-                  ) : (
-                    <div className="match-single-player-row">
-                      <span className="player-raw-text">
-                        {m.result || m.players || t('lobby', 'match_no_result')}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Match Replays & Footer */}
-                <div className={`match-card-footer ${scores.length >= 2 && !(m.games && m.games.length > 0) ? 'is-empty' : ''}`}>
-                  {scores.length < 2 && (
-                    <div className="match-result-summary">
-                      <span className="result-label">{t('lobby', 'match_result_label')}</span>
-                      <span className="result-text">{m.result || m.players || t('lobby', 'match_concluded')}</span>
-                    </div>
-                  )}
-
-                  {m.games && m.games.length > 0 && (
-                    <div className="match-replay-actions">
-                      {m.games.map((gId, gIdx) => (
-                        <Button variant="soft" size="sm"
-                          key={gId}
-                          onClick={() => handleReplay(gId)}
-                          disabled={replayingGameId === gId}
-                          title={`${t('common', 'loading')} #${gIdx + 1}`}>
-                          <span className="replay-icon"><Icon name="play" size={12} /></span>
-                          <span>{replayingGameId === gId ? t('common', 'loading') : plural('lobby', 'match_replay', m.games!.length, { number: String(gIdx + 1) })}</span>
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {filteredMatches.length === 0 && !loading && (
-        <EmptyState size="lg" boxed fill icon="inbox" iconSize={26} title={t('lobby', 'matches_empty')}>
-          {searchQuery ? t('lobby', 'no_tables_found') : t('lobby', 'matches_empty')}
-        </EmptyState>
+      {open && (
+        <MatchDetails
+          title={open.match.matchName || open.match.gameType || t('lobby', 'history_details')}
+          deckType={open.match.deckType}
+          facts={[...tagsOf(open.match), formatMatchDuration(open.match.startTime, open.match.endTime), formatRelativeTime(open.match.endTime || open.match.startTime)]}
+          players={open.scores.map((s) => ({
+            name: s.name,
+            avatarId: userOf(s.name)?.avatarId,
+            user: userOf(s.name),
+            won: s.isWinner,
+            note: <PlayerQuitTag score={s} />,
+            score: { value: s.wins },
+          }))}
+          actions={open.match.games?.length
+            ? open.match.games.map((gameId, i) => (
+              <Button key={gameId} icon="play" disabled={replayingGameId === gameId} onClick={() => void handleReplay(gameId)}>
+                {replayingGameId === gameId ? t('common', 'loading') : plural('lobby', 'match_replay', open.match.games!.length, { number: String(i + 1) })}
+              </Button>
+            ))
+            : undefined}
+          onInspectUser={onInspectUser}
+          onClose={() => setOpenKey(null)}
+        />
       )}
     </div>
   )

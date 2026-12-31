@@ -22,6 +22,7 @@ const WHITELIST = new Set<string>([
   'lobby.join_sb_suffix',
   'lobby.create_time_min_short',
   'lobby.leaderboard_col_elo',
+  'lobby.conn_proxy',
   'dialogs.voting_vs',
   'board.token',
   'board.morph',

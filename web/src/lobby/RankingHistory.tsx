@@ -1,10 +1,9 @@
 import { useMemo } from 'react'
 import Button from '../ui/Button'
 import EmptyState from '../ui/EmptyState'
-import Icon from '../ui/Icon'
 import { useTranslation } from '../i18n'
 import type { RankingFormat } from './statsApi'
-import RankBadge from './RankBadge'
+import RankTiers from './RankTiers'
 import { useRemoteRanking, type RemoteStatus } from './useRemoteStats'
 import './RankingView.css'
 
@@ -33,52 +32,23 @@ export default function RankingHistory({ format, searchQuery }: RankingHistoryPr
     return <HistoryNote status={status} onRetry={refresh} />
   }
 
+  const ranked = players.map((p, i) => ({
+    ...p,
+    name: p.username,
+    rating: p.rating > 0 ? p.rating : null,
+    position: i + 1,
+  }))
+
   return (
     <>
-      <div className="leaderboard-table-wrap">
-        <table className="leaderboard-table">
-          <thead>
-            <tr>
-              <th className="col-pos">{t('lobby', 'leaderboard_col_pos')}</th>
-              <th>{t('lobby', 'leaderboard_col_player')}</th>
-              <th>{t('lobby', 'leaderboard_col_tier')}</th>
-              <th className="col-center">{t('lobby', 'leaderboard_col_elo')}</th>
-              <th className="col-center">{t('lobby', 'leaderboard_history_matches')}</th>
-              <th>{t('lobby', 'leaderboard_history_last_seen')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {players.map((p, index) => {
-              const rated = p.rating > 0
-              return (
-                <tr key={p.username} className="leaderboard-row">
-                  <td className="pos-cell">{rated ? `#${index + 1}` : '—'}</td>
-                  <td className="user-cell">
-                    <div className="user-cell-wrap">
-                      <span className="leaderboard-user-name">{p.username}</span>
-                    </div>
-                  </td>
-                  <td>
-                    {rated ? <RankBadge elo={p.rating} /> : <span className="winrate-na">—</span>}
-                  </td>
-                  <td className="elo-cell">
-                    {rated ? <><Icon name="star" size={12} /> {p.rating}</> : '—'}
-                  </td>
-                  <td className="history-cell">{p.matches}</td>
-                  <td>{formatDate(p.lastSeen)}</td>
-                </tr>
-              )
-            })}
-            {players.length === 0 && (
-              <tr>
-                <td colSpan={6}>
-                  <EmptyState italic>{t('lobby', 'leaderboard_no_results')}</EmptyState>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <RankTiers
+        players={ranked}
+        renderPlayer={(p) => <span className="leaderboard-user-name">{p.name}</span>}
+        columns={[
+          { id: 'matches', label: t('lobby', 'leaderboard_history_matches'), optional: true, render: (p) => p.matches },
+          { id: 'seen', label: t('lobby', 'leaderboard_history_last_seen'), render: (p) => formatDate(p.lastSeen) },
+        ]}
+      />
       {data?.updatedAt && (
         <p className="rank-history-note">
           {t('lobby', 'leaderboard_history_updated', { time: formatDate(data.updatedAt) })}

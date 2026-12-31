@@ -53,9 +53,9 @@ describe('RankingView Component', () => {
   it('renders the rank guide with every tier and sorts the room by rating descending', () => {
     render(<RankingView users={mockUsers} currentUsername="player1" onInspectUser={vi.fn()} />)
 
-    expect(screen.getByText('Bronce')).toBeDefined()
+    expect(screen.getAllByText('Bronce').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Mítico').length).toBeGreaterThan(0)
-    expect(screen.getByText(/Top Sala \(3\)/)).toBeDefined()
+    expect(screen.getByText(/En la sala \(3\)/)).toBeDefined()
 
     const names = Array.from(document.querySelectorAll('.leaderboard-user-name')).map((el) => el.textContent?.replace('Tú', '').replace('You', '').trim())
     expect(names).toEqual(['mythic_player', 'player1', 'novice'])
@@ -93,7 +93,7 @@ describe('RankingView Component', () => {
     expect(screen.getByText(/No se encontraron jugadores/i)).toBeDefined()
   })
 
-  it('con historial de solo-conteo muestra Juego Limpio real (nunca W-L/winrate fabricados)', () => {
+  it('con historial de solo-conteo muestra los abandonos reales (nunca W-L/winrate fabricados)', () => {
     const users: UsersView[] = [
       { ...mockUsers[0], userName: 'counter', matchHistory: '6 (Q:1)', matchQuitRatio: 17, infoGames: '' },
     ]
@@ -101,7 +101,7 @@ describe('RankingView Component', () => {
 
     expect(screen.getByText('6 (Q:1)')).toBeDefined()
     expect(screen.queryByText(/0-6/)).toBeNull()
-    expect(screen.getByText('83%')).toBeDefined()
+    expect(screen.getByText('17%')).toBeDefined()
     expect(screen.getByTitle(/abandonos/i)).toBeDefined()
   })
 
@@ -152,7 +152,7 @@ describe('RankingView Component', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Limit/i }))
     expect(screen.queryByText('1500')).toBeNull()
     expect(document.querySelector('.rank-guide-tier.is-mine')).toBeNull()
-    expect(document.querySelector('.pos-cell')?.textContent).toBe('—')
+    expect(document.querySelector('td.pos-cell')?.textContent).toBe('—')
   })
 
   it('shows tourney history and tourney quit ratio when limited format is selected', () => {
@@ -173,6 +173,22 @@ describe('RankingView Component', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Limit/i }))
 
     expect(screen.getByText('157 (D:11)')).toBeDefined()
-    expect(screen.getByText('93%')).toBeDefined()
+    expect(screen.getByText('7%')).toBeDefined()
+  })
+
+  it('LBY-44: groups the room by tier, highest first, with the division on each row', () => {
+    render(<RankingView users={mockUsers} currentUsername="player1" onInspectUser={vi.fn()} />)
+
+    const tiers = Array.from(document.querySelectorAll('.rank-tier-name')).map((el) => el.textContent)
+    expect(tiers).toEqual(['Mítico', 'Diamante', 'Plata'])
+    const divisions = Array.from(document.querySelectorAll('.rank-division')).map((el) => el.textContent)
+    expect(divisions).toEqual(['II', 'I'])
+  })
+
+  it('LBY-44: keeps the place in the room when the search hides the players above', () => {
+    render(<RankingView users={mockUsers} currentUsername="player1" onInspectUser={vi.fn()} />)
+
+    fireEvent.change(screen.getByPlaceholderText(/Buscar jugador/i), { target: { value: 'novice' } })
+    expect(document.querySelector('.leaderboard-row .pos-cell')?.textContent?.trim()).toBe('3')
   })
 })

@@ -61,10 +61,10 @@ describe('RankingView historical source', () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(200, PUBLISHED))
     render(<RankingView users={ROOM} currentUsername="roomie" onInspectUser={vi.fn()} />)
 
-    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'All time' }))
 
     await waitFor(() => expect(screen.getByText('alice')).toBeDefined())
-    const names = Array.from(document.querySelectorAll('.leaderboard-table tbody tr .leaderboard-user-name')).map((el) => el.textContent)
+    const names = Array.from(document.querySelectorAll('.leaderboard-user-name')).map((el) => el.textContent)
     expect(names).toEqual(['alice', 'bob', 'carol'])
     expect(screen.getByText('1820')).toBeDefined()
     expect(screen.queryByText('Peak')).toBeNull()
@@ -75,7 +75,7 @@ describe('RankingView historical source', () => {
     fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, PUBLISHED)))
     render(<RankingView users={ROOM} currentUsername="roomie" onInspectUser={vi.fn()} />)
 
-    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'All time' }))
     await waitFor(() => expect(screen.getByText('alice')).toBeDefined())
     fireEvent.click(screen.getByRole('tab', { name: 'Limited (Draft/Sealed)' }))
 
@@ -90,7 +90,7 @@ describe('RankingView historical source', () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     render(<RankingView users={ROOM} currentUsername="roomie" onInspectUser={vi.fn()} />)
 
-    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'All time' }))
 
     expect(await screen.findByRole('alert')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeDefined()
