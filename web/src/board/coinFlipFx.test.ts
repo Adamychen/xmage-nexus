@@ -74,6 +74,16 @@ describe('coin flip trigger', () => {
     expect(soundManager.play).toHaveBeenCalledTimes(1)
   })
 
+  it('FX-9: carries the rival for the back in a game of two, and nobody with more players', () => {
+    const { result } = renderHook(() => useCoinFlipFx())
+    act(() => { observeCoinFlip(upkeep('p-alice'), g1) })
+    expect(result.current).toMatchObject({ name: 'Alice', mine: true, other: { name: 'Bob' } })
+    const three = upkeep('p-bob')
+    three.players = [...(three.players ?? []), makePlayer({ playerId: 'p-carol', name: 'Carol' })]
+    act(() => { observeCoinFlip(three, g2) })
+    expect(result.current).toMatchObject({ name: 'Bob', mine: false, other: null })
+  })
+
   it('FX-9: falls back to the isActive player when activePlayerId is missing', () => {
     const { result } = renderHook(() => useCoinFlipFx())
     const view = upkeep(null)
