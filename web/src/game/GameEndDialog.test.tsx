@@ -73,6 +73,46 @@ describe('GameEndDialog', () => {
     expect(screen.getByText(/Marcador: 0–2/i)).toBeDefined()
   })
 
+  describe('the result it shows', () => {
+    const me = makePlayer({ playerId: 'p-hero', name: 'Hero', controlled: true })
+    const rival = makePlayer({ playerId: 'p-rival', name: 'Rival' })
+    const tone = () => screen.getByTestId('end-cinematic').className
+
+    it('GME-8: a draw is shown as a draw', () => {
+      setState({
+        game: makeGameView({ players: [me, rival] }),
+        gameEnd: { won: false, gameInfo: 'Game is a draw on Turn 9.', matchInfo: 'You need one more win to win the match.', players: [me, rival] },
+      })
+      render(<GameEndDialog />)
+      expect(screen.getByRole('heading', { name: 'Empate' })).toBeDefined()
+      expect(screen.getByText('La partida termina en empate en el turno 9')).toBeDefined()
+      expect(tone()).toContain('neutral')
+    })
+
+    it('GME-8: it is neutral until the server sends the result', () => {
+      setState({
+        game: makeGameView({ players: [me, rival] }),
+        gameEnd: { gameInfo: 'Player Hero is the winner', matchInfo: 'Player Hero is the winner' },
+      })
+      render(<GameEndDialog />)
+      expect(screen.getByRole('heading', { name: 'Partida finalizada' })).toBeDefined()
+      expect(tone()).toContain('neutral')
+    })
+
+    it.each([
+      [true, '¡Victoria!', 'victory'],
+      [false, 'Derrota', 'defeat'],
+    ])('GME-8: the player still sees the result once the match is over and the board is gone (won: %s)', (won, title, expected) => {
+      setState({
+        game: null,
+        gameEnd: { won, matchInfo: `${won ? 'You' : 'Rival'} won the match!`, matchView: { endTime: '2026-12-31T10:00:00Z' }, players: [me, rival] },
+      })
+      render(<GameEndDialog />)
+      expect(screen.getByRole('heading', { name: title })).toBeDefined()
+      expect(tone()).toContain(expected)
+    })
+  })
+
   it('renders spectator notification with winner badge and return to lobby button', () => {
     setState({
       game: makeGameView({

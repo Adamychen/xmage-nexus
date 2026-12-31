@@ -186,7 +186,7 @@ describe('a game off screen', () => {
 
   it('GME-6: a match that ends off screen is kept as finished', () => {
     event('GAME_TARGET', 'B', { message: 'Choose a target', targets: ['opp'], gameView: view() })
-    event('GAME_OVER', 'B', { message: 'Ana won', winnerName: 'Ana' })
+    event('GAME_OVER', 'B', { message: 'Player Ana is the winner' })
     const end = { won: false, matchInfo: 'Ana won the match', matchView: { endTime: 1 } }
     event('END_GAME_INFO', 'B', end)
     expect(getState().matches.B.ended).toEqual(end)
