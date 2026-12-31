@@ -84,13 +84,16 @@ player who has set nothing starts (SET-15), so it is on until they say otherwise
 taps one source per mana prompt and re-solves at the next one. It does nothing while an answer is
 in flight, when the cost holds a symbol it cannot model, or when nothing on your board could cover
 the cost (MNA-13). If
-the next prompt's cost did not drop by exactly one (the player clicked a source, or the engine
-did something else) it stops for the rest of that payment, and the player finishes by hand; a
-failed send also stops it and shows the error.
+the next prompt's cost did not drop by what the tapped source can pay (one, or between one and two
+for a Sol Ring) it stops for the rest of that payment, because the player clicked a source or the
+engine did something else, and the player finishes by hand; a failed send also stops it and shows
+the error.
 
 - Why: the server asks once per tap, so the solver must re-plan at every prompt, and a guess
   that taps the wrong land cannot be undone; the player clicking a source is the way to take
-  over (`d92e29804f`, `docs/lessons.md`).
+  over (`d92e29804f`, `docs/lessons.md`). The engine spends all the mana of a tap on the cost at
+  once (`ManaCostsImpl.assignPayment`), so with "exactly one" a Sol Ring tapped for {3} looked
+  like the player taking over and left the last mana to be paid by hand (31-dec-2026).
 - Guard: `src/game/feedbackModes/ManaBar.smart.test.tsx` · `src/game/smartManaPayment.test.ts` · `e2e/smart-mana-real.spec.ts`
 
 ### MNA-8 · Smart payment taps like a careful player, from public information
@@ -222,7 +225,7 @@ card no longer freezes the whole payment.
   sources against a three-mana cost and returned before tapping even the two Forests it did
   understand; the player tapped all three by hand and read it as the feature being broken (report
   of 25-nov-2026). Partial payment is safe because the mana of a tap the player does not finish
-  stays in the pool, where the next prompt spends it, and the "cost did not drop by exactly one"
+  stays in the pool, where the next prompt spends it, and the "cost did not drop as expected"
   stop of MNA-7 still catches a tap that did not help. The unknown count is what keeps it from
   starting a payment it could never finish, which on an optional cost (an attack tax, a kicker)
   would waste the lands it tapped.

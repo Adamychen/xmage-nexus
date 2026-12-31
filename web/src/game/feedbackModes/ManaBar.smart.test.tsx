@@ -138,4 +138,49 @@ describe('ManaBar smart mana payment', () => {
     await new Promise((r) => setTimeout(r, 20))
     expect(sendPlayerUUID).toHaveBeenCalledTimes(1)
   })
+
+  describe('with a Sol Ring', () => {
+    const ring = () => makePermanent({ name: 'Sol Ring', cardTypes: ['ARTIFACT'], rules: ['{T}: Add {C}{C}.'] })
+    const ringTapped = () => gameWith({ ring: { ...ring(), tapped: true }, f1: forest(), f2: forest() }) as never
+
+    /** The engine spends both mana at once on {3}, so the next prompt asks for {1}. */
+    async function payRingFirst() {
+      setState({ game: gameWith({ ring: ring(), f1: forest(), f2: forest() }) as never })
+      const view = render(<ManaBar form={form(prompt('Pay {3}'))} />)
+      await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(1))
+      expect(sendPlayerUUID.mock.calls[0][0]).toBe('ring')
+      setState({ game: ringTapped() })
+      return view
+    }
+
+    it('MNA-7: goes on when one tap paid for two', async () => {
+      const view = await payRingFirst()
+      view.rerender(<ManaBar form={form(prompt('Pay {1}'))} />)
+      await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(2))
+      expect(['f1', 'f2']).toContain(sendPlayerUUID.mock.calls[1][0])
+    })
+
+    it('MNA-7: goes on when the engine took only one of the two', async () => {
+      const view = await payRingFirst()
+      view.rerender(<ManaBar form={form(prompt('Pay {2}'))} />)
+      await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(2))
+    })
+
+    it('MNA-7: still stops when the tap paid for nothing', async () => {
+      const view = await payRingFirst()
+      view.rerender(<ManaBar form={form(prompt('Pay {3}'))} />)
+      view.rerender(<ManaBar form={form(prompt('Pay {1}'))} />)
+      await new Promise((r) => setTimeout(r, 20))
+      expect(sendPlayerUUID).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('MNA-7: stops when a source of one mana made the cost drop by two', async () => {
+    setState({ game: gameWith({ f1: forest(), f2: forest(), f3: forest() }) as never })
+    const view = render(<ManaBar form={form(prompt('Pay {3}'))} />)
+    await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(1))
+    view.rerender(<ManaBar form={form(prompt('Pay {1}'))} />)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(sendPlayerUUID).toHaveBeenCalledTimes(1)
+  })
 })

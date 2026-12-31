@@ -30,16 +30,17 @@ export interface ManaSource {
   poolColor?: PoolKey
   id?: string
   produces: ManaColor[]
-  /** Mana one activation adds. Only the feasibility count reads it (MNA-13): a pip is still
-   *  matched one per source, and the surplus of a Sol Ring lands in the pool, where the next
-   *  prompt already sees it as a pool source. */
+  /** Mana one activation adds. A pip is still matched one per source; the engine spends the rest on
+   *  the same cost at once (`ManaCostsImpl.assignPayment`), and only what the cost has no room for
+   *  stays in the pool, where the next prompt sees it as a pool source. */
   amount: number
   painful: boolean
 }
 
 export type ManaAction =
   | { kind: 'payPool'; color: PoolKey }
-  | { kind: 'tapPermanent'; id: string }
+  /** `amount` is there only for a source that adds more than one mana (MNA-7). */
+  | { kind: 'tapPermanent'; id: string; amount?: number }
 
 const COLORED: ManaColor[] = ['W', 'U', 'B', 'R', 'G']
 const ALL_COLORS: ManaColor[] = ['W', 'U', 'B', 'R', 'G', 'C']
@@ -512,7 +513,9 @@ export function computeNextManaAction(
   if (capacity < cost.pips.length + cost.generic) return null
 
   const pay = (s: ManaSource): ManaAction =>
-    s.kind === 'pool' ? { kind: 'payPool', color: s.poolColor as PoolKey } : { kind: 'tapPermanent', id: s.id as string }
+    s.kind === 'pool'
+      ? { kind: 'payPool', color: s.poolColor as PoolKey }
+      : { kind: 'tapPermanent', id: s.id as string, ...(s.amount > 1 ? { amount: s.amount } : {}) }
 
   const matched = matchPips(cost.pips, rankSources(sources, reserved, opponentOpenMana, new Map()))
   if (matched.size === 0 && cost.generic === 0) return null
