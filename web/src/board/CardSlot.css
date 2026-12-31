@@ -546,7 +546,7 @@ html.fx-off .card-slot.stack-source-pulse {
 }
 
 /* BRD-70: what you can do with a card is a ring on its own edge, in one colour at a time. Which
-   colour is decided in `CardSlot` (chosen, then target, then playable) and not by the order of
+   colour is decided in `CardSlot` (chosen, then target, then pays, then playable) and not by the order of
    this sheet, which is what used to decide it. The glow around it is short on purpose: the 14 px
    spill this used to carry was cut by every band (`overflow-y: hidden`) and bled over the
    neighbours of the hand's fan. Inwards nothing is painted: that is where the keyword auras of
@@ -556,6 +556,12 @@ html.fx-off .card-slot.stack-source-pulse {
   --slot-ring: var(--ok);
   --slot-state-rgb: var(--ok-rgb);
   cursor: pointer;
+}
+
+/* MNA-15: what the card under the pointer would tap. White, the one colour no other state has. */
+.card-slot[data-state='pays'] {
+  --slot-ring: var(--fg-hi);
+  --slot-state-rgb: 255 255 255;
 }
 
 .card-slot[data-state='target'] {

@@ -121,6 +121,8 @@ export interface GameSlice {
   /** BRD-37: seat the pointer (or the keyboard) is over in the turn strip or in
    *  the opponents' row, so each one lights the other up. Never persisted. */
   seatPeek: string | null
+  /** MNA-15: the permanents smart payment would tap for the card under the pointer. */
+  manaPreview: string[]
   spotlight: { gameId: string; playerId: string; pickedIn: string | null } | null
   playableIds: string[]
   playableWindow: { turn: number; phase: string | null } | null
@@ -173,6 +175,7 @@ export const initialGame: GameSlice = {
   switchedHandKey: null,
   seatFocus: null,
   seatPeek: null,
+  manaPreview: [],
   spotlight: null,
   playableIds: [],
   playableWindow: null,

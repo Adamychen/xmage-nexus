@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextSmartManaAction } from './smartManaPayment'
+import { nextSmartManaAction, smartPaymentPreview } from './smartManaPayment'
 import { commanderInfoRule, makeCard, makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameViews'
 import type { CardView, GameView, PermanentView } from '../net/types'
 import type { PoolKey } from './manaPayment'
@@ -261,5 +261,55 @@ describe('smart payment and the rest of the hand', () => {
     if (process.env.MANA_TIMING) console.log('MANA', times.map((n) => n.toFixed(1)).join(' '))
     // Generous for a loaded CI machine; it catches a search that grew exponential, not a slow one.
     expect(times[7]).toBeLessThan(150)
+  })
+})
+
+describe('what a card of the hand would tap', () => {
+  const castable = (id: string) => ({ objects: { [id]: { basicCastAbilities: [{ id: 'a', value: 'Cast it' }] } } })
+  const treasure = () =>
+    makePermanent({ name: 'Treasure', cardTypes: ['ARTIFACT'], rules: ['{T}, Sacrifice this artifact: Add one mana of any color.'] })
+  /** The names lit for the first card of the hand. */
+  const lit = (t: Table, id = 'h0') =>
+    smartPaymentPreview({ ...gameOf(t, t.board), canPlayObjects: castable(id) }, id).map((p) => t.board[p].name).sort()
+
+  it('MNA-15: lights the very sources the payment then taps', () => {
+    const [solidarity, hare] = [spell('Renewed Solidarity', '{2}{W}'), spell('Hare Apparent', '{1}{W}')]
+    forEveryOrder([plains, plains, plains, forest, mountain], (board) => {
+      const preview = lit({ board, hand: [solidarity, hare] })
+      expect([...preview, ...openAfter({ board, hand: [hare] }, '{2}{W}')].sort()).toEqual(['Forest', 'Mountain', 'Plains', 'Plains', 'Plains'])
+    })
+    const mixed = { a: ring(), b: forest(), c: forest(), d: plains(), e: caves(), f: land('Tundra', '{T}: Add {W} or {U}.') }
+    const all = Object.values(mixed).map((p) => p.name).sort()
+    for (const cost of ['{3}', '{1}{G}', '{W}{U}', '{2}{G}{W}', '{3}{G}{G}{W}', '{1}{R}']) {
+      expect([...lit({ board: mixed, hand: [spell('It', cost), hare] }), ...openAfter({ board: mixed, hand: [hare] }, cost)].sort(), cost).toEqual(all)
+    }
+  })
+
+  it('MNA-15: the commander is priced with its tax, and does not save mana for itself', () => {
+    const commandList = [
+      makeCard({ name: 'Isamaru', id: 'cmd1', mageObjectType: 'COMMANDER', cardTypes: ['CREATURE'], manaCostLeftStr: ['{W}'], rules: [commanderInfoRule(1)] }),
+    ]
+    expect(lit({ board: { a: plains(), b: plains(), c: forest(), d: mountain() }, commandList }, 'cmd1')).toHaveLength(3)
+  })
+
+  it('MNA-15: floating mana pays first and nothing is lit for it', () => {
+    const board = { a: plains(), b: plains() }
+    const game = { ...gameOf({ board, hand: [spell('Bear', '{1}{W}')] }, board), canPlayObjects: castable('h0') }
+    game.players![0].manaPool = { white: 0, blue: 0, black: 0, red: 1, green: 0, colorless: 0 }
+    expect(smartPaymentPreview(game, 'h0')).toHaveLength(1)
+  })
+
+  it('MNA-15: a Treasure is not lit, but the lands that go with it are', () => {
+    expect(lit({ board: { a: plains(), b: plains(), t: treasure() }, hand: [spell('Knight', '{2}{W}')] })).toEqual(['Plains', 'Plains'])
+  })
+
+  it('MNA-15: lights nothing for {X}, for a land, or for a card that cannot be cast now', () => {
+    const board = { a: plains(), b: plains() }
+    expect(lit({ board, hand: [spell('Fireball', '{X}{W}')] })).toEqual([])
+    expect(lit({ board, hand: [makeCard({ name: 'Plains', cardTypes: ['LAND'], manaCostLeftStr: [] })] })).toEqual([])
+    const game = gameOf({ board, hand: [spell('Cycler', '{W}')] }, board)
+    expect(smartPaymentPreview(game, 'h0')).toEqual([])
+    expect(smartPaymentPreview({ ...game, canPlayObjects: { objects: { h0: { other: [{ id: 'c', value: 'Cycling {2}' }] } } } }, 'h0')).toEqual([])
+    expect(smartPaymentPreview({ ...game, canPlayObjects: { objects: { h0: { other: [{ id: 'c', value: 'Cast Cycler' }] } } } }, 'h0')).toHaveLength(1)
   })
 })

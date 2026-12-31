@@ -1449,7 +1449,8 @@ it in their padding.
 
 A card carries one state at a time, decided in `CardSlot` and not by the order of the stylesheet:
 the answer you have already given (`chosen`, red), then the question on screen (`target`, gold),
-then what you could cast or activate (`playable`, green). Red on a card is not an error, it is
+then what the card under the pointer would tap (`pays`, white, MNA-15), then what you could cast or
+activate (`playable`, green). Red on a card is not an error, it is
 committed: the attacker and the blocker wear it too, and damage is a flash of brightness, never
 this ring. A required choice adds a second ring just outside the first, fading in and out; an
 optional one does not move.
