@@ -57,6 +57,8 @@ describe('serverMessageTranslation', () => {
     expect(localizeGameEndMessage('sim-000001-670 won the game on turn 2.', t as any)).toBe('sim-000001-670 gana la partida en el turno 2')
     expect(localizeGameEndMessage('sim-000001-670 has won the game on turn 3.', t as any)).toBe('sim-000001-670 gana la partida en el turno 3')
     expect(localizeGameEndMessage('You lost the game on turn 2.', t as any)).toBe('Has perdido la partida en el turno 2')
+    expect(localizeGameEndMessage('Game is a draw on Turn 9.', t as any)).toBe('La partida termina en empate en el turno 9')
+    expect(localizeGameEndMessage('Game is a draw', t as any)).toBe('La partida termina en empate')
     expect(localizeGameEndMessage('You won the match!', t as any)).toBe('Has ganado el match')
     expect(localizeGameEndMessage('sim-000001-670 won the match!', t as any)).toBe('sim-000001-670 gana el match')
   })

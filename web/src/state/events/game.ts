@@ -11,7 +11,7 @@ import { t as tStatic } from '../../i18n'
 import { saveActiveGame, clearActiveGame, loadActiveGame } from '../persistence'
 import {
   consolidatePlayables, combatFromSelect,
-  isCombatStep, combatChosenFrom, emptyCombat, matchIsOver,
+  isCombatStep, combatChosenFrom, emptyCombat, gameResultOf, matchIsOver,
 } from '../gameUtils'
 import { soundManager } from '../../audio/soundManager'
 import { notifyFeedbackOpened } from '../../audio/promptSound'
@@ -280,15 +280,12 @@ export function handleGameOver(data: unknown, objectId: string | null): void {
 
   const fresh = getState()
   const me = fresh.game?.players?.find((p) => p.controlled)
-  const won = (typeof d === 'object' && !!d?.winnerName && d.winnerName === me?.name) || false
   recordMatch(typeof d === 'object' ? d?.winnerName : undefined, objectId ?? gameIdOf(d))
-  soundManager.play(won ? 'victory' : 'defeat', 'game')
   setState({ feedback: null, playableIds: [], playableWindow: null, combat: null })
   if (!me || !fresh.gameEnd) {
     const syntheticEnd: GameEndInfo = {
       gameInfo: msg,
       matchInfo: msg,
-      won: false,
       matchView: {
         endTime: new Date().toISOString(),
         result: msg,
@@ -307,6 +304,8 @@ export function handleEndGameInfo(data: unknown, objectId?: string | null): void
   // llega tarde y no debe tumbar la partida nueva en curso.
   if (objectId && objectId !== getState().gameId) return
   const end = (data ?? {}) as GameEndInfo
+  const result = gameResultOf(end, getState().game)
+  if (result === 'victory' || result === 'defeat') soundManager.play(result, 'game')
   const matchOver = matchIsOver(end)
   addLog('partida', matchOver ? (end.matchInfo ?? 'Fin del match') : (end.matchInfo ?? 'Fin de la partida'))
   if (matchOver) {

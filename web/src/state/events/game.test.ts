@@ -6,6 +6,7 @@ import { clearActiveGame, loadActiveGame } from '../persistence'
 import { emptyCombat } from '../gameUtils'
 import { makeGameView, makePlayer } from '../../__fixtures__/gameViews'
 import { startCardFlight, getActiveFlights, clearFlights } from '../../board/flightManager'
+import { soundManager } from '../../audio/soundManager'
 import type { CardView, TableView } from '../../net/types'
 
 vi.mock('../../net/commands', () => ({
@@ -169,7 +170,7 @@ describe('game end and new game clear the pending prompt', () => {
 
   it('GAME_OVER clears a pending target prompt, playables and combat', () => {
     leavePendingPrompt('g-end')
-    handleMessage({ type: 'event', method: 'GAME_OVER', messageId: 2, objectId: 'g-end', data: { message: 'Game over', winnerName: 'Opp' } } as never)
+    handleMessage({ type: 'event', method: 'GAME_OVER', messageId: 2, objectId: 'g-end', data: { message: 'Player Opp is the winner' } } as never)
     expect(getState().feedback).toBeNull()
     expect(getState().playableIds).toEqual([])
     expect(getState().playableWindow).toBeNull()
@@ -260,6 +261,56 @@ describe('game end and new game clear the pending prompt', () => {
     expect(getState().feedback).toBeNull()
     expect(getState().playableIds).toEqual([])
     expect(getState().combat).toBeNull()
+  })
+})
+
+describe('the result of a finished game (GME-8)', () => {
+  const me = makePlayer({ playerId: 'p-me', name: 'Me', controlled: true })
+  const rival = makePlayer({ playerId: 'p-rival', name: 'Rival' })
+  const other = makePlayer({ playerId: 'p-other', name: 'Other' })
+  const play = vi.spyOn(soundManager, 'play')
+
+  function finish(players: (typeof me)[], end: Record<string, unknown>, message: string) {
+    setState({ phase: 'game', gameId: 'g-result', game: makeGameView({ players }), gameEnd: null })
+    play.mockClear()
+    handleMessage({ type: 'event', method: 'GAME_OVER', messageId: 1, objectId: 'g-result', data: { gameView: makeGameView({ players }), message } } as never)
+    const beforeResult = play.mock.calls.map(([sound]) => sound)
+    const provisional = getState().gameEnd
+    handleMessage({
+      type: 'event',
+      method: 'END_GAME_INFO',
+      messageId: 2,
+      objectId: 'g-result',
+      data: { players, additionalInfo: '', wins: 0, loses: 0, winsNeeded: 1, ...end },
+    } as never)
+    return { beforeResult, provisional, sounds: play.mock.calls.map(([sound]) => sound) }
+  }
+
+  const OVER = { endTime: '2026-12-31T10:00:00Z' }
+
+  afterEach(() => {
+    play.mockClear()
+    setState({ gameEnd: null })
+  })
+
+  it.each([
+    ['victory', { won: true, gameInfo: 'You won the game on turn 7.', matchInfo: 'You won the match!', matchView: OVER }, 'Player Me is the winner'],
+    ['defeat', { won: false, gameInfo: 'You lost the game on turn 7.', matchInfo: 'Rival won the match!', matchView: OVER }, 'Player Rival is the winner'],
+  ])('GME-8: a player hears %s once, when the server sends the result', (sound, end, message) => {
+    const { beforeResult, provisional, sounds } = finish([me, rival], end, message)
+    expect(beforeResult).toEqual([])
+    expect(provisional?.won).toBeUndefined()
+    expect(sounds).toEqual([sound])
+  })
+
+  it('GME-8: a draw plays neither sound', () => {
+    const end = { won: false, gameInfo: 'Game is a draw on Turn 7.', matchInfo: 'You need one more win to win the match.', matchView: { endTime: null } }
+    expect(finish([me, rival], end, 'Game is a draw').sounds).toEqual([])
+  })
+
+  it('GME-8: a spectator hears neither sound', () => {
+    const end = { won: false, matchInfo: 'Rival won the match!', matchView: OVER }
+    expect(finish([rival, other], end, 'Player Rival is the winner').sounds).toEqual([])
   })
 })
 
