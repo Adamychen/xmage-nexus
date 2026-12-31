@@ -137,7 +137,7 @@ export default function StackViewer({ entries, players, myPlayerId, targetIds, o
               onClick={onClick}
               {...clickableProps(onClick)}
             >
-              <StackCardFace card={card} rendered={cardRender === 'rendered'} />
+              <StackCardFace id={id} card={card} rendered={cardRender === 'rendered'} />
             </div>
           </div>
         )

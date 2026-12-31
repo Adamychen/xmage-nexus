@@ -34,7 +34,9 @@ import { ANIMATE_FLIGHT_MS, SETTLE_FLIGHT_MS, animateColor, clearCreatureShifts,
 import { clearGrandEntries, entranceLandingMs, grandEntryOf, isGrandName, primeGrandEntries } from './grandEntry'
 import { commandArrivals } from './commandObjectsFx'
 import { handReveals, spawnHandReveal } from './handRevealFx'
+import { pictureIn } from './pictureIn'
 import { plaqueSelector } from './plaques'
+import { clearPlayedFaces, primePlayedFaces } from './playedFaces'
 import { flySpentMana, manaSpends } from './manaSpentFx'
 import { ARENA_EASE, fxTimeline, resetFxContext } from '../fx/fxEngine'
 import { vfx } from '../fx/vfxEngine'
@@ -62,6 +64,7 @@ export function forgetPreviousView(): void {
   clearCommandReturns()
   clearCreatureShifts()
   clearStackArrivals()
+  clearPlayedFaces()
   forgetStackHold()
   clearFlights()
   resetFxContext()
@@ -286,7 +289,7 @@ function flyAfterLayout(
 function dying(id: string, card: CardView, rect: DOMRect | null) {
   return {
     name: card.name ?? '',
-    img: getPreviousCardImage(id) ?? (document.querySelector<HTMLImageElement>(`[data-card-id="${id}"] img`)?.currentSrc || null),
+    img: getPreviousCardImage(id) ?? pictureIn(document.querySelector(`[data-card-id="${id}"]`)) ?? null,
     rect,
     size: getPreviousCardSize(id),
     onBreak: () => releaseGhost(id, 'gone'),
@@ -1850,6 +1853,7 @@ export function useGameTransitions(game: GameView | null, gameId: string | null)
     primeCommandReturns(prevGameRef.current, game)
     primeStackEntries(prevGameRef.current, game)
     primeStackArrivals(prevGameRef.current, game)
+    primePlayedFaces(prevGameRef.current, game)
     primeCreatureShifts(prevGameRef.current, game)
     primeGrandEntries(prevGameRef.current, game)
   }, [game])
@@ -1866,6 +1870,7 @@ export function useGameTransitions(game: GameView | null, gameId: string | null)
       clearCommandReturns()
       clearCreatureShifts()
       clearGrandEntries()
+      clearPlayedFaces()
       return
     }
 

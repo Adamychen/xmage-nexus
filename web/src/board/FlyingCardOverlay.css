@@ -40,13 +40,40 @@
   object-position: 50% 35%;
 }
 
-.flying-card-fallback {
-  color: var(--fg-hi);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  text-align: center;
-  padding: var(--sp-1h);
-  text-shadow: 0 2px 4px var(--shade-5);
+/* FX-21: a back is only a back: the sheen comes with the face. */
+.flying-card-item.shows-back .flying-card-glow {
+  display: none;
+}
+
+.flying-card-item.is-sharp {
+  border-radius: 6% / 4.3%;
+}
+
+/* The clone turns whole, its glow with it; inside, one side takes the place of the other halfway. */
+.flying-card-item.is-turning-up {
+  animation: flightTurnUp calc(260ms / var(--fx-speed, 1)) ease-in-out both;
+}
+
+.flying-card-item.is-turning-up .face-turn-in {
+  animation: flightFaceShows calc(260ms / var(--fx-speed, 1)) step-end both;
+}
+
+.flying-card-item.is-turning-up .face-turn-out {
+  animation: flightBackHides calc(260ms / var(--fx-speed, 1)) step-end both;
+}
+
+@keyframes flightTurnUp {
+  50% { scale: 0 1; }
+}
+
+@keyframes flightFaceShows {
+  0% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+
+@keyframes flightBackHides {
+  0% { opacity: 1; }
+  50%, 100% { opacity: 0; }
 }
 
 .flying-card-glow {

@@ -195,7 +195,7 @@ A flying card shows the same image the card was showing where it left from. The 
 asynchronously, so a card whose art was not already loaded would spend its whole flight as a grey
 plate with its name written on it; the board it is leaving had the picture on screen, so the
 registry that already remembers where a card was also remembers what it was wearing, and the
-flight borrows that.
+flight borrows that. A card that was wearing none follows FX-21.
 
 - Why: a spell resolving off the stack flew as an empty frame reading "Lightning Bolt", which is
   the one moment the card most needs to be recognisable. It only showed for cards whose art had
@@ -311,3 +311,28 @@ and choosing a target included, cuts the entrance short.
 - Why: the cards a deck is built around entered like any other; repeating the moment, or playing it
   for four cards at once, would turn it into a wait.
 - Guard: `src/board/grandEntry.test.ts` · `src/fx/entryEffects.test.ts` · `src/board/FlyingCardOverlay.test.tsx` · `src/board/impactFx.test.ts` · `src/board/StackZone.test.tsx` · `e2e/animations-play.spec.ts`
+
+### FX-21 · A card just played never shows a plate with its name
+A card that leaves a hand or a library the player cannot see travels as its back, in its player's
+sleeve, for as long as its picture is on its way, and turns face up when the picture is ready, in the
+air or where it landed. It waits for 0.8 s from the moment it was played: then it is shown as its
+text, the way a player who chose text cards sees every card, and the picture fades in over it when it comes. A
+picture that is ready is there from the first frame. A card the player already knew (from their own
+hand, a graveyard, exile, the command zone or the stack) and an ability are never turned down:
+without a picture they are their text at once. A compact tile has no room for the text: it waits as
+the same back and is then a field of its mana, with its symbols and its name, until its art comes.
+
+The bubble of the stack says the name and the text of a spell from the first moment (STK-10), so the
+wait hides nothing the player can answer to, and it holds up neither the board nor a question of the
+game (FX-4). A face-down card stays a back with nothing written on it. With reduced motion the
+picture fades in instead of turning, and with effects off it is simply there.
+
+The place of a permanent that flies in from a hidden hand is empty until the flight lands on it, as
+the stack does it (FX-14); if no flight has come for it in 0.12 s it shows itself.
+
+- Why: the art of a card the client had never seen takes two answers from Scryfall, and in that time
+  the card flew and landed as a grey plate with its name: 0.5 s with answers of 0.25 s, 2 s with
+  answers of 1 s (user report, 31-dec-2026). A land of an opponent was also drawn in its place while
+  its copy was still flying to it. Asking sooner gains nothing, because the client already asks in
+  the frame the card arrives in, and the small picture is too small to read.
+- Guard: `src/board/playedFaces.test.ts` · `src/board/playedCardArt.test.tsx` · `src/board/CardSlot.flight.test.tsx` · `e2e/played-card-art.spec.ts`

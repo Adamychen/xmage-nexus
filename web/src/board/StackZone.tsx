@@ -4,6 +4,7 @@ import type { CardView, PlayerView } from '../net/types'
 import FloatingCardPreview from './FloatingCardPreview'
 import { useStore, isBlockingModal } from '../state/store'
 import { recordCardPosition } from './cardPositionRegistry'
+import { pictureIn } from './pictureIn'
 import { getActiveFlights, onFlightLanded, subscribeFlights, useActiveFlights } from './flightManager'
 import { stackArrivalPending } from './stackLinks'
 import { grandRank, type GrandRank } from './grandEntry'
@@ -126,7 +127,7 @@ export function RecordedStackEntry({
         source.getBoundingClientRect(),
         'stack-zone',
         { w: source.offsetWidth, h: source.offsetHeight },
-        source.querySelector('img')?.currentSrc || el.querySelector('img')?.currentSrc || undefined,
+        pictureIn(source) ?? pictureIn(el),
       )
     }
   }, [id])
@@ -484,7 +485,7 @@ export default function StackZone({
               onMouseLeave={() => handleHover(null)}
             >
               <div className="stack-card-face">
-                <StackCardFace card={card} rendered={cardRender === 'rendered'} />
+                <StackCardFace id={id} card={card} rendered={cardRender === 'rendered'} />
               </div>
             </RecordedStackEntry>
             {openGroup && group.items.map(([subId, subCard]) => (

@@ -1350,6 +1350,12 @@ function withOpponentHandDelta(game: GameView, owner: PlayerView | undefined, de
 }
 
 /** Casts the opponent's instant from their hand: the hand count drops and the spell goes on the stack. */
+/** The stack with cards of a printing that does not exist, under a name Scryfall does not know. */
+function withoutPicture(game: GameView): GameView {
+  const stack = Object.entries(game.stack ?? {}).map(([id, card]) => [id, { ...card, name: 'Unprinted Bolt', displayName: 'Unprinted Bolt', expansionSetCode: 'NOPIC', cardNumber: '1' }])
+  return { ...game, stack: Object.fromEntries(stack) }
+}
+
 function castOpponentBolt(game: GameView, owner: PlayerView | undefined): GameView {
   if (!owner) return game
   const next = withOpponentHandDelta(game, owner, -1)
@@ -4352,6 +4358,16 @@ export function buildGalleryEntries(): GalleryEntry[] {
       game: opponentHandBase,
       gameId,
       action: { label: 'Replay', run: replayCast(opponentHandBase, (g) => castOpponentBolt(g, opponentOfBase)) },
+    })
+    entries.push({
+      id: 'anim:played-without-picture',
+      group: 'Animaciones',
+      label: 'Opponent spell: its back until its picture arrives (FX-21)',
+      description: 'Press to cast a spell of the opponent whose picture never arrives: it flies to the stack as its back, in their sleeve, and 0.8 s after it was cast it turns face up as its text. With a picture it turns up as soon as it is ready, usually in the air.',
+      phase: 'game',
+      game: opponentHandBase,
+      gameId,
+      action: { label: 'Replay', run: replayCast(opponentHandBase, (g) => withoutPicture(castOpponentBolt(g, opponentOfBase))) },
     })
     const counterBase = withPlusCounter(animBase, mystic, 1)
     entries.push({
