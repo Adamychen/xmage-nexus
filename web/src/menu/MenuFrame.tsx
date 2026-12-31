@@ -2,6 +2,7 @@ import { useLayoutEffect, type ReactNode } from 'react'
 import Attribution from '../system/Attribution'
 import MenuBackdrop from './MenuBackdrop'
 import './MenuFrame.css'
+import './menuSkin.css'
 
 interface Props {
   menu: boolean

@@ -23,6 +23,12 @@ export function getGateway(): Gateway {
   return gateway
 }
 
+export async function measurePing(): Promise<number | null> {
+  const startedAt = performance.now()
+  const res = await gateway?.send('ping')
+  return res?.ok ? Math.max(1, Math.round(performance.now() - startedAt)) : null
+}
+
 export async function connect(
   host: string,
   port: number,

@@ -68,8 +68,8 @@ export default function PingBadge({
   const { status, label, avg } = parsePing(infoPing, t('lobby', 'ping_disconnected'))
 
   // Nothing measured means nothing to say. A dash here reads as "0 ms" or as a
-  // broken badge, and it is all our own connection could ever show: nobody
-  // measures the latency of a browser, only of the proxy that fronts it.
+  // broken badge. The server never measures our own connection, so the header
+  // passes the round trip to the proxy that `useProxyPing` takes.
   if (status === 'unknown') return null
 
   const tooltip =

@@ -134,14 +134,14 @@ describe('recommendedFreeMulligans (CR 103.5c)', () => {
 describe('buildWizardSteps', () => {
   const ids = (steps: ReturnType<typeof buildWizardSteps>) => steps.map((s) => s.id)
 
-  it('match: general, timing, security, seats, review', () => {
-    expect(ids(buildWizardSteps({ dev: false }))).toEqual(['general', 'timing', 'security', 'seats', 'review'])
-    expect(ids(buildWizardSteps({ kind: 'match', dev: false }))).toEqual(['general', 'timing', 'security', 'seats', 'review'])
+  it('LBY-41: a match has the general, timing, security and seats sections, with no review', () => {
+    expect(ids(buildWizardSteps({ dev: false }))).toEqual(['general', 'timing', 'security', 'seats'])
+    expect(ids(buildWizardSteps({ kind: 'match', dev: false }))).toEqual(['general', 'timing', 'security', 'seats'])
   })
 
-  it('dev sits before review; review always closes the flow', () => {
+  it('the dev section closes the list in dev builds', () => {
     const steps = ids(buildWizardSteps({ dev: true }))
-    expect(steps.slice(-2)).toEqual(['dev', 'review'])
+    expect(steps.slice(-2)).toEqual(['seats', 'dev'])
   })
 
   it('TRN-1: a tournament has exactly three steps: format, rules and seats, with no review and no dev step', () => {

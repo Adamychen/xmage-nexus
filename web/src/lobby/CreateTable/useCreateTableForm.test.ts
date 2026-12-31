@@ -487,15 +487,14 @@ describe('reset and submit guard', () => {
     expect(onReset).toHaveBeenCalledTimes(1)
   })
 
-  it('submit with an empty name moves to General with the error and creates nothing', async () => {
+  it('submit with an empty name points at the general section with the error and creates nothing', async () => {
     const m = await mount()
     act(() => m.form().setName('  '))
-    act(() => m.form().setActiveTab('review'))
     await act(() => m.form().submit())
 
     expect(cmds.createTable).not.toHaveBeenCalled()
     expect(cmds.createTournamentTable).not.toHaveBeenCalled()
-    expect(m.form().activeTab).toBe('general')
+    expect(m.form().invalidSection).toBe('general')
     expect(m.form().error).toBeTruthy()
   })
 })

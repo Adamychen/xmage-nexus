@@ -77,7 +77,6 @@
   .tables-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-.tables-grid.is-rows,
 .is-compact .tables-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-0h);

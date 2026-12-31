@@ -308,7 +308,7 @@ export default function LobbyScreen() {
                             {t('lobby', `section_${group.id}`)}
                             <span className="tables-group-count">{group.tables.length}</span>
                           </h3>
-                          <div className={`tables-grid${group.id === 'waiting' ? '' : ' is-rows'}`}>
+                          <div className="tables-grid">
                             {group.tables.map((tTable) => (
                               <TableCard
                                 key={tTable.tableId}

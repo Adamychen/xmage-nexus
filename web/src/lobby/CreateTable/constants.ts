@@ -5,7 +5,7 @@ type LobbyT = CategoryT<'lobby'>
 
 export const STORAGE_KEY = 'mage_createTable_v1'
 
-export type CreateTab = 'general' | 'timing' | 'security' | 'seats' | 'review' | 'dev' | 'format' | 'rules'
+export type CreateTab = 'general' | 'timing' | 'security' | 'seats' | 'dev' | 'format' | 'rules'
 
 /** Which entry point opened the wizard: a match ("New Table") or a tournament ("New Tournament"). */
 export type CreateKind = 'match' | 'tourney'
@@ -498,12 +498,10 @@ const WIZARD_STEP_DEFS: Record<CreateTab, WizardStep> = {
   security: { id: 'security', icon: 'shield', labelKey: 'create_tab_restrictions', titleFallback: 'Restricciones' },
   seats: { id: 'seats', icon: 'bot', labelKey: 'create_tab_multi', titleFallback: 'Jugadores' },
   dev: { id: 'dev', icon: 'settings', labelKey: '', titleFallback: 'Dev' },
-  review: { id: 'review', icon: 'check', labelKey: 'create_tab_review', titleFallback: 'Review' },
 }
 
-/** The wizard's steps for the current table. A match: the general step, the
- *  timers and restrictions, seats, the dev step in dev builds and review last.
- *  A tournament: format, rules and seats (no dev step, no review). */
+/** The sections of the create page. A match: the general one, timers, restrictions, seats and, in dev
+ *  builds, the dev one. A tournament: format, rules and seats. */
 export function buildWizardSteps({ kind = 'match', dev }: { kind?: CreateKind; dev: boolean }): WizardStep[] {
   if (kind === 'tourney') {
     return [
@@ -512,6 +510,6 @@ export function buildWizardSteps({ kind = 'match', dev }: { kind?: CreateKind; d
       { ...WIZARD_STEP_DEFS.seats, labelKey: 'trn_step_seats', titleFallback: 'Seats' },
     ]
   }
-  const ids: CreateTab[] = ['general', 'timing', 'security', 'seats', ...(dev ? (['dev'] as const) : []), 'review']
+  const ids: CreateTab[] = ['general', 'timing', 'security', 'seats', ...(dev ? (['dev'] as const) : [])]
   return ids.map((id) => WIZARD_STEP_DEFS[id])
 }

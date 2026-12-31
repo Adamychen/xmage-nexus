@@ -5,16 +5,15 @@ import { useAnchoredPanel } from '../ui/anchoredPanel'
 import { useEscape } from '../ui/useEscape'
 import { useTranslation, plural } from '../i18n'
 import type { ConnectionInfo } from '../state/persistence'
-import { parsePing } from './PingBadge'
 
 interface Props {
   conn: ConnectionInfo | null
   onlineCount: number
-  infoPing?: string | null
+  ping: number | null
   onChangeServer: () => void
 }
 
-export default function ConnectionStatus({ conn, onlineCount, infoPing, onChangeServer }: Props) {
+export default function ConnectionStatus({ conn, onlineCount, ping, onChangeServer }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -38,11 +37,10 @@ export default function ConnectionStatus({ conn, onlineCount, infoPing, onChange
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [open])
 
-  const ping = parsePing(infoPing)
   const rows = [
     { label: t('lobby', 'conn_proxy'), value: `${conn?.wsHost ?? ''}:${conn?.proxyPort ?? ''}` },
     { label: t('lobby', 'conn_server'), value: `${conn?.serverHost ?? ''}:${conn?.port ?? ''}` },
-    ...(ping.ms === null ? [] : [{ label: t('lobby', 'conn_ping'), value: `${ping.ms} ms` }]),
+    ...(ping === null ? [] : [{ label: t('lobby', 'conn_ping'), value: `${ping} ms` }]),
     { label: t('lobby', 'conn_players'), value: String(onlineCount) },
   ]
 

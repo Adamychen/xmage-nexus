@@ -2,11 +2,12 @@ import Icon from '../../ui/Icon'
 import { useTranslation } from '../../i18n'
 import Field from '../../ui/Field'
 import Select from '../../ui/Select'
+import QuickFormats from './QuickFormats'
 import TypeFields from './TypeFields'
 import { RatedField, SkillField, WinsField } from './RuleFields'
 import type { CreateTableForm } from './types'
 
-/** The match wizard's first step: name, game type and format, and the match rules. */
+/** The first section of a match: name, game type and format, and the match rules. */
 export default function GeneralTab({ form }: { form: CreateTableForm }) {
   const { t } = useTranslation()
 
@@ -34,15 +35,18 @@ export default function GeneralTab({ form }: { form: CreateTableForm }) {
             placeholder={t('lobby','placeholder_table_name')}
           />
         </Field>
-        <TypeFields form={form} className="format-fields format-fields--stack" />
+        <QuickFormats form={form} />
+        <TypeFields form={form} className="format-fields" />
         {form.isLimited && (
           <div className="wizard-hint-box wizard-hint-box--warn wizard-hint-box--spaced">
             <Icon name="alert" size={13} /> {t('lobby', 'create_limited_match_hint')}
           </div>
         )}
-        <WinsField form={form} />
-        {playersField}
-        <SkillField form={form} />
+        <div className="create-inline-fields">
+          <WinsField form={form} />
+          {playersField}
+          <SkillField form={form} />
+        </div>
         <RatedField form={form} />
       </div>
     </div>

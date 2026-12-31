@@ -9,6 +9,7 @@ import type { UsersView } from '../net/types'
 import AvatarImage from './AvatarImage'
 import PingBadge from './PingBadge'
 import RankBadge from './RankBadge'
+import { useProxyPing } from './useProxyPing'
 import Icon from '../ui/Icon'
 import { useTranslation } from '../i18n'
 import type { LobbyTab } from './lobbyUtils'
@@ -50,6 +51,7 @@ export default function LobbyHeader({
   onlineFriendCount, friendsOpen, onToggleFriends, chatOpen, unreadChat, onToggleChat,
 }: Props) {
   const { t, lang } = useTranslation()
+  const ping = useProxyPing()
   const navRef = useRef<HTMLElement>(null)
   const [indicator, setIndicator] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
 
@@ -83,7 +85,7 @@ export default function LobbyHeader({
           <ConnectionStatus
             conn={conn}
             onlineCount={onlineCount}
-            infoPing={myUser?.infoPing}
+            ping={ping}
             onChangeServer={() => onConfirmDisconnect(true)}
           />
         </div>
@@ -162,7 +164,7 @@ export default function LobbyHeader({
           <div className="lobby-user-col">
             <div className="lobby-user-name-line">
               <span className="lobby-username">{conn?.username}</span>
-              {myUser?.infoPing && <PingBadge infoPing={myUser.infoPing} compact />}
+              {ping !== null && <PingBadge infoPing={`${ping}ms`} compact />}
             </div>
             <RankBadge elo={myUser?.constructedRating ?? 1500} />
           </div>
@@ -180,7 +182,7 @@ export default function LobbyHeader({
           <span className="lobby-chat-label">{t('game', 'tab_chat')}</span>
           {unreadChat > 0 && <span className="aside-unread-badge">{unreadChat > 9 ? '9+' : unreadChat}</span>}
         </Button>
-        <IconButton label={t('lobby', 'friends_button', { count: onlineFriendCount })} icon="heart" size="lg" variant="ghost"
+        <IconButton label={t('lobby', 'friends_button', { count: onlineFriendCount })} icon="users" size="lg" variant="ghost"
           className="lobby-appearance-btn"
           aria-expanded={friendsOpen}
           onClick={onToggleFriends}

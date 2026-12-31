@@ -11,8 +11,8 @@ import Select from '../../ui/Select'
 import Button from '../../ui/Button'
 import StarterDecksOffer from '../../decks/StarterDecksOffer'
 import DeckCarousel from './DeckCarousel'
-import { seatNodePosition } from './seatLayout'
 import { radioNavIndex } from './radioNav'
+import '../TableSeats.css'
 import './SeatsTab.css'
 
 type TableSeat = { key: string; label: string; sub: string; kind: 'you' | 'human' | 'bot'; warn: boolean }
@@ -82,10 +82,14 @@ export default function SeatsTab({ form, onEditDeck }: { form: CreateTableForm; 
           {seats.length === 0 ? (
             <div className="wizard-hint-box">{t('lobby','create_seats_no_extra')}</div>
           ) : (
-            <div className="seat-table" role="radiogroup" aria-label={t('lobby', 'create_seats_title')} onKeyDown={onNodeKeyDown}>
-              <div className="seat-table-felt" aria-hidden="true" />
+            <div
+              className={`seat-picker${seats.length > 4 ? ' is-many' : ''}`}
+              role="radiogroup"
+              aria-label={t('lobby', 'create_seats_title')}
+              style={{ ['--seat-cols' as string]: seats.length > 4 ? Math.ceil(seats.length / 2) : seats.length }}
+              onKeyDown={onNodeKeyDown}
+            >
               {seats.map((seat, i) => {
-                const { x, y } = seatNodePosition(i, seats.length)
                 const isActive = i === active
                 return (
                   <div
@@ -95,8 +99,7 @@ export default function SeatsTab({ form, onEditDeck }: { form: CreateTableForm; 
                     aria-label={seat.label}
                     tabIndex={isActive ? 0 : -1}
                     data-testid={`seat-node-${i}`}
-                    className={`seat-node seat-node--${seat.kind} ${isActive ? 'active' : ''} ${seat.warn ? 'warn' : ''}`}
-                    style={{ left: `${x}%`, top: `${y}%` }}
+                    className={`seat-node mat-${i % 7} seat-node--${seat.kind} ${isActive ? 'active' : ''} ${seat.warn ? 'warn' : ''}`}
                     onClick={() => setPicked(i)}
                     onKeyDown={(e) => {
                       if (e.key !== 'Enter' && e.key !== ' ') return
@@ -104,7 +107,7 @@ export default function SeatsTab({ form, onEditDeck }: { form: CreateTableForm; 
                       setPicked(i)
                     }}
                   >
-                    <span className="seat-node-avatar"><Icon name={seat.kind === 'bot' ? 'bot' : 'user'} size={15} /></span>
+                    <span className="seat-node-avatar"><Icon name={seat.kind === 'bot' ? 'bot' : 'user'} size={20} /></span>
                     <span className="seat-node-label">{seat.label}</span>
                     <span className="seat-node-sub">{seat.sub}</span>
                   </div>

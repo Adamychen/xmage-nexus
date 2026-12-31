@@ -17,119 +17,6 @@
   }
 }
 
-/* Wizard stepper */
-.wizard-stepper {
-  display: flex;
-  align-items: flex-start;
-  gap: 0;
-  border-bottom: 1px solid var(--veil-2);
-  padding-bottom: var(--sp-3);
-  margin-bottom: var(--sp-4);
-}
-
-.wizard-step {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--sp-1h);
-  flex: 1;
-  min-width: 0;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  padding: 0 var(--sp-1);
-  color: var(--fg-3);
-  transition: color 0.15s ease;
-}
-.wizard-step:hover {
-  color: var(--fg-2);
-}
-.wizard-step.active {
-  color: var(--gold-300);
-}
-.wizard-step.completed {
-  color: var(--brand-fg);
-}
-.wizard-step.has-error {
-  color: var(--err);
-}
-.wizard-step.has-error .wizard-step-circle {
-  border-color: var(--err);
-  color: var(--err);
-}
-
-.wizard-step-circle {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-sm);
-  font-weight: 800;
-  background: rgb(var(--ink-2-rgb) / 0.8);
-  border: 1.5px solid var(--veil-3);
-  color: inherit;
-  transition: all 0.2s ease;
-  position: relative;
-  z-index: 1;
-}
-.wizard-step.active .wizard-step-circle {
-  background: rgb(var(--brand-rgb) / 0.3);
-  border-color: var(--gold-300);
-  color: var(--gold-300);
-  box-shadow: 0 0 12px rgb(var(--gold-rgb) / 0.3);
-}
-.wizard-step.completed .wizard-step-circle {
-  background: rgb(var(--brand-rgb) / 0.35);
-  border-color: var(--brand);
-  color: var(--fg-hi);
-}
-
-.wizard-step-label {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--sp-0h);
-  text-align: center;
-}
-.wizard-step-icon {
-  font-size: var(--fs-md);
-  line-height: 1;
-}
-.wizard-step-summary {
-  font-size: var(--fs-2xs);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0.75;
-}
-.wizard-step-text {
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.wizard-connector {
-  position: absolute;
-  top: 14px;
-  left: 58%;
-  right: -42%;
-  height: 2px;
-  background: var(--veil-3);
-  z-index: 0;
-}
-.wizard-connector.done {
-  background: rgb(var(--brand-rgb) / 0.5);
-}
-
 .wizard-hint-box {
   padding: var(--sp-2) var(--sp-2h);
   background: var(--veil-1);
@@ -153,32 +40,101 @@
   flex: 1;
 }
 
-/* The wizard keeps its own single scroll axis inside the panel: the panel is a
-   flex column, so the progress track, stepper, summary strip and footer stay
-   put while only the step body scrolls. Without this the whole panel scrolled
-   and the "Create table" button went below the fold (issue #12). */
 .create-table-dialog {
+  --dlg-width-lg: 1120px;
+  --dlg-max-h: calc(94vh / var(--ui-zoom, 1));
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
-.create-table-dialog > * {
-  flex: 0 0 auto;
-}
-
-/* Tab Body */
-.create-table-dialog {
-  --dlg-max-h: 86vh;
-}
+.create-table-dialog > * { flex: 0 0 auto; }
 
 .create-table-body {
   flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: var(--sp-5);
+  min-height: 0;
+}
+
+.create-table-dialog--tourney .create-table-body { grid-template-columns: minmax(0, 1fr) 330px; }
+
+.create-form,
+.create-room {
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-gutter: stable;
-  padding-right: var(--sp-1);
+}
+
+.create-form {
   display: flex;
   flex-direction: column;
+  gap: var(--sp-4);
+  padding-inline-end: var(--sp-2);
+}
+
+.create-form > * { flex: none; }
+
+.create-room {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  box-sizing: border-box;
+  padding: var(--sp-4h);
+  color: var(--fg-1);
+  background: linear-gradient(180deg, var(--ink-3), var(--ink-1));
+  border-radius: var(--r-lg);
+}
+
+.create-room-line {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--fs-md);
+}
+
+.create-room-name {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.create-section-title {
+  margin: var(--sp-2) 0 var(--sp-2h);
+  font-size: var(--fs-heading);
+  font-weight: 600;
+}
+
+.quick-formats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--sp-2);
+}
+
+.quick-formats .ui-chip {
+  justify-content: center;
+  min-height: 42px;
+  font-size: var(--fs-base);
+}
+
+.create-inline-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-5);
+}
+
+@media (max-width: 900px) {
+  .create-table-body,
+  .create-table-dialog--tourney .create-table-body {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .create-form,
+  .create-room { flex: none; overflow: visible; padding-inline-end: 0; }
+  .create-room { padding: var(--sp-3); }
 }
 
 .create-tab-content {
@@ -187,25 +143,11 @@
   gap: var(--sp-3);
 }
 
-/* General tab: identity (modes, name, presets) on the left, rules on the
-   right, the tournament box spanning both. One column below the breakpoint. */
-.create-general-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-3);
-  align-items: start;
-}
 .create-general-col {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
   min-width: 0;
-}
-@media (min-width: 880px) {
-  .create-general-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--sp-4);
-  }
 }
 
 .create-table-dialog input[type="text"],
@@ -233,52 +175,46 @@
   grid-column: 1 / -1;
 }
 
-/* Collapsible: a group of advanced settings folded by default */
-.create-collapsible {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--veil-2);
-  border-radius: var(--r-md);
-  background: rgb(var(--ink-2-rgb) / 0.4);
-}
+.create-collapsible { border-top: 1px solid var(--line-1); }
+
 .create-collapsible-head {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-3);
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  color: var(--fg-1);
   background: none;
   border: none;
-  color: var(--brand-fg);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  text-align: start;
   cursor: pointer;
-  text-align: left;
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
-.create-collapsible-head:hover {
-  color: var(--fg-hi);
-}
+
+.create-collapsible-head:hover { color: var(--fg-hi); }
+
 .create-collapsible-title {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1h);
 }
+
 .create-collapsible-summary {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--fs-2xs);
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
   color: var(--fg-3);
+  font-size: var(--fs-sm);
+  font-weight: 400;
 }
-.create-collapsible-body {
-  padding: 0 var(--sp-2) var(--sp-2);
-}
+
+.create-collapsible-head > .ui-icon:last-child { margin-inline-start: auto; }
+.create-collapsible-body { padding: 0 0 var(--sp-3); }
+
 .create-collapsible-body[hidden] {
   display: none;
 }
@@ -371,80 +307,19 @@
   color: var(--gold-300);
 }
 
-/* Review step: read-only list of every choice, two columns when wide */
-.create-review-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-3);
-}
-@media (min-width: 880px) {
-  .create-review-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--sp-4) var(--sp-4);
-  }
-}
-.create-review-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1h);
-  min-width: 0;
-}
-.create-review-title {
-  margin: 0;
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  color: var(--brand-fg);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-.create-review-list {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-}
-.create-review-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--sp-3);
-  padding: var(--sp-1) 0;
-  border-bottom: 1px dashed var(--veil-2);
-  font-size: var(--fs-xs);
-}
-.create-review-row dt {
-  color: var(--fg-3);
-  flex: 0 0 auto;
-}
-.create-review-row dd {
-  margin: 0;
-  color: var(--fg-1);
-  font-weight: 600;
-  text-align: right;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 /* Actions */
 .dialog-actions {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--sp-2h);
-  margin-top: var(--sp-2h);
-  padding-top: var(--sp-3);
-  border-top: 1px solid var(--veil-2);
+  margin-top: var(--sp-3);
 }
-.wizard-actions-left,
+
 .wizard-actions-right {
   display: flex;
   gap: var(--sp-2);
   align-items: center;
-}
-.wizard-actions-left {
-  flex-wrap: wrap;
-}
-.dialog-actions.wizard-actions {
-  flex-wrap: wrap;
 }
 
 .dev-demo-box {
@@ -523,13 +398,6 @@
 @media (max-width: 520px) {
   .overlay {
     padding: var(--sp-2);
-  }
-  .wizard-step:not(.active) .wizard-step-text {
-    display: none;
-  }
-  .wizard-step.active .wizard-step-text {
-    white-space: normal;
-    text-align: center;
   }
 }
 
@@ -656,18 +524,6 @@
 
 .trn-elim-rounds {
   align-self: flex-start;
-}
-
-@media (max-width: 600px) {
-  .wizard-stepper--tourney .wizard-step-label {
-    min-width: 0;
-    max-width: 100%;
-  }
-  .wizard-stepper--tourney .wizard-step-summary {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
 }
 
 /* Tournament seat count: a stepper with its quick picks, every target at least 44 px. */
@@ -909,16 +765,6 @@
 /* Tournament dialog: the steps on the left, "Your tournament" on the right
    (a bar above the footer on a phone). The summary is sticky inside the
    scrolling body, so it stays in view while the step scrolls. */
-.trn-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: var(--sp-4);
-  align-items: start;
-}
-
-.trn-layout-main {
-  min-width: 0;
-}
 
 .trn-summary {
   position: sticky;
@@ -1185,17 +1031,6 @@
 }
 
 @media (max-width: 600px) {
-  .trn-layout {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    min-height: 100%;
-  }
-
-  .trn-layout-main {
-    flex: 1 0 auto;
-  }
-
   .trn-summary {
     position: sticky;
     top: auto;
@@ -1251,21 +1086,5 @@
     display: none;
   }
 
-  .create-table-dialog--tourney .wizard-actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .create-table-dialog--tourney .wizard-actions-right {
-    order: -1;
-  }
-
-  .create-table-dialog--tourney .wizard-actions-right > * {
-    flex: 1 1 auto;
-  }
-
-  .create-table-dialog--tourney .wizard-actions-left {
-    justify-content: space-between;
-  }
 }
 

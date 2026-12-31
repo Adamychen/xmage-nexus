@@ -1,5 +1,3 @@
-import CloseButton from '../ui/CloseButton'
-import Chip from '../ui/Chip'
 import { useState, useMemo, useEffect, useRef, type CSSProperties } from 'react'
 import type { TableView } from '../net/types'
 import {
@@ -34,7 +32,7 @@ import {
   type JoinDeck,
   type TableFormatProfile,
 } from './joinDeckFit'
-import { knownDeckType } from './formatFamily'
+import { formatFamily as tableFamily, knownDeckType } from './formatFamily'
 import './JoinTableDialog.css'
 import StarterDecksOffer from '../decks/StarterDecksOffer'
 import { starterDeckItems } from '../decks/starterDecks'
@@ -209,7 +207,6 @@ export default function JoinTableDialog({
   const fitting = visible.filter(({ fit }) => isGoodFit(fit))
   const others = visible.filter(({ fit }) => !isGoodFit(fit))
   const splitGroups = profile.minMain != null && fitting.length > 0 && others.length > 0
-  const selectedFit = ranked.find(({ deck }) => sameDeck(deck, selectedDeck))?.fit ?? null
 
   const seats = table.seats ?? []
   const filledSeats = seats.filter((s) => s.playerName).length
@@ -280,42 +277,18 @@ export default function JoinTableDialog({
       testId="join-table-dialog"
       legacyBackdropClass="modal-backdrop"
       legacyPanelClass="join-table-modal"
-      kickerIcon="swords"
-      kickerLabel={title ? title.toUpperCase() : t('lobby', 'join_human_btn').toUpperCase()}
       title={table.tableName}
-      topRight={(
-        <CloseButton variant="plain" size="md" className="close-btn" onClick={onClose} />
-      )}
+      size="lg"
+      onClose={onClose}
       onBackdropClick={onClose}
-      onEscape={onClose}
     >
-      <div className={`join-hero family-${profile.family}`}>
-        <span className="join-hero-emblem" aria-hidden="true"><Icon name={profile.icon} size={26} /></span>
-        <div className="join-hero-format">
-          <span className="join-hero-format-name">{profile.label || t('common', 'all')}</span>
-          <span className="join-hero-format-raw">
-            {[knownDeckType(table.deckType) ?? t('lobby', 'format_unknown'), table.gameType].filter(Boolean).join(' · ')}
-          </span>
-        </div>
-        <div className="join-hero-side">
-          {seats.length > 0 && (
-            <span className="join-hero-seats" title={t('lobby', 'join_seats', { filled: filledSeats, total: seats.length })}>
-              <span className="join-seat-dots" aria-hidden="true">
-                {seats.map((s) => (
-                  <span key={s.seatIndex} className={`join-seat-dot${s.playerName ? ' taken' : ''}`}>
-                    {s.playerName ? s.playerName.slice(0, 1).toUpperCase() : ''}
-                  </span>
-                ))}
-              </span>
-              <span className="join-seat-count">{t('lobby', 'join_seats', { filled: filledSeats, total: seats.length })}</span>
-            </span>
-          )}
-          <div className="join-hero-chips">
-            {host && <Chip size="sm" icon="crown">{t('lobby', 'host')}: <strong>{host}</strong></Chip>}
-            {table.passworded && <Chip tone="err" size="sm" icon="lock">{t('lobby', 'join_requires_password')}</Chip>}
-          </div>
-        </div>
-      </div>
+      <p className={`join-facts fmt-${tableFamily(table)}`}>
+        {title && <span>{title}</span>}
+        <span className="tc-format-name">{profile.label || knownDeckType(table.deckType) || t('lobby', 'format_unknown')}</span>
+        <span>{table.gameType}</span>
+        {host && <span>{t('lobby', 'host')}: {host}</span>}
+        {seats.length > 0 && <span>{t('lobby', 'join_seats', { filled: filledSeats, total: seats.length })}</span>}
+      </p>
 
       <ErrorBanner
         message={joinError}
@@ -416,22 +389,6 @@ export default function JoinTableDialog({
         </div>
 
         <div className="join-modal-footer">
-          <div className="join-footer-selection">
-            {selectedDeck ? (
-              <>
-                <span className="join-footer-label">{t('lobby', 'join_playing_with')}</span>
-                <span className="join-footer-deck">
-                  <span className="join-footer-deck-name">{selectedDeck.name}</span>
-                  {selectedFit?.level === 'short' && (
-                    <span className="join-footer-warn"><Icon name="alert" size={12} /> {t('lobby', 'join_fit_short', { count: selectedFit.count, min: selectedFit.min ?? 0 })}</span>
-                  )}
-                </span>
-              </>
-            ) : (
-              <span className="join-footer-label">{t('lobby', 'create_err_no_deck')}</span>
-            )}
-          </div>
-          <div className="join-footer-buttons">
             <Button variant="subtle"
               type="button"
               data-testid="join-cancel-btn"
@@ -447,7 +404,6 @@ export default function JoinTableDialog({
             >
               {busy ? t('common', 'loading') : (submitLabel || (selectedDeck ? t('lobby', 'join_with_deck', { name: selectedDeck.name }) : t('lobby', 'join_human_btn')))}
             </Button>
-          </div>
         </div>
       </form>
     </DialogShell>

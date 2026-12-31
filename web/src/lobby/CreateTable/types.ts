@@ -8,14 +8,7 @@ import type { TournamentChoice } from '../tournament/tournamentType'
 export interface CreateTableForm {
   kind: CreateKind
   wizardSteps: WizardStep[]
-  activeTab: CreateTab
-  setActiveTab: (t: CreateTab) => void
-  activeIndex: number
-  goNext: () => void
-  goPrev: () => void
-  goToStep: (t: CreateTab) => void
-  isLastStep: boolean
-  isFirstStep: boolean
+  invalidSection: CreateTab | null
   tableCategory: TableCategory
   setTableCategory: (v: TableCategory) => void
   tournamentCategory: TournamentCategory

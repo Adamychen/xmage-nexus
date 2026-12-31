@@ -426,52 +426,7 @@ export function useCreateTableForm(onClose: () => void, kind: CreateKind = 'matc
     [kind],
   )
 
-  const [activeTab, setActiveTab] = useState<CreateTab>(isTourneyKind ? 'format' : 'general')
-  const activeIndex = useMemo(() => {
-    const idx = wizardSteps.findIndex((s) => s.id === activeTab)
-    return idx >= 0 ? idx : 0
-  }, [wizardSteps, activeTab])
-
-  useEffect(() => {
-    if (!wizardSteps.some((s) => s.id === activeTab)) setActiveTab(wizardSteps[0].id)
-  }, [wizardSteps, activeTab])
-
-  const goToIndex = (idx: number) => {
-    if (idx < 0 || idx >= wizardSteps.length) return
-    setActiveTab(wizardSteps[idx].id)
-  }
-  const goNext = () => {
-    const err = validateStep(activeTab)
-    if (err) {
-      setError(err)
-      return
-    }
-    setError(null)
-    goToIndex(activeIndex + 1)
-  }
-  const goPrev = () => goToIndex(activeIndex - 1)
-  const goToStep = (tab: CreateTab) => {
-    const target = wizardSteps.findIndex((s) => s.id === tab)
-    if (target < 0) return
-    if (target <= activeIndex) {
-      setError(null)
-      setActiveTab(tab)
-      return
-    }
-    for (let i = activeIndex; i < target; i++) {
-      const err = validateStep(wizardSteps[i].id)
-      if (err) {
-        setError(err)
-        setActiveTab(wizardSteps[i].id)
-        return
-      }
-    }
-    setError(null)
-    setActiveTab(tab)
-  }
-  const isLastStep = activeIndex === wizardSteps.length - 1
-  const isFirstStep = activeIndex === 0
-
+  const [invalidSection, setInvalidSection] = useState<CreateTab | null>(null)
 
   const compatibilityError = useMemo(() => {
     if (isDraftLimited) return null
@@ -584,9 +539,10 @@ export function useCreateTableForm(onClose: () => void, kind: CreateKind = 'matc
     const invalid = firstInvalidStep()
     if (invalid) {
       setError(invalid.message)
-      setActiveTab(invalid.tab)
+      setInvalidSection(invalid.tab)
       return
     }
+    setInvalidSection(null)
     return submitCreateTable({
     name, gameType, deckType, wins, skillLevel, rated,
     draftSetsRaw, draftBoosters, draftConstructionTime, draftCubeName, draftTiming,
@@ -613,14 +569,7 @@ export function useCreateTableForm(onClose: () => void, kind: CreateKind = 'matc
   return {
     kind,
     wizardSteps,
-    activeTab,
-    setActiveTab,
-    activeIndex,
-    goNext,
-    goPrev,
-    goToStep,
-    isLastStep,
-    isFirstStep,
+    invalidSection,
     gameTypes,
     deckTypes,
     playerTypes,
