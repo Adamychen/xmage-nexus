@@ -43,11 +43,11 @@
   transform-origin: bottom center;
 }
 
-.hand-card-slot:hover {
+.hand-zone .hand-card-slot:hover {
   z-index: 50;
 }
 
-.hand-card-slot:hover .hand-card {
+.hand-zone .hand-card-slot:hover .hand-card {
   transform: translateY(-24px) scale(1.06);
   box-shadow: 0 14px 32px var(--shade-5), 0 0 0 2px rgb(var(--gold-rgb) / 0.95);
 }

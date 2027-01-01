@@ -681,7 +681,7 @@ describe('CombatArrowsOverlay — stacking', () => {
   })
 
   it('TGT-10: an arrow still passes under a card lifted out of the hand', () => {
-    const lifted = layers('./HandBar.css').filter((l) => /hand-card-slot:hover/.test(l.selector))
+    const lifted = layers('./HandBar.css').filter((l) => /hand-card-slot\.is-grown/.test(l.selector))
     expect(lifted.length).toBe(1)
     expect(arrowsZ()).toBeLessThan(lifted[0].z)
   })

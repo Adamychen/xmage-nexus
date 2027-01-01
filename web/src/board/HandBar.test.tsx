@@ -15,6 +15,8 @@ vi.mock('./cardPositionRegistry', () => ({
 const pointerEvent = (type: string, x: number) =>
   Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 0 }), { pointerId: 1 })
 const pointer = (type: string, x: number) => window.dispatchEvent(pointerEvent(type, x))
+const pointAt = (el: Element, x: number, y: number, type = 'pointermove', pointerType = 'mouse') =>
+  act(() => void el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y }), { pointerId: 1, pointerType })))
 const pointerDown = (el: Element, x: number) => act(() => void el.dispatchEvent(pointerEvent('pointerdown', x)))
 
 describe('HandBar', () => {
@@ -153,17 +155,100 @@ describe('HandBar', () => {
     expect(onCardClick).toHaveBeenCalledWith('h-2')
   })
 
-  it('emits hover with card + anchor rect, and clears on leave', () => {
+  /** jsdom lays nothing out: 156 px cards, one every 78 px, standing on y 700. */
+  const layOut = (container: HTMLElement) => {
+    container.querySelectorAll<HTMLElement>('.hand-card-slot').forEach((slot) => {
+      const place = () => Array.from(slot.parentElement!.querySelectorAll('.hand-card-slot')).indexOf(slot)
+      Object.defineProperties(slot, {
+        offsetLeft: { get: () => 100 + place() * 78 }, offsetTop: { value: 591 }, offsetWidth: { value: 156 }, offsetHeight: { value: 109 },
+      })
+    })
+  }
+  const cardAt = (container: HTMLElement, i: number) => container.querySelectorAll('.hand-card-slot')[i].querySelector('.card-slot')!
+  const grown = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>('.hand-card-slot.is-grown')).map((s) => s.dataset.handId ?? s.dataset.trailingId)
+
+  it('HND-3: the grown card follows the pointer along the hand, though it covers the next one', () => {
     const onHover = vi.fn()
-    const { container } = render(<HandBar cards={hand()} onHover={onHover} />)
-    const slots = container.querySelectorAll('.hand-card-slot')
-    fireEvent.mouseEnter(slots[1])
-    expect(onHover).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'h-2', name: 'Counterspell' }),
-      expect.anything(),
-    )
-    fireEvent.mouseLeave(slots[1])
-    expect(onHover).toHaveBeenLastCalledWith(null)
+    const { container, getByTestId } = render(<HandBar cards={hand()} onHover={onHover} />)
+    layOut(container)
+    const first = cardAt(container, 0)
+    pointAt(first, 130, 680)
+    expect(grown(container)).toEqual(['h-1'])
+    expect(getByTestId('hand-bar').classList.contains('is-pointed')).toBe(true)
+    expect(onHover).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'h-1' }), expect.anything())
+
+    pointAt(first, 208, 680)
+    expect(grown(container), 'the event is still on the grown card, the pointer is on the next').toEqual(['h-2'])
+    expect(onHover).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'h-2' }), expect.anything())
+    pointAt(cardAt(container, 1), 130, 680)
+    expect(grown(container)).toEqual(['h-1'])
+
+    pointAt(first, 208, 420)
+    expect(grown(container), 'up on the grown card, above the fan, it stays').toEqual(['h-1'])
+
+    fireEvent.pointerLeave(getByTestId('hand-bar'))
+    expect(grown(container)).toEqual([])
+    expect(getByTestId('hand-bar').classList.contains('is-pointed')).toBe(false)
+    expect(onHover).toHaveBeenLastCalledWith(null, undefined)
+  })
+
+  it('HND-3: a click beside the picture of the grown card, or on one it is covering, is a click on it', () => {
+    const onCardClick = vi.fn()
+    const { container } = render(<HandBar cards={hand()} onCardClick={onCardClick} />)
+    layOut(container)
+    pointAt(cardAt(container, 0), 208, 680)
+    fireEvent.click(cardAt(container, 0), { detail: 1, clientX: 208, clientY: 680 })
+    fireEvent.click(container.querySelectorAll('.hand-card-slot')[1], { detail: 1, clientX: 208, clientY: 680 })
+    expect(onCardClick.mock.calls).toEqual([['h-2'], ['h-2']])
+  })
+
+  it('HND-3: a finger grows nothing, and its tap is for the card it touches', () => {
+    const onCardClick = vi.fn()
+    const { container } = render(<HandBar cards={hand()} onCardClick={onCardClick} />)
+    layOut(container)
+    pointAt(cardAt(container, 0), 130, 680)
+    pointAt(cardAt(container, 2), 208, 680, 'pointerdown', 'touch')
+    expect(grown(container)).toEqual([])
+    fireEvent.click(cardAt(container, 2), { detail: 1, clientX: 208, clientY: 680 })
+    expect(onCardClick.mock.calls).toEqual([['h-3']])
+  })
+
+  it('HND-3: the keyboard answers for the card with the focus, wherever the pointer rests', () => {
+    const onCardClick = vi.fn()
+    const { container } = render(<HandBar cards={hand()} onCardClick={onCardClick} />)
+    layOut(container)
+    pointAt(cardAt(container, 0), 208, 680)
+    fireEvent.keyDown(cardAt(container, 2), { key: 'Enter' })
+    expect(onCardClick.mock.calls).toEqual([['h-3']])
+  })
+
+  it('HND-3, HND-5: the card pressed is the grown one and stays so while it is dragged', () => {
+    const { container } = render(<HandBar cards={hand()} />)
+    layOut(container)
+    container.querySelectorAll<HTMLElement>('.hand-card-slot').forEach((slot, i) => {
+      const card = slot.querySelector('.hand-card') as HTMLElement
+      card.getBoundingClientRect = () => ({ left: 100 + i * 78, width: 156, top: 0, height: 218 }) as DOMRect
+    })
+    pointAt(cardAt(container, 0), 200, 680)
+    pointAt(cardAt(container, 0), 200, 680, 'pointerdown')
+    pointAt(cardAt(container, 0), 290, 680)
+    expect(grown(container)).toEqual(['h-2'])
+    act(() => pointer('pointermove', 400))
+    expect(Array.from(container.querySelectorAll<HTMLElement>('.hand-card-slot')).map((s) => s.dataset.handId)).toEqual(['h-1', 'h-3', 'h-2'])
+    expect(grown(container)).toEqual(['h-2'])
+  })
+
+  it('HND-3: when the grown card leaves the hand, the one now under the still pointer takes its place', () => {
+    const onHover = vi.fn()
+    const { container, rerender } = render(<HandBar cards={hand()} onHover={onHover} />)
+    layOut(container)
+    pointAt(cardAt(container, 0), 130, 680)
+    const { 'h-1': _played, ...rest } = hand()
+    rerender(<HandBar cards={rest} onHover={onHover} />)
+    expect(grown(container)).toEqual(['h-2'])
+    fireEvent.pointerOver(document.body)
+    expect(grown(container), 'a pointer seen elsewhere has left the hand').toEqual([])
+    expect(onHover).toHaveBeenLastCalledWith(null, undefined)
   })
 
   it('TGT-5, HND-4: marks playable and targetable cards', () => {
@@ -185,6 +270,7 @@ describe('HandBar', () => {
       })
     }
     const ids = () => Array.from(container.querySelectorAll<HTMLElement>('.hand-card-slot')).map((s) => s.dataset.handId)
+    layOut(container)
     mockRects()
     pointerDown(container.querySelectorAll('.hand-card-slot')[0], 50)
     act(() => pointer('pointermove', 280))
@@ -206,6 +292,7 @@ describe('HandBar', () => {
   it('HND-5: treats a press without movement as a plain click', () => {
     const onCardClick = vi.fn()
     const { container } = render(<HandBar cards={hand()} onCardClick={onCardClick} />)
+    layOut(container)
     const slot = container.querySelectorAll('.hand-card-slot')[1]
     pointerDown(slot, 10)
     act(() => {

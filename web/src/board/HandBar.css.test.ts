@@ -69,18 +69,36 @@ describe('the commander drawn with the fan', () => {
   })
 })
 
+describe('the card pointed at', () => {
+  it('HND-3: no pose of the fan hangs on the browser hover, which the grown card would keep to itself', () => {
+    expect(css).not.toMatch(/hand-card-slot[\w.-]*:hover/)
+    expect(css).not.toMatch(/\.hand-bar:hover/)
+  })
+
+  it('HND-3: the neighbours of the grown card stay where they are', () => {
+    expect(css).not.toMatch(/--shift/)
+    expect(css).not.toMatch(/\.is-grown\s*[+~]/)
+  })
+
+  it('HND-1, HND-3: a card takes the pointer beyond its picture only while the hand is pointed at', () => {
+    const pads = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /hand-card-slot[^,{]*::before/.test(m[1]))
+    expect(pads.length).toBeGreaterThan(0)
+    for (const pad of pads) expect(pad[1].trim()).toMatch(/^\.hand-bar\.is-pointed /)
+  })
+})
+
 describe('BRD-34: the commander at the end of the fan answers a hover', () => {
   const bar = readFileSync(fileURLToPath(new URL('./HandBar.css', import.meta.url)), 'utf8')
 
   it('BRD-34: pointing at it grows the picture and its cost together, from its own bottom edge', () => {
-    const hover = /\.hand-bar \.hand-card-slot\.hand-trailing:hover \.hand-trailing-card,\s*\n\.hand-bar \.hand-card-slot\.hand-trailing:hover \.hand-card-cost \{([^}]*)\}/.exec(bar)
+    const hover = /\.hand-bar \.hand-card-slot\.hand-trailing\.is-grown \.hand-trailing-card,\s*\n\.hand-bar \.hand-card-slot\.hand-trailing\.is-grown \.hand-card-cost \{([^}]*)\}/.exec(bar)
     expect(hover, 'the picture and the cost share one hover pose').not.toBeNull()
     expect(hover![1]).toMatch(/scale\(var\(--cmd-hover-scale\)\)/)
     expect(hover![1]).toMatch(/translateY\(calc\(-0\.7 \* var\(--cmd-w\)\)\)/)
   })
 
   it('BRD-34: the whole card shows while it is pointed at', () => {
-    const grown = /\.hand-bar \.hand-card-slot\.hand-trailing:hover \.hand-trailing-card \{([^}]*)\}/.exec(bar)
+    const grown = /\.hand-bar \.hand-card-slot\.hand-trailing\.is-grown \.hand-trailing-card \{([^}]*)\}/.exec(bar)
     expect(grown![1]).toMatch(/clip-path:\s*none/)
   })
 
