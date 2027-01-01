@@ -14,6 +14,18 @@ function block(selector: string): string {
   return ''
 }
 
+/** How far outside the card its ring and its glow reach: the largest spread plus blur, in px. */
+function shadowReach(body: string): number {
+  const shadow = /box-shadow:\s*([^;]+);/.exec(body)![1]
+  return Math.max(...[...shadow.matchAll(/0 0 (\d+)(?:px)?(?: (\d+)px)? /g)].map((m) => Number(m[1]) + Number(m[2] ?? 0)))
+}
+
+/** The four insets of a clip that is nothing but an inset: a corner listed after them that the
+ *  browser cannot read drops the whole declaration, and the card shows entire. */
+function clipInsets(body: string): string[] {
+  return /clip-path:\s*inset\((-?\d+(?:px|%)?) (-?\d+(?:px|%)?) (-?\d+(?:px|%)?) (-?\d+(?:px|%)?)\);/.exec(body)?.slice(1) ?? []
+}
+
 describe('the commander of a hand drawn as a zone', () => {
   it('BRD-34: a watched seat and a panel copy read it as the top half of a bigger card', () => {
     const slot = block('.hand-zone > .hand-zone-commander')
@@ -23,10 +35,21 @@ describe('the commander of a hand drawn as a zone', () => {
     expect(slot).toMatch(/width:\s*var\(--cmd-w\)/)
   })
 
-  it('BRD-34: the card keeps its height in that box and is clipped at the waist', () => {
+  it('BRD-34: the card keeps its height in that box and hangs from its top edge', () => {
     const card = block('.hand-zone > .hand-zone-commander .hand-trailing-card')
     expect(card).toMatch(/height:\s*calc\(var\(--cmd-w\)\s*\*\s*88\s*\/\s*63\)/)
-    expect(card).toMatch(/clip-path:\s*inset\(0 0 50% 0/)
     expect(card).toMatch(/inset:\s*0 0 auto 0/)
+  })
+
+  it('BRD-34: only the top half shows, with room over it and beside it for the gold ring and its glow', () => {
+    const card = block('.hand-zone > .hand-zone-commander .hand-trailing-card')
+    const reach = shadowReach(block('.hand-commander .hand-trailing-card'))
+    expect(reach, 'the ring and the glow are there to be kept').toBeGreaterThan(0)
+    const [top, right, bottom, left] = clipInsets(card)
+    expect(bottom).toBe('50%')
+    for (const side of [top, right, left]) {
+      expect(side).toMatch(/^-\d+px$/)
+      expect(-parseFloat(side)).toBeGreaterThanOrEqual(reach)
+    }
   })
 })
