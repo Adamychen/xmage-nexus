@@ -67,4 +67,5 @@ export const TABLE = {
   learn: 'learn-test',
   cardOverlays: 'card-overlays-test',
   manaTapPaint: 'mana-tap-paint-test',
+  pilePicks: 'pile-picks-test',
 } as const

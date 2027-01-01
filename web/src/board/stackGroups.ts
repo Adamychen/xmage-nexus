@@ -22,6 +22,9 @@ export interface GroupStackablesOpts {
   /** CMB-17: what a creature is doing in the combat, so attackers of one seat pile together and
    *  apart from the ones attacking someone else (`combatPileKeys`). */
   combatKeys?: Map<string, string>
+  /** TGT-13: what tells copies of one pile apart while the player picks among them. Only a pile
+   *  whose copies differ comes apart, so the others keep their key. */
+  traitOf?: (id: string, perm: PermanentView) => string
 }
 
 function hasCounters(perm: PermanentView): boolean {
@@ -50,6 +53,12 @@ function sicknessFlag(perm: PermanentView): string {
 /** BRD-84: a phased-out copy is not here, so it does not stand in the pile of the ones that are. */
 function phasedFlag(perm: PermanentView): string {
   return perm.phasedIn === false ? ':out' : ''
+}
+
+/** TGT-13: what a pile does not show but a player picking among its copies has to see. */
+export function pickTrait(perm: PermanentView): string {
+  const counters = (perm.counters ?? []).map((counter) => `${counter.name}x${counter.count}`).sort()
+  return JSON.stringify([perm.rules ?? [], counters, perm.cardTypes ?? [], perm.power, perm.toughness, perm.damage ?? 0, perm.copy === true, hasAlteredFace(perm)])
 }
 
 export function stackGroupKeyOf(
@@ -84,20 +93,29 @@ export function groupStackables(
   opts: GroupStackablesOpts = {},
 ): { groups: StackGroup[]; solos: [string, PermanentView][] } {
   const byKey = new Map<string, StackGroup>()
+  const traits = new Map<string, string[]>()
   const order: StackGroup[] = []
   for (const [id, perm] of entries) {
     const slot = stackGroupKeyOf(id, perm, kind, opts.excludeIds, opts.combatKeys?.get(id))
     if (!slot) continue
-    let group = byKey.get(slot.key)
+    let key = slot.key
+    if (opts.traitOf) {
+      const trait = opts.traitOf(id, perm)
+      const seen = traits.get(key) ?? []
+      if (!seen.includes(trait)) traits.set(key, [...seen, trait])
+      const nth = traits.get(key)!.indexOf(trait)
+      if (nth > 0) key = `${key}:${nth}`
+    }
+    let group = byKey.get(key)
     if (!group) {
-      group = { key: slot.key, name: slot.name, kind: slot.groupKind, items: [] }
-      byKey.set(slot.key, group)
+      group = { key, name: slot.name, kind: slot.groupKind, items: [] }
+      byKey.set(key, group)
       order.push(group)
     }
     group.items.push([id, perm])
   }
-  /** BRD-20: a pile holds the whole group. Copies that the game is asking the player to pick leave
-   *  it through `excludeIds`, so a pile never hides a card that has to be reachable. */
+  /** BRD-20: a pile holds the whole group. A copy that has to be told from the others leaves it
+   *  through `excludeIds` or `traitOf`, so a pile never hides a card that has to be reachable. */
   const groups = order.filter((g) => g.items.length >= (opts.min ?? STACK_GROUP_MIN))
   const groupedIds = new Set<string>()
   for (const g of groups) for (const [id] of g.items) groupedIds.add(id)

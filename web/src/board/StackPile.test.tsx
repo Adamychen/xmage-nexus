@@ -43,6 +43,34 @@ describe('StackPile', () => {
     expect(relayoutEvents(spy)).toBeGreaterThan(0)
   })
 
+  it('TGT-13: a pile a target is picked from closes, does not fan and takes one copy per key press', () => {
+    const onPick = vi.fn()
+    const pile = (pick?: 'source') => (
+      <div className="permanents-band">
+        <StackPile className="stack-group" name="Forest" count={3} cardIds={['a', 'b', 'c']} fanOnBadge pick={pick} onPick={pick ? onPick : undefined}>
+          <div className="card-slot" />
+          <div className="card-slot" />
+          <div className="card-slot" />
+        </StackPile>
+      </div>
+    )
+    const { container, rerender } = render(pile())
+    const el = container.querySelector<HTMLElement>('.stack-group')!
+    fireEvent.click(el.querySelector('button')!)
+    expect(el.dataset.spread).toBe('')
+
+    rerender(pile('source'))
+    expect(el.dataset.spread).toBeUndefined()
+    expect(el.querySelector('button')).toBeNull()
+    fireEvent.pointerEnter(el)
+    vi.advanceTimersByTime(2_000)
+    expect(el.dataset.spread).toBeUndefined()
+
+    fireEvent.keyDown(el, { key: 'Enter' })
+    fireEvent.keyDown(el, { key: 'Enter', repeat: true })
+    expect(onPick).toHaveBeenCalledOnce()
+  })
+
   it('BRD-20: a pile of more copies than a fan can show stays closed', () => {
     const slots = (n: number) => Array.from({ length: n }, (_, i) => <div key={i} className="card-slot" />)
     const ids = (n: number) => Array.from({ length: n }, (_, i) => `c${i}`)

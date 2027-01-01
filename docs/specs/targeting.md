@@ -35,13 +35,14 @@ pills follow the same split, and a targetable player bar pulses three times, not
 ### TGT-3 · A target click is acknowledged at once and sent once
 Clicking a target marks it as chosen-pending immediately, before the server answers. Further
 clicks on the same target are ignored until the server's echo confirms it (or 3 s pass without
-one). Once the server reports it chosen, clicking it again sends it again, which un-chooses it.
+one). Once the server reports it chosen, clicking it again sends it again, which un-chooses it,
+although the prompt no longer lists it among what can be picked.
 
 - Why: the latency work of plan4 §5.4 (`791af62e87`) made every click acknowledge in under
   100 ms. The engine keeps only the latest answer that arrives while it is busy, and re-sending a
   chosen UUID removes it (`docs/lessons.md`, multi-card choices), so a double click would undo the
   pick.
-- Guard: `src/board/CardSlot.test.tsx` · `e2e/latency.spec.ts`
+- Guard: `src/board/CardSlot.test.tsx` · `src/board/useBoardPresenter.test.ts` · `e2e/latency.spec.ts`
 
 ### TGT-4 · A click on a legal target picks it
 While a target is being chosen, a click on a legal target sends it as the target, even when the
@@ -63,14 +64,18 @@ nor playable take no click.
   `docs/lessons.md`).
 - Guard: `src/board/PileOverlay.test.tsx` · `src/game/InfoWindows.test.tsx` · `src/board/HandViewer.test.tsx` · `src/board/HandBar.test.tsx`
 
-### TGT-6 · A legal target is never folded into a group
-Piles that collapse identical permanents (lands, tokens) leave a legal target out as its own card.
-The player always clicks the exact object the server will receive. The stack folds nothing into
-anything any more (STK-4), so this is a rule about the battlefield now.
+### TGT-6 · A legal target the player can tell from the others is never folded into a group
+Piles that collapse identical permanents (lands, tokens) leave out, as a card of its own, a legal target
+that is not the same as its copies to whoever picks: one that something on the stack already points at,
+one with counters, one whose text reads differently. When the question shares an amount out ("to divide
+3 damage", "to distribute 2 counters") every legal target stands alone, because what each copy gets is
+about to make it different. Copies that are the same in all of that are picked from their pile (TGT-13).
+The stack folds nothing into anything any more (STK-4), so this is a rule about the battlefield now.
 
 - Why: on the stack, so that the targeting click stayed per entry (`90b4c9be46`), until the
   cascade stopped folding at all; on the battlefield, the review in `8fbb005e7b` ("stacks exclude
-  targets and attachments").
+  targets and attachments"). Until 2027-01-01 it left out every legal target, which broke a pile of
+  eight tokens into eight cards to choose copies nobody could tell apart (TGT-13).
 - Guard: `src/board/BoardZone.battlefield.test.tsx` · `src/board/stackGroups.test.ts`
 
 ### TGT-7 · A target on the stack brings the stack into view
@@ -158,3 +163,26 @@ in view.
   the defender's chip on its way, and the 35 % bow made every arrow a loop. The sides that face each
   other give the same reading with a third of the curve.
 - Guard: `src/board/CombatArrowsOverlay.test.tsx`
+
+### TGT-13 · Identical targets are picked from their pile, and nothing else on the board moves
+While a target question is open, copies that are the same to the player and can all be picked stay in
+one pile, and each click on the pile picks one more. The picked copies are a second pile right beside
+it, in the red of a chosen target, with a check and their count, and a click on that one gives a copy
+back. Both are piles whatever they hold, one or two copies included. A copy the question does not
+offer is never in the same pile as the ones it does, and the ones TGT-6 names are cards of their own.
+
+From the first pick to the last, and between an answer and the prompt that follows it, every other card
+keeps its place and its size: the pile keeps room for the copies that can leave it from the moment the
+question opens. The pile does not fan out meanwhile, a land pile's count opens nothing, and the card on
+top still shows its preview. Clicks faster than the server count one copy each: they go out in order, one
+answer per prompt (PRM-17), never the same copy twice and never more than the question takes, and they
+are dropped if the server rejects one or asks something else. A question for a single target takes one
+copy and leaves the pile whole. It is the same for creature tokens, other tokens and lands, on any seat's
+board, with the mouse, a touch or the keyboard (Enter or Space, one copy per press).
+
+- Why: paying "Tap four untapped tokens you control" (Baylen, the Haymaker) broke a pile of eight tokens
+  into eight cards, and the board was laid out again on every pick, because the engine asks once per copy
+  and the client closed the pile between one prompt and the next (user report, 2027-01-01). The engine
+  leaves the chosen ones out of `possibleTargets` and lists them in `chosenTargets`, so a click on one has
+  to be sent although it is not on offer.
+- Guard: `src/game/targetPicks.test.ts` · `src/game/useTargetPicks.test.ts` · `src/board/BoardZone.pilePicks.test.tsx` · `src/board/StackPile.test.tsx` · `src/board/stackGroups.test.ts` · `src/board/layout/itemModel.test.ts` · `src/dev/galleryFixtures.test.ts` · `e2e/pile-picks.spec.ts`

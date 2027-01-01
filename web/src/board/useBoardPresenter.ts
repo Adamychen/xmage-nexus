@@ -219,11 +219,12 @@ export function useBoardPresenter(args: BoardPresenterArgs): BoardPresenter {
   const handleCardClick = useCallback(
     (id: string) => {
       if (combatSelectable.includes(id) || combatChosen.includes(id)) onCombatClick?.(id)
-      else if (targetIds.includes(id)) onTargetClick?.(id)
+      // TGT-3: the engine takes the chosen ones out of what it offers, and sending one again returns it.
+      else if (targetIds.includes(id) || chosenTargetIds.includes(id)) onTargetClick?.(id)
       else if (playableIds.includes(id)) onPlayableClick?.(id)
       else if (manaFeedbackActive) onPlayableClick?.(id)
     },
-    [combatSelectable, combatChosen, targetIds, playableIds, manaFeedbackActive, onCombatClick, onTargetClick, onPlayableClick]
+    [combatSelectable, combatChosen, targetIds, chosenTargetIds, playableIds, manaFeedbackActive, onCombatClick, onTargetClick, onPlayableClick]
   )
 
   useSceneBridge({

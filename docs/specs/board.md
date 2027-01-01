@@ -320,8 +320,9 @@ the same card (BRD-64). So fifteen 1/1 Goblins are one pile;
 give seven of them +1/+0 and those seven leave for a pile of 2/1 Goblins; make seventeen more and they
 stay apart while they cannot attack, joining the ready ones on the turn their sickness ends. A copy with
 counters, with damage marked, with something attached, mutated, face down or disguised is in no pile at
-all, and neither is one the game is asking the player to pick (a target, an attacker, a blocker), which
-leaves its pile for as long as the question lasts.
+all. A question of the game does not open a pile: the attackers and blockers (CMB-15) and the targets
+(TGT-13) are taken out of it one click at a time, and only the copies already taken, or one the player
+can tell from the rest, stand outside it.
 A pile is drawn as its top card with each other copy a dim edge just behind it, and the
 count badge in the corner, which is where the number is read; it shows at most five of those edges, so a
 pile of fifty takes the width of a pile of five instead of growing one edge per card.

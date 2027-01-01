@@ -241,8 +241,8 @@ While the game is asking which creatures attack or block, a pile of identical cr
 pile. Only a copy the player has already committed leaves it: one picked, one attacking, one
 blocking. The pile itself takes the click, and each click takes one more copy out of it and into
 the combat, until the player stops or the pile runs out; it does not fan open while that question
-is on screen, because the pile is what the player is aiming at. A copy the game asks the player to
-pick for something else (a target) still leaves the pile, as it always did (BRD-20).
+is on screen, because the pile is what the player is aiming at. A target question takes its copies
+from the pile in the same way, and keeps the ones taken in a pile of their own (TGT-13).
 
 - Why: every untapped creature can be picked at the declare step, and the board took every one of
   them out of its pile, so a table of seventeen Goblins burst into seventeen cards the moment the
