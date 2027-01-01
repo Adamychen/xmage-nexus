@@ -178,7 +178,9 @@ test.describe('Picking copies out of a pile', () => {
 
   test('TGT-13: a question for one target takes one copy and leaves the pile whole', async ({ page }) => {
     const run = newRun()
-    await withFakeServer(() => pilePicksScenario({ pool: SOLDIERS, count: 1, delayMs: 400, message: 'Select a token you control' }, run), async () => {
+    let close = () => {}
+    const closeAfter = new Promise<void>((resolve) => { close = resolve })
+    await withFakeServer(() => pilePicksScenario({ pool: SOLDIERS, count: 1, closeAfter, message: 'Select a token you control' }, run), async () => {
       await quickStartGame(page, { prefix: 'pps' })
       await useLayout(page, LAYOUTS[0].settings)
       const source = page.locator('.player-zone:not(.mirrored) .stack-group[data-stack-name="Soldier"]')
@@ -189,6 +191,7 @@ test.describe('Picking copies out of a pile', () => {
       await expect.poll(() => run.answers.length).toBe(1)
       await expect(source).toHaveAttribute('data-count', '8')
       expect((await stop()).moved).toEqual([])
+      close()
       await expect.poll(() => run.done).toBe(true)
       expect(run.answers).toHaveLength(1)
     })
