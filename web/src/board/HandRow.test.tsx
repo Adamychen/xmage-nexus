@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import HandRow from './HandRow'
 import { getState, setState } from '../state/state'
 import { normalizeHandRow } from './cardOverlays'
@@ -32,6 +32,30 @@ describe('HandRow', () => {
   it('renders nothing for an empty hand', () => {
     const { container } = render(<HandRow cards={{}} />)
     expect(container.firstChild).toBeNull()
+  })
+})
+
+describe('HandRow on the board', () => {
+  it('HND-7: the board leaves the row its height while it holds a card, and gets it back after', () => {
+    setState({ settings: { ...getState().settings, cardRender: 'image', handRow: true, handRailWidth: 120 } })
+    const board = (cards: Record<string, CardView>) => <div className="board-wrap"><div><HandRow cards={cards} /></div></div>
+    const { container, rerender } = render(board(hand))
+    const wrap = container.querySelector<HTMLElement>('.board-wrap')!
+    const row = container.querySelector<HTMLElement>('.hand-row')!
+    expect(wrap.style.getPropertyValue('--hand-reserve')).toBe(row.style.height)
+    expect(parseFloat(row.style.height)).toBeGreaterThan(0)
+    rerender(board({}))
+    expect(wrap.style.getPropertyValue('--hand-reserve')).toBe('')
+  })
+
+  it.each(['image', 'rendered'] as const)('HND-7: pointing at a card tells the board which one, %s cards', (cardRender) => {
+    setState({ settings: { ...getState().settings, cardRender, handRow: true } })
+    const seen: Array<string | undefined> = []
+    const { container } = render(<HandRow cards={hand} onHover={(card) => seen.push(card?.name)} />)
+    const card = container.querySelector('[data-hand-id="a"]')!
+    fireEvent.mouseEnter(card)
+    fireEvent.mouseLeave(card)
+    expect(seen).toEqual(['Opt', undefined])
   })
 })
 

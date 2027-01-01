@@ -26,6 +26,7 @@ import {
   HAND_BAR_PADDING_Y,
 } from './handSizing'
 import { costWithCommanderTax } from './commanders'
+import { ownSidePanels, sidePanelsBeside } from './handSidePanels'
 import { handDropIndex, moveHandCard, reconcileHandOrder } from './handOrder'
 import { useDrawSlide } from './useDrawSlide'
 import { useSettings } from '../state/store'
@@ -35,16 +36,12 @@ import './drawSlide.css'
 
 const HAND_DRAG_THRESHOLD_PX = 8
 const NO_TRAILING: HandTrailingCard[] = []
-/** Side panels the hand must not cover: the bottom-left player panel (its mana pool row) and the command wheel. */
-const HAND_SIDE_PANELS = '.pz-bottom-row:not(.arena-own-row), [data-testid="game-dock"], .spotlight-panel, .hand-side-panel'
-const SCALED_COPY = '.spotlight-copy'
 /** BRD-21: the bar's card size feeds the reserve it leaves the board, which feeds the width it
  *  measures itself from, so two answers close together chase each other. The sizes are whole pixels
  *  now (`computeHandBarSizing`), which is what stops the chase without giving the bar a memory of
  *  the path it came by; half a pixel of slack is enough to absorb a rounding of the measurement. */
 const CARD_W_HYSTERESIS_PX = 0.5
 const RESERVE_HYSTERESIS_PX = 1
-const SPOTLIGHT_MAIN_ROW = '.spotlight-main .pz-bottom-row'
 import { BOARD_RELAYOUT_EVENT } from './layout/relayout'
 import './targetZone.css'
 
@@ -197,12 +194,7 @@ export default function HandBar({
       const hostRect = host.getBoundingClientRect()
       if (hostRect.width <= 0) return
       const barRect = el.getBoundingClientRect()
-      const panels = Array.from(scope.querySelectorAll<HTMLElement>(HAND_SIDE_PANELS))
-        .filter((panel) => !panel.closest(SCALED_COPY) && !panel.matches(SPOTLIGHT_MAIN_ROW))
-        .filter((panel) => {
-          const r = panel.getBoundingClientRect()
-          return r.width > 0 && r.top < barRect.bottom && r.bottom > barRect.top
-        })
+      const panels = sidePanelsBeside(scope, barRect)
       const dockPanel = panels.map((panel) => panel.dataset.testid === 'game-dock')
       const panelRects = panels.map((panel) => panel.getBoundingClientRect())
       // BRD-6: with a side panel the hand belongs to the board being played on, so its band is the
@@ -280,9 +272,7 @@ export default function HandBar({
     window.addEventListener(BOARD_RELAYOUT_EVENT, measure)
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     ro?.observe(host)
-    scope.querySelectorAll<HTMLElement>(HAND_SIDE_PANELS).forEach((panel) => {
-      if (!panel.closest(SCALED_COPY)) ro?.observe(panel)
-    })
+    ownSidePanels(scope).forEach((panel) => ro?.observe(panel))
     const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measure)
     mo?.observe(scope, { childList: true })
     return () => {

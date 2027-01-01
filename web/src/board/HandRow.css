@@ -1,11 +1,31 @@
 .hand-row {
   display: flex;
   flex-direction: row;
-  align-items: stretch;
+  align-items: flex-start;
   gap: var(--sp-3);
-  padding: var(--sp-3);
   overflow-x: auto;
   overflow-y: hidden;
+  /* HND-7: on the floor of the own board, between the piles and the action button. `safe`, because
+     what a centred row overflows to the left of a scroller cannot be reached. */
+  position: absolute;
+  bottom: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  justify-content: safe center;
+}
+
+/* The bar lives in the air under the cards, so a row that scrolls is no taller than one that fits. */
+.hand-row::-webkit-scrollbar {
+  height: 8px;
+}
+
+.hand-row::-webkit-scrollbar-thumb {
+  background: var(--line-2);
+  border-radius: var(--r-2xs);
+}
+
+.hand-row::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .hand-row-card {
