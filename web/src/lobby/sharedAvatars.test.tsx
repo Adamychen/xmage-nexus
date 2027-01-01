@@ -19,6 +19,7 @@ const CHOSEN: Record<string, number> = { Ana: 12, Bea: 24, Cid: 1004 }
 
 /** What two browsers had stored before the rule, each from its own earlier games. */
 const MEMORY_KEY = 'xmage_nexus_avatar_cache'
+const stored = new Map<string, string>()
 const MEMORY_OF_ANA = { ana: 12, bea: 10, cid: 10, dani: 19 }
 const MEMORY_OF_BEA = { ana: 30, bea: 24, dani: 10 }
 
@@ -73,7 +74,8 @@ function picturesIn(container: HTMLElement): Record<string, string | null> {
 
 function viewer(name: string, memory: Record<string, number>, users = USERS) {
   cleanup()
-  localStorage.setItem(MEMORY_KEY, JSON.stringify(memory))
+  stored.clear()
+  stored.set(MEMORY_KEY, JSON.stringify(memory))
   setState({
     phase: 'staging',
     stagingTableId: TABLE.tableId,
@@ -101,9 +103,17 @@ const gameSeats = () => picturesIn(render(
 ).container)
 
 describe('APR-7: everybody sees the picture each player chose', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    stored.clear()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => { stored.set(k, v) },
+      removeItem: (k: string) => { stored.delete(k) },
+    })
+  })
   afterEach(() => {
     cleanup()
+    vi.unstubAllGlobals()
     setState({ conn: null, stagingTableId: null, lobby: null, phase: 'idle' })
   })
 
@@ -158,9 +168,9 @@ describe('APR-7: everybody sees the picture each player chose', () => {
 
   it('APR-7: drawing a picture stores nothing in the browser', () => {
     viewer('Ana', {})
-    localStorage.clear()
+    stored.clear()
     render(<AvatarImage avatarId={15} username="Dani" />)
-    expect(localStorage.length).toBe(0)
+    expect([...stored.keys()]).toEqual([])
   })
 
   it('APR-7: I see my own choice even when nobody reports it', () => {
