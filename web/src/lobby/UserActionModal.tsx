@@ -164,7 +164,7 @@ export default function UserActionModal({
           {!isMe && (
             <ActionButton
               className={isFriend ? 'unfriend-btn' : 'friend-btn'}
-              icon="heart"
+              icon="users"
               title={isFriend ? t('lobby', 'useraction_friend_remove') : t('lobby', 'useraction_friend_add')}
               desc={isFriend
                 ? t('lobby', 'useraction_friend_remove_desc')

@@ -96,7 +96,7 @@ export default function PlayerProfileModal({
             </span>
             <div className="profile-inspect-actions">
               {targetUser && (
-                <Button variant="subtle" size="sm" icon="heart" onClick={() => toggleFriend(targetUser.userName)}>
+                <Button variant="subtle" size="sm" icon="users" onClick={() => toggleFriend(targetUser.userName)}>
                   {t('lobby', listHas(friends, targetUser.userName) ? 'useraction_friend_remove' : 'useraction_friend_add')}
                 </Button>
               )}
@@ -236,7 +236,7 @@ export default function PlayerProfileModal({
               <div className="profile-ignored-list">
                 {friends.map((name) => (
                   <div key={name} className="profile-ignored-item">
-                    <span className="ignored-item-name"><Icon name="heart" size={12} /> {name}</span>
+                    <span className="ignored-item-name"><Icon name="users" size={12} /> {name}</span>
                     <Button variant="subtle" size="sm"
                       onClick={() => toggleFriend(name)}
                       title={t('lobby', 'friends_remove') + ' ' + name}>

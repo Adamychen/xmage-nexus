@@ -84,7 +84,7 @@ export default function FloatingChat({
           <ChipButton active={!friendsOnly} onClick={() => onViewChange('users')}>
             {t('common', 'all')} <Chip size="xs">{users.length}</Chip>
           </ChipButton>
-          <ChipButton icon="heart" activeTone="ok" active={friendsOnly} onClick={() => onViewChange('friends')}>
+          <ChipButton icon="users" activeTone="ok" active={friendsOnly} onClick={() => onViewChange('friends')}>
             {t('lobby', 'users_filter_friends')} <Chip size="xs">{onlineFriends.length}</Chip>
           </ChipButton>
         </div>

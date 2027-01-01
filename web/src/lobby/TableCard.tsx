@@ -63,7 +63,7 @@ export default function TableCard({ tTable, users, username, avatarId, stagingTa
 
       <div className="tc-meta">
         {seatedFriends.length > 0 && (
-          <Chip tone="ok" icon="heart" className="table-friends" title={t('lobby', 'friends_at_table', { names: seatedFriends.join(', ') })}>
+          <Chip tone="ok" icon="users" className="table-friends" title={t('lobby', 'friends_at_table', { names: seatedFriends.join(', ') })}>
             {seatedFriends[0]}{seatedFriends.length > 1 ? ` +${seatedFriends.length - 1}` : ''}
           </Chip>
         )}

@@ -503,7 +503,7 @@ export default function TableFilterBar({ tables, filters, onChange, onReset, tit
               <Checkbox
                 checked={filters.friendsOnly}
                 onChange={(next) => onChange({ ...filters, friendsOnly: next })}
-                icon="heart"
+                icon="users"
                 label={t('lobby', 'filter_friends_only')}
               />
             </div>
