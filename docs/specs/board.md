@@ -210,11 +210,16 @@ arrows to them stay visible.
 Every arrow the board draws — attackers and blockers (CMB-4) and what a spell or ability points at
 (TGT-9) — whose end is a card or player shown in a copy starts or ends on that card or that copy's
 player portrait, at its scaled-down position, so what each attack, spell or ability points at is
-readable without swapping.
+readable without swapping. They follow the boards: when another board takes the main area, by a click
+(BRD-7), a declaration (BRD-9) or a new turn (BRD-71), or the panel is resized (BRD-13), scrolled,
+hidden or shown, every arrow is on its card as soon as both its ends are drawn, with no view from the
+server in between. A swap never paints a frame with an arrow missing or where its card used to be.
 
 - Why: the issue pointed at EDHPlay, where players draw such arrows by hand, and noted that Nexus
-  already knows targets and attackers.
-- Guard: `src/board/CombatArrowsOverlay.test.tsx`
+  already knows targets and attackers. Swapping boards in a combat took the arrows away, and they
+  came back only when something else made them be read again (user report, 31-dec-2026): a copy is
+  hidden until it is measured, and taking its scale resizes nothing that anyone was watching.
+- Guard: `src/board/CombatArrowsOverlay.test.tsx` · `src/board/ScaledCopy.test.tsx` · `e2e/spotlight-arrows.spec.ts`
 
 ### BRD-11 · The control strip sits in its own top bar above every board
 The turn counter, the phase ladder (BRD-62), the turn-order ring and the right-hand controls
