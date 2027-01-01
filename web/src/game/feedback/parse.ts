@@ -43,6 +43,7 @@ import {
   targetZoneOf,
 } from './record'
 import { defaultText } from './text'
+import { parseAmountSplit } from './amountSplit'
 import { sanitizePromptText } from './promptText'
 import { targetProgress } from './progress'
 
@@ -275,8 +276,12 @@ function parseFeedbackPrompt(
       // cuando MultiAmountType.isCanCancel(): sin esa bandera el motor espera valores
       // numéricos y un false no es una respuesta válida -> no ofrecer cancelar.
       const canCancel = asRecord(data.options).canCancel === true
-      const { message: multiMessage, sourceName } = messageWithSource(message, data)
-      return prompt(method, gameId, t('game', 'multi_amount_title'), multiMessage, 'multiString', [], { min: minSum, max: maxSum }, items, undefined, canCancel ? false : true, sourceName)
+      const split = parseAmountSplit(asRecord(data.options))
+      const { message: multiMessage, sourceName } = messageWithSource(split.header ?? message, data)
+      const fp = prompt(method, gameId, split.title ?? t('game', 'multi_amount_title'), multiMessage, 'multiString', [], { min: minSum, max: maxSum }, items, undefined, canCancel ? false : true, sourceName)
+      fp.split = split
+      if (split.source?.id) fp.sourceId = split.source.id
+      return fp
     }
     case 'GAME_CHOOSE_MODE': {
       const abilities = asRecord(raw)

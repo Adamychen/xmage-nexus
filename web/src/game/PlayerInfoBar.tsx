@@ -128,8 +128,11 @@ export default function PlayerInfoBar({
     ? game.activePlayerId === player.playerId
     : !!player.isActive
   const timeLeft = useTickingTimer(player.priorityTimeLeftSecs, hasPriority)
-  const unlimitedTime = isUnlimitedTime(player.priorityTimeLeftSecs)
-  const hasTimer = !unlimitedTime && ((player.priorityTimeLeftSecs != null && player.priorityTimeLeftSecs > 0) || !!player.timerActive)
+  // BRD-90: a game without a limit sends 0 seconds, the same as a player who ran out. Only the
+  // limit of the game (0 = none) tells them apart; timerActive follows priority, timed or not.
+  const secsLeft = player.priorityTimeLeftSecs ?? 0
+  const ranOut = (game?.priorityTime ?? 0) > 0 && !!player.timerActive
+  const hasTimer = !isUnlimitedTime(secsLeft) && (secsLeft > 0 || ranOut)
   const isTimeLow = hasTimer && timeLeft > 0 && timeLeft <= 30
   const timerTier = !isTimeLow ? '' : timeLeft <= 5 ? 'critical' : timeLeft <= 10 ? 'urgent' : 'warn'
   const [turnStarted, clearTurnStarted] = useChangeFlag(isTurnActive)

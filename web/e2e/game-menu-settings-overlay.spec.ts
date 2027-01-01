@@ -150,6 +150,52 @@ test('DLG-15: the priority menu opens over the stack', { tag: '@board' }, async 
   expect(hit!.inMenu, `the stack paints over the menu: ${hit!.tag}`).toBe(true)
 })
 
+const LANGUAGES = ['es', 'en', 'de', 'fr', 'it', 'pt', 'ja', 'ru', 'zhs']
+
+/** A wide screen, two phones standing up and the same two lying down. */
+const WINDOWS = [[1366, 768], [390, 844], [320, 568], [844, 390], [568, 320]] as const
+
+for (const [width, height] of WINDOWS) {
+  test(`DLG-16: the whole game menu fits at ${width}x${height}, in every language`, { tag: '@board' }, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await dismissSetupWizard(page)
+    const game = {
+      players: [seat('p1', 'Alice', true), seat('p2', 'Bob', false)], rollbackTurnsAllowed: true,
+      myPlayerId: 'p1', myHand: {}, opponentHands: {}, watchedHands: {},
+      turn: 5, phase: 'PRECOMBAT_MAIN', step: 'PRECOMBAT_MAIN', activePlayerId: 'p1',
+      activePlayerName: 'Alice', priorityPlayerName: 'Alice',
+      stack: {}, combat: [], canPlayObjects: {}, revealed: [], exiles: {},
+    }
+    await page.evaluate((view) => {
+      (globalThis as unknown as { __mageStore: Store }).__mageStore.setState({ phase: 'game', gameId: 'g1', game: view })
+    }, game)
+    await page.getByTestId('game-menu-btn').click()
+    const menu = page.getByTestId('game-menu')
+    await expect(menu.getByRole('button')).toHaveCount(8)
+
+    for (const lang of LANGUAGES) {
+      await page.evaluate(async (code) => {
+        const path = '/src/i18n/index.ts'
+        const i18n = await import(/* @vite-ignore */ path) as { setLanguage: (l: string) => void; ensureLocaleLoaded: (l: string) => Promise<void> }
+        await i18n.ensureLocaleLoaded(code)
+        i18n.setLanguage(code)
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      }, lang)
+      const box = await menu.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return { hidden: el.scrollHeight - el.clientHeight, aside: el.scrollWidth - el.clientWidth, left: r.left, right: r.right, bottom: r.bottom }
+      })
+      expect(box.hidden, `${lang}: nothing is left under a scroll`).toBeLessThanOrEqual(0)
+      expect(box.aside, `${lang}: nor to the side`).toBeLessThanOrEqual(0)
+      expect(box.left, lang).toBeGreaterThanOrEqual(0)
+      expect(box.right, lang).toBeLessThanOrEqual(width)
+      expect(box.bottom, lang).toBeLessThanOrEqual(height)
+      expect(await deadItems(page), lang).toEqual([])
+    }
+  })
+}
+
 type Store = { getState: () => { phase: string; settings: Record<string, unknown> }; setState: (s: unknown) => void; handleMessage: (m: unknown) => void }
 
 async function watchPod(page: Page, settings: Record<string, unknown> = {}) {

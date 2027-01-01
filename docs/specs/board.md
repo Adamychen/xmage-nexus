@@ -210,11 +210,16 @@ arrows to them stay visible.
 Every arrow the board draws — attackers and blockers (CMB-4) and what a spell or ability points at
 (TGT-9) — whose end is a card or player shown in a copy starts or ends on that card or that copy's
 player portrait, at its scaled-down position, so what each attack, spell or ability points at is
-readable without swapping.
+readable without swapping. They follow the boards: when another board takes the main area, by a click
+(BRD-7), a declaration (BRD-9) or a new turn (BRD-71), or the panel is resized (BRD-13), scrolled,
+hidden or shown, every arrow is on its card as soon as both its ends are drawn, with no view from the
+server in between. A swap never paints a frame with an arrow missing or where its card used to be.
 
 - Why: the issue pointed at EDHPlay, where players draw such arrows by hand, and noted that Nexus
-  already knows targets and attackers.
-- Guard: `src/board/CombatArrowsOverlay.test.tsx`
+  already knows targets and attackers. Swapping boards in a combat took the arrows away, and they
+  came back only when something else made them be read again (user report, 31-dec-2026): a copy is
+  hidden until it is measured, and taking its scale resizes nothing that anyone was watching.
+- Guard: `src/board/CombatArrowsOverlay.test.tsx` · `src/board/ScaledCopy.test.tsx` · `e2e/spotlight-arrows.spec.ts`
 
 ### BRD-11 · The control strip sits in its own top bar above every board
 The turn counter, the phase ladder (BRD-62), the turn-order ring and the right-hand controls
@@ -1551,7 +1556,8 @@ seat, so wherever that seat is drawn, the main area or a copy in the side panel 
 the light with it, and a seat that is out of the game (BRD-30) never does. In the panel the frame
 goes round the copy's whole cell, the life and the name included, and follows its corners, so the
 seat that is playing is ringed as one piece; a copy draws the line wider than the main area does, so
-the same edge reads on a cell a third of the size. Gold now says whose turn it is, so the frame that
+the same edge reads on a cell a third of the size. The frame is over its own cell and nothing else:
+a card of the own hand that passes over the panel (HND-2) covers it. Gold now says whose turn it is, so the frame that
 marks who holds priority is blue, the colour the turn order ring has used for priority since BRD-37.
 With the effects off (FX-1) or when the system asks for reduced motion (FX-2) nothing travels and
 the hairline alone stays lit, which is the same news; the loop divides by the animation speed (FX-3)
@@ -1571,8 +1577,10 @@ like every other.
   its corners cut the gold off and left the blue frame showing there (user report, 28-dec-2026). With
   the radius matched the blue line still came through as a fringe round the curve on ordinary
   screens, so the two are no longer drawn one over the other. The guard measured the straight edges
-  and never the corners.
-- Guard: `src/board/TurnSweep.css.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts`
+  and never the corners. In the panel the cell was no stacking context, so the frame's own layer
+  (z 25) competed with the hand's (z 20) and its right side was drawn across a hand card from top to
+  bottom (user report with a screenshot, 1-jan-2027).
+- Guard: `src/board/TurnSweep.css.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts` · `e2e/hand-panel.spec.ts`
 
 ### BRD-75 · The turn recap is read and closed over the board's chrome
 The recap of the turn that has just been played (SET-2) is drawn at the top of the board, which is
@@ -1814,3 +1822,19 @@ for. A face-down card the game says nothing about is a back in every look.
   picture it does not use had loaded, and then changed under the player (30-dec-2026). On a card shown whole
   the label sat on the printed name, unless the clock was in that corner and pushed it down.
 - Guard: `src/board/CardSlot.test.tsx` · `e2e/card-marks.spec.ts`
+
+### BRD-90 · A game without a time limit shows no clock
+A player's clock is drawn only in a game with a time limit, wherever the chip is drawn: the main area, the
+copies in the side panel, a phone, a duel, a pod and a watched game. Without a limit there is no clock for
+anybody, whoever has priority, and no buffer time, and the chip keeps no room for them. With a limit every
+player shows the time they have left, and the one who has priority with none left stays at 00:00.
+
+The server has two ways to say "no limit": 0 seconds in the first game of a match, and `Integer.MAX_VALUE`
+in the later ones and after a restart (Karn). Those 0 seconds are also what a player who ran out has, so the
+limit of the game (`GameView.priorityTime`, 0 = none) decides. `timerActive` does not say there is a clock:
+it is on for whoever has priority. While the game is not known, a clock needs time left to be drawn.
+
+- Why: the chip took `timerActive` for a clock, so an untimed game drew a green 00:00 under whoever had
+  priority, and its chip changed size each time priority moved; on the classic board that pushed the row of
+  cards 50 px to the side and back (user report, 2027-01-01).
+- Guard: `src/game/PlayerInfoBar.test.tsx` (recorded frames)

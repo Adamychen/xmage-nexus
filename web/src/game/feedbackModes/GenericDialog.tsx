@@ -19,6 +19,7 @@ import type { UseFeedbackForm } from '../useFeedbackForm'
 import Icon from '../../ui/Icon'
 import Button from '../../ui/Button'
 import ClaimedInfoCards from './ClaimedInfoCards'
+import AmountSplitBody, { splitHeading, splitsAmongCreatures } from './AmountSplitBody'
 import './GenericDialog.css'
 
 const GRID_SEARCH_THRESHOLD = 7
@@ -86,7 +87,7 @@ function getLocalizedTitle(prompt: FeedbackPrompt, t: (ns: 'game' | 'dialogs' | 
     case 'GAME_PLAY_XMANA':
       return t('game', 'amount_title')
     case 'GAME_GET_MULTI_AMOUNT':
-      return t('game', 'multi_amount_title')
+      return prompt.title
     case 'GAME_SELECT_PLAYER':
     case 'GAME_TARGET_PLAYER':
       return t('game', 'choose_player_title')
@@ -114,9 +115,9 @@ function getLocalizedTitle(prompt: FeedbackPrompt, t: (ns: 'game' | 'dialogs' | 
 export default function GenericDialog({ form }: { form: UseFeedbackForm }) {
   const { t } = useTranslation()
   const {
-    prompt, busy, amount, setAmount, selected, multiAmounts, setMultiAmounts,
+    prompt, busy, amount, setAmount, selected,
     textValue, setTextValue, filteredStringOptions,
-    send, cancel, finishOptionalTarget, selectOption, confirmSelected, confirmAmount, confirmMultiAmount,
+    send, cancel, finishOptionalTarget, selectOption, confirmSelected, confirmAmount,
   } = form
   const [rememberAnswer, setRememberAnswer] = useState(false)
   useEffect(() => {
@@ -125,6 +126,7 @@ export default function GenericDialog({ form }: { form: UseFeedbackForm }) {
   const [gridQuery, setGridQuery] = useState('')
   const [activeIdx, setActiveIdx] = useState(0)
   const playableIds = useStore((s) => s.playableIds)
+  const game = useStore((s) => s.game)
   const playableIdSet = useMemo(() => new Set(playableIds), [playableIds])
   const targetIdSet = useMemo(
     () => new Set(prompt?.method === 'GAME_TARGET' ? prompt.options.map((option) => option.id) : []),
@@ -215,7 +217,8 @@ export default function GenericDialog({ form }: { form: UseFeedbackForm }) {
     }
   }
 
-  const title = getLocalizedTitle(prompt, dynamicT(t))
+  const heading = splitHeading(prompt, game, dynamicT(t))
+  const title = heading?.title ?? getLocalizedTitle(prompt, dynamicT(t))
   const autoAnswerable = isPlainBooleanAsk(prompt)
   const chooseBoolean = (option: { value: string }) => {
     if (rememberAnswer && autoAnswerable) {
@@ -321,8 +324,8 @@ export default function GenericDialog({ form }: { form: UseFeedbackForm }) {
     <div className={rootClass}>
       <ArenaPromptShell
         title={<span id="feedback-title"><FormattedText text={title} /></span>}
-        instruction={<FormattedText text={localizeServerMessage(prompt.message, dynamicT(t))} />}
-        backdropClassName="feedback-backdrop"
+        instruction={<FormattedText text={heading?.instruction ?? localizeServerMessage(prompt.message, dynamicT(t))} />}
+        backdropClassName={`feedback-backdrop${splitsAmongCreatures(prompt) ? ' is-split-aside' : ''}`}
         dialogClassName="feedback-dialog"
         onEscape={onEscape}
         aside={sourceCard && <CardSlot card={sourceCard} cardId="generic-source" />}
@@ -486,47 +489,7 @@ export default function GenericDialog({ form }: { form: UseFeedbackForm }) {
             </div>
           )}
 
-          {prompt.mode === 'multiString' && (
-            <div className="feedback-multi-amount-wrap">
-              <div className="feedback-multi-list">
-                {(prompt.items ?? []).map((item) => {
-                  const cur = multiAmounts[item.id] ?? item.defaultValue ?? item.min
-                  return (
-                    <div key={item.id} className="multi-amount-row">
-                      <span className="multi-amount-label"><FormattedText text={item.label} /></span>
-                      <div className="multi-stepper">
-                        <IconButton
-                          label={`${item.label} — ${t('game', 'amount_decrease')}`}
-                          round
-                          disabled={busy || cur <= item.min}
-                          onClick={() => setMultiAmounts((s) => ({ ...s, [item.id]: Math.max(item.min, cur - 1) }))}
-                        >
-                          −
-                        </IconButton>
-                        <span className="multi-stepper-val" role="status" aria-live="polite" aria-label={`${item.label}: ${cur}`}>{cur}</span>
-                        <IconButton
-                          label={`${item.label} — ${t('game', 'amount_increase')}`}
-                          round
-                          disabled={busy || cur >= item.max}
-                          onClick={() => setMultiAmounts((s) => ({ ...s, [item.id]: Math.min(item.max, cur + 1) }))}
-                        >
-                          +
-                        </IconButton>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-              <div className="feedback-dialog-actions">
-                <Button className="arena-generic-primary" variant="primary" disabled={busy} onClick={confirmMultiAmount}>
-                  {t('game', 'multi_confirm')}
-                </Button>
-                {prompt.required === false && (
-                  <Button variant="subtle" disabled={busy} onClick={cancel} className="cancel-btn">{t('game', 'string_cancel')}</Button>
-                )}
-              </div>
-            </div>
-          )}
+          {prompt.mode === 'multiString' && <AmountSplitBody form={form} />}
 
           {isGridBranch && (
             <div className="feedback-options feedback-options-wrap">

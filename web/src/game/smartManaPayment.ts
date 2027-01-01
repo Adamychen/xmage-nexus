@@ -11,6 +11,7 @@ import {
   type SpellCost,
 } from './manaHandPlan'
 import { isManaColor, parseRemainingManaCost, paysPip, type ManaColor, type ManaPip, type ManaSource, type ParsedCost } from './manaCost'
+import { genericAfterChanges, readCostChanges, type CostChange } from './spellCostChanges'
 import type { PoolKey } from './manaPayment'
 
 export type ManaAction =
@@ -379,15 +380,19 @@ function printedCost(symbols: string[] | undefined): ParsedCost | null {
   return { ...cost, unresolved: [] }
 }
 
-/** Every way of casting `card` from the hand or the command zone, tax included. */
-function spellCosts(card: CardView, tax = 0): SpellCost[] {
+const costChangesFor = (game: GameView, me: PlayerView): CostChange[] =>
+  readCostChanges((game.players ?? []).flatMap((p) => battlefieldEntries(p).map(([, perm]) => ({ perm, mine: p.playerId === me.playerId }))))
+
+/** Every way of casting `card` from the hand or the command zone, with the tax and with what the
+ *  permanents on the table change in its cost. */
+function spellCosts(card: CardView, changes: CostChange[], tax = 0): SpellCost[] {
   const flash = hasFlash(card)
   const half = (symbols: string[] | undefined, typeLine: string | undefined): SpellCost[] => {
     const cost = printedCost(symbols)
     if (!cost) return []
     // Only a half announces its own type line; the types of the card are those of its main part.
     const instant = flash || (typeLine ? /\binstant\b/i.test(typeLine) : isInstant(card))
-    return [{ ...cost, generic: cost.generic + tax, instant }]
+    return [{ ...cost, generic: genericAfterChanges(cost.generic + tax, card, changes, typeLine), instant }]
   }
   return [...half(card.manaCostLeftStr, card.leftSplitTypeLine), ...half(card.manaCostRightStr, card.rightSplitTypeLine)]
 }
@@ -402,16 +407,17 @@ const isBeingPaidFor = (id: string, card: CardView, sourceId: string | undefined
  *  come; after that, and on another player's turn, only instants and flash. */
 export function spellsStillCastable(game: GameView, me: PlayerView, sourceId?: string): HandSpell[] {
   const ownTurn = (me.isActive || game.activePlayerId === me.playerId) && game.phase !== 'END'
+  const changes = costChangesFor(game, me)
   const spells: HandSpell[] = []
   const add = (key: string, costs: SpellCost[]) => {
     const now = costs.filter((c) => ownTurn || c.instant)
     if (now.length > 0) spells.push({ key, costs: now })
   }
   for (const [id, card] of Object.entries(game.myHand ?? {})) {
-    if (!isBeingPaidFor(id, card, sourceId)) add(id, spellCosts(card))
+    if (!isBeingPaidFor(id, card, sourceId)) add(id, spellCosts(card, changes))
   }
   for (const [id, card] of commandZoneCommanders(me)) {
-    if (!isBeingPaidFor(id, card, sourceId)) add(id, spellCosts(card, commanderTax(commanderPlaysCount(card))))
+    if (!isBeingPaidFor(id, card, sourceId)) add(id, spellCosts(card, changes, commanderTax(commanderPlaysCount(card))))
   }
   return spells
 }
@@ -914,7 +920,8 @@ export function smartPaymentPreview(game: GameView, cardId: string): string[] {
   const card = game.myHand?.[cardId] ?? commander
   if (!card || hasOtherWayToPay(card, me)) return []
   const printed = parseRemainingManaCost((card.manaCostLeftStr ?? []).join(''))
-  if (commander) printed.generic += commanderTax(commanderPlaysCount(card))
+  const tax = commander ? commanderTax(commanderPlaysCount(card)) : 0
+  printed.generic = genericAfterChanges(printed.generic + tax, card, costChangesFor(game, me), card.leftSplitTypeLine)
 
   const { sources: all, context } = paymentTable(game, me, me.manaPool, card)
   const hand = Object.fromEntries(Object.entries(game.myHand ?? {}).filter(([id]) => id !== cardId))

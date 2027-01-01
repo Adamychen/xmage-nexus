@@ -43,12 +43,12 @@ describe('dialog height is a share of the screen', () => {
 })
 
 describe('dialog scrollbar', () => {
-  it('DLG-16: keeps the bar of the panel away from the rounded corners', () => {
+  it('DLG-17: keeps the bar of the panel away from the rounded corners', () => {
     expect(rule(shell, '.dlg-panel::-webkit-scrollbar-track')).toContain('margin-block: var(--dlg-radius)')
     expect(rule(shell, '.dlg-panel .dlg-scroll-edge::-webkit-scrollbar-track')).toContain('margin-block-end: var(--dlg-radius)')
   })
 
-  it('DLG-16: a dialog with its own scrolling body does not scroll the panel too', () => {
+  it('DLG-17: a dialog with its own scrolling body does not scroll the panel too', () => {
     expect(rule(shell, '.dlg-panel.dlg-scroll-body')).toContain('overflow: hidden')
     expect(rule(shell, '.dlg-panel.dlg-scroll-body > .dlg-scroll')).toContain('overflow-y: auto')
   })

@@ -593,6 +593,7 @@
 
 .settings-auto-badge.is-yes { background: rgb(var(--ok-rgb) / 0.15); color: var(--ok); }
 .settings-auto-badge.is-no { background: rgb(var(--err-rgb) / 0.15); color: var(--err); }
+.settings-auto-badge.is-value { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--veil-2); color: var(--fg-1); }
 
 .settings-auto-clear { display: flex; justify-content: flex-end; }
 

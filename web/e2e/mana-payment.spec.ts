@@ -1,16 +1,9 @@
 import { test, expect } from './fixtures'
 import { fakeOnly } from './support/fake-mode'
-import { quickStartGame } from './support/start-game'
+import { openGameSettings, quickStartGame } from './support/start-game'
 import { withFakeServer } from './support/fake-backend'
 import { manaFullHandScenario, manaPaymentScenario, MANA_ACTIONS, MANA_TYPES, MANA_PREFS } from '../fixtures/scenarios/manaPayment'
 fakeOnly()
-
-async function openMenu(page: import('@playwright/test').Page) {
-  await page.locator('[data-testid="game-menu-btn"]').click()
-  const menu = page.locator('[data-testid="game-menu"]')
-  await expect(menu).toBeVisible()
-  return menu
-}
 
 /** The player's pools on screen, and what lies on top of any of their symbols. */
 async function poolOnScreen(page: import('@playwright/test').Page) {
@@ -43,21 +36,18 @@ test.describe('Mana payment prefs', { tag: '@manapayment' }, () => {
       expect(MANA_ACTIONS).toContain('MANA_AUTO_PAYMENT_RESTRICTED_ON')
       expect(MANA_ACTIONS).toContain('USE_FIRST_MANA_ABILITY_OFF')
 
-      const menu = await openMenu(page)
-      await expect(menu.locator('[data-testid="game-menu-mana-label"]')).toBeVisible()
-      const auto = menu.locator('[data-testid="game-menu-mana-auto"] input')
+      const gameplay = await openGameSettings(page)
+      const auto = gameplay.locator('[data-setting="mana-auto"] [role="switch"]')
       await expect(auto).toBeChecked()
       const before = MANA_ACTIONS.length
-      await auto.uncheck()
-      await expect.poll(() => MANA_ACTIONS.length, { timeout: 5000 }).toBeGreaterThan(before)
-      expect(MANA_ACTIONS.slice(before)).toContain('MANA_AUTO_PAYMENT_OFF')
+      await auto.click()
+      await expect.poll(() => MANA_ACTIONS.slice(before), { timeout: 5000 }).toEqual(['MANA_AUTO_PAYMENT_OFF'])
 
-      const restricted = menu.locator('[data-testid="game-menu-mana-restricted"] input')
+      const restricted = gameplay.locator('[data-setting="mana-restricted"] [role="switch"]')
       await expect(restricted).toBeChecked()
       const before2 = MANA_ACTIONS.length
-      await restricted.uncheck()
-      await expect.poll(() => MANA_ACTIONS.length, { timeout: 5000 }).toBeGreaterThan(before2)
-      expect(MANA_ACTIONS.slice(before2)).toContain('MANA_AUTO_PAYMENT_RESTRICTED_OFF')
+      await restricted.click()
+      await expect.poll(() => MANA_ACTIONS.slice(before2), { timeout: 5000 }).toEqual(['MANA_AUTO_PAYMENT_RESTRICTED_OFF'])
     })
   })
 
@@ -101,7 +91,7 @@ test.describe('Mana payment prefs', { tag: '@manapayment' }, () => {
     })
   }
 
-  test('MNA-5: confirm checkbox syncs the server flag and pass goes straight through', async ({ page }) => {
+  test('MNA-5: confirm switch syncs the server flag and pass goes straight through', async ({ page }) => {
     MANA_PREFS.length = 0
     await withFakeServer(manaPaymentScenario, async () => {
       const { pageErrors } = await quickStartGame(page, {
@@ -117,14 +107,11 @@ test.describe('Mana payment prefs', { tag: '@manapayment' }, () => {
       await page.waitForTimeout(800)
       await expect(page.locator('.mana-confirm-dialog')).toHaveCount(0)
 
-      const menu = await openMenu(page)
-      const confirmPref = menu.locator('[data-testid="game-menu-mana-confirm"] input')
+      const confirmPref = (await openGameSettings(page)).locator('[data-setting="mana-confirm"] [role="switch"]')
       await expect(confirmPref).toBeChecked()
-      await confirmPref.uncheck()
+      await confirmPref.click()
       await expect.poll(() => MANA_PREFS.length, { timeout: 5000 }).toBeGreaterThan(1)
       expect(MANA_PREFS[MANA_PREFS.length - 1]).toBe(false)
-      await page.locator('.game-menu-overlay').click()
-      await expect(menu).toBeHidden()
     })
   })
 })

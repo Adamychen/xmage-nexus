@@ -183,6 +183,7 @@ export default function CardSlot({
   const effectiveId = cardId || card.id
   const recapMark = useStore((s) => (effectiveId ? s.turnRecap?.marks[effectiveId] : undefined))
   const isPromptSource = useStore((s) => !!effectiveId && s.feedback?.sourceId === effectiveId)
+  const isPointed = useStore((s) => !!effectiveId && s.pointedCardId === effectiveId)
   const paysHovered = useStore((s) => (effectiveId ? s.manaPreview.includes(effectiveId) : false))
   const enteredThisTurn = useStore((s) => (effectiveId ? s.enteredThisTurn[effectiveId] === true : false))
   const shownDamage = useCombatHeld(effectiveId ? String(effectiveId) : null, (card as PermanentView).damage ?? 0)
@@ -576,6 +577,7 @@ const showPtBadge =
       data-damage={showDamage && isRealCreature && (perm.damage ?? 0) > 0 ? String(perm.damage) : undefined}
       data-recap={recapMark}
       data-prompt-source={isPromptSource ? '1' : undefined}
+      data-pointed={isPointed ? '1' : undefined}
       data-entered={enteredThisTurn ? 'turn' : undefined}
       data-counters={showCounters && counters.length > 0 ? counters.map((c) => `${c.name}:${c.count}`).join('|') : undefined}
       /* BRD-70: one state at a time, decided here and not by the order of the stylesheet. */

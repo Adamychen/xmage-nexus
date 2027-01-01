@@ -1,4 +1,4 @@
-/* Arena-style GenericDialog: mode cards, mana medallions, steppers, multi-amount and searchable choices. */
+/* Arena-style GenericDialog: mode cards, mana medallions, steppers and searchable choices. */
 
 .arena-generic .arena-prompt-stage {
   grid-template-columns: minmax(0, 1fr);
@@ -349,53 +349,6 @@
 .stepper-quick-row {
   display: flex;
   gap: var(--sp-2h);
-}
-
-/* ── Multi-Amount List ──────────────────────────────────────── */
-.feedback-multi-amount-wrap {
-  width: min(560px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-}
-
-.feedback-multi-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  max-height: 360px;
-  overflow-y: auto;
-}
-
-.multi-amount-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3h);
-  padding: var(--sp-3) var(--sp-4);
-  background: rgb(var(--ink-2-rgb) / 0.86);
-  border: 1.5px solid var(--veil-4);
-  border-radius: var(--r-md);
-  box-shadow: 0 6px 20px var(--shade-3);
-}
-
-.multi-amount-label {
-  font-size: var(--fs-md);
-  color: var(--fg-hi);
-}
-
-.multi-stepper {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2h);
-}
-
-.multi-stepper-val {
-  min-width: 28px;
-  text-align: center;
-  font-size: var(--fs-heading);
-  font-weight: 700;
-  color: var(--gold-300);
 }
 
 /* ── String Input ───────────────────────────────────────────── */

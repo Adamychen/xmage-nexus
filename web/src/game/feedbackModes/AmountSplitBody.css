@@ -1,0 +1,188 @@
+/* CMB-8: the dialog that shares out an amount (combat damage, mana, counters). */
+.feedback-multi-amount-wrap {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* The total and the buttons stay in sight: only the rows scroll. */
+.feedback-multi-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-1);
+  list-style: none;
+  max-height: max(150px, calc(100dvh - 390px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.multi-amount-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2h);
+  padding: var(--sp-1h) var(--sp-3);
+  background: rgb(var(--ink-2-rgb) / 0.9);
+  border: 1.5px solid var(--veil-4);
+  border-radius: var(--r-md);
+  box-shadow: 0 6px 20px var(--shade-3);
+}
+
+/* One row at a time, the one whose creature is lit: the pointer wins over the focus. */
+.multi-amount-row:hover,
+.feedback-multi-list:not(:has(.multi-amount-row:hover)) .multi-amount-row:focus-within {
+  border-color: var(--fg-hi);
+}
+
+.multi-amount-card {
+  --card-w: 38px;
+  flex: none;
+  cursor: zoom-in;
+  touch-action: pan-y;
+}
+
+/* At this size a badge covers the picture and its text does not fit. */
+.multi-amount-card .token-tag,
+.multi-amount-card .facedown-badges {
+  display: none;
+}
+
+.multi-amount-label {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0h);
+}
+
+.multi-amount-name {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--fg-hi);
+  overflow-wrap: anywhere;
+}
+
+.multi-amount-copy {
+  color: var(--fg-2);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.multi-amount-facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--fg-1);
+}
+
+.multi-amount-lethal {
+  color: var(--fg-2);
+}
+
+.multi-amount-row[data-lethal] .multi-amount-lethal {
+  color: var(--danger-fg, var(--gold-300));
+  font-weight: 700;
+}
+
+/* The value goes first in the document, so the dialog opens with the focus on it. */
+.multi-stepper {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.multi-stepper-less {
+  order: -1;
+}
+
+.multi-stepper-val {
+  min-width: 34px;
+  padding: var(--sp-1) 0;
+  border-radius: var(--r-sm);
+  text-align: center;
+  font-size: var(--fs-heading);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-300);
+  outline: none;
+}
+
+.multi-stepper-val:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.multi-amount-all {
+  flex: none;
+}
+
+.feedback-multi-amount-wrap .ui-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.multi-amount-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 3.2em;
+  text-align: center;
+  color: var(--fg-hi);
+  text-shadow: 0 1px 6px var(--shade-5);
+}
+
+.multi-amount-sum {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--sp-4);
+  font-size: var(--fs-base);
+}
+
+.multi-amount-why {
+  font-size: var(--fs-sm);
+  color: var(--gold-300);
+}
+
+/* Creatures of the board: the dialog steps aside so that the one a row stands for can be seen lit. */
+@media (min-width: 1000px) {
+  .arena-prompt.is-split-aside {
+    --split-w: clamp(380px, 29vw, 480px);
+    background: linear-gradient(90deg, rgb(var(--ink-rgb) / 0.3) calc(100% - var(--split-w) - 90px), rgb(var(--ink-rgb) / 0.96) calc(100% - var(--split-w) + 30px));
+    backdrop-filter: none;
+  }
+
+  .arena-prompt.is-split-aside .arena-prompt-dialog {
+    left: auto;
+    width: var(--split-w);
+    padding-right: var(--sp-3);
+  }
+
+  .arena-prompt.is-split-aside .arena-prompt-head h2 {
+    font-size: var(--fs-2xl);
+  }
+
+  .arena-prompt.is-split-aside .arena-prompt-head,
+  .arena-prompt.is-split-aside .arena-prompt-stage {
+    width: 100%;
+  }
+
+  .arena-prompt.is-split-aside.is-peek,
+  .arena-prompt.is-split-aside[data-peek='1'] {
+    background: transparent;
+  }
+}
+
+@media (max-width: 600px) {
+  .multi-amount-row {
+    gap: var(--sp-2);
+    padding-inline: var(--sp-2);
+  }
+}

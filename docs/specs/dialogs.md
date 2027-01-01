@@ -87,7 +87,7 @@ Every dialog and popup is capped at `--dlg-max-h: 70vh`; longer content scrolls 
   part of the board in view.
 - Guard: `src/ui/DialogShell.overflow.test.ts`
 
-### DLG-16 · A dialog's scrollbar stays inside its frame
+### DLG-17 · A dialog's scrollbar stays inside its frame
 The scrollbar of a dialog never reaches the rounded corners, and a dialog has one vertical scroll:
 either the whole panel, or its body under a header that stays in place (`dlg-scroll-body`).
 
@@ -138,6 +138,20 @@ three, so a fourth is caught.
   opened upwards, off the screen. Reported as the ⋯ menu that "sometimes does not respond" while
   watching a game (2026-12-12).
 - Guard: `e2e/game-menu-settings-overlay.spec.ts` · `src/game/GameMenu.test.tsx`
+
+### DLG-16 · The game menu is short, and all of it is on screen
+The game menu (⋯) holds what a player does with the game, in three groups with a line between them:
+go to the lobby and rewind; settings, help, report a problem and full screen; concede and leave. The
+last group is at the bottom and stands further off than the others. An item that does not apply is not
+drawn, nor is a group left empty. The menu never scrolls: in a window 440 px high or less, a phone
+lying down, each group runs two items across. Nothing that is an option lives here: how mana is paid,
+the saved answers and the trigger order rules are in Settings, Gameplay (MNA-4, SET-8, SET-18).
+
+- Why: the menu had grown to 781 px of content in a panel limited to 420, with five payment
+  checkboxes and two lists of saved answers between Leave and Settings, and Concede and Leave second
+  and third from the top. "Y este menú hay que hacer que no sea scrolleable y quitar cosas de ahí"
+  (2027-01-01).
+- Guard: `src/game/GameMenu.test.tsx` · `e2e/game-menu-settings-overlay.spec.ts`
 
 ### DLG-12 · A destructive confirmation starts on Cancel; any other confirmation starts on its action
 When a confirmation asks for something destructive (delete, leave, concede, clear), the focus starts on

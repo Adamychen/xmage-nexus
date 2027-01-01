@@ -49,14 +49,18 @@ shows all six, zeros included. An opponent's pool is never clickable.
 - Guard: `src/game/ManaPoolView.test.tsx` · `src/game/ResourceBar.test.tsx` · `src/game/manaPayment.test.ts` · `e2e/mana-payment.spec.ts`
 
 ### MNA-4 · Payment preferences are the server's and are re-sent at every game start
-The game menu's *Mana payment* section holds the server's three toggles: pay automatically (on),
-pool mana needs manual use (on) and use the first mana ability when tapping (off). Each change is
-sent at once, every value is stored locally, and all of them are sent again when a game starts
-with a seat the player controls.
+The *Mana payment* group of Settings, Gameplay, holds the server's three toggles: pay automatically,
+pool mana needs manual use and use the first mana ability when tapping. Whatever changes one, a
+switch or a preset, the change is sent at once to the game being played, every value is stored
+locally, and all of them are sent again when a game starts with a seat the player controls. A
+spectator sends nothing.
 
 - Why: they are the same toggles as the desktop's play-area menu and only the engine applies them,
-  so the stored choice must reach each new game before its first payment (`723b17b98e`).
-- Guard: `src/game/manaPayment.test.ts` · `e2e/mana-payment.spec.ts`
+  so the stored choice must reach each new game before its first payment (`723b17b98e`). The send used
+  to live in the game menu's own checkboxes, so the same switch in Settings changed nothing in the
+  running game, and a spectator who picked a preset sent the modes of a seat they did not have
+  (2027-01-01).
+- Guard: `src/game/manaPayment.test.ts` · `src/state/store.test.ts` · `src/settings/SettingsModal.test.tsx` · `e2e/mana-payment.spec.ts`
 
 ### MNA-5 · The "mana will be lost" warning comes from the server only
 "Confirm passing with mana in pool" is a server preference (`confirmEmptyManaPool`). When it is on,
@@ -282,9 +286,12 @@ modal double-faced card counts. {X} is priced as one mana. A card whose own abil
 payable cost unpayable, and it never spends a pain land on generic while a painless one is open
 (MNA-9).
 
-It does not know about cost reductions (the server never sends a card's modified cost), about a
-land still to be played (the view does not say whether you have played one), or about abilities
-of permanents that cost mana.
+A card is priced with what the permanents on the table say about its cost: "Goblin spells you cast
+cost {1} less to cast", the type chosen for a Herald's Horn, the tax of a Thalia. Only whole
+sentences with a fixed amount are read (`web/src/game/spellCostChanges.ts`), because the server never
+sends the changed cost. It does not know about the rest ("for each", "from your graveyard", what a
+card says of its own cost, as affinity does), about a land still to be played (the view does not say
+whether you have played one), or about abilities of permanents that cost mana.
 
 - Why: with three Plains, a Forest and a Mountain, a Renewed Solidarity ({2}{W}) was paid with the
   three Plains and a Hare Apparent ({1}{W}) stayed in hand with two useless lands open (report of
@@ -295,8 +302,10 @@ of permanents that cost mana.
   always on the stack, and an attack tax is paid with a second main phase still to come. The plan
   cannot change its mind between prompts: a tap that keeps the chosen set castable only rules
   other sets out. The search stops at 1024 combinations, cheapest cards first, which keeps a prompt
-  at 1 to 3 ms with 36 to 60 sources and 10 to 14 cards (14 ms the first time).
-- Guard: `src/game/smartManaPayment.hand.test.ts` · `src/game/smartManaPayment.sources.test.ts`
+  at 1 to 3 ms with 36 to 60 sources and 10 to 14 cards (14 ms the first time). With the printed
+  costs, a Mirrormind Crown ({4}) paid from five lands could take both Plains and leave a Hare
+  Apparent in hand that a Herald's Horn had made cost {W} (report of 1-jan-2027).
+- Guard: `src/game/smartManaPayment.hand.test.ts` · `src/game/smartManaPayment.sources.test.ts` · `src/game/spellCostChanges.test.ts`
 
 ### MNA-15 · Pointing at a card shows what smart payment would tap for it
 While the pointer (or the keyboard) is on a card of the own hand, or on the commander drawn with it,
@@ -308,8 +317,8 @@ chooses.
 
 It lights what the payment would do, not what the card needs: if a Treasure has to be sacrificed
 the lands are lit and the Treasure is not (MNA-8, MNA-13), and with {X} or a delve that can be used
-(MNA-17), which smart payment leaves to the player, nothing is. The price is the printed one plus the commander tax, of the main half of
-a card with two; a cost reduction, a tax like Thalia's or a kicker is not known before casting. In
+(MNA-17), which smart payment leaves to the player, nothing is. The price is the one MNA-14 gives the card, of the main half of
+a card with two; a reduction MNA-14 cannot read or a kicker is not known before casting. In
 those cases only the hint is off: the payment is planned again with the cost the server asks for.
 On a phone there is no pointer, so there is no preview.
 
