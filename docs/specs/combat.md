@@ -85,12 +85,18 @@ menu while the menu is open, so arrows never cross its options.
 The client knows combat damage was dealt when one view to the next crosses the first-strike or
 the regular damage step, including jumps from declaring blockers straight to end of combat, the
 second main phase or the next turn. It never waits for a frame whose step is a damage step, and a
-transition that starts after damage was already dealt is not damage.
+transition that starts after damage was already dealt is not damage. A view inside a damage step
+whose damage is still being shared out is not damage yet: it waits while this player's question
+(CMB-8) is open and, for the players who are not the one asked, until the damage shows on a player
+or a creature of the combat or the step is over.
 
 - Why: the real server usually sends no frame for the damage steps; a live game goes from
   `DECLARE_BLOCKERS` to `END_COMBAT` or `POSTCOMBAT_MAIN` (`docs/lessons.md`, Web client). Recorded
-  frames that do show `COMBAT_DAMAGE` misled the first version of the strikes.
-- Guard: `src/board/combatStrikes.test.ts` · `e2e/combat-strikes.spec.ts`
+  frames that do show `COMBAT_DAMAGE` misled the first version of the strikes. The engine asks how
+  to share the damage out inside the step, before dealing any (`CombatDamageStep.beginStep`), and
+  sends that view to the whole table: the attacker hit before its player had chosen (user report,
+  1-jan-2027).
+- Guard: `src/board/combatStrikes.test.ts` · `e2e/combat-strikes.spec.ts` · `e2e/combat-multiblock.spec.ts`
 
 ### CMB-7 · An extra combat never freezes the board
 Views of the same game are ordered by the server's message id, not by turn and step, so an extra

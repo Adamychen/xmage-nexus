@@ -67,7 +67,7 @@ card that enters from the hand, the stack, the graveyard or the exile still flie
 
 ### FX-6 · A hit shows when it lands
 Combat strikes start when combat damage is dealt, never while attackers or blockers are being
-declared. A creature's damage and a player's life keep their previous value on screen until the
+declared nor while a player is still sharing that damage out (CMB-6). A creature's damage and a player's life keep their previous value on screen until the
 strike or the spell projectile aimed at them lands, then change with the hit, however late the
 strike runs; a strike that never lands lets go after a 3 s safety net. A strike whose animation
 ends before its impact still shows the hit. When several attackers hit the same player, the whole
@@ -79,7 +79,7 @@ the real game.
   detected by the transition crossing them (`docs/lessons.md`, Web client). Release on the landing,
   not on a clock: under CI load the strike's timers ran ~1 s late and the life still dropped on the
   planned 280 ms (`combat-strikes.spec.ts` red as `life,hit,hit` on five branches).
-- Guard: `src/board/useCombatHeld.test.ts` · `src/board/damageHold.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/projectileFx.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/combat-strikes.spec.ts` · `src/fx/spellEffects.test.ts`
+- Guard: `src/board/useCombatHeld.test.ts` · `src/board/damageHold.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/projectileFx.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/combat-strikes.spec.ts` · `e2e/combat-multiblock.spec.ts` · `src/fx/spellEffects.test.ts`
 
 ### FX-7 · Spells leave the stack one at a time
 When several spells leave the stack in one update, they resolve on screen one after another: each

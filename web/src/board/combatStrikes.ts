@@ -1,4 +1,4 @@
-import type { GameView } from '../net/types'
+import type { GameView, PermanentView } from '../net/types'
 import { stringList } from '../state/gameUtils'
 import { soundManager } from '../audio/soundManager'
 import { fxMotionDuration } from './fx'
@@ -90,12 +90,57 @@ const COMBAT_ORDER: Record<string, number> = {
   CLEANUP: 6,
 }
 
+/** Views already in a damage step whose damage has not been dealt yet. */
+const damagePending = new WeakSet<GameView>()
+
+function combatOrder(game: GameView): number {
+  const order = COMBAT_ORDER[String(game.step ?? '')] ?? 0
+  return damagePending.has(game) ? order - 0.5 : order
+}
+
 function crossedDamage(prevGame: GameView, nextGame: GameView): { first: boolean; regular: boolean } {
-  const from = COMBAT_ORDER[String(prevGame.step ?? '')] ?? 0
-  const sameTurn = prevGame.turn === nextGame.turn
-  const to = sameTurn ? COMBAT_ORDER[String(nextGame.step ?? '')] ?? 0 : 6
-  if (from < 1 || from > 3) return { first: false, regular: false }
+  const from = combatOrder(prevGame)
+  const to = prevGame.turn === nextGame.turn ? combatOrder(nextGame) : 6
+  if (from < 1 || from >= 4) return { first: false, regular: false }
   return { first: from < 3 && to >= 3, regular: from < 4 && to >= 4 }
+}
+
+function permanentsOf(game: GameView): Record<string, PermanentView> {
+  return Object.assign({}, ...(game.players ?? []).map((p) => p.battlefield ?? {}))
+}
+
+const wounds = (card: PermanentView) => JSON.stringify([card.damage ?? 0, card.loyalty ?? '', card.defense ?? '', card.counters ?? []])
+
+/** Whether something a combat leaves behind tells the two views apart. */
+function leftCombatMarks(prevGame: GameView, nextGame: GameView): boolean {
+  const before = new Map((prevGame.players ?? []).map((p) => [p.playerId, p]))
+  const playerHit = (nextGame.players ?? []).some((p) => {
+    const prev = before.get(p.playerId)
+    return !!prev && (prev.life !== p.life || prev.hasLeft !== p.hasLeft || JSON.stringify(prev.counters ?? []) !== JSON.stringify(p.counters ?? []))
+  })
+  if (playerHit) return true
+  const was = permanentsOf(prevGame)
+  const is = permanentsOf(nextGame)
+  const defenders = (prevGame.combat ?? []).map((group) => String((group as Record<string, unknown>).defenderId ?? ''))
+  return [...combatantIds(prevGame), ...defenders].some((id) => {
+    if (!was[id]) return false
+    if (is[id]) return wounds(was[id]) !== wounds(is[id])
+    // One wounded by first strike can still die of it after that step.
+    return prevGame.step !== 'FIRST_COMBAT_DAMAGE' || !was[id].damage
+  })
+}
+
+/**
+ * CMB-6: the server asks how to share the damage out inside the damage step, before dealing any,
+ * and shows that view to everybody. It waits while the question is open and, for whoever is not
+ * the one asked, until the damage shows or the step is over.
+ */
+export function noteDamagePending(prevGame: GameView | null | undefined, nextGame: GameView | null | undefined, asking: boolean): void {
+  if (!prevGame || !nextGame || prevGame.turn !== nextGame.turn) return
+  const from = combatOrder(prevGame)
+  const step = COMBAT_ORDER[String(nextGame.step ?? '')]
+  if ((step !== 3 && step !== 4) || from < 1 || from >= step) return
+  if (asking || !leftCombatMarks(prevGame, nextGame)) damagePending.add(nextGame)
 }
 
 function powerOf(card: unknown): number | undefined {

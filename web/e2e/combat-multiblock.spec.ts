@@ -104,6 +104,25 @@ test('CMB-8: an 8/8 blocked by six equal tokens never deals more than 8 @combat'
   })
 })
 
+test('FX-6, CMB-6: nothing strikes until the damage has been shared out @combat', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __ghosts: number }
+    w.__ghosts = 0
+    document.addEventListener('DOMContentLoaded', () => {
+      new MutationObserver((mutations) => {
+        for (const m of mutations) m.addedNodes.forEach((n) => { if (n instanceof HTMLElement && n.classList.contains('combat-strike-ghost')) w.__ghosts++ })
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+  })
+  const ghosts = () => page.evaluate(() => (window as unknown as { __ghosts: number }).__ghosts)
+  await askSplit(page, { blockers: rabbits(6) }, async () => {
+    await page.waitForTimeout(1000)
+    expect(await ghosts(), 'the question is still open').toBe(0)
+    await confirmButton(page).click()
+    await expect.poll(ghosts, { timeout: 5_000 }).toBeGreaterThan(0)
+  })
+})
+
 test('CMB-8: with trample the dialog counts what goes to the defender, with the keyboard alone @combat', async ({ page }) => {
   const answers: string[] = []
   await askSplit(page, { blockers: rabbits(6), trample: true, answers }, async () => {

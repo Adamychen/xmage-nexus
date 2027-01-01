@@ -14,12 +14,14 @@ import { stackTargetIds } from './stackEntries'
 import { breakPermanent, deathStyle } from './deathFx'
 import { holdGhost, releaseGhost } from './useBattlefieldDissolve'
 import type { DeathStyle } from '../fx/cardBreak'
-import { clearCombatSnapshots, combatantIds, isOffBattlefield, planDamageStrikes, playDamageStrikes, primeCombatHolds, snapshotCombatants } from './combatStrikes'
+import { clearCombatSnapshots, combatantIds, isOffBattlefield, noteDamagePending, planDamageStrikes, playDamageStrikes, primeCombatHolds, snapshotCombatants } from './combatStrikes'
 import { FALLEN, spawnDamageNumber } from './DamageNumber'
 import { planKeywordStrikes, playKeywordStrikes, survivesLethal } from './keywordStrikeFx'
 import { restingRect } from './restingRect'
 import { observeCoinFlip } from './coinFlipFx'
 import { soundManager } from '../audio/soundManager'
+import { isCombatSplit } from '../game/feedback/amountSplit'
+import { getState } from '../state/state'
 import { consumeSacrificed } from './gameLogFx'
 import { consumeConceded } from './concedeFx'
 import { consumeFizzled, FIZZLE_MS } from './fizzleFx'
@@ -1846,6 +1848,7 @@ export function useGameTransitions(game: GameView | null, gameId: string | null)
   const prevGameIdRef = useRef<string | null>(null)
   useMemo(() => {
     if (forgetPrevious) return
+    noteDamagePending(prevGameRef.current, game, isCombatSplit(getState().feedback?.split?.kind ?? 'other'))
     primeCombatHolds(prevGameRef.current, game)
     primeHandReturns(myHandReturns(prevGameRef.current, game))
     primeBoardWipe(prevGameRef.current, game)
