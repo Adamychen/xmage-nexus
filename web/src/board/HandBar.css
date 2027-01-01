@@ -21,10 +21,30 @@
   pointer-events: none;
 }
 
-/* Only the painted card is hoverable: the static slot box would sit on top of
-   a neighbour that slid aside and steal its hover. */
+/* At rest only the painted card takes the pointer, never the static slot box. */
 .hand-bar .hand-card-slot .hand-card {
   pointer-events: auto;
+}
+
+/* HND-3: once the fan is pointed at, every card also takes the pointer where it lies in the lifted
+   fan, from the first frame and down past the edge of the window, whatever its picture is doing.
+   So the pointer is over the hand until it leaves it, and no gap drops the fan. */
+.hand-bar.is-pointed .hand-card-slot::before {
+  --hand-foot: calc(var(--card-w, 136px) * 0.5);
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: calc(-1 * var(--hand-foot));
+  width: var(--card-w, 136px);
+  height: calc(var(--card-w, 136px) * 1.4 + var(--hand-foot));
+  transform-origin: 50% calc(var(--card-w, 136px) * 2.1);
+  transform: rotate(var(--rot, 0deg))
+    translateY(calc(-1 * var(--rise, 0px) + var(--sink, 0px) * var(--hand-sink-k, 0.6)));
+  pointer-events: auto;
+}
+
+.hand-bar.is-pointed .hand-card-slot:has(> .clickable) {
+  cursor: pointer;
 }
 
 /* Contact shadow grounding the fan onto the playmat */
@@ -58,28 +78,26 @@
   margin-left: 0 !important;
 }
 
-/* Hover over the hand (or an opening-hand decision): the fan keeps its
-   overlap and rises from ~50% to ~90% visible. */
-.hand-bar:hover,
-.hand-bar.is-raised,
-.hand-bar:has(.hand-card-slot:hover) {
+/* Pointing at the hand (or an opening-hand decision): the fan keeps its
+   overlap and rises to ~90% visible. */
+.hand-bar.is-pointed,
+.hand-bar.is-raised {
   --hand-sink-k: 0.2;
 }
 
 /* Fan pose: rotate around a pivot below the card, rising toward the center.
-   The hand rests tucked below the board edge in rest state. `--shift-x` makes
-   room around the hovered card. */
+   The hand rests tucked below the board edge in rest state. */
 .hand-bar .hand-card-slot .hand-card,
 .hand-bar .hand-card-slot .hand-card-cost {
   width: var(--card-w, 136px);
   height: calc(var(--card-w, 136px) * 1.4);
   transform-origin: 50% 150%;
-  transform: translateX(var(--shift-x, 0px)) rotate(var(--rot, 0deg))
+  transform: rotate(var(--rot, 0deg))
     translateY(calc(-1 * var(--rise, 0px) + var(--sink, 0px) * var(--hand-sink-k, 0.6))) scale(1);
   transition: transform 0.24s cubic-bezier(0.34, 1.35, 0.5, 1), box-shadow 0.18s ease-out, border-color 0.18s ease-out, filter 0.18s ease-out;
 }
 
-.hand-bar .hand-card-slot:hover {
+.hand-bar .hand-card-slot.is-grown {
   z-index: 50;
 }
 
@@ -97,55 +115,30 @@
   z-index: 55;
 }
 
-/* The hovered card itself grows in place until legible (no floating
+/* The card pointed at (`useHandAim`) grows in place until legible (no floating
    preview): upright, scaled around the fan pivot and pushed back down so its
-   bottom edge stays anchored to the band — the pointer never leaves it. Same
-   function list as the fan pose so the transition interpolates per function. */
-.hand-bar .hand-card-slot:hover .hand-card,
-.hand-bar .hand-card-slot:hover .hand-card-cost {
-  transform: translateX(0px) rotate(0deg)
+   bottom edge stays anchored to the band. Same function list as the fan pose so
+   the transition interpolates per function. */
+.hand-bar .hand-card-slot.is-grown .hand-card,
+.hand-bar .hand-card-slot.is-grown .hand-card-cost {
+  transform: rotate(0deg)
     translateY(calc(var(--card-w, 136px) * 0.7 * (var(--hover-scale, 1.5) - 1))) scale(var(--hover-scale, 1.5));
 }
 
-.hand-bar .hand-card-slot:hover .hand-card {
+.hand-bar .hand-card-slot.is-grown .hand-card {
   box-shadow: 0 18px 44px var(--shade-5), 0 0 0 2px rgb(var(--gold-rgb) / 0.9);
 }
 
-/* Neighbours slide just enough to keep the fan packed while every card next
-   to the grown one keeps a strip of at least one pitch (and 35% of a card).
-   Left cards clear the grown card's extra half-width. The right neighbour,
-   which the grown card now covers, clears one pitch but stays tucked 20%
-   under it: fan rotation opens gaps otherwise, and a gap drops the hover and
-   collapses the fan. The extra slide that widens a thin strip goes to every
-   left card (a left card's strip depends on its own shift) and to right cards
-   from the second one on (a right card's strip ends where the next begins).
-   Moving sideways always lands on the adjacent card. */
-.hand-bar .hand-card-slot {
-  --hand-pitch: calc(var(--card-w, 136px) * (1 - var(--hand-rest-overlap, 0.5)) + var(--hand-gap, 0px));
-  --hand-strip-extra: max(0px, calc(var(--card-w, 136px) * 0.35 - var(--hand-pitch)));
-  --shift-right: calc(var(--card-w, 136px) * ((var(--hover-scale, 1.5) + 1) * 0.5 - 0.2) - var(--hand-pitch));
-  --shift-left: calc(var(--card-w, 136px) * (var(--hover-scale, 1.5) - 1) * -0.5);
-}
-
-.hand-bar .hand-card-slot:hover + .hand-card-slot {
-  --shift-x: var(--shift-right);
-}
-
-.hand-bar .hand-card-slot:hover + .hand-card-slot ~ .hand-card-slot {
-  --shift-x: calc(var(--shift-right) + var(--card-w, 136px) * 0.2 + var(--hand-strip-extra));
-}
-
-.hand-bar .hand-card-slot:has(~ .hand-card-slot:hover) {
-  --shift-x: calc(var(--shift-left) - var(--hand-strip-extra));
-}
+/* HND-3: the neighbours stay where they are. A card that slid aside would be drawn where another
+   one is aimed at, and the pointer sent to it would land on the wrong card. */
 
 /* The rest of the fan dims so the grown card reads on its own. */
-.hand-bar:has(.hand-card-slot:hover) .hand-card-slot:not(:hover) .hand-card {
+.hand-bar.is-pointed .hand-card-slot:not(.is-grown) .hand-card {
   filter: brightness(0.55) saturate(0.75);
   animation: none;
 }
 
-.hand-bar:has(.hand-card-slot:hover) .hand-card-slot:not(:hover) .hand-card-cost {
+.hand-bar.is-pointed .hand-card-slot:not(.is-grown) .hand-card-cost {
   filter: brightness(0.55) saturate(0.75);
 }
 
@@ -183,7 +176,7 @@
 }
 
 /* The grown card shows whole: a stacked cost spreads out again. */
-.hand-bar .hand-card-slot:hover .hand-card-cost-pips > .mana-symbol + .mana-symbol {
+.hand-bar .hand-card-slot.is-grown .hand-card-cost-pips > .mana-symbol + .mana-symbol {
   margin-left: var(--sp-0h);
 }
 
@@ -217,7 +210,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hand-bar .hand-card-slot,
-  .hand-bar .hand-card-slot .hand-card {
+  .hand-bar .hand-card-slot .hand-card,
+  .hand-bar .hand-card-slot .hand-card-cost {
     transition: none;
   }
 }
@@ -311,19 +305,31 @@
   transform: translateY(calc(-1 * var(--rise, 0px)));
 }
 
+/* HND-3: the commander's place in the lifted fan, the gap before the first one included. */
+.hand-bar.is-pointed .hand-card-slot.hand-trailing::before {
+  width: auto;
+  height: auto;
+  inset: calc(-1 * var(--rise, 0px)) 0 calc(-1 * var(--hand-foot)) 0;
+  transform: none;
+}
+
+.hand-bar.is-pointed .hand-card-slot.hand-trailing.is-first::before {
+  left: calc(var(--card-w, 136px) * -0.4);
+}
+
 /* BRD-34: hovering the commander shows the whole card, the way hovering a card of the fan grows
    it. The hand's own rule cannot do it: it grows `.hand-card`, and the commander's picture is a
    `.hand-trailing-card`, so for a while the commander was the one card in the hand that answered
    a hover with nothing. It grows upward from its own bottom edge, because the half it shows is
    the top half and the rest of the card hangs below the window. */
-.hand-bar .hand-card-slot.hand-trailing:hover .hand-trailing-card,
-.hand-bar .hand-card-slot.hand-trailing:hover .hand-card-cost {
+.hand-bar .hand-card-slot.hand-trailing.is-grown .hand-trailing-card,
+.hand-bar .hand-card-slot.hand-trailing.is-grown .hand-card-cost {
   transform: translateY(calc(-0.7 * var(--cmd-w))) scale(var(--cmd-hover-scale));
 }
 
-/* The slot is what rises over its neighbours (`.hand-card-slot:hover`); the picture must not rise
+/* The slot is what rises over its neighbours (`.is-grown`); the picture must not rise
    over its own cost, which comes after it and paints the bubbles on top of the card. */
-.hand-bar .hand-card-slot.hand-trailing:hover .hand-trailing-card {
+.hand-bar .hand-card-slot.hand-trailing.is-grown .hand-trailing-card {
   clip-path: none;
   box-shadow: 0 18px 44px var(--shade-5), 0 0 0 2px var(--gold-300), 0 0 24px rgb(var(--gold-rgb) / 0.55);
 }

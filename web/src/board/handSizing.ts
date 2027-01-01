@@ -16,6 +16,8 @@ export const HAND_BAR_PEEK_RATIO = 0.5
  *  At 0.6 a resting card shows about seven tenths of itself: enough to read the art, the name and
  *  the type line. It used to be 1.12, which cut every card across the middle of its art. */
 export const HAND_BAR_REST_SINK_K = 0.6
+/** The same once the hand is pointed at: about nine tenths of each card show (HND-1). */
+export const HAND_BAR_LIFT_SINK_K = 0.2
 /** Clear space between the resting hand and the battlefield above it, as a share of the viewport height. */
 export const HAND_LANDS_GAP_VH_RATIO = 0.015
 export const HAND_LANDS_GAP_MIN_PX = 6

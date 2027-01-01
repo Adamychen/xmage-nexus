@@ -15,6 +15,7 @@ import {
   handTrailingRatio,
   handRestHeight,
   handRestStripWidth,
+  HAND_BAR_LIFT_SINK_K,
   HAND_BAR_REST_SINK_K,
   HAND_ARC_MAX_RISE_PX,
   HAND_ARC_MAX_RISE_RATIO,
@@ -292,6 +293,11 @@ describe('hand rest reserve', () => {
   it('BRD-16: HandBar.css sinks a resting card by the same factor the reserve assumes', () => {
     const css = readFileSync(fileURLToPath(new URL('./HandBar.css', import.meta.url)), 'utf8')
     expect(css).toContain(`var(--hand-sink-k, ${HAND_BAR_REST_SINK_K})`)
+  })
+
+  it('HND-3: HandBar.css lifts the fan by the same factor the pointer is aimed with', () => {
+    const css = readFileSync(fileURLToPath(new URL('./HandBar.css', import.meta.url)), 'utf8')
+    expect(css).toContain(`--hand-sink-k: ${HAND_BAR_LIFT_SINK_K};`)
   })
 })
 
