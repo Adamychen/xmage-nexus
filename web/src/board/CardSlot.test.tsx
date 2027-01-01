@@ -4,12 +4,14 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import CardSlot from './CardSlot'
 import HintPlate from './HintPlate'
 import { HintPlateContext } from './hintPlateContext'
-import type { PermanentView } from '../net/types'
+import clonesFrame from '../../fixtures/recorded/clones.json' with { type: 'json' }
+import type { GameView, PermanentView } from '../net/types'
 import type { FeedbackPrompt } from '../game/feedback'
 import { getState, setState, setSetting } from '../state/store'
 import { perfClear, perfEntries } from '../system/perfProbe'
 import '../cards/tokenTable'
 import { cardShapesGameView } from '../__fixtures__/cardShapes'
+import { tokenCopiesGameView } from '../__fixtures__/tokenCopies'
 
 const shape = (name: string): PermanentView =>
   Object.values(cardShapesGameView().players![0].battlefield!).find((p) => p.name === name)!
@@ -295,7 +297,7 @@ describe('CardSlot', () => {
     }
   })
 
-  it('BRD-64: a token on the table carries its tag; a copy of a real card does not', () => {
+  it('BRD-64: a token on the table carries its tag, a copy of a card included; a real card that is a copy does not', () => {
     const token = {
       id: 'tok1',
       name: 'Goblin Token',
@@ -308,10 +310,27 @@ describe('CardSlot', () => {
     expect(shown.container.querySelector('.token-tag')?.textContent).toBe('TOKEN')
     shown.unmount()
 
-    const copy = { ...token, id: 'cp1', copy: true } as unknown as PermanentView
-    const copied = render(<CardSlot card={copy} showPt />)
-    expect(copied.container.querySelector('.token-tag')).toBeNull()
-    copied.unmount()
+    const battlefields = tokenCopiesGameView().players!.map((p) => p.battlefield!)
+    const tagged = (perm: PermanentView, props: Partial<Parameters<typeof CardSlot>[0]> = {}) => {
+      const { container, unmount } = render(<CardSlot card={perm} showPt {...props} />)
+      const tag = container.querySelector('.token-tag')?.textContent ?? null
+      unmount()
+      return tag
+    }
+    const tokenCopy = battlefields[0]['hare-copy']
+    expect([tokenCopy.isToken, tokenCopy.copy]).toEqual([true, true])
+    expect(tagged(tokenCopy)).toBe('TOKEN')
+    expect(tagged(tokenCopy, { tapped: true })).toBe('TOKEN')
+    expect(tagged(tokenCopy, { compact: true })).toBe('TOKEN')
+    expect(tagged(battlefields[0]['hare-real'])).toBeNull()
+
+    const clone = battlefields[0]['hare-clone']
+    expect([clone.isToken, clone.copy]).toEqual([false, true])
+    expect(tagged(clone)).toBeNull()
+    // A Clone that copies a token is still a card.
+    expect(tagged(battlefields[1]['rival-clone-of-token'])).toBeNull()
+    const recorded = (clonesFrame.gameView as unknown as GameView).players!.flatMap((p) => Object.values(p.battlefield ?? {})).find((p) => p.copy)!
+    expect(tagged(recorded)).toBeNull()
 
     const real = {
       id: 'real1',

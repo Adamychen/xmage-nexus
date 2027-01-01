@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CardView, PermanentView } from '../net/types'
-import { cardKey, cardName, hiddenFaceDownName, stableCardName, visibleCardName } from '../cards/cardImages'
+import { cardKey, cardName, hiddenFaceDownName, isTokenCard, stableCardName, visibleCardName } from '../cards/cardImages'
 import { artDebugOn, printedAs } from '../cards/artDebug'
 import { artCropUrl } from '../cards/cardImageUris'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
@@ -407,9 +407,6 @@ export default function CardSlot({
 
   const isPhasedOut = perm.phasedIn === false
   const hasSummoningSickness = isRealCreature && !tapped && !isPhasedOut && perm.summoningSickness === true
-  // BRD-64: a token, not a copy of a real card, which is a card like any other.
-  const isTokenPermanent =
-    (perm.isToken === true || String(card.mageObjectType ?? '').toUpperCase() === 'TOKEN') && perm.copy !== true
   const pt = ptTrend(perm)
   // BRD-63: damage is read on the creature's own toughness, in red, and not as a badge of its own.
   const toughnessNumber = Number(perm.toughness)
@@ -711,8 +708,8 @@ const showPtBadge =
       {/* BRD-64: a token says so on the table, where its type line is unreadable, as it does in the
           hover preview. It takes the place the damage badge left (BRD-63), between the counters and
           the power and toughness. */}
-      {isTokenPermanent && !showBack && (
-        <span className="token-tag" data-badge-zone="stats">{t('board', 'token')}</span>
+      {isTokenCard(card) && !showBack && (
+        <span className="token-tag" data-badge-zone="token">{t('board', 'token')}</span>
       )}
 
       {isPlaneswalker && loyaltyVal > 0 && !renderedFace && (

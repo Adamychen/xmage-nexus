@@ -186,6 +186,15 @@ describe('groupStackables', () => {
     expect(fifty.solos).toHaveLength(0)
   })
 
+  it('BRD-20: a land and a token copy of it never share a pile', () => {
+    const copy = () => land('Plains', { isToken: true, copy: true, mageObjectType: 'TOKEN' })
+    const { groups, solos } = groupStackables(entries([land('Plains'), copy(), land('Plains'), copy(), land('Plains'), copy()]), 'lands')
+    expect(groups.map((g) => g.items.map(([id]) => id))).toEqual([['c0', 'c2', 'c4'], ['c1', 'c3', 'c5']])
+    expect(solos).toHaveLength(0)
+    const two = groupStackables(entries([land('Plains'), land('Plains'), copy()]), 'lands')
+    expect(two.groups).toHaveLength(0)
+  })
+
   it('BRD-20: a land pile holds every copy too', () => {
     const { groups, solos } = groupStackables(entries(Array.from({ length: 9 }, () => land('Forest'))), 'lands')
     expect(groups.map((g) => g.items.length)).toEqual([9])

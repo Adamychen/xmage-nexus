@@ -1352,16 +1352,18 @@ html.fx-off .card-icon.icon-gained {
   top: 11%;
   left: 50%;
   transform: translateX(-50%);
-  padding: 0 var(--sp-1);
+  /* The air around the letters gives way on a small card, so the word is whole on a phone. */
+  --tag-room: calc(var(--card-w, 100px) - 38px);
+  padding: 0 clamp(0px, calc(var(--tag-room) * 0.2), var(--sp-1));
   border-radius: var(--r-xs);
   background: rgb(var(--gold-rgb) / 0.92);
   color: var(--ink-0);
   font-family: var(--font-ui);
   font-size: var(--fs-3xs);
   font-weight: 800;
-  letter-spacing: 0.06em;
-  line-height: 1.5;
-  max-width: calc(100% - 8px);
+  letter-spacing: clamp(0px, calc(var(--tag-room) * 0.1), 0.06em);
+  line-height: clamp(1.2em, calc(var(--card-w, 100px) * 0.17), 1.5em);
+  max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

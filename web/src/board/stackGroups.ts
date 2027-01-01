@@ -63,7 +63,8 @@ export function stackGroupKeyOf(
   if (excludeIds?.has(id)) return null
   if ((perm.attachments ?? []).length > 0 || perm.mutated === true) return null
   if (kind === 'lands') {
-    return { key: `land:${name}:${tappedFlag(perm)}${phasedFlag(perm)}`, name, groupKind: 'land' }
+    // BRD-64: a token copy of a land is not one more of the real ones.
+    return { key: `land:${name}:${tappedFlag(perm)}${phasedFlag(perm)}${isTokenCard(perm) ? ':token' : ''}`, name, groupKind: 'land' }
   }
   if (!isTokenCard(perm)) return null
   if (hasAlteredFace(perm)) return null

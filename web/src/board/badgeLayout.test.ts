@@ -55,4 +55,14 @@ describe('resolveBadgeLayout', () => {
     expect(shifts.get('stats')).toBe(64 - 4 + 2)
     expect(hidden.has('stats')).toBe(false)
   })
+
+  it('BRD-64: the token tag of a small card goes up to its edge before it is dropped', () => {
+    const counters = box('counters', 'bottom', 4, 17, 28, 20)
+    const { hidden, shifts } = resolveBadgeLayout([counters, box('token', 'top', 2, 7, 42, 12)], { top: 0, bottom: 64 })
+    expect(hidden.size).toBe(0)
+    expect(shifts.get('token')).toBe(-7)
+    // Nothing is drawn over a mark that already holds the edge.
+    const held = resolveBadgeLayout([counters, box('sickness', 'top', 3, 3, 16, 12), box('token', 'top', 2, 7, 42, 12)], { top: 0, bottom: 64 })
+    expect([...held.hidden]).toEqual(['token'])
+  })
 })
