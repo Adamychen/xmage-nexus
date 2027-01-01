@@ -9,6 +9,8 @@ import {
   computeHandSideReserve,
   computeCostPipLayout,
   computeCostPipSize,
+  fitHandToMainArea,
+  handFanSpill,
   handLandsGap,
   handTrailingRatio,
   handRestHeight,
@@ -290,6 +292,64 @@ describe('hand rest reserve', () => {
   it('BRD-16: HandBar.css sinks a resting card by the same factor the reserve assumes', () => {
     const css = readFileSync(fileURLToPath(new URL('./HandBar.css', import.meta.url)), 'utf8')
     expect(css).toContain(`var(--hand-sink-k, ${HAND_BAR_REST_SINK_K})`)
+  })
+})
+
+describe('the fan stays inside the main area beside the side panel', () => {
+  const HOST = 1366
+  const PANEL = 410
+  const edge = { left: PANEL, right: 0 }
+
+  /** Where the drawn fan starts and ends, tilt included: the row is centred in the bar. */
+  function drawn(hostW: number, fit: ReturnType<typeof fitHandToMainArea>, count: number, trailing = 0) {
+    const { cardW, gap } = fit.sizing
+    const rowW = cardW * (1 + handTrailingRatio(trailing)) + (count - 1) * (cardW * (1 - HAND_BAR_REST_OVERLAP_RATIO) + gap)
+    const center = (fit.reserve.left + hostW - fit.reserve.right) / 2
+    const spill = handFanSpill(count, cardW)
+    return { left: center - rowW / 2 - spill, right: center + rowW / 2 + (trailing > 0 ? 0 : spill) }
+  }
+
+  it.each([1, 3, 7, 10, 15])('HND-2: %i cards never cross the panel nor the other edge, with a commander or without', (count) => {
+    for (const hostW of [390, 800, HOST, 1920]) {
+      for (const share of [0.15, 0.22, 0.35]) {
+        for (const trailing of hostW > 600 ? [0, 1] : [0]) {
+          const panel = { left: Math.round(hostW * share), right: 0 }
+          const fan = drawn(hostW, fitHandToMainArea(hostW, panel, panel, count, { trailingCount: trailing }), count, trailing)
+          expect(fan.left, `${hostW} px, panel ${share}, ${trailing} commander: left`).toBeGreaterThanOrEqual(panel.left)
+          expect(fan.right, `${hostW} px, panel ${share}, ${trailing} commander: right`).toBeLessThanOrEqual(hostW)
+        }
+      }
+    }
+  })
+
+  it('HND-2: the cards spread first and shrink last, by what the tilt of their own size takes', () => {
+    const of = (count: number) => fitHandToMainArea(HOST, edge, edge, count).sizing
+    expect(of(3).cardW, 'a short hand keeps its size').toBe(HAND_BAR_MAX_CARD_W)
+    expect(of(10).cardW, 'ten cards still fit whole by closing their overlap').toBe(HAND_BAR_MAX_CARD_W)
+    expect(of(10).gap).toBeLessThan(of(7).gap)
+    expect(of(20).cardW, 'past the maximum overlap they shrink').toBeLessThan(HAND_BAR_MAX_CARD_W)
+    for (const count of [12, 15, 20]) {
+      const { cardW } = of(count)
+      if (cardW === HAND_BAR_MAX_CARD_W) continue
+      const bigger = HOST - PANEL - HAND_BAR_PANEL_GAP_PX - 2 * handFanSpill(count, cardW + 1)
+      expect((cardW + 1) * (1 + (count - 1) * HAND_BAR_MIN_VISIBLE_RATIO), `${count} cards: no bigger card would fit`).toBeGreaterThan(bigger)
+    }
+  })
+
+  it('HND-2: a reserve that already clears the edge is left as it is', () => {
+    const reserve = { left: PANEL + 300, right: 320 }
+    const fit = fitHandToMainArea(HOST, reserve, { left: PANEL, right: 200 }, 7)
+    expect(fit.reserve).toEqual(reserve)
+    expect(fit.sizing).toEqual(computeHandBarSizing(HOST - reserve.left - reserve.right, 7))
+  })
+
+  it('HND-2: a row too long at the smallest card closes its overlap, unless the piles can still give way', () => {
+    const narrow = { left: 137, right: 0 }
+    const loosest = -(HAND_BAR_REST_OVERLAP_RATIO - HAND_BAR_MIN_VISIBLE_RATIO) * HAND_BAR_MIN_CARD_W
+    const tight = fitHandToMainArea(390, narrow, narrow, 15)
+    expect(tight.sizing.cardW).toBe(HAND_BAR_MIN_CARD_W)
+    expect(tight.sizing.gap).toBeLessThan(loosest)
+    expect(fitHandToMainArea(390, narrow, narrow, 15, { tighten: false }).sizing.gap).toBeCloseTo(loosest, 5)
   })
 })
 

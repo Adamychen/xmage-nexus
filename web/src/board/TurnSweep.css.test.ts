@@ -92,4 +92,8 @@ describe('the edge of whoever is playing', () => {
     expect(cell, 'a smaller cell draws a wider line').toMatch(/--sweep-w:/)
     expect(cell, 'and follows the cell corners').toMatch(/--sweep-r:/)
   })
+
+  it('BRD-74: the cell keeps its frame to itself, so it is never painted over the own hand', () => {
+    expect(rulesFor(panel, '.spotlight-copy-item').join('\n')).toMatch(/isolation:\s*isolate/)
+  })
 })
