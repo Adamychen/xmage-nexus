@@ -460,7 +460,7 @@ function GameTable() {
                 <ArenaBoard {...boardProps} />
               )}
               {/* PRM-18: the order being given is read here, across the middle of the board. */}
-              <OrderSlot onSlot={setOrderSlot} />
+              <OrderSlot onSlot={setOrderSlot} targets={targetIdSet} />
               <LowLifeVignette game={displayGame} />
               {settings.turnRecap && <TurnRecapStrip />}
               <FeedbackOverlay />

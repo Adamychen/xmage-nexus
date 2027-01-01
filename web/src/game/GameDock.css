@@ -116,7 +116,8 @@
    else: no box to draw, no click to take, and the controls that answer it stay in the dock where
    the hand is. It is centred on the board the player is playing on, not on the window, so the side
    panel does not push it off; it sits above the middle so it clears the turn banner's band, and it
-   steps aside entirely while that banner is on screen, which is the one thing that speaks louder. */
+   steps aside entirely while that banner is on screen, which is the one thing that speaks louder.
+   While there are targets to choose from, `orderPlacement.ts` moves it off them. */
 .board-order-slot {
   position: absolute;
   left: var(--order-inset-left, 0px);
@@ -145,7 +146,7 @@
   font-family: var(--font-display);
   /* Named once, because the mana symbols are sized from it: `em` inside the badge would resolve
      against the badge's own small font, not against the order's. */
-  --order-fs: clamp(1.05rem, 0.78rem + 1.15vw, 1.9rem);
+  --order-fs: calc(clamp(1.05rem, 0.78rem + 1.15vw, 1.9rem) * var(--order-scale, 1));
   font-size: var(--order-fs);
   font-weight: 700;
   line-height: 1.2;
