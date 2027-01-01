@@ -71,6 +71,15 @@ export async function dismissSetupWizard(page: Page): Promise<void> {
   }
 }
 
+/** Opens Settings from the ⋯ menu of a running game: it starts on the Gameplay section. */
+export async function openGameSettings(page: Page): Promise<Locator> {
+  await page.getByTestId('game-menu-btn').click()
+  await page.getByTestId('game-menu-settings').click()
+  const gameplay = page.getByTestId('settings-section-gameplay')
+  await expect(gameplay).toBeVisible()
+  return gameplay
+}
+
 /**
  * SET-15 starts a player who has set nothing on the Simple preset: smart stops on, no stop of
  * their own. The game specs drive priority themselves and the web's auto-pass competes with their

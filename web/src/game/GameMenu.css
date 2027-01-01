@@ -42,64 +42,29 @@
   max-width: 280px;
 }
 
-.game-menu-divider {
-  height: 1px;
-  background: var(--ink-4);
-  margin: var(--sp-1) var(--sp-1h);
-}
-
-.game-menu-section-label {
-  font-size: var(--fs-3xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-3);
-  padding: var(--sp-1h) var(--sp-3) var(--sp-0h);
-}
-
-.game-menu-auto-empty {
-  font-size: var(--fs-xs);
-  color: var(--fg-3);
-  padding: var(--sp-0h) var(--sp-3) var(--sp-1h);
-}
-
-.game-menu-auto-row {
+.game-menu-group {
   display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: var(--sp-1) var(--sp-3);
-  font-size: var(--fs-xs);
+  flex-direction: column;
+  gap: var(--sp-0h);
 }
 
-.game-menu-auto-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-1);
+.game-menu-group + .game-menu-group {
+  margin-top: var(--sp-1);
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--ink-4);
 }
 
-.game-menu-auto-badge {
-  flex: 0 0 auto;
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  border-radius: var(--r-pill);
-  padding: 1px var(--sp-2);
-  border: 1px solid var(--ink-4);
+/* DLG-16: the two ways out stand further off, so a slip on the item above is not one of them. */
+.game-menu-group + .game-menu-exit {
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
 }
 
-.game-menu-auto-badge.is-yes {
-  color: var(--ok);
-  border-color: var(--ok);
+/* DLG-16: on a phone lying down the groups run two across, so they all fit without a scroll. */
+@media (max-height: 440px) {
+  .game-menu-panel { max-width: calc(100vw - var(--sp-4)); }
+  .game-menu-group { display: grid; grid-template-columns: 1fr 1fr; }
 }
-
-.game-menu-auto-badge.is-no {
-  color: var(--err);
-  border-color: var(--err);
-}
-
-.game-menu-check { padding: var(--sp-1) var(--sp-3); color: var(--fg-1); }
 
 @media (prefers-reduced-motion: reduce) {
   .game-menu-btn {

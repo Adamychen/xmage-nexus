@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures'
 import { fakeOnly } from './support/fake-mode'
-import { quickStartGame } from './support/start-game'
+import { openGameSettings, quickStartGame } from './support/start-game'
 import { withFakeServer } from './support/fake-backend'
 import { choiceMemoryScenario } from '../fixtures/scenarios/choiceMemory'
 import { parseSent, sentOf } from './support/frames'
@@ -24,7 +24,7 @@ test.describe('Choice memory (U14 P14-2/P14-3/P14-4)', { tag: '@feedback' }, () 
     })
   })
 
-  test('remembered choice auto-answers the second identical prompt', async ({ page }) => {
+  test('SET-8: remembered choice auto-answers the second identical prompt, and Settings forgets it', async ({ page }) => {
     await withFakeServer(choiceMemoryScenario, async () => {
       const { pageErrors } = await quickStartGame(page, {
         prefix: 'choicemem2',
@@ -39,6 +39,12 @@ test.describe('Choice memory (U14 P14-2/P14-3/P14-4)', { tag: '@feedback' }, () 
         .poll(() => parseSent(sentOf(page)).filter((s) => s.action === 'sendPlayerString' && s.args?.value === 't-b').length, { timeout: 10_000 })
         .toBe(2)
       await expect(dialog).toBeHidden({ timeout: 5_000 })
+
+      // SET-8: Settings is where a remembered choice is read and forgotten.
+      const memory = (await openGameSettings(page)).locator('[data-setting="choice-memory"]')
+      await expect(memory.getByTestId('settings-choice-memory-row')).toContainText('choose a tactic')
+      await memory.getByTestId('settings-choice-memory-clear').click()
+      await expect(memory.getByTestId('settings-choice-memory-empty')).toBeVisible()
       expect(pageErrors).toEqual([])
     })
   })

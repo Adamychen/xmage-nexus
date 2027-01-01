@@ -1,7 +1,7 @@
 import type { GameEndInfo, GameView, PlayerView } from '../net/types'
 import type { FeedbackPrompt } from '../game/feedback'
 import { playableObjectIds } from '../board/playableUtils'
-import type { CombatState } from './state'
+import type { AppState, CombatState } from './state'
 
 export const BASIC_LANDS = ['Mountain', 'Plains', 'Island', 'Swamp', 'Forest']
 
@@ -27,6 +27,11 @@ export function emptyCombat(): CombatState {
 
 export function isCombatStep(game: GameView): boolean {
   return game.step === 'DECLARE_ATTACKERS' || game.step === 'DECLARE_BLOCKERS'
+}
+
+/** The game on screen when this player has a seat in it; a spectator has nothing on the server to set up. */
+export function playedGameId({ gameId, game }: Pick<AppState, 'gameId' | 'game'>): string | null {
+  return gameId && game?.players?.some((p) => p.controlled) ? gameId : null
 }
 
 export function everyoneElseLeft(players: readonly PlayerView[] | null | undefined): boolean {

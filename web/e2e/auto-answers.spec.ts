@@ -1,12 +1,12 @@
 import { test, expect } from './fixtures'
 import { fakeOnly } from './support/fake-mode'
-import { quickStartGame } from './support/start-game'
+import { openGameSettings, quickStartGame } from './support/start-game'
 import { withFakeServer } from './support/fake-backend'
 import { autoAnswersScenario } from '../fixtures/scenarios/autoAnswers'
 fakeOnly()
 
 test.describe('Auto-answers', { tag: '@autoanswers' }, () => {
-  test('remember checkbox auto-answers the repeat and menu forgets it', async ({ page }) => {
+  test('SET-8: remember checkbox auto-answers the repeat and Settings forgets it', async ({ page }) => {
     await withFakeServer(autoAnswersScenario, async () => {
       const { pageErrors } = await quickStartGame(page, {
         prefix: 'aa',
@@ -28,15 +28,13 @@ test.describe('Auto-answers', { tag: '@autoanswers' }, () => {
       await page.waitForTimeout(1500)
       await expect(dialog).toBeHidden()
 
-      await page.locator('[data-testid="game-menu-btn"]').click()
-      const menu = page.locator('[data-testid="game-menu"]')
-      await expect(menu).toBeVisible()
-      await expect(menu.locator('[data-testid="game-menu-auto-answers-label"]')).toContainText('(1)')
-      const row = menu.locator('[class*="game-menu-auto-row"]')
+      const rules = (await openGameSettings(page)).locator('[data-setting="auto-answers"]')
+      await expect(rules.locator('.settings-group-title')).toContainText('(1)')
+      const row = rules.getByTestId('settings-auto-answers-row')
       await expect(row).toContainText('would you like to draw a card?')
       await expect(row).toContainText('Sí')
-      await menu.locator('[data-testid^="game-menu-auto-delete-"]').click()
-      await expect(menu.locator('[data-testid="game-menu-auto-answers-label"]')).toContainText('(0)')
+      await row.getByRole('button').click()
+      await expect(rules.locator('.settings-group-title')).toContainText('(0)')
     })
   })
 })
