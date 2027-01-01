@@ -431,9 +431,11 @@
 
 /* BRD-74: in the panel the frame belongs to the whole cell, head included, so the seat that is
    playing is ringed as one piece. A copy is a third of the size of the board in the main area, so
-   its line is drawn wider: at the main area's width it reads as a thread. */
+   its line is drawn wider: at the main area's width it reads as a thread. The cell is its own
+   stacking context, so the frame is over its cell and not over the own hand (HND-2). */
 .spotlight-copy-item {
   position: relative;
+  isolation: isolate;
 }
 
 .spotlight-copy-item > .turn-sweep {

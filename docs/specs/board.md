@@ -1551,7 +1551,8 @@ seat, so wherever that seat is drawn, the main area or a copy in the side panel 
 the light with it, and a seat that is out of the game (BRD-30) never does. In the panel the frame
 goes round the copy's whole cell, the life and the name included, and follows its corners, so the
 seat that is playing is ringed as one piece; a copy draws the line wider than the main area does, so
-the same edge reads on a cell a third of the size. Gold now says whose turn it is, so the frame that
+the same edge reads on a cell a third of the size. The frame is over its own cell and nothing else:
+a card of the own hand that passes over the panel (HND-2) covers it. Gold now says whose turn it is, so the frame that
 marks who holds priority is blue, the colour the turn order ring has used for priority since BRD-37.
 With the effects off (FX-1) or when the system asks for reduced motion (FX-2) nothing travels and
 the hairline alone stays lit, which is the same news; the loop divides by the animation speed (FX-3)
@@ -1571,8 +1572,10 @@ like every other.
   its corners cut the gold off and left the blue frame showing there (user report, 28-dec-2026). With
   the radius matched the blue line still came through as a fringe round the curve on ordinary
   screens, so the two are no longer drawn one over the other. The guard measured the straight edges
-  and never the corners.
-- Guard: `src/board/TurnSweep.css.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts`
+  and never the corners. In the panel the cell was no stacking context, so the frame's own layer
+  (z 25) competed with the hand's (z 20) and its right side was drawn across a hand card from top to
+  bottom (user report with a screenshot, 1-jan-2027).
+- Guard: `src/board/TurnSweep.css.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts` · `e2e/hand-panel.spec.ts`
 
 ### BRD-75 · The turn recap is read and closed over the board's chrome
 The recap of the turn that has just been played (SET-2) is drawn at the top of the board, which is

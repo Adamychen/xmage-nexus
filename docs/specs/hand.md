@@ -31,10 +31,21 @@ down to a 64 px minimum. A bigger hand never gets bigger cards. The fan lives in
 between your piles (library, graveyard, exile) on the left and the action button on the right, and
 never covers either.
 
+With the side panel (BRD-6) the whole fan stays inside the main area, the tilt of its outer cards
+included, at rest and when the fan lifts. That holds too where the piles and the action button leave
+the fan no room and it leans over the piles: it stops at the panel's edge and at the button. The
+tilt takes its room from the overlap first and from the card's size last. A hand too long for the
+main area even at 64 px, as on a phone, overlaps further instead of crossing the edge. Only while a
+card is grown (HND-3) may it, or the neighbours that slide aside for it, pass over the panel, and
+then they are painted over everything in it (BRD-74).
+
 - Why: the sizing solved for a pitch the CSS never rendered, so 15 cards collapsed into ~195 px of
   a 1008 px bar with 92 px cards (`ac89f94a5b`); the spread hand then covered the mana pool row and
-  the command wheel, so the band is measured from the panels (`77b4dc20b6`).
-- Guard: `src/board/handSizing.test.ts` · `src/board/HandBar.test.tsx` · `e2e/hand-width.spec.ts` · `e2e/hand-bar.spec.ts`
+  the command wheel, so the band is measured from the panels (`77b4dc20b6`). The band with the side
+  panel started at the panel's edge and did not count the tilt, which was only added beside the
+  piles: where they gave way the first card went up to 35 px into the panel on a desktop window, and
+  with 15 cards on a phone up to 82 px (user report with a screenshot, 1-jan-2027).
+- Guard: `src/board/handSizing.test.ts` · `src/board/HandBar.test.tsx` · `e2e/hand-width.spec.ts` · `e2e/hand-bar.spec.ts` · `e2e/hand-panel.spec.ts`
 
 ### HND-3 · Pointing at a hand card grows it in place, with no floating preview
 The card under the pointer straightens and grows until it is legible (about 260 px wide, never

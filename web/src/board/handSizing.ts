@@ -197,3 +197,51 @@ export function handFanSpill(count: number, cardW: number): number {
   const cardH = cardW * HAND_CARD_ASPECT
   return Math.max(0, Math.ceil((cardW / 2) * Math.cos(rad) + cardH * 1.5 * Math.sin(rad) - cardW / 2))
 }
+
+export interface HandMainAreaFit {
+  reserve: HandSideReserve
+  sizing: HandBarSizing
+}
+
+/** HND-2: with the side panel the whole fan stays inside the main area, the tilt of its outer cards
+ *  included. `edge` is what the fan may never cross on each side, measured from the host's edges
+ *  like `reserve`, which only ever grows here. The tilt reaches less the smaller the card, so this
+ *  takes the largest card whose own tilt fits. With `tighten`, a row too long even at the smallest
+ *  card closes its overlap instead of crossing the edge; while the piles still keep their room it
+ *  must not, because that overflow is what makes the bar take the room back from them. */
+export function fitHandToMainArea(
+  hostW: number,
+  reserve: HandSideReserve,
+  edge: HandSideReserve,
+  count: number,
+  { trailingCount = 0, tighten = true }: { trailingCount?: number; tighten?: boolean } = {},
+): HandMainAreaFit {
+  const trailingRatio = handTrailingRatio(trailingCount)
+  const clear = HAND_BAR_PANEL_GAP_PX / 2
+  const limits = (cardW: number): HandSideReserve => {
+    const spill = handFanSpill(count, cardW)
+    // The commander at the end of the fan stands upright, so nothing tilts past it.
+    return { left: edge.left + clear + spill, right: edge.right + clear + (trailingCount > 0 ? 0 : spill) }
+  }
+  const fitAt = (cardW: number): HandMainAreaFit => {
+    const limit = limits(cardW)
+    const padX = HAND_BAR_PADDING_X / 2
+    const grown = { left: Math.max(reserve.left, limit.left - padX), right: Math.max(reserve.right, limit.right - padX) }
+    return { reserve: grown, sizing: computeHandBarSizing(Math.max(1, hostW - grown.left - grown.right), count, trailingRatio) }
+  }
+
+  let cardW = HAND_BAR_MAX_CARD_W
+  let fit = fitAt(cardW)
+  while (cardW > HAND_BAR_MIN_CARD_W && fit.sizing.cardW < cardW) {
+    cardW -= 1
+    fit = fitAt(cardW)
+  }
+  if (count < 2 || !tighten) return fit
+
+  const limit = limits(fit.sizing.cardW)
+  const center = (fit.reserve.left + hostW - fit.reserve.right) / 2
+  const rowW = 2 * Math.min(center - limit.left, hostW - limit.right - center)
+  const pitch = Math.max(0, (rowW - fit.sizing.cardW * (1 + trailingRatio)) / (count - 1))
+  const gap = Math.min(fit.sizing.gap, pitch - fit.sizing.cardW * (1 - HAND_BAR_REST_OVERLAP_RATIO))
+  return { reserve: fit.reserve, sizing: { ...fit.sizing, gap } }
+}
