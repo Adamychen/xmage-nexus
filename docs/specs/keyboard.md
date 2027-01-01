@@ -37,7 +37,7 @@ field.
 
 - Why: the keyboard audit (`ecef5aa497`, "Space without double firing"): a focused control plus
   the global pass acted twice.
-- Guard: `src/game/GameScreen.space.test.ts`
+- Guard: `src/game/GameScreen.space.test.ts` · `src/game/GameScreen.keys.test.tsx`
 
 ### KEY-4 · Game shortcuts stand down while something else is being decided
 Space and the skip keys send nothing while a prompt is open (targets, mana payment, a yes/no, a
@@ -50,8 +50,9 @@ in a dialog.
 - Why: Space passed blindly while a mana or target prompt was open (`d132b1259b`); during a
   rollback vote the requester must keep priority so the game cannot drift past the turn being
   voted on (`d1e18a9d03`); a rewound board is read-only (`a7143aebc1`); viewers: `61cce0db84`.
-- Guard: `src/game/GameScreen.space.test.ts` · `src/ui/clickable.test.ts` (the viewer condition;
-  the prompt, vote and rewind conditions are not asserted)
+- Guard: `src/game/GameScreen.space.test.ts` · `src/ui/clickable.test.ts` · `src/game/GameScreen.keys.test.tsx`
+  (the viewer condition for Space and every condition for the digits; the prompt, vote and rewind
+  conditions of Space are not asserted)
 
 ### KEY-5 · A held key acts once
 Holding Space or a skip key sends one pass or one skip; the keyboard's auto-repeat is ignored.
@@ -74,18 +75,27 @@ browser's own F5 (reload) and F11 (full screen).
 ### KEY-7 · Digits pick the numbered option
 In a yes/no bar and in an option grid every option shows its number, and pressing 1 to 9 picks
 that option (the number counts in the filtered list when the grid has a search). The digits act
-while focus is inside the options. The trigger-order dialog has no digit shortcuts.
+wherever the focus is on the game screen, right after a click on the board included. They write
+instead of answering in the chat, a grid's search box and any other text field, and they stand
+down where Space does: with Ctrl, Cmd or Alt, with a held key, in rewind, during a rollback vote
+and with a dialog, a menu or a viewer on top. They also do nothing while the answer is on its way
+or while the question is set aside to look at the board (DLG-14). One press answers one prompt: a
+key still down when the next question opens does not answer it. The trigger-order dialog has no
+digit shortcuts.
 
 - Why: the keyboard audit added arrows and digits to the grids (`ecef5aa497`); the trigger-order
   redesign left digits out on purpose (`docs/history/roadmap-resolved-2026-10.md`, 2026-09-29 trigger-order row).
-- Guard: `src/game/feedbackModes/AskBar.test.tsx` · `src/game/feedbackModes/GenericDialog.test.tsx`
+  The digits used to be heard only inside the options. Nothing moves the focus there when a yes/no
+  opens, and its first answer sits in the corner, outside that bar, so the 1 and the 2 drawn on the
+  keys did nothing (reported from a game, 1-jan-2027).
+- Guard: `src/game/GameScreen.keys.test.tsx` · `src/game/feedbackModes/AskBar.test.tsx` · `src/game/feedbackModes/GenericDialog.test.tsx` · `e2e/prompt-digits.spec.ts`
 
 ### KEY-8 · Shortcuts are fixed and shown where they act
 Shortcuts cannot be rebound. Each one is shown where it applies: a key cap on the pass button
 (whose label does not repeat "(Space)"), the F-key beside each entry of the ▾ skip menu and in its
 tooltip, the number on each option, "(F9)" on the draft's hidden-picks link and the Shift/F hint on
 the flip badge. The help wiki's Shortcuts & Controls tab lists Space, the skip keys with F3,
-Ctrl/Cmd + click, Shift/F and Esc.
+Ctrl/Cmd + click, Shift/F, Esc and the digits.
 
 - Why: the desktop client's custom hotkeys are a declared difference: the web has fixed
   shortcuts, documented in the wiki (`web/COMPONENT_PARITY.md`, U15). "(Space)" left the

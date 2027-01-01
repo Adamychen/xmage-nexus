@@ -1727,6 +1727,8 @@ export const ja: TranslationSchema = {
     shortcuts_hover: 'ホバー',
     shortcuts_esc: 'Esc',
     shortcuts_skips: 'F4 · F5 · F7 · F9 · F10 · F11: priority skips — F3 cancels the active skip',
+    shortcuts_digits: '1～9：番号の付いた選択肢を選ぶ',
+    shortcuts_digits_hint: '番号はボタンや選択肢に表示されます。文字の入力中を除き、どこをクリックした後でも使えます。',
     rule_official: 'MTG公式ルール。',
     rule_ability_word: 'MTG公式能力語。',
   },

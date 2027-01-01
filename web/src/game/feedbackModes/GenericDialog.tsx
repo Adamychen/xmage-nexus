@@ -16,6 +16,7 @@ import { addChoiceMemory } from '../choiceMemory'
 import { isPlainBooleanAsk } from '../handPick'
 import { localizeOptionLabel, localizeServerMessage } from '../serverMessageTranslation'
 import type { UseFeedbackForm } from '../useFeedbackForm'
+import PromptDigits from '../PromptDigits'
 import Icon from '../../ui/Icon'
 import Button from '../../ui/Button'
 import ClaimedInfoCards from './ClaimedInfoCards'
@@ -195,16 +196,6 @@ export default function GenericDialog({ form }: { form: UseFeedbackForm }) {
     container.querySelectorAll<HTMLButtonElement>('.feedback-choice-card')[idx]?.focus()
   }
   const onOptionsKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (e.key >= '1' && e.key <= '9') {
-      const idx = Number(e.key) - 1
-      const opt = gridOptions[idx]
-      if (opt && !busy) {
-        e.preventDefault()
-        setActiveIdx(idx)
-        selectOption(opt)
-      }
-      return
-    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
       e.preventDefault()
       const dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1
@@ -232,6 +223,15 @@ export default function GenericDialog({ form }: { form: UseFeedbackForm }) {
       setSetting('choiceMemory', addChoiceMemory(rules, prompt.message, value))
     }
     void send(() => cmds.sendPlayerString(value, prompt.gameId), t('errors', 'send_failed_choice'))
+  }
+  const numbered = prompt.mode === 'string' ? filteredStringOptions : isGridBranch ? gridOptions : []
+  const pickNumbered = (idx: number) => {
+    if (prompt.mode === 'string') {
+      sendChoice(numbered[idx].value)
+      return
+    }
+    setActiveIdx(idx)
+    selectOption(numbered[idx])
   }
   const typedValue = prompt.options.length === 0
     ? textValue.trim() || null
@@ -332,6 +332,7 @@ export default function GenericDialog({ form }: { form: UseFeedbackForm }) {
         footer={renderFooter()}
         testId="generic-prompt"
       >
+        <PromptDigits options={numbered.length} onPick={busy ? null : pickNumbered} />
         <section className="arena-prompt-zone arena-generic-zone">
           <ClaimedInfoCards
             playableIds={playableIdSet}
@@ -378,15 +379,6 @@ export default function GenericDialog({ form }: { form: UseFeedbackForm }) {
                 <div className="feedback-options feedback-options-wrap">
                   <div
                     className={`feedback-options-grid ${isColorChoice ? 'is-color-row' : filteredStringOptions.length <= 4 ? 'compact-grid' : ''}`}
-                    onKeyDown={(e) => {
-                      if (e.key >= '1' && e.key <= '9' && !busy) {
-                        const opt = filteredStringOptions[Number(e.key) - 1]
-                        if (opt) {
-                          e.preventDefault()
-                          sendChoice(opt.value)
-                        }
-                      }
-                    }}
                   >
                     {filteredStringOptions.map((option, idx) => {
                       const color = isColorChoice ? manaColorMeta(option) : null

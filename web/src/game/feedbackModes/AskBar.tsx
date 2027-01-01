@@ -4,6 +4,7 @@ import Checkbox from '../../ui/Checkbox'
 import FormattedText from '../FormattedText'
 import { DockPrompt, OrderPrompt, PromptAction } from '../GameDock'
 import { PromptActionKey, PromptSecondKey } from './PromptKeys'
+import PromptDigits from '../PromptDigits'
 import { useTranslation, dynamicT } from '../../i18n'
 import { getState } from '../../state/state'
 import { setSetting } from '../../state/store'
@@ -45,17 +46,6 @@ export default function AskBar({ form }: { form: UseFeedbackForm }) {
     selectOption(option)
   }
 
-  const onOptionsKeyDown = (e: React.KeyboardEvent) => {
-    if (busy) return
-    if (e.key >= '1' && e.key <= '9') {
-      const option = prompt.options[Number(e.key) - 1]
-      if (option) {
-        e.preventDefault()
-        choose(option)
-      }
-    }
-  }
-
   /* PRM-19: the answers are what this prompt asks for, so they take the corner the priority button
      would otherwise fill with "Loading…": the first one on the big key, the second on the small one
      above it, and anything beyond those two (never in a plain yes/no) stays listed in the bar. */
@@ -78,6 +68,7 @@ export default function AskBar({ form }: { form: UseFeedbackForm }) {
 
   return (
     <>
+    <PromptDigits options={prompt.options.length} onPick={busy ? null : (i) => choose(prompt.options[i])} />
     {orderText && (
       <OrderPrompt>
         <span className="board-order" data-testid="board-order">
@@ -101,7 +92,6 @@ export default function AskBar({ form }: { form: UseFeedbackForm }) {
         className="action-prompt-bar ask-prompt-bar is-keys-only"
         role="group"
         aria-label={orderText}
-        onKeyDown={onOptionsKeyDown}
       >
         {rest.length > 0 && (
           <div className="feedback-options feedback-options-wrap">

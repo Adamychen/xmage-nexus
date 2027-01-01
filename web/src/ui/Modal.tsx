@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { HTMLAttributes, CSSProperties, MouseEvent, ReactNode } from 'react'
-import { isTopLayer, useLayer } from './useEscape'
+import { LayerContext, isTopLayer, useLayer } from './useEscape'
 
 const MODAL_Z_BASE = 500
 const MODAL_Z_MAX = 1999
@@ -165,7 +165,7 @@ export default function Modal({
         data-testid={testId}
         {...sectionProps}
       >
-        {children}
+        <LayerContext.Provider value={layer}>{children}</LayerContext.Provider>
       </section>
       {trailing}
     </div>

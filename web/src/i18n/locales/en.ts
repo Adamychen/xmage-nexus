@@ -1725,6 +1725,8 @@ export const en = {
     shortcuts_hover: 'Hover',
     shortcuts_esc: 'Esc',
     shortcuts_skips: 'F4 · F5 · F7 · F9 · F10 · F11: priority skips — F3 cancels the active skip',
+    shortcuts_digits: '1 to 9: pick the numbered answer',
+    shortcuts_digits_hint: 'Each answer shows its number on its key or its card. It works wherever you last clicked, except while you are typing.',
     rule_official: 'Official MTG rule.',
     rule_ability_word: 'Official MTG ability word.',
   },

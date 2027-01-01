@@ -1727,6 +1727,8 @@ export const ru: TranslationSchema = {
     shortcuts_hover: 'Наведение',
     shortcuts_esc: 'Esc',
     shortcuts_skips: 'F4 · F5 · F7 · F9 · F10 · F11: priority skips — F3 cancels the active skip',
+    shortcuts_digits: '1–9: выбрать ответ с этим номером',
+    shortcuts_digits_hint: 'Номер ответа показан на кнопке или карточке. Работает, где бы вы ни щёлкнули, кроме ввода текста.',
     rule_official: 'Официальное правило MTG.',
     rule_ability_word: 'Официальное кодовое слово MTG.',
   },

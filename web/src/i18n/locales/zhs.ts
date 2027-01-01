@@ -1727,6 +1727,8 @@ export const zhs: TranslationSchema = {
     shortcuts_hover: '悬停',
     shortcuts_esc: 'Esc',
     shortcuts_skips: 'F4 · F5 · F7 · F9 · F10 · F11: priority skips — F3 cancels the active skip',
+    shortcuts_digits: '1–9：选择带编号的选项',
+    shortcuts_digits_hint: '编号显示在按钮或选项上。除输入文字时外，无论之前点击了哪里都有效。',
     rule_official: 'MTG官方规则。',
     rule_ability_word: 'MTG官方异能词。',
   },

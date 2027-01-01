@@ -1727,6 +1727,8 @@ export const de: TranslationSchema = {
     shortcuts_hover: 'Hovern',
     shortcuts_esc: 'Esc',
     shortcuts_skips: 'F4 · F5 · F7 · F9 · F10 · F11: priority skips — F3 cancels the active skip',
+    shortcuts_digits: '1 bis 9: nummerierte Antwort wählen',
+    shortcuts_digits_hint: 'Jede Antwort zeigt ihre Nummer auf der Taste oder Karte. Das geht, egal wohin du zuletzt geklickt hast, außer beim Schreiben.',
     rule_official: 'Offizielle MTG-Regel.',
     rule_ability_word: 'Offizielles MTG-Fähigkeitswort.',
   },
