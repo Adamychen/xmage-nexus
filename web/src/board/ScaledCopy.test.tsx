@@ -46,6 +46,7 @@ describe('ScaledCopy', () => {
     act(() => FakeResizeObserver.instances[0].trigger(200, 200))
     expect(outer.getAttribute('data-scale')).toBe('0.5')
     expect(frame.style.transform).toBe('scale(0.5)')
+    expect(frame.style.getPropertyValue('--copy-scale')).toBe('0.5')
     expect(frame.style.width).toBe('400px')
     expect(frame.style.height).toBe('300px')
     expect(frame.style.left).toBe('0px')

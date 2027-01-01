@@ -13,6 +13,7 @@ import { test, expect } from './fixtures'
 fakeOnly()
 import { bestOf3Scenario } from '../fixtures/scenarios/bestOf3'
 import { bestOf5Scenario } from '../fixtures/scenarios/bestOf5'
+import { HUMAN_NAME } from '../fixtures/scenarios/humanGame'
 import { withFakeServer } from './support/fake-backend'
 import { startGame } from './support/start-game'
 import { currentGameId, parseSent, sentOf, waitFrameAt } from './support/frames'
@@ -70,9 +71,9 @@ for (const series of SERIES) {
         else wins++
 
         const end = await waitFrameAt(page, (f) => f.method === 'END_GAME_INFO', `END_GAME_INFO tras game ${game}`, 20_000, cursor)
-        const endData = end.frame.data as { wins?: number; loses?: number; winsNeeded?: number } | null
+        const endData = end.frame.data as { wins?: number; winsNeeded?: number; matchView?: { result?: string } } | null
         expect(endData?.wins, `wins=${wins} tras game ${game}`).toBe(wins)
-        expect(endData?.loses, `loses=${loses} tras game ${game}`).toBe(loses)
+        expect(endData?.matchView?.result, `${wins}-${loses} tras game ${game}`).toContain(`${HUMAN_NAME} [${wins}-${loses}]`)
         expect(endData?.winsNeeded, `winsNeeded=${series.winsNeeded} tras game ${game}`).toBe(series.winsNeeded)
         cursor = end.index + 1
 

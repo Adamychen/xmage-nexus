@@ -1350,6 +1350,12 @@ function withOpponentHandDelta(game: GameView, owner: PlayerView | undefined, de
 }
 
 /** Casts the opponent's instant from their hand: the hand count drops and the spell goes on the stack. */
+/** The stack with cards of a printing that does not exist, under a name Scryfall does not know. */
+function withoutPicture(game: GameView): GameView {
+  const stack = Object.entries(game.stack ?? {}).map(([id, card]) => [id, { ...card, name: 'Unprinted Bolt', displayName: 'Unprinted Bolt', expansionSetCode: 'NOPIC', cardNumber: '1' }])
+  return { ...game, stack: Object.fromEntries(stack) }
+}
+
 function castOpponentBolt(game: GameView, owner: PlayerView | undefined): GameView {
   if (!owner) return game
   const next = withOpponentHandDelta(game, owner, -1)
@@ -3105,15 +3111,17 @@ const STAGING_CHAT: ChatMessageEvent[] = [
   { chatId: 'gallery-staging-chat', username: 'bora-the-bold', message: '[NEXUS_READY] bora-the-bold', time: GALLERY_EPOCH + 1000 },
 ]
 
+const GAME_END_ME = GANG_BLOCK_FRAME?.gameView.players?.find((p) => p.controlled)?.name ?? LONG_ME
+
 const GAME_END_GAME: GameEndInfo = {
   won: false,
   gameInfo: `${LONG_OPP} has won the game`,
   wins: 0,
-  loses: 1,
+  loses: 0,
   winsNeeded: 2,
   startTime: GALLERY_ISO,
   endTime: GALLERY_ISO_END,
-  matchView: { matchId: 'gallery-match-1', result: '', players: `${LONG_ME} vs ${LONG_OPP}`, games: ['1'], startTime: GALLERY_ISO, endTime: null },
+  matchView: { matchId: 'gallery-match-1', result: `${LONG_OPP} [1-0], ${GAME_END_ME} [0-1]`, players: `${LONG_ME} vs ${LONG_OPP}`, games: ['1'], startTime: GALLERY_ISO, endTime: null },
 }
 
 const GAME_END_MATCH: GameEndInfo = {
@@ -3121,11 +3129,11 @@ const GAME_END_MATCH: GameEndInfo = {
   gameInfo: `${LONG_ME} has won the game`,
   matchInfo: `${LONG_ME} has won the match 2-1`,
   wins: 2,
-  loses: 1,
+  loses: 0,
   winsNeeded: 2,
   startTime: GALLERY_ISO,
   endTime: GALLERY_ISO_END,
-  matchView: { matchId: 'gallery-match-1', result: '2-1', players: `${LONG_ME} vs ${LONG_OPP}`, games: ['1', '2', '3'], startTime: GALLERY_ISO, endTime: GALLERY_ISO_END },
+  matchView: { matchId: 'gallery-match-1', result: `${LONG_OPP} [1-2], ${GAME_END_ME} [2-1]`, players: `${LONG_ME} vs ${LONG_OPP}`, games: ['1', '2', '3'], startTime: GALLERY_ISO, endTime: GALLERY_ISO_END },
 }
 
 // Estado real del wire: `TournamentView.tournamentState` es el texto del
@@ -4352,6 +4360,16 @@ export function buildGalleryEntries(): GalleryEntry[] {
       game: opponentHandBase,
       gameId,
       action: { label: 'Replay', run: replayCast(opponentHandBase, (g) => castOpponentBolt(g, opponentOfBase)) },
+    })
+    entries.push({
+      id: 'anim:played-without-picture',
+      group: 'Animaciones',
+      label: 'Opponent spell: its back until its picture arrives (FX-21)',
+      description: 'Press to cast a spell of the opponent whose picture never arrives: it flies to the stack as its back, in their sleeve, and 0.8 s after it was cast it turns face up as its text. With a picture it turns up as soon as it is ready, usually in the air.',
+      phase: 'game',
+      game: opponentHandBase,
+      gameId,
+      action: { label: 'Replay', run: replayCast(opponentHandBase, (g) => withoutPicture(castOpponentBolt(g, opponentOfBase))) },
     })
     const counterBase = withPlusCounter(animBase, mystic, 1)
     entries.push({

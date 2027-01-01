@@ -8,7 +8,7 @@ import { formatMatchDuration } from '../lobby/FinishedMatchesPanel'
 import { downloadLatestGameLog, toSavedEntries } from '../system/gameLogs'
 import { localizeGameEndMessage } from './serverMessageTranslation'
 import { getMatchStats, keyCardOf } from './matchStats'
-import { gameResultOf, matchIsOver } from '../state/gameUtils'
+import { gameResultOf, gamesLostBy, matchIsOver } from '../state/gameUtils'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
 import { particleVectors } from '../board/impactFx'
 import { cardName } from '../cards/cardImages'
@@ -141,7 +141,7 @@ export default function GameEndDialog() {
           <div className="end-stats">
             {showScore && (
               <p className="end-score">
-                {t('game', 'score')} {end.wins ?? 0}–{end.loses ?? 0} ({t('game', 'match_wins')}: {end.winsNeeded ?? 1})
+                {t('game', 'score')} {end.wins ?? 0}–{gamesLostBy(me?.name, end)} ({t('game', 'match_wins')}: {end.winsNeeded ?? 1})
               </p>
             )}
             {duration && (

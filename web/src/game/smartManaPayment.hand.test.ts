@@ -46,13 +46,13 @@ function gameOf(t: Table, board: Record<string, PermanentView>): GameView {
 
 /** Pays a whole cost the way the engine asks for it, one prompt per tap, and names what stays open.
  *  Each source pays the first pip it can and generic otherwise, as `ManaCostsImpl.assignPayment`. */
-function openAfter(t: Table, cost: string, title = ''): string[] {
+function openAfter(t: Table, cost: string, sourceId?: string): string[] {
   const board = { ...t.board }
   let left = symbols(cost).flatMap((s) => (/^\{\d+\}$/.test(s) ? Array<string>(Number(s.slice(1, -1))).fill('1') : [s.slice(1, -1)]))
   while (left.length > 0) {
     const pips = left.filter((s) => s !== '1').map((s) => `{${s}}`).join('')
     const generic = left.filter((s) => s === '1').length
-    const action = nextSmartManaAction(gameOf(t, board), `Pay ${generic > 0 ? `{${generic}}` : ''}${pips}${title}`, EMPTY_POOL)
+    const action = nextSmartManaAction(gameOf(t, board), `Pay ${generic > 0 ? `{${generic}}` : ''}${pips}`, EMPTY_POOL, { sourceId })
     if (action?.kind !== 'tapPermanent') throw new Error(`stopped with ${left.join(',')} to pay`)
     const perm = board[action.id]
     if (perm.tapped) throw new Error(`${action.id} tapped twice`)
@@ -188,9 +188,8 @@ describe('smart payment and the rest of the hand', () => {
   it('MNA-14: a card paying for its own ability is not a card to save mana for', () => {
     const cycler = spell('Akroma, Angel of Mercy', '{W}{W}', { id: 'abc1' })
     const board = { a: plains(), b: plains(), c: forest(), d: forest() }
-    const title = "<div style='font-size:11pt'>Akroma, Angel of Mercy [abc]</div>"
     const hand = [cycler, spell('Bear', '{G}{G}')]
-    expect(openAfter({ board, hand }, '{2}', title)).toEqual(['Forest', 'Forest'])
+    expect(openAfter({ board, hand }, '{2}', cycler.id)).toEqual(['Forest', 'Forest'])
   })
 
   it('MNA-14: the instant half of a split card is still castable on their turn', () => {

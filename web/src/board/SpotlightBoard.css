@@ -249,12 +249,50 @@
 
 /* MNA-12: the floating mana of a seat in the panel is drawn at its own size, because the copy is
    scaled to fit its slot and the pool inside it comes out a few pixels tall. It has a strip at the
-   foot of the slot, only while the pool holds something: the copy is measured from what the padding
-   leaves, so it gives up that height and nothing of it lies under the symbols, while the slot keeps
-   its size and the other seats do not move. */
+   foot of the slot, only while the pool holds something. The copy keeps its box and its scale, and
+   lays its board out in the height the strip leaves, so nothing of it lies under the symbols. */
 .spotlight-copy-slot.has-pool {
   --copy-pool-h: 20px;
-  padding-bottom: var(--copy-pool-h);
+}
+
+.spotlight-copy-slot.has-pool > .spotlight-copy-frame {
+  --copy-foot: calc(var(--copy-pool-h) / var(--copy-scale));
+  box-sizing: border-box;
+  padding-bottom: var(--copy-foot);
+}
+
+/* MNA-12: that height comes first out of the air over the piles, which is room for the own hand and
+   no hand lies over a copy. The row keeps the 92px a fan of backs reaches at its largest: at the
+   fan's real size it would follow the cards of the rows it leaves room to. */
+.spotlight-copy-slot.has-pool .board-zone.arena-own {
+  --copy-row: calc(var(--hand-reserve, 120px) - var(--copy-foot));
+  --copy-give: clamp(0px, 92px - var(--copy-row), 40px);
+}
+
+.spotlight-copy-slot.has-pool .board-zone.arena-own > .arena-own-row {
+  min-height: max(92px, var(--copy-row));
+  padding-bottom: 0;
+}
+
+/* What that air falls short by, up to 40px, comes out of the creatures row alone, which has more to
+   spare. The two rows share the height, so a few pixels less broke the lands into other lines. */
+.spotlight-copy-slot.has-pool .board-zone.arena-own > .bz-creatures-row {
+  margin-bottom: calc(var(--copy-give) / 2);
+}
+
+.spotlight-copy-slot.has-pool .board-zone.arena-own > .bz-permanents-row {
+  margin-top: calc(var(--copy-give) / -2);
+}
+
+.spotlight-copy-slot.has-pool .board-zone.arena-own > .zone-playmat {
+  --mat-near: calc(100% - max(0px, var(--copy-row)));
+}
+
+/* At phone width that air is the padding a board leaves the own hand (BRD-36). */
+@media (max-width: 600px) {
+  .spotlight-copy-slot.has-pool .spotlight-seat > .board-zone.zone-bottom {
+    padding-bottom: max(0px, calc(var(--hand-reserve, 0px) - var(--copy-foot)));
+  }
 }
 
 .spotlight-copy-pool {

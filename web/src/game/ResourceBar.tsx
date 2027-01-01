@@ -15,6 +15,7 @@ import ManaPoolView, { type ManaPoolKey } from './ManaPoolView'
 import { useStore } from '../state/store'
 import { sendPlayerManaType } from '../net/commands'
 import { manaTypeOf } from './manaPayment'
+import { payByHand } from './smartManaRun'
 import { useSleeveFor } from '../appearance/useSleeve'
 import { useTopCardPeek, visibleTopCardPeek } from './topCardPeek'
 import './ResourceBar.css'
@@ -113,7 +114,9 @@ export default function ResourceBar({
   ) : null
   const payMana = (key: ManaPoolKey) => {
     const manaType = manaTypeOf(key)
-    if (gameId && manaType) void sendPlayerManaType(gameId, player.playerId, manaType)
+    if (!gameId || !manaType) return
+    if (manaPromptOpen) payByHand()
+    void sendPlayerManaType(gameId, player.playerId, manaType)
   }
 
   const libraryCount = player.libraryCount ?? 0

@@ -59,7 +59,7 @@ export class HumanGame {
   private gameIds: string[] = []
   private matchGame = 1
   private wins = 0
-  private loses = 0
+  private losses = 0
   private waitingSideboard = false
   private gameIndex = 1
 
@@ -539,9 +539,9 @@ export class HumanGame {
     this.stage = 'end'
     const simWins = this.simWinsCurrentGame()
     if (!simWins) this.wins++
-    else this.loses++
+    else this.losses++
     const winsNeeded = this.options.match?.winsNeeded ?? 1
-    const matchOver = this.wins >= winsNeeded || this.loses >= winsNeeded
+    const matchOver = this.wins >= winsNeeded || this.losses >= winsNeeded
     this.emit('GAME_OVER', {
       gameId: this.gameId,
       message: simWins ? `${this.simName} won the game` : `${HUMAN_NAME} won the game`,
@@ -558,10 +558,10 @@ export class HumanGame {
         : `You need ${winsNeeded - this.wins === 1 ? 'one more win' : `${winsNeeded - this.wins} more wins`} to win the match.`,
       won: !simWins,
       wins: this.wins,
-      loses: this.loses,
+      loses: 0,
       winsNeeded,
       matchView: {
-        result: `${this.wins}-${this.loses}`,
+        result: `${HUMAN_NAME} [${this.wins}-${this.losses}], ${this.simName} [${this.losses}-${this.wins}]`,
         games: [...this.gameIds],
         endTime: matchOver ? 'end' : null,
       },

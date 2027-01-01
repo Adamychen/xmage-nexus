@@ -791,6 +791,7 @@ html.fx-off .card-slot.casting-pop {
 /* Placeholder */
 /* CRD-18: like the picture that replaces it, the empty card leaves the press to the slot. */
 .card-placeholder,
+.played-tile,
 .card-slot > .rc {
   pointer-events: none;
 }
@@ -804,6 +805,40 @@ html.fx-off .card-slot.casting-pop {
   padding: var(--sp-2);
   background: linear-gradient(135deg, var(--ink-4) 0%, var(--ink-2) 100%);
   border-radius: var(--r-base);
+}
+
+.played-tile {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  padding-bottom: var(--sp-3);
+  box-sizing: border-box;
+  background: linear-gradient(135deg, rgb(var(--tint-a) / 0.55), rgb(var(--tint-b) / 0.2)), var(--ink-1);
+  border-radius: inherit;
+}
+
+/* A tile is a field with its name on it, not a card: its back fades off it instead of turning. */
+.card-slot.is-compact .face-turn-in {
+  animation: none;
+}
+
+.card-slot.is-compact .face-turn-out {
+  animation-name: faceFadeOut;
+}
+
+/* FX-21: waiting for its picture, the slot is a plain back; its badges come with its face. */
+.card-slot.waits-for-art > :not(.played-back) {
+  visibility: hidden;
+}
+
+/* While it turns, nothing of the slot shows behind the card. */
+.card-slot.is-turning-up {
+  background: none;
+  box-shadow: none;
+  --slot-ring: transparent;
 }
 
 .card-placeholder-name {
