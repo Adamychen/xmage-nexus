@@ -147,6 +147,8 @@ export interface GameSlice {
   rollbackPendingFor: string | null
   /** Epoch ms of the last arm of `rollbackPendingFor` (expires after ROLLBACK_PENDING_TTL_MS). */
   rollbackPendingAt: number | null
+  /** MNA-19: undo sent and not answered yet; `asked` once the real state has been asked for. */
+  manaUndo: { gameId: string; asked: boolean } | null
   /** Rollback vote in progress or just resolved (blocking dialog). */
   rollbackVote: RollbackVote | null
   viewer: CardViewerState | null
@@ -195,6 +197,7 @@ export const initialGame: GameSlice = {
   rollbackDialogOpen: false,
   rollbackPendingFor: null,
   rollbackPendingAt: null,
+  manaUndo: null,
   rollbackVote: null,
   viewer: null,
   playerMenu: null,

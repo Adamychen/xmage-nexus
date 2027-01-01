@@ -1,0 +1,29 @@
+/* MNA-19: to the left of the own pool, which stays flush with the action button. With so many colours
+   that both do not fit in the dock, the undo goes on a line over them and the pool still stays put. */
+.game-dock-pool:has(> .mana-undo) {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.mana-undo {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* On a phone the line of the pool is as wide as the three colours it holds and the action button starts
+   right after it. The undo takes the gap between the chip and the piles, right under that line, so
+   nothing moves for it: a long name is what gives way, as it does for the piles (BRD-36). */
+@media (max-width: 600px) {
+  .resource-bar > .mana-undo {
+    flex-direction: column;
+    gap: var(--sp-0h);
+    width: min-content;
+    min-width: 52px;
+    height: 48px;
+    padding: 0 var(--sp-1);
+    font-size: var(--fs-2xs);
+    line-height: 1.1;
+    white-space: normal;
+  }
+}

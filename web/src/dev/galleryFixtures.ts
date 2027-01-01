@@ -5031,6 +5031,18 @@ export function buildGalleryEntries(): GalleryEntry[] {
       gameId,
       action: { label: 'Replay', run: replayQuiet(paidBase, gameId, castPaidFromPool) },
     })
+    const untappedLands = mapControlled(withManaPool(animBase, {}), (p) => ({ ...p, hasPriority: true, statesSavedSize: -1 }))
+    const undoBase = mapControlled(tapOneLand(tapOneLand(tapOneLand(untappedLands))), (p) => ({ ...p, statesSavedSize: 1 }))
+    entries.push({
+      id: 'mana:undo',
+      group: 'Animaciones',
+      label: 'Mana: undo beside the pool',
+      description: 'Three lands were tapped and nothing was cast, so "Undo mana" stands beside the floating mana (MNA-19). "Undo" plays what the server answers: the lands untap, the pool empties and the button goes.',
+      phase: 'game',
+      game: undoBase,
+      gameId,
+      action: { label: 'Undo', run: replayQuiet(undoBase, gameId, () => untappedLands) },
+    })
     const oppId = opponentPlayer(animBase)?.playerId
     const oppFloats = (g: GameView): GameView => ({
       ...g,
