@@ -283,14 +283,15 @@ the board, but the own zone reserves room for it: its bottom padding is the heig
 fan shows above the board edge (the visible part of each sunk card, plus its arc rise, the
 playable lift and the lift of its rotated top corner) plus a gap of 1.5% of the viewport height,
 between 6 and 16 px. The reserve is computed by `HandBar` from the card size it actually renders
-and follows it on every resize. The lands row sits above the reserve, and when the zone has no
+and follows it on every resize. The hand as a row (HND-7) reserves its whole height the same way.
+The lands row sits above the reserve, and when the zone has no
 room left its cards shrink instead of sliding under the hand. Hovering a hand card lifts it with
 a transform only: it is drawn above the battlefield, and the battlefield does not move. The own
 board, with or without the side panel, reserves the same height as its bottom row (BRD-32).
 
 - Why: the resting fan sat on top of the lands row, and a hovered card covered it even more
   (user report with screenshot, 2026-10-24).
-- Guard: `src/board/handSizing.test.ts` · `e2e/arena-chrome.spec.ts`
+- Guard: `src/board/handSizing.test.ts` · `e2e/arena-chrome.spec.ts` · `e2e/hand-row.spec.ts`
 
 ### BRD-17 · The last actions box is one line until the player expands it
 Retired 2026-11-23: the "Last actions" box and the combat ledger floated over the own lands once the Table (v2) interface's measured gutter was gone, and MTG Arena, the layout's model, has neither; the log is one click away in the chat and log panel (PNL-10).

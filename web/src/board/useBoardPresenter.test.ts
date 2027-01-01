@@ -42,6 +42,14 @@ describe('useBoardPresenter preview leaving', () => {
     expect(result.current.previewLeaving).toBe(false)
   })
 
+  it('HND-3, HND-7: an own hand card has no preview in the fan, where it grows, and has one in the row', () => {
+    const { result } = renderHook(() => useBoardPresenter({ game: null }))
+    act(() => result.current.handleCardHover(card, rect, { fromHand: true }))
+    expect(result.current.floatingCard).toBeNull()
+    act(() => result.current.handleCardHover(card, rect, { fromHand: true, preview: true }))
+    expect(result.current.floatingCard).toBe(card)
+  })
+
   it('cancels leaving when hovering again before the timeout', () => {    const onCardHover = vi.fn()
     const { result } = renderHook(() => useBoardPresenter({ game: null, onCardHover }))
 

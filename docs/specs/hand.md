@@ -51,13 +51,13 @@ then they are painted over everything in it (BRD-74).
 The card under the pointer straightens and grows until it is legible (about 260 px wide, never
 taller than 55% of the window, and always at least a little), keeping its bottom edge where it was
 so the pointer never leaves it. Its neighbours slide aside, each keeping a strip to move onto, and
-the rest of the fan dims. Own hand cards get no separate floating preview; battlefield cards still
-do. Only the painted card reacts to the pointer, never the part sunk below the edge or the space
+the rest of the fan dims. Own hand cards get no separate floating preview in the fan; those of the
+row (HND-7) and battlefield cards do. Only the painted card reacts to the pointer, never the part sunk below the edge or the space
 above the fan.
 
 - Why: so the card being read stays under the pointer and nothing else is painted over the board.
   The own hand used a floating preview (`57653890f0`) until the hand bar rework (`a64c4d08d2`).
-- Guard: `src/board/handSizing.test.ts` · `e2e/hand-bar.spec.ts`
+- Guard: `src/board/handSizing.test.ts` · `src/board/useBoardPresenter.test.ts` · `e2e/hand-bar.spec.ts`
 
 ### HND-4 · Playable cards stand out, and a click hands the card to the server
 A card the server lists as playable sits slightly higher in the fan and glows softly; a card that is
@@ -105,10 +105,21 @@ card style) and mark the playable ones. The
 opening-hand decision always shows the raised fan (PRM-2). The column gives way to the fan while
 the chat and log panel (PNL-10) is open, since that panel lies over it, and comes back when it closes.
 
+The row stands on the floor of the own board, centred between the piles and the action button like
+the fan, and covers neither; the cards that do not fit are reached by scrolling it. The board leaves
+it its whole height (BRD-16). The *Card width* setting is what the cards measure at most: in the row
+none is taller than a fifth of the board, so the permanents keep about the size they have over the
+fan. At that size a card is not always read, and it does not grow in place as in the fan (HND-3), so
+pointing at one opens the floating preview, as for a card on the battlefield.
+
 - Why: the column makes the hand readable at once and moves the board instead of covering it, and
   the fan stays for the mulligan (`fee20914ce`); the row is the third option (`febb74f9a3`); the
-  column and the chat and log panel cannot share the left edge (ROADMAP §4.3c).
-- Guard: `src/board/HandRail.test.tsx` · `src/board/HandRow.test.tsx` · `e2e/arena-chrome.spec.ts` · `src/game/GameScreen.test.tsx`
+  column and the chat and log panel cannot share the left edge (ROADMAP §4.3c). The row used to
+  stand under the own board at the width of the setting, 353 px tall at any window, with the piles
+  on a line of their own above it: between both they left the permanents no height at 1366x768 and
+  1600x900, and the action button covered its last cards (1-jan-2027). Putting it beside the piles,
+  and not under them with smaller cards, was the user's choice.
+- Guard: `src/board/HandRail.test.tsx` · `src/board/HandRow.test.tsx` · `src/board/handRowSizing.test.ts` · `src/board/useBoardPresenter.test.ts` · `e2e/hand-row.spec.ts` · `e2e/arena-chrome.spec.ts` · `src/game/GameScreen.test.tsx`
 
 ### HND-8 · An opponent's hand shows its size face down and what you know of it face up
 An opponent's hand row shows one back per card in hand. Cards this client knows (revealed from

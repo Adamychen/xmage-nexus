@@ -7,6 +7,8 @@ import RenderedCard from '../cards/rendered/RenderedCard'
 import { useSettings } from '../state/store'
 import { useTranslation } from '../i18n'
 import { useDrawSlide } from './useDrawSlide'
+import { useHandRowLayout } from './useHandRowLayout'
+import { HAND_ROW_PADDING_PX } from './handRowSizing'
 import { HandCommanderSlot, type HandTrailingCard } from './handCommander'
 import './HandRow.css'
 import './drawSlide.css'
@@ -41,7 +43,9 @@ export default function HandRow({ cards, onCardClick, onHover, playableIds = new
     })
   const rootRef = useRef<HTMLDivElement>(null)
   const drawn = useDrawSlide(rootRef, entries.map(([id]) => id), true, { scope: '.board-shell', select: '.resource-bar.my .library-chip, .resource-bar.my .library-stack' })
-  if (entries.length === 0 && trailing.length === 0) return null
+  const empty = entries.length === 0 && trailing.length === 0
+  const { cardW, height, sides } = useHandRowLayout(rootRef, handRailWidth - 24, empty)
+  if (empty) return null
   return (
     <div
       ref={rootRef}
@@ -50,7 +54,7 @@ export default function HandRow({ cards, onCardClick, onHover, playableIds = new
       data-hand-count={entries.length}
       role="list"
       aria-label={t('game', 'hand_rail_label')}
-      style={{ '--card-w': `${handRailWidth - 24}px` } as React.CSSProperties}
+      style={{ '--card-w': `${cardW}px`, left: `${sides.left}px`, right: `${sides.right}px`, height: `${height}px`, padding: `${HAND_ROW_PADDING_PX}px` } as React.CSSProperties}
     >
       {entries.map(([id, card]) => {
         const playable = playableIds.has(id)
@@ -58,6 +62,10 @@ export default function HandRow({ cards, onCardClick, onHover, playableIds = new
         const state = `${playable ? ' playable' : ''}${target ? ' targetable' : ''}`
         const draw = drawn.get(id)
         const drawClass = draw ? ` draw-${draw}` : ''
+        const hover = {
+          onMouseEnter: onHover ? (e: React.MouseEvent) => onHover(card, e.currentTarget.getBoundingClientRect()) : undefined,
+          onMouseLeave: onHover ? () => onHover(null) : undefined,
+        }
         if (cardRender === 'rendered') {
           return (
             <div
@@ -66,6 +74,7 @@ export default function HandRow({ cards, onCardClick, onHover, playableIds = new
               tabIndex={onCardClick ? 0 : undefined}
               className={`hand-row-card hand-row-card--rendered${state}${drawClass}`}
               data-hand-id={id}
+              {...hover}
               onClick={onCardClick ? () => onCardClick(id) : undefined}
               onKeyDown={onCardClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCardClick(id) } } : undefined}
             >
@@ -87,7 +96,7 @@ export default function HandRow({ cards, onCardClick, onHover, playableIds = new
           )
         }
         return (
-          <div key={id} role="listitem" className={`hand-row-card${state}${drawClass}`} data-hand-id={id}>
+          <div key={id} role="listitem" className={`hand-row-card${state}${drawClass}`} data-hand-id={id} {...hover}>
             <CardSlot
               cardId={id}
               card={card}
