@@ -1,5 +1,6 @@
 import type { t as translate } from '../i18n'
 import { getState } from '../state/store'
+import { playedGameId } from '../state/gameUtils'
 import { notificationsSupported } from '../game/attentionAlerts'
 
 export type SettingsSection = 'gameplay' | 'board' | 'interface' | 'language' | 'sound'
@@ -61,6 +62,8 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { id: 'mana-smart', section: 'gameplay', group: mana, label: (t) => t('game', 'mana_payment_smart'), hint: (t) => t('game', 'mana_payment_smart_tip') },
   { id: 'phase-stops', section: 'gameplay', group: (t) => t('game', 'phase_stops_default_title'), label: (t) => t('game', 'phase_stops_default_title'), hint: (t) => t('game', 'phase_stops_default_hint') },
   { id: 'auto-answers', section: 'gameplay', group: (t) => t('game', 'auto_answers_title', { count: getState().settings.autoAnswers.length }), label: (t) => t('game', 'auto_answers_title', { count: getState().settings.autoAnswers.length }), hint: (t) => t('lobby', 'settings_auto_answers_how', { remember: t('game', 'auto_answer_remember') }) },
+  { id: 'choice-memory', section: 'gameplay', group: (t) => t('game', 'choice_memory_title', { count: getState().settings.choiceMemory.length }), label: (t) => t('game', 'choice_memory_title', { count: getState().settings.choiceMemory.length }), hint: (t) => t('lobby', 'settings_choice_memory_how', { remember: t('game', 'choice_remember') }) },
+  { id: 'trigger-rules', section: 'gameplay', group: (t) => t('game', 'trigger_rules'), label: (t) => t('game', 'trigger_rules'), hint: (t) => t('game', 'trigger_rules_hint', { first: t('game', 'trigger_first'), last: t('game', 'trigger_last') }), available: () => playedGameId(getState()) != null },
 
   { id: 'board-fill', section: 'board', tab: 'layout', group: fieldHand, label: (t) => t('lobby', 'board_fill_show'), hint: (t) => t('lobby', 'board_fill_show_hint') },
   { id: 'board-spotlight', section: 'board', tab: 'layout', group: fieldHand, label: (t) => t('lobby', 'board_spotlight_show'), hint: (t) => t('lobby', 'board_spotlight_show_hint') },

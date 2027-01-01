@@ -49,14 +49,18 @@ shows all six, zeros included. An opponent's pool is never clickable.
 - Guard: `src/game/ManaPoolView.test.tsx` · `src/game/ResourceBar.test.tsx` · `src/game/manaPayment.test.ts` · `e2e/mana-payment.spec.ts`
 
 ### MNA-4 · Payment preferences are the server's and are re-sent at every game start
-The game menu's *Mana payment* section holds the server's three toggles: pay automatically (on),
-pool mana needs manual use (on) and use the first mana ability when tapping (off). Each change is
-sent at once, every value is stored locally, and all of them are sent again when a game starts
-with a seat the player controls.
+The *Mana payment* group of Settings, Gameplay, holds the server's three toggles: pay automatically,
+pool mana needs manual use and use the first mana ability when tapping. Whatever changes one, a
+switch or a preset, the change is sent at once to the game being played, every value is stored
+locally, and all of them are sent again when a game starts with a seat the player controls. A
+spectator sends nothing.
 
 - Why: they are the same toggles as the desktop's play-area menu and only the engine applies them,
-  so the stored choice must reach each new game before its first payment (`723b17b98e`).
-- Guard: `src/game/manaPayment.test.ts` · `e2e/mana-payment.spec.ts`
+  so the stored choice must reach each new game before its first payment (`723b17b98e`). The send used
+  to live in the game menu's own checkboxes, so the same switch in Settings changed nothing in the
+  running game, and a spectator who picked a preset sent the modes of a seat they did not have
+  (2027-01-01).
+- Guard: `src/game/manaPayment.test.ts` · `src/state/store.test.ts` · `src/settings/SettingsModal.test.tsx` · `e2e/mana-payment.spec.ts`
 
 ### MNA-5 · The "mana will be lost" warning comes from the server only
 "Confirm passing with mana in pool" is a server preference (`confirmEmptyManaPool`). When it is on,

@@ -99,15 +99,18 @@ option is a switch row with a small miniature of its current state, not two card
   three-column grids left holes, and the on/off miniatures were nearly identical (2026-10-26).
 - Guard: `src/settings/BoardLivePreview.test.tsx` · `src/settings/SettingsModal.test.tsx` · `e2e/picker-demos.spec.ts` · `e2e/settings.spec.ts`
 
-### SET-8 · Default phase stops are a labelled table and auto-answers explain themselves
+### SET-8 · Default phase stops are a labelled table and saved answers explain themselves
 The default phase stops are a table with a row for your turn and one for the opponent's, and a
 column per step headed by its short code and its name (Upkeep, Draw, Main 1…). With no
 auto-answers saved, the group explains how to create one: by ticking "Always answer like this" when a
-yes/no question offers it.
+yes/no question offers it. The remembered choices ("Remember this choice") are the next group, in the
+same style: each row shows the question and what is answered, with its own delete, and a link clears
+them all. Deleting an auto-answer takes it from the running game too.
 
 - Why: the stops were 26 px buttons with bare two-letter codes, and the empty state only said
-  "no rules" (2026-10-26).
-- Guard: `src/settings/SettingsModal.test.tsx`
+  "no rules" (2026-10-26). The remembered choices could only be read or deleted from the game menu,
+  which is no place for a list (DLG-16, 2027-01-01).
+- Guard: `src/settings/SettingsModal.test.tsx` · `e2e/auto-answers.spec.ts` · `e2e/choice-memory.spec.ts`
 
 ### SET-9 · On a phone the dialog is a full-screen list that opens each section
 At a window width of 560 px or less the dialog fills the screen. It opens on the list of sections,
@@ -131,8 +134,8 @@ next card with the same id. Switching between Board tabs plays only the button c
 - Guard: `src/board/CardSlot.flight.test.tsx`
 
 ### SET-11 · Phase stops are one setting, shared by Settings and the board
-The phase stops in Settings are the stops of every game: the phase ladder (BRD-62) and the ⋯
-menu show and edit that same setting (`phaseStops`, stored under `mage-web-phase-stops`), with no
+The phase stops in Settings are the stops of every game: the phase ladder (BRD-62)
+shows and edits that same setting (`phaseStops`, stored under `mage-web-phase-stops`), with no
 per-game copy. A game shows the Settings stops however it was entered, a fresh start or a rejoin
 after a reload or a reconnect that brings back only the last game update and no `GAME_INIT`.
 Changing a stop on the board saves it in Settings, and changing it in Settings during a game
@@ -248,3 +251,14 @@ before the draw.
   before main 1, and the player who had smart stops on asked why the game stopped there
   (2027-01-01).
 - Guard: `src/game/stopPolicy.test.ts` · `src/state/automaticReply.test.ts` · `src/state/matches.test.ts` · `src/state/eventHandler.prioritySound.test.ts` · `e2e/game-assist.spec.ts`
+
+### SET-18 · The trigger order rules can be forgotten from Settings while playing
+During a game with a seat of your own, Settings, Gameplay, ends with a row that forgets every
+"Always first" and "Always last" rule set for your triggers, and the settings search finds it. It is
+not drawn in the lobby or for a spectator: the rules live in the server's player of that game. Once
+done, the button says so.
+
+- Why: the trigger order dialog has the same button, but once the rules decide every trigger the
+  engine answers by itself (`HumanPlayer.chooseTriggeredAbility`) and that dialog does not open, so the
+  rules need a way out that does not depend on it. It was in the game menu (DLG-16, 2027-01-01).
+- Guard: `src/settings/SettingsModal.test.tsx`

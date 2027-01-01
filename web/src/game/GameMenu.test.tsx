@@ -1,7 +1,7 @@
 import { render, fireEvent } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GameMenu from './GameMenu'
-import { reset } from '../state/store'
+import { reset, setSetting } from '../state/store'
 import { getState, setState } from '../state/state'
 import { upsertMatch } from '../state/matches'
 import { quitMatch, sendPlayerAction } from '../net/commands'
@@ -43,18 +43,39 @@ describe('GameMenu', () => {
     expect(document.querySelector('[data-testid="game-menu"]')).toBeNull()
   })
 
-  it('opens a menu with leave, settings, help and fullscreen (no stops/views/appearance/about)', () => {
+  /** What the open menu offers, group by group, named by what each item does. */
+  const groupsOf = (menu: Element) => Array.from(menu.querySelectorAll('[role="group"]')).map((group) =>
+    Array.from(group.querySelectorAll('button')).map((item) =>
+      item.getAttribute('data-testid')?.replace('game-menu-', '') ?? item.className.match(/(rollback-game|leave-game|leave-match)-btn/)?.[1]))
+
+  it('DLG-16: a player gets eight items in three groups, with the way out last, and nothing else', () => {
+    setState({
+      gameId: 'g-1',
+      game: makeGameView({
+        rollbackTurnsAllowed: true,
+        players: [makePlayer({ playerId: 'p1', name: 'Alice', controlled: true }), makePlayer({ playerId: 'p2', name: 'Bob' })],
+      }),
+    })
+    setSetting('autoAnswers', [{ id: 'a1', pattern: 'draw a card?', answer: true }])
+    setSetting('choiceMemory', [{ id: 'c1', pattern: 'choose a tactic', value: 'Alpha' }])
     const { container } = render(<GameMenu />)
-    const menu = openMenu(container)
-    expect(menu).not.toBeNull()
-    expect(menu!.querySelector('.leave-match-btn')).not.toBeNull()
-    expect(menu!.querySelector('[data-testid="game-menu-settings"]')).not.toBeNull()
-    expect(menu!.querySelector('[data-testid="game-menu-help"]')).not.toBeNull()
-    expect(menu!.querySelector('[data-testid="game-menu-fullscreen"]')).not.toBeNull()
-    expect(menu!.querySelector('[data-testid="game-menu-phase-stops"]')).toBeNull()
-    expect(menu!.querySelector('[data-testid="game-menu-layout-standard"]')).toBeNull()
-    expect(menu!.querySelector('[data-testid="game-menu-appearance"]')).toBeNull()
-    expect(menu!.querySelector('[data-testid="game-menu-about"]')).toBeNull()
+    const menu = openMenu(container)!
+    expect(groupsOf(menu)).toEqual([
+      ['lobby', 'rollback-game'],
+      ['settings', 'help', 'report', 'fullscreen'],
+      ['leave-game', 'leave-match'],
+    ])
+    expect(menu.querySelectorAll('button')).toHaveLength(8)
+    expect(menu.querySelectorAll('input')).toHaveLength(0)
+    expect(menu.textContent).not.toContain('draw a card?')
+  })
+
+  it('DLG-16: a spectator gets no empty group, only the ones with something in them', () => {
+    const { container } = render(<GameMenu />)
+    expect(groupsOf(openMenu(container)!)).toEqual([
+      ['settings', 'help', 'report', 'fullscreen'],
+      ['leave-match'],
+    ])
   })
 
   it('shows no concede or rollback without a controlled player', () => {

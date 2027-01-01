@@ -164,6 +164,50 @@ describe('handleMessage', () => {
     setSetting('smartStops', true)
   })
 
+  describe('the payment preferences reach the running game wherever they are changed', () => {
+    const inGame = (controlled: boolean) => {
+      const me = makePlayer({ playerId: 'p-me', name: 'Me', controlled })
+      handleMessage({ type: 'event', method: 'GAME_INIT', messageId: 1, objectId: 'g-mana', data: makeGameView({ players: [me] }) })
+      vi.clearAllMocks()
+    }
+    const toggle = (key: 'auto' | 'restricted' | 'useFirstAbility' | 'confirmEmptyPool' | 'smart') => {
+      const { manaPayment } = getState().settings
+      setSetting('manaPayment', { ...manaPayment, [key]: !manaPayment[key] })
+    }
+
+    beforeEach(() => {
+      setSetting('manaPayment', { auto: true, restricted: true, useFirstAbility: false, confirmEmptyPool: true, smart: true })
+    })
+
+    it('MNA-4: sends the mode that changed, and only that one', () => {
+      inGame(true)
+      toggle('auto')
+      expect(vi.mocked(sendManaPaymentMode).mock.calls).toEqual([['MANA_AUTO_PAYMENT_OFF', 'g-mana']])
+      vi.clearAllMocks()
+      toggle('restricted')
+      expect(vi.mocked(sendManaPaymentMode).mock.calls).toEqual([['MANA_AUTO_PAYMENT_RESTRICTED_OFF', 'g-mana']])
+      vi.clearAllMocks()
+      toggle('useFirstAbility')
+      expect(vi.mocked(sendManaPaymentMode).mock.calls).toEqual([['USE_FIRST_MANA_ABILITY_ON', 'g-mana']])
+    })
+
+    it('MNA-4: sends no mode for the two options that are not one', () => {
+      inGame(true)
+      toggle('smart')
+      toggle('confirmEmptyPool')
+      expect(sendManaPaymentMode).not.toHaveBeenCalled()
+    })
+
+    it('MNA-4: a spectator sends nothing, from a switch or from a preset', () => {
+      inGame(false)
+      toggle('auto')
+      applyGameplayPreset('manual')
+      expect(sendManaPaymentMode).not.toHaveBeenCalled()
+      expect(updatePreferences).not.toHaveBeenCalled()
+      expect(sendPlayerAction).not.toHaveBeenCalled()
+    })
+  })
+
   it('starts stack attribution fresh on GAME_INIT of another game', () => {
     const alice = makePlayer({ playerId: 'p-a', name: 'Alice' })
     const gameOne = makeGameView({ players: [alice], priorityPlayerName: 'Alice', stack: {} })
@@ -1697,13 +1741,9 @@ describe('applyGameplayPreset', () => {
   })
 
   it('applies the simple bundle and pushes it to the server mid-game', () => {
-    handleMessage({
-      type: 'event',
-      method: 'START_GAME',
-      messageId: 1,
-      objectId: 'g-1',
-      data: { gameId: 'g-1' },
-    })
+    const me = makePlayer({ playerId: 'p-me', name: 'Me', controlled: true })
+    handleMessage({ type: 'event', method: 'GAME_INIT', messageId: 1, objectId: 'g-1', data: makeGameView({ players: [me] }) })
+    vi.clearAllMocks()
     applyGameplayPreset('simple')
     const s = getState().settings
     expect(s.gameplayPreset).toBe('simple')
