@@ -21,6 +21,18 @@ const spell = (name: string, cost: string, extra: Partial<CardView> = {}): CardV
   makeCard({ name, cardTypes: ['CREATURE'], manaCostLeftStr: symbols(cost), ...extra })
 const instant = (name: string, cost: string) => spell(name, cost, { cardTypes: ['INSTANT'] })
 
+const rabbit = () => spell('Hare Apparent', '{1}{W}', { subTypes: ['RABBIT', 'NOBLE'] as never })
+const horn = (type = 'Rabbit') =>
+  makePermanent({
+    name: "Herald's Horn",
+    cardTypes: ['ARTIFACT'],
+    rules: [
+      'As {this} enters, choose a creature type.',
+      'Creature spells you cast of the chosen type cost {1} less to cast.',
+      `<font color = 'blue'>Chosen type: ${type}</font>`,
+    ],
+  })
+
 interface Table {
   board: Record<string, PermanentView>
   hand?: CardView[]
@@ -185,6 +197,26 @@ describe('smart payment and the rest of the hand', () => {
     expect(openAfter({ board: { a: ring(), b: forest(), c: forest() } }, '{2}')).toEqual(['Forest', 'Forest'])
   })
 
+  it('MNA-14: Mirrormind Crown leaves the white mana of a Hare Apparent made cheaper by Herald\'s Horn', () => {
+    const hand = [
+      spell('Enduring Innocence', '{1}{W}{W}', { subTypes: ['SHEEP', 'GLIMMER'] as never }),
+      rabbit(), rabbit(),
+      spell('Miyamoto Usagi', '{R}{G}{W}', { subTypes: ['RABBIT', 'SAMURAI'] as never }),
+    ]
+    const highlands = () => land('Rugged Highlands', '{this} enters tapped.', '{T}: Add {R} or {G}.')
+    const passage = () => land("Rogue's Passage", '{T}: Add {C}.', '{4}, {T}: Target creature can\'t be blocked this turn.')
+    forEveryOrder([plains, plains, highlands, passage, mountain], (lands) => {
+      expect(openAfter({ board: { ...lands, horn: horn() }, hand }, '{4}')).toEqual(["Herald's Horn", 'Plains'])
+    })
+  })
+
+  it('MNA-14: a Herald\'s Horn only counts for its type and for its controller', () => {
+    const board = { a: plains(), b: forest(), c: forest() }
+    const rabbits = { board, hand: [rabbit(), spell('Elvish Mystic', '{G}', { subTypes: ['ELF'] as never })] }
+    expect(openAfter({ ...rabbits, opponent: { horn: horn() } }, '{2}')).toEqual(['Forest'])
+    expect(openAfter({ ...rabbits, board: { ...board, horn: horn('Goblin') } }, '{2}').filter((n) => n !== "Herald's Horn")).toEqual(['Forest'])
+  })
+
   it('MNA-14: a card paying for its own ability is not a card to save mana for', () => {
     const cycler = spell('Akroma, Angel of Mercy', '{W}{W}', { id: 'abc1' })
     const board = { a: plains(), b: plains(), c: forest(), d: forest() }
@@ -289,6 +321,13 @@ describe('what a card of the hand would tap', () => {
       makeCard({ name: 'Isamaru', id: 'cmd1', mageObjectType: 'COMMANDER', cardTypes: ['CREATURE'], manaCostLeftStr: ['{W}'], rules: [commanderInfoRule(1)] }),
     ]
     expect(lit({ board: { a: plains(), b: plains(), c: forest(), d: mountain() }, commandList }, 'cmd1')).toHaveLength(3)
+  })
+
+  it('MNA-15: lights the mana of the changed cost', () => {
+    const lands = { a: plains(), b: plains(), c: plains(), d: plains() }
+    expect(lit({ board: { ...lands, horn: horn() }, hand: [rabbit()] })).toEqual(['Plains'])
+    const thalia = makePermanent({ name: 'Thalia', cardTypes: ['CREATURE'], rules: ['Noncreature spells cost {1} more to cast.'] })
+    expect(lit({ board: lands, hand: [instant('Swords', '{W}')], opponent: { t: thalia } })).toEqual(['Plains', 'Plains'])
   })
 
   it('MNA-15: floating mana pays first and nothing is lit for it', () => {
