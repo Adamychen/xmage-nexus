@@ -123,6 +123,8 @@ export interface GameSlice {
   seatPeek: string | null
   /** MNA-15: the permanents smart payment would tap for the card under the pointer. */
   manaPreview: string[]
+  /** CMB-8: the permanent the pointed or focused row of a dialog stands for. */
+  pointedCardId: string | null
   spotlight: { gameId: string; playerId: string; pickedIn: string | null } | null
   playableIds: string[]
   playableWindow: { turn: number; phase: string | null } | null
@@ -176,6 +178,7 @@ export const initialGame: GameSlice = {
   seatFocus: null,
   seatPeek: null,
   manaPreview: [],
+  pointedCardId: null,
   spotlight: null,
   playableIds: [],
   playableWindow: null,

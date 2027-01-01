@@ -211,9 +211,11 @@ export function multiAmountItems(value: unknown, fallbackLabel: (index: number) 
   if (!Array.isArray(value)) return []
   return value.map((item, index) => {
     const record = asRecord(item)
+    const label = stringValue(record.message) ?? fallbackLabel(index)
     return {
       id: stringValue(record.id) ?? String(index),
-      label: stringValue(record.message) ?? fallbackLabel(index),
+      label,
+      objectId: OBJECT_ID_RE.exec(label)?.[1],
       min: numberValue(record.min, 0),
       max: numberValue(record.max, 999),
       defaultValue: numberValue(record.defaultValue, numberValue(record.min, 0)),

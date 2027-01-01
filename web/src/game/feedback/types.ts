@@ -1,4 +1,5 @@
 import type { TargetProgress } from './progress'
+import type { AmountSplit } from './amountSplit'
 import type { CardView } from '../../net/types'
 
 export type FeedbackMode = 'boolean' | 'string' | 'uuid' | 'integer' | 'multiString' | 'mana' | 'combat'
@@ -15,6 +16,8 @@ export interface FeedbackItem {
   min: number
   max: number
   defaultValue?: number
+  /** The permanent the row names (`object_id` in the HTML of its name), when it names one. */
+  objectId?: string
 }
 
 export interface FeedbackCard {
@@ -50,6 +53,8 @@ export interface FeedbackPrompt {
   min: number
   max: number
   items?: FeedbackItem[]
+  /** What a GAME_GET_MULTI_AMOUNT shares out, read from the server's title and header (CMB-8). */
+  split?: AmountSplit
   playerId?: string
   required?: boolean
   /** The server reads `sendPlayerBoolean(false)` here as backing out of the spell or ability

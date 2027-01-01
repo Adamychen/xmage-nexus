@@ -1930,6 +1930,13 @@ html.fx-off .card-slot[data-recap] {
   50% { outline-offset: 6px; }
 }
 
+/* CMB-8: the creature the pointed row of the damage dialog stands for. */
+.card-slot[data-pointed] {
+  outline: 4px solid var(--fg-hi);
+  outline-offset: 2px;
+  box-shadow: 0 0 26px 8px rgb(var(--gold-rgb) / 0.85);
+}
+
 html.fx-off .card-slot[data-prompt-source] {
   animation: none;
 }

@@ -108,10 +108,32 @@ one row per blocker, prefilled with the server's default split in declaration or
 separate step to order the blockers first. The dialog has no cancel unless the server says the
 assignment can be cancelled.
 
+The dialog says what is shared out, by which creature and how much, and always shows the total:
+assigned, left and, with trample, how much goes through to the defender. The sum cannot go over what
+there is, and Confirm waits until the server would take it, with the reason next to it. The only
+limits are the ones the server sends. Each row can take everything at once, and one button brings
+back the server's split.
+
+Each row shows its creature (picture, power and toughness, damage already marked), equal ones are
+numbered, and the row pointed at or focused lights its creature on the board; on a wide screen the
+dialog steps aside so the combat stays in sight. A face-down creature, which the server names
+without an id, is found by its place in the combat group, and only when the rest of the rows agree
+with it. Lethal damage is marked only when the split the server proposed leaves a single reading of
+it.
+
+The same dialog shares out damage and counters among targets, mana among colors, counters to move or
+remove, and lands, each in its own words. Counters among targets are not called +1/+1, because the
+server sends that title for any counter. A title the client does not know is shown as the server
+wrote it.
+
 - Why: verified live on 2026-09-12 (`web/INTERACTION_COVERAGE.md`, `GAME_GET_MULTI_AMOUNT`: a
   gang block's damage split arrives with defaults and no order prompt before it); without
   `canCancel` the engine expects numbers and a cancel is not a valid answer (`parse.ts`).
-- Guard: `src/game/feedback.test.ts`
+  Reported on 2027-01-01 with an 8/8 blocked by Rabbit tokens: "Choose amounts / Choose an option"
+  over equal rows, each of which went up to 8. The server had sent the explanation
+  (`options.title`, `options.header`) and the limits of the sum; the maximum of each row is the whole
+  damage, so a row alone never says when to stop.
+- Guard: `src/game/feedback.test.ts` · `src/game/feedback/amountSplit.test.ts` · `src/game/feedbackModes/AmountSplitBody.test.tsx` · `e2e/combat-multiblock.spec.ts`
 
 ### CMB-9 · A declaration window calls a player who is away
 When the tab is in the background, a new attack or block window counts as a prompt that needs the
