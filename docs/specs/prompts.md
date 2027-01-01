@@ -397,3 +397,36 @@ leaves the pre-game, or if the view belongs to another game.
   promised). The pieces were already there: the dock says "Mulligan — waiting for X" (`waitingState`)
   behind a screen nobody could see.
 - Guard: `src/board/openingHand.test.ts` · `src/game/MulliganDialog.test.tsx`
+
+### PRM-25 · The priority button says what pressing it does
+With nothing else to confirm, the big action button names the effect of a pass:
+
+- On the player's own turn with an empty stack it names the step the turn goes to, and draws that
+  step's glyph: to draw, to main 1, to combat, to attackers, to blockers, to damage, end combat, to
+  main 2, end turn. The line under it says "Your turn".
+- With something on the stack, in anybody's turn, it says "Resolve" in blue with the bolt, and under
+  it the name of the object on top (its source, for an ability) and how many the stack holds. A pass
+  there does not change the phase, so no phase is named.
+- On an opponent's turn with an empty stack it says "Pass", with whose turn and which step it is.
+- Declaring attackers and blockers (CMB-11), waiting for somebody (BRD-29), a press on its way, an
+  active skip and a turn the player controls read as they did.
+
+It names where the press leads, not where the game will next stop: the phase stops and the smart
+stops (SET-17) may pass more windows after it. The turn only moves if every player passes, which the
+tooltip says. The step comes from the normal order of a turn plus what the view tells: with no
+attacker left the engine skips blockers and damage, so the button says "End combat"; after first
+strike it says "Regular damage". Where the next step cannot be told it says "Next phase": the upkeep
+of turn 1 (whether the starting player draws depends on the format) and the way out of a phase a
+card added, which shows as the turn going backwards. The view does not carry the phases a card has
+added or taken away until they happen, so the phase before the first added one still names the
+normal order, and so does a draw step a card makes the player skip.
+
+The button has one size in all its states, in the nine languages, on desktop and on a 390 px phone.
+Its label takes two lines at most, and a name that does not fit gives way with an ellipsis while the
+step or the count beside it stays whole.
+
+- Why: it said "Pass priority" with whose turn it was, so the player could not tell a press that
+  ends the phase from one that only lets a spell resolve (asked for by the user after a game,
+  2027-01-01, with MTG Arena's button as the model). It also changed height between states, between
+  46 and 76 px in Spanish, which moved everything over it.
+- Guard: `src/game/nextStep.test.ts` · `src/game/ActionButton.test.tsx` · `src/dev/galleryFixtures.test.ts` · `e2e/action-button-states.spec.ts`

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { GameView } from '../net/types'
+import type { CardView, GameView } from '../net/types'
 import type { FeedbackPrompt } from './feedback'
 import { useTranslation } from '../i18n'
 import PassMenu from './PassMenu'
@@ -8,6 +8,11 @@ import { activeSkipOf } from './skips'
 import { controlInfo } from '../state/control'
 import { useStore } from '../state/store'
 import { formatTimer, useTickingTimer } from '../utils/timer'
+import { stackTypeLabel } from '../board/stackEntries'
+import { useLocalizedCardName } from '../cards/cardLocalization'
+import { LADDER, ladderIndex, type LadderGlyph } from './ladderSteps'
+import { nextStep } from './nextStep'
+import { PhaseGlyph } from './PhaseGlyph'
 import { LONG_WAIT_SECS, formatElapsed, useElapsedSeconds, waitingState, type WaitingState } from './waitingState'
 import './ActionButton.css'
 
@@ -19,6 +24,8 @@ interface ActionButtonProps {
   onPass: () => void
   onSkip: (action: string) => void
   busy?: boolean
+  /** PRM-25: the current phase is one a card added, so where it leads is not known. */
+  inAdditionalPhase?: boolean
 }
 
 const SHORTCUT_HINT = /\s*[(（][^)）]*[)）]\s*$/
@@ -34,6 +41,25 @@ function NamedLabel({ template, name }: { template: string; name: string }) {
       {template.slice(at + NAME_SLOT.length)}
     </>
   )
+}
+
+/** PRM-25: a name that gives way and a tail that does not: "Turno de BlackMag… · Bloqueadores". */
+function NamedSubline({ template, name, tail }: { template: string; name: string; tail: string }) {
+  const title = `${template.replace(NAME_SLOT, name)}${tail}`
+  return (
+    <span className="action-btn-sublabel action-btn-subline" title={title}>
+      <NamedLabel template={template} name={name} />
+      {tail && <span>{tail}</span>}
+    </span>
+  )
+}
+
+function StackSubline({ top, count }: { top: CardView; count: number }) {
+  const { t } = useTranslation()
+  const source = top.sourceCard ?? top
+  const { displayName } = useLocalizedCardName(source)
+  const name = source.name ? displayName : stackTypeLabel(top, t)
+  return <NamedSubline template={NAME_SLOT} name={name} tail={` · ${t('game', 'stack')} (${count})`} />
 }
 
 function WaitingClock({ waiting }: { waiting: WaitingState | null }) {
@@ -68,6 +94,7 @@ export default function ActionButton({
   onPass,
   onSkip,
   busy = false,
+  inAdditionalPhase = false,
 }: ActionButtonProps) {
   const { t } = useTranslation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -77,7 +104,8 @@ export default function ActionButton({
   const me = game?.players?.find((p) => p.controlled)
   const waitingFor = useStore((s) => s.waitingFor)
   const waiting = waitingState(game, feedback, waitingFor)
-  const stackItems = Object.keys(game?.stack ?? {}).length
+  const stackObjects = Object.values(game?.stack ?? {})
+  const stackItems = stackObjects.length
   const activeSkip = activeSkipOf(me)
   const control = controlInfo(game)
   const combatChosen = useStore((s) => s.combat?.chosen) ?? []
@@ -108,6 +136,9 @@ export default function ActionButton({
   let sublabel: string | null = null
   let modeClass = 'action-pass'
   let modeIcon: IconName = 'play'
+  let glyph: LadderGlyph | null = null
+  let sublabelNode: ReactNode = null
+  let hint = t('game', 'action_main_hint')
 
   if (waiting?.preGame) {
     label = waiting.name ? t('game', 'mulligan_waiting_for', { name: waiting.name }) : t('game', 'mulligan_waiting_others')
@@ -121,7 +152,8 @@ export default function ActionButton({
     modeIcon = 'hourglass'
   } else if (stackItems > 0) {
     label = t('game', 'resolve')
-    sublabel = `${t('game', 'stack')} (${stackItems})`
+    sublabelNode = <StackSubline top={stackObjects[0]} count={stackItems} />
+    hint = t('game', 'resolve_hint')
     modeClass = 'action-resolve'
     modeIcon = 'zap'
   } else if (feedback?.mode === 'combat') {
@@ -140,14 +172,26 @@ export default function ActionButton({
     }
     modeClass = picked === 0 ? 'action-combat-empty' : 'action-combat'
     modeIcon = 'swords'
-  } else if (me?.hasPriority) {
-    label = passLabel
-    // The sublabel is the only place that says whose turn it is. "Priority" on
-    // its own does not separate "I am playing" from "I am answering", which is
-    // exactly what the reporter could not tell apart (issue #12).
-    sublabel = me.isActive ? t('game', 'your_turn') : t('game', 'opponent_turn')
+  } else if (me && (me.hasPriority || (me.isActive && canPass && !control.priorityIsControlled))) {
     modeClass = 'action-priority'
-    modeIcon = 'play'
+    if (me.isActive) {
+      const next = nextStep(game!, inAdditionalPhase)
+      label = t('game', next.labelKey)
+      glyph = next.glyph
+      sublabel = t('game', 'your_turn')
+      hint = t('game', 'go_hint')
+    } else {
+      const active = game?.players?.find((p) => p.playerId === game.activePlayerId)?.name || game?.activePlayerName || ''
+      const step = LADDER[ladderIndex(game?.step)]
+      const stepName = step ? t('game', step.shortKey ?? step.nameKey) : ''
+      label = t('game', 'pass_short')
+      if (active) {
+        sublabelNode = <NamedSubline template={t('game', 'turn_of', { name: NAME_SLOT })} name={active} tail={stepName && ` · ${stepName}`} />
+      } else {
+        sublabel = t('game', 'opponent_turn')
+      }
+      hint = t('game', 'pass_hint')
+    }
   } else if (control.priorityIsControlled) {
     label = passLabel
     sublabel = t('game', 'controlling_turn', { name: control.actingName ?? '' })
@@ -160,6 +204,12 @@ export default function ActionButton({
   }
 
   if (activeSkip && modeClass !== 'action-waiting') {
+    if (modeClass === 'action-priority') {
+      label = passLabel
+      glyph = null
+    }
+    sublabelNode = null
+    hint = t('game', 'action_main_hint')
     sublabel = t('game', 'skip_active_to', { dest: t('game', activeSkip.labelKey) })
   }
 
@@ -173,18 +223,19 @@ export default function ActionButton({
           className={`big-action-btn ${modeClass} ${isInteractive ? 'interactive' : 'disabled'}`}
           disabled={!isInteractive}
           onClick={onPass}
-          title={waiting?.preGame ? `${label}. ${t('game', 'mulligan_waiting_hint')}` : waiting ? label : t('game', 'action_main_hint')}
+          title={waiting?.preGame ? `${label}. ${t('game', 'mulligan_waiting_hint')}` : waiting ? label : hint}
+          aria-keyshortcuts="Space"
         >
           <span className="action-btn-glow" aria-hidden="true" />
           <div className="action-btn-content">
-            <span className="action-btn-icon" aria-hidden="true"><Icon name={modeIcon} size={15} /></span>
+            <span className="action-btn-icon" aria-hidden="true">{glyph && !busy ? <PhaseGlyph glyph={glyph} size={17} /> : <Icon name={modeIcon} size={15} />}</span>
             <span className="action-btn-label">
               {busy ? t('game', 'action_sending') : (labelNode ?? label)}
             </span>
-            {sublabel && !busy && <span className="action-btn-sublabel">{sublabel}</span>}
+            <kbd className="action-btn-shortcut" aria-hidden="true"><span className="action-btn-space" /></kbd>
+            {!busy && (sublabelNode ?? (sublabel && <span className="action-btn-sublabel action-btn-line" title={sublabel}>{sublabel}</span>))}
             {waiting && !busy && <WaitingClock waiting={waiting} />}
           </div>
-          <kbd className="action-btn-shortcut">{t('wiki', 'shortcuts_space').split(':')[0]}</kbd>
         </button>
         {!!me && (
           <button

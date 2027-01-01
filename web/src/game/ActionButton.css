@@ -1,4 +1,5 @@
 .action-button-container {
+  --action-btn-h: 62px;
   position: relative;
   display: flex;
   align-items: center;
@@ -58,11 +59,12 @@
 .big-action-btn {
   position: relative;
   width: 100%;
-  min-height: 42px;
+  /* PRM-25: one height for every state, the one two lines of label and the line under it take. */
+  height: var(--action-btn-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--sp-1h) var(--sp-3);
+  padding: 0 var(--sp-2h);
   border-radius: var(--r-base);
   border: 1.5px solid transparent;
   cursor: pointer;
@@ -82,13 +84,9 @@
   z-index: 1;
 }
 
-.action-button-container:not(.action-button-container--dial) .big-action-toggle {
-  min-height: 42px;
-}
-
 .action-button-container:not(.action-button-container--dial) .action-btn-content {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   align-items: center;
   column-gap: var(--sp-1h);
@@ -96,15 +94,25 @@
 }
 
 .action-button-container:not(.action-button-container--dial) .action-btn-content > :not(.action-btn-icon) {
-  grid-column: 2;
+  grid-column: 2 / -1;
   min-width: 0;
+}
+
+/* PRM-25: the key cap takes its room from the label only; the line under it has the whole width. */
+.action-button-container:not(.action-button-container--dial) .action-btn-content > .action-btn-label {
+  grid-column: 2;
+}
+
+.action-button-container:not(.action-button-container--dial) .action-btn-content > .action-btn-shortcut {
+  grid-column: 3;
+  grid-row: 1;
 }
 
 .action-btn-label {
   display: block;
   font-size: var(--fs-md);
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--fg-hi);
   line-height: 1.15;
@@ -139,17 +147,51 @@
   margin-top: var(--sp-0h);
 }
 
-.action-btn-shortcut {
-  font-size: var(--fs-3xs);
+/* The line under the label says what the press acts on, so it reads at full strength over the colour. */
+.big-action-btn.interactive .action-btn-sublabel {
+  color: var(--fg-hi);
   font-weight: 600;
-  font-family: monospace;
-  padding: var(--sp-0h) var(--sp-1h);
+}
+
+.action-btn-line {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.action-btn-subline {
+  display: flex;
+  max-width: 100%;
+  white-space: pre;
+}
+
+.big-action-btn .action-btn-subline .action-btn-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* The halo hides the ladder's rail (BRD-62); there is none here. */
+.action-btn-icon .phase-glyph-halo {
+  display: none;
+}
+
+/* KEY-8: the space bar drawn, so the cap is as wide in every language. */
+.action-btn-space {
+  display: block;
+  width: 11px;
+  height: 4px;
+  border: 1.5px solid currentColor;
+  border-top: 0;
+}
+
+.action-btn-shortcut {
+  padding: var(--sp-1) var(--sp-0h);
   border-radius: var(--r-xs);
   background: var(--shade-1);
   border: 1px solid var(--veil-5);
   color: var(--fg-2);
   flex-shrink: 0;
-  margin-left: var(--sp-2);
   z-index: 1;
 }
 
@@ -233,7 +275,8 @@
 }
 
 .big-action-btn.action-waiting .action-waiting-clock {
-  font-size: var(--fs-2xs);
+  margin-top: 0;
+  line-height: 1.15;
   display: inline-flex;
   align-items: center;
   gap: var(--sp-0h);

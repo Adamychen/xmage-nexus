@@ -55,6 +55,13 @@ describe('galería de estados (P3)', () => {
     }
   })
 
+  it('PRM-25: every state of the action button has its entry', () => {
+    const states = ['upkeep', 'draw', 'main1', 'begin-combat', 'attackers', 'no-attackers', 'blockers', 'first-strike', 'damage', 'end-combat', 'main2', 'unknown', 'resolve', 'opponent', 'skip', 'controlled', 'waiting']
+    for (const state of states) expect(entry(entries, `action:${state}`).game, state).toBeTruthy()
+    expect(Object.keys(entry(entries, 'action:resolve').game!.stack!)).toHaveLength(4)
+    expect(entry(entries, 'action:attackers').game!.combat!.length).toBeGreaterThan(0)
+  })
+
   it('ids únicos y grupos conocidos', () => {
     const ids = entries.map((entry) => entry.id)
     expect(new Set(ids).size).toBe(ids.length)

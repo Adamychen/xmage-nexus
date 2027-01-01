@@ -91,8 +91,8 @@ digit shortcuts.
 - Guard: `src/game/GameScreen.keys.test.tsx` · `src/game/feedbackModes/AskBar.test.tsx` · `src/game/feedbackModes/GenericDialog.test.tsx` · `e2e/prompt-digits.spec.ts`
 
 ### KEY-8 · Shortcuts are fixed and shown where they act
-Shortcuts cannot be rebound. Each one is shown where it applies: a key cap on the pass button
-(whose label does not repeat "(Space)"), the F-key beside each entry of the ▾ skip menu and in its
+Shortcuts cannot be rebound. Each one is shown where it applies: a key cap on the pass button, with
+the space bar drawn on it (its tooltip names the key), the F-key beside each entry of the ▾ skip menu and in its
 tooltip, the number on each option, "(F9)" on the draft's hidden-picks link and the Shift/F hint on
 the flip badge. The help wiki's Shortcuts & Controls tab lists Space, the skip keys with F3,
 Ctrl/Cmd + click, Shift/F, Esc and the digits.
@@ -100,6 +100,7 @@ Ctrl/Cmd + click, Shift/F, Esc and the digits.
 - Why: the desktop client's custom hotkeys are a declared difference: the web has fixed
   shortcuts, documented in the wiki (`web/COMPONENT_PARITY.md`, U15). "(Space)" left the
   translated label because the key cap already says it and the button clipped it (`c878e328f8`).
+  The cap is drawn and not written because "Leertaste" took a third of the button (PRM-25).
 - Guard: `src/game/PassMenu.test.tsx` · `src/game/HelpWikiModal.test.tsx` (the pass button's key
   cap and the option numbers are not asserted)
 

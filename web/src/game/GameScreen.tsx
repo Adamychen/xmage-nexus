@@ -32,6 +32,7 @@ import HelpWikiModal from './HelpWikiModal'
 import ReportDialog from './ReportDialog'
 import PhaseLadder from './PhaseLadder'
 import ActionButton from './ActionButton'
+import { trackPhase, type PhaseTrack } from './nextStep'
 import GameDock, { OrderSlot, PromptSlotProvider, useDockOffset } from './GameDock'
 import ResourceBar from './ResourceBar'
 import ManaUndoButton from './ManaUndoButton'
@@ -160,6 +161,10 @@ function GameTable() {
   const [busy, setBusy] = useState(false)
   const modifierHeldRef = useRef(false)
   const displayStack = useDisplayedStack(game, gameId)
+  // PRM-25: followed here because the button goes away whenever a prompt owns the corner.
+  const [phaseTrack, setPhaseTrack] = useState<PhaseTrack | null>(null)
+  const nextTrack = trackPhase(phaseTrack, liveGame, gameId)
+  if (nextTrack !== phaseTrack) setPhaseTrack(nextTrack)
   const stackCount = Object.keys(displayStack).length
 
   useEffect(() => {
@@ -425,6 +430,7 @@ function GameTable() {
       onPass={onResolveClick}
       onSkip={sendSkip}
       busy={busy}
+      inAdditionalPhase={phaseTrack?.additional ?? false}
     />
   )
   // PRM-19: a mana payment or a target pick leaves the big button with nothing to do ("Loading…"),
