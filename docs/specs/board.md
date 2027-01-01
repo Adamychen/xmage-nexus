@@ -1817,3 +1817,19 @@ for. A face-down card the game says nothing about is a back in every look.
   picture it does not use had loaded, and then changed under the player (30-dec-2026). On a card shown whole
   the label sat on the printed name, unless the clock was in that corner and pushed it down.
 - Guard: `src/board/CardSlot.test.tsx` · `e2e/card-marks.spec.ts`
+
+### BRD-90 · A game without a time limit shows no clock
+A player's clock is drawn only in a game with a time limit, wherever the chip is drawn: the main area, the
+copies in the side panel, a phone, a duel, a pod and a watched game. Without a limit there is no clock for
+anybody, whoever has priority, and no buffer time, and the chip keeps no room for them. With a limit every
+player shows the time they have left, and the one who has priority with none left stays at 00:00.
+
+The server has two ways to say "no limit": 0 seconds in the first game of a match, and `Integer.MAX_VALUE`
+in the later ones and after a restart (Karn). Those 0 seconds are also what a player who ran out has, so the
+limit of the game (`GameView.priorityTime`, 0 = none) decides. `timerActive` does not say there is a clock:
+it is on for whoever has priority. While the game is not known, a clock needs time left to be drawn.
+
+- Why: the chip took `timerActive` for a clock, so an untimed game drew a green 00:00 under whoever had
+  priority, and its chip changed size each time priority moved; on the classic board that pushed the row of
+  cards 50 px to the side and back (user report, 2027-01-01).
+- Guard: `src/game/PlayerInfoBar.test.tsx` (recorded frames)
