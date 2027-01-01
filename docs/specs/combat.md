@@ -85,12 +85,18 @@ menu while the menu is open, so arrows never cross its options.
 The client knows combat damage was dealt when one view to the next crosses the first-strike or
 the regular damage step, including jumps from declaring blockers straight to end of combat, the
 second main phase or the next turn. It never waits for a frame whose step is a damage step, and a
-transition that starts after damage was already dealt is not damage.
+transition that starts after damage was already dealt is not damage. A view inside a damage step
+whose damage is still being shared out is not damage yet: it waits while this player's question
+(CMB-8) is open and, for the players who are not the one asked, until the damage shows on a player
+or a creature of the combat or the step is over.
 
 - Why: the real server usually sends no frame for the damage steps; a live game goes from
   `DECLARE_BLOCKERS` to `END_COMBAT` or `POSTCOMBAT_MAIN` (`docs/lessons.md`, Web client). Recorded
-  frames that do show `COMBAT_DAMAGE` misled the first version of the strikes.
-- Guard: `src/board/combatStrikes.test.ts` · `e2e/combat-strikes.spec.ts`
+  frames that do show `COMBAT_DAMAGE` misled the first version of the strikes. The engine asks how
+  to share the damage out inside the step, before dealing any (`CombatDamageStep.beginStep`), and
+  sends that view to the whole table: the attacker hit before its player had chosen (user report,
+  1-jan-2027).
+- Guard: `src/board/combatStrikes.test.ts` · `e2e/combat-strikes.spec.ts` · `e2e/combat-multiblock.spec.ts`
 
 ### CMB-7 · An extra combat never freezes the board
 Views of the same game are ordered by the server's message id, not by turn and step, so an extra
@@ -108,10 +114,32 @@ one row per blocker, prefilled with the server's default split in declaration or
 separate step to order the blockers first. The dialog has no cancel unless the server says the
 assignment can be cancelled.
 
+The dialog says what is shared out, by which creature and how much, and always shows the total:
+assigned, left and, with trample, how much goes through to the defender. The sum cannot go over what
+there is, and Confirm waits until the server would take it, with the reason next to it. The only
+limits are the ones the server sends. Each row can take everything at once, and one button brings
+back the server's split.
+
+Each row shows its creature (picture, power and toughness, damage already marked), equal ones are
+numbered, and the row pointed at or focused lights its creature on the board; on a wide screen the
+dialog steps aside so the combat stays in sight. A face-down creature, which the server names
+without an id, is found by its place in the combat group, and only when the rest of the rows agree
+with it. Lethal damage is marked only when the split the server proposed leaves a single reading of
+it.
+
+The same dialog shares out damage and counters among targets, mana among colors, counters to move or
+remove, and lands, each in its own words. Counters among targets are not called +1/+1, because the
+server sends that title for any counter. A title the client does not know is shown as the server
+wrote it.
+
 - Why: verified live on 2026-09-12 (`web/INTERACTION_COVERAGE.md`, `GAME_GET_MULTI_AMOUNT`: a
   gang block's damage split arrives with defaults and no order prompt before it); without
   `canCancel` the engine expects numbers and a cancel is not a valid answer (`parse.ts`).
-- Guard: `src/game/feedback.test.ts`
+  Reported on 2027-01-01 with an 8/8 blocked by Rabbit tokens: "Choose amounts / Choose an option"
+  over equal rows, each of which went up to 8. The server had sent the explanation
+  (`options.title`, `options.header`) and the limits of the sum; the maximum of each row is the whole
+  damage, so a row alone never says when to stop.
+- Guard: `src/game/feedback.test.ts` · `src/game/feedback/amountSplit.test.ts` · `src/game/feedbackModes/AmountSplitBody.test.tsx` · `e2e/combat-multiblock.spec.ts`
 
 ### CMB-9 · A declaration window calls a player who is away
 When the tab is in the background, a new attack or block window counts as a prompt that needs the

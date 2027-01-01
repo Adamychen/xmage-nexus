@@ -106,8 +106,8 @@ describe('GenericDialog hooks', () => {
     }
     const { container } = render(<GenericDialog form={stubForm(multiPrompt)} />)
     const val = container.querySelector('.multi-stepper-val')!
-    expect(val.getAttribute('role')).toBe('status')
-    expect(val.getAttribute('aria-live')).toBe('polite')
+    expect(val.getAttribute('role')).toBe('spinbutton')
+    expect(val.getAttribute('aria-valuenow')).toBe('2')
     expect(val.getAttribute('aria-label')).toContain('Ritos')
     const steppers = Array.from(container.querySelectorAll('.multi-stepper .ui-icon-btn'))
     expect(steppers.length).toBe(2)

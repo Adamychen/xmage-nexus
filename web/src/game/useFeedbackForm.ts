@@ -3,6 +3,7 @@ import * as cmds from '../net/commands'
 import { clearFeedback, recordDungeonRoom, setStoreError, useStore } from '../state/store'
 import { getState } from '../state/state'
 import type { FeedbackOption, FeedbackPrompt } from './feedback'
+import { splitTotal, splitValues } from './feedback/amountSplit'
 import { ventureChoiceFromPrompt } from './dungeons'
 import { useTranslation, t as tStatic } from '../i18n'
 import { perfMark } from '../system/perfProbe'
@@ -168,12 +169,11 @@ export function useFeedbackForm(): UseFeedbackForm {
 
   const confirmMultiAmount = () => {
     if (!prompt) return
-    const values = (prompt.items ?? []).map((item) => {
-      const value = Math.max(item.min, Math.min(item.max, multiAmounts[item.id] ?? item.min))
-      return value
-    })
-    const total = values.reduce((sum, value) => sum + value, 0)
-    if (total < prompt.min || total > prompt.max) {
+    const items = prompt.items ?? []
+    const chosen = splitValues(items, multiAmounts)
+    const values = items.map((item) => chosen[item.id])
+    const { short, over } = splitTotal(chosen, prompt)
+    if (short > 0 || over > 0) {
       setStoreError(t('game', 'sum_between', { min: prompt.min, max: prompt.max }))
       return
     }

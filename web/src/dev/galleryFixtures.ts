@@ -211,6 +211,11 @@ function targetPrompt(game: GameView, gameId: string, required: boolean): Feedba
   }
 }
 
+/** A GAME_GET_MULTI_AMOUNT as `HumanPlayer` sends it, read by the parser of the game. */
+function splitPrompt(gameId: string, title: string, header: string, min: number, max: number, messages: { message: string; min: number; max: number; defaultValue: number }[]): FeedbackPrompt {
+  return parseFeedback('GAME_GET_MULTI_AMOUNT', gameId, { messages, min, max, options: { title, header } }) as FeedbackPrompt
+}
+
 const LIBRARY_CARDS: FeedbackCard[] = [
   { id: 'g1', name: 'Opt', expansionSetCode: 'M21', cardNumber: '59', cardTypes: ['Instant'] },
   { id: 'g2', name: 'Consider', expansionSetCode: 'MID', cardNumber: '44', cardTypes: ['Instant'] },
@@ -3943,6 +3948,22 @@ export function buildGalleryEntries(): GalleryEntry[] {
           max: 1,
           required: true,
         },
+      },
+      {
+        id: 'prompt:split-mana',
+        label: 'GAME_GET_MULTI_AMOUNT (mana)',
+        description: 'Mana in any combination of colors: one row per color, the running total and Confirm locked until all of it is assigned.',
+        prompt: splitPrompt(gameId, 'Add mana', 'Distribute mana among colors', 5, 5, ['W', 'U', 'B', 'R', 'G'].map((message) => ({ message, min: 0, max: 5, defaultValue: 0 }))),
+      },
+      {
+        id: 'prompt:split-counters',
+        label: 'GAME_GET_MULTI_AMOUNT (move counters)',
+        description: 'Counters of several kinds to move, each row with as many as there are.',
+        prompt: splitPrompt(gameId, 'Choose counters', 'Move counters', 1, 6, [
+          { message: 'charge (1)', min: 0, max: 1, defaultValue: 0 },
+          { message: 'loyalty (2)', min: 0, max: 2, defaultValue: 0 },
+          { message: '+1/+1 (3)', min: 0, max: 3, defaultValue: 0 },
+        ]),
       },
       {
         id: 'prompt:choose-x',

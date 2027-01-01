@@ -54,6 +54,11 @@ export function setManaPreview(ids: string[]) {
   if (shown.length !== ids.length || ids.some((id, i) => shown[i] !== id)) setState({ manaPreview: ids })
 }
 
+/** CMB-8: lights a permanent on the board while a dialog points at it. */
+export function setPointedCard(id: string | null) {
+  if (getState().pointedCardId !== id) setState({ pointedCardId: id })
+}
+
 export function setSpotlight(choice: { gameId: string; playerId: string; pickedIn: string | null } | null) {
   setState({ spotlight: choice })
 }
