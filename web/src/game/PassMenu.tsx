@@ -1,9 +1,8 @@
 import { useRef } from 'react'
-import * as cmds from '../net/commands'
 import { menuKeyDown, useMenuFocus } from '../ui/anchoredPanel'
 import MenuItem from '../ui/MenuItem'
 import Checkbox from '../ui/Checkbox'
-import { useSettings, setSetting, useStore } from '../state/store'
+import { useSettings, setSetting } from '../state/store'
 import type { GameView } from '../net/types'
 import { useTranslation } from '../i18n'
 import { SKIPS, CANCEL_SKIP_ACTION, CANCEL_SKIP_SHORTCUT, activeSkipOf } from './skips'
@@ -18,7 +17,6 @@ interface PassMenuProps {
 export default function PassMenu({ game, onSkip, focusFirst = false }: PassMenuProps) {
   const { t } = useTranslation()
   const settings = useSettings()
-  const gameId = useStore((s) => s.gameId)
   const me = game?.players?.find((p) => p.controlled)
   const activeSkip = activeSkipOf(me)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -61,10 +59,7 @@ export default function PassMenu({ game, onSkip, focusFirst = false }: PassMenuP
         title={t('game', 'hold_priority_title')}
         onClick={(e) => e.stopPropagation()}
         checked={settings.holdPriority}
-        onChange={(val) => {
-          setSetting('holdPriority', val)
-          if (gameId) void cmds.sendPlayerAction(val ? 'HOLD_PRIORITY' : 'UNHOLD_PRIORITY', gameId)
-        }}
+        onChange={(val) => setSetting('holdPriority', val)}
         icon="zap"
         label={t('game', 'hold_priority')}
       />

@@ -262,3 +262,21 @@ done, the button says so.
   engine answers by itself (`HumanPlayer.chooseTriggeredAbility`) and that dialog does not open, so the
   rules need a way out that does not depend on it. It was in the game menu (DLG-16, 2027-01-01).
 - Guard: `src/settings/SettingsModal.test.tsx`
+
+### SET-19 · A change in Settings reaches every game being played
+Mana payment, hold priority, the phase stops and the remembered answers, changed one by one or with a
+preset, are sent at once to every game going on that the player has a seat in: the one on screen, one
+at another table, and one left waiting while the player is in the lobby. Each of them is sent from the
+setting itself, so the same switch does the same in Settings and in the pass menu. A game being watched
+and a game that is over get nothing.
+
+Hold priority is the only one that is not sent again when a game starts.
+
+- Why: only the pass menu's own check sent hold priority, so the switch in Settings changed nothing in
+  the running game. And the change went only to the game on screen: with a game parked in the lobby
+  (GME-7) or at another table (GME-4), the server kept deciding that game with the old stops and answers,
+  and going back to it did not send the new ones (2027-01-01).
+- Why: the engine drops hold priority every time it opens a priority window (`HumanPlayer.priority`), so
+  sending it at the start of a game is lost before the first decision. All it does there is stop the
+  automatic pass after casting, which the profile the proxy sends leaves off.
+- Guard: `src/state/store.test.ts` · `src/state/matches.test.ts` · `src/game/PassMenu.test.tsx`

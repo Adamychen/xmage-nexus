@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PassMenu from './PassMenu'
 import { activeSkipOf, SKIPS, CANCEL_SKIP_ACTION } from './skips'
 import { reset } from '../state/store'
+import { setState } from '../state/state'
+import { sendPlayerAction } from '../net/commands'
 import { setLanguage } from '../i18n'
 import { makeGameView, makePlayer } from '../__fixtures__/gameViews'
 
@@ -97,5 +99,13 @@ describe('PassMenu', () => {
     expect(container.querySelector('.hold-priority-toggle input')).not.toBeNull()
     expect(container.querySelector('[data-testid="smart-stops-toggle"]')).not.toBeNull()
     expect(container.querySelectorAll('.phase-stop-btn').length).toBe(0)
+  })
+
+  it('SET-19: the hold-priority check sends its change once', () => {
+    const game = gameWith()
+    setState({ phase: 'game', gameId: 'g-1', game })
+    const { container } = render(<PassMenu game={game} onSkip={() => {}} />)
+    fireEvent.click(container.querySelector('.hold-priority-toggle input')!)
+    expect(vi.mocked(sendPlayerAction).mock.calls).toEqual([['HOLD_PRIORITY', 'g-1']])
   })
 })

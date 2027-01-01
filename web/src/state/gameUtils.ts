@@ -34,6 +34,18 @@ export function playedGameId({ gameId, game }: Pick<AppState, 'gameId' | 'game'>
   return gameId && game?.players?.some((p) => p.controlled) ? gameId : null
 }
 
+/**
+ * Every game going on that this player has a seat in, on screen or not (SET-19). One whose board
+ * has not arrived is left out: its GAME_INIT brings it the settings of that moment.
+ */
+export function playedGameIds(s: Pick<AppState, 'gameId' | 'game' | 'matches'>): string[] {
+  const onScreen = playedGameId(s)
+  const offScreen = Object.values(s.matches)
+    .filter((m) => m.gameId !== s.gameId && !m.over && !m.ended && m.view?.players?.some((p) => p.controlled))
+    .map((m) => m.gameId)
+  return onScreen ? [onScreen, ...offScreen] : offScreen
+}
+
 export function everyoneElseLeft(players: readonly PlayerView[] | null | undefined): boolean {
   const others = (players ?? []).filter((p) => !p.controlled)
   return others.length > 0 && others.every((p) => p.hasLeft === true)

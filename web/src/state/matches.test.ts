@@ -7,7 +7,7 @@ import { getState, setState } from './state'
 import { loadActiveGame } from './persistence'
 import { noteSideboardDraft, noteSideboardSubmitted } from './events/sideboard'
 import { parkGame, switchToGame, upsertMatch } from './matches'
-import { handleMessage, reset, returnToLobby } from './store'
+import { applyGameplayPreset, handleMessage, reset, returnToLobby, setSetting } from './store'
 import { addLog } from './state'
 
 vi.mock('../net/commands', async (importOriginal) => {
@@ -423,6 +423,69 @@ describe('switching games', () => {
     returnToLobby()
     expect(getState().matches.A).toBeUndefined()
     expect(getState().matches.B).toBeDefined()
+  })
+})
+
+describe('a setting changed while a game is off screen', () => {
+  const changeEverySetting = () => {
+    const { settings } = getState()
+    setSetting('manaPayment', { ...settings.manaPayment, auto: !settings.manaPayment.auto })
+    setSetting('holdPriority', !settings.holdPriority)
+    setSetting('autoAnswers', [{ id: 'r', pattern: 'Pay?', answer: true, key: 'Pay?' }])
+    setSetting('phaseStops', { yourTurn: { upkeep: true }, opponentTurn: {} } as never)
+  }
+  const gamesSent = (name: 'sendManaPaymentMode' | 'sendPlayerAction', action?: string) =>
+    sent(name).filter(([sentAction]) => !action || sentAction === action).map(([, gameId]) => gameId).sort()
+
+  it('SET-19: reaches a game parked while its player is in the lobby', () => {
+    parkGame()
+    vi.clearAllMocks()
+    changeEverySetting()
+    expect(gamesSent('sendManaPaymentMode')).toEqual(['A'])
+    expect(gamesSent('sendPlayerAction', 'HOLD_PRIORITY')).toEqual(['A'])
+    expect(gamesSent('sendPlayerAction', 'REQUEST_AUTO_ANSWER_TEXT_YES')).toEqual(['A'])
+    expect(sent('updatePreferences').length).toBeGreaterThan(0)
+  })
+
+  it('SET-19: reaches the game on screen and the one at another table', () => {
+    open('B', 't-b')
+    vi.clearAllMocks()
+    changeEverySetting()
+    expect(gamesSent('sendManaPaymentMode')).toEqual(['A', 'B'])
+    expect(gamesSent('sendPlayerAction', 'HOLD_PRIORITY')).toEqual(['A', 'B'])
+    expect(gamesSent('sendPlayerAction', 'REQUEST_AUTO_ANSWER_TEXT_YES')).toEqual(['A', 'B'])
+  })
+
+  it('SET-19: a preset reaches a parked game too, with the preferences sent once', () => {
+    parkGame()
+    vi.clearAllMocks()
+    applyGameplayPreset('manual')
+    expect(new Set(gamesSent('sendManaPaymentMode'))).toEqual(new Set(['A']))
+    expect(gamesSent('sendPlayerAction', 'UNHOLD_PRIORITY')).toEqual(['A'])
+    expect(sent('updatePreferences')).toHaveLength(1)
+  })
+
+  it('SET-19: a watched game gets nothing', () => {
+    reset()
+    setState({ phase: 'lobby' })
+    event('WATCHGAME', 'W', { currentTableId: 't-w' })
+    event('GAME_INIT', 'W', { gameView: view({}, { controlled: false }) })
+    vi.clearAllMocks()
+    changeEverySetting()
+    applyGameplayPreset('manual')
+    expect(sent('sendManaPaymentMode')).toEqual([])
+    expect(sent('sendPlayerAction')).toEqual([])
+    expect(sent('updatePreferences')).toEqual([])
+  })
+
+  it('SET-19: a game that is over gets nothing', () => {
+    parkGame()
+    event('GAME_OVER', 'A', { gameView: view() })
+    vi.clearAllMocks()
+    changeEverySetting()
+    expect(sent('sendManaPaymentMode')).toEqual([])
+    expect(sent('sendPlayerAction')).toEqual([])
+    expect(sent('updatePreferences')).toEqual([])
   })
 })
 
