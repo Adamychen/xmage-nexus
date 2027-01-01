@@ -227,3 +227,24 @@ The side panel's own thumbnail draws the panel at the left edge, where the panel
   once. The panel's thumbnail still showed it on the right after the panel moved to the left edge
   (request of 2026-11-25).
 - Guard: `src/settings/handLayout.test.ts` · `src/settings/OptionPreview.test.tsx`
+
+### SET-17 · Smart stops go straight to your main phase
+On your own turn, with nothing on the stack, smart stops pass the upkeep and the draw step even when
+you could play something: what you hold can still be played in main 1, which is always offered. They
+keep the window in three cases: you marked that stop (`UP` or `DR` in your turn's row), something can
+be played in that step and in no other (forecast, "Activate only during your upkeep", "only during
+their draw step"), or there is something on the stack and you can answer it. An opponent's turn, a
+priority held for a controlled player and a game with smart stops off are as they were. The server
+still gets every stop on while smart stops decide, so it is the client that passes these windows.
+
+What can only be used in that step is read from the text of the ability in the card's rules, because
+the server cuts the text of a playable ability at 50 characters. When an ability matches none of its
+card's rules and that card has such a limit, the window is kept. When the client sees no text with
+the limit, as with an object the view does not show, the step passes: marking `UP` or `DR` is the
+way to hold it. The same goes for a play that is only better in that step, such as a tutor cast
+before the draw.
+
+- Why: with an instant in hand or an ability to pay for, every turn opened with two extra stops
+  before main 1, and the player who had smart stops on asked why the game stopped there
+  (2027-01-01).
+- Guard: `src/game/stopPolicy.test.ts` · `src/state/automaticReply.test.ts` · `src/state/matches.test.ts` · `src/state/eventHandler.prioritySound.test.ts` · `e2e/game-assist.spec.ts`

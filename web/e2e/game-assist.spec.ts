@@ -295,6 +295,42 @@ test('smart stops: passes mana-only windows and stops when a spell is castable @
   })
 })
 
+test('SET-17: with an instant in hand my turn reaches main 1 without a click @gamefeel', async ({ page }) => {
+  await withFakeServer(recapScenario, async () => {
+    const { pageErrors } = await quickStartGame(page, { prefix: 'ownturn', skipAsks: true })
+    await expect(page.locator('.arena-board').first()).toBeVisible({ timeout: 20_000 })
+    await page.evaluate(() => {
+      const { setSetting } = (window as unknown as { __mageStore: { setSetting: (k: string, v: unknown) => void } }).__mageStore
+      const none = () => ({ upkeep: false, draw: false, main1: false, beginCombat: false, endCombat: false, main2: false, endStep: false })
+      setSetting('smartStops', true)
+      setSetting('phaseStops', { yourTurn: none(), opponentTurn: none() })
+    })
+
+    const passes = () => parseSent(sentOf(page)).filter((f) => f.action === 'sendPlayerBoolean' && f.args?.value === false).length
+    const before = passes()
+    const shock = { basicManaAbilities: [], basicPlayAbilities: [], basicCastAbilities: [{ id: 'c1', value: 'Cast Shock' }], other: [] }
+    const myWindow = (cycle: number, phase: string, step: string) => ({
+      ...recapView({ mine: true, turn: 3 }),
+      myHand: { 'rc-shock': makeCard({ name: 'Shock', parentId: 'rc-shock', cardTypes: ['INSTANT'] }) },
+      phase,
+      step,
+      gameCycle: cycle,
+      canPlayObjects: { objects: { 'rc-shock': shock } },
+    }) as GameView
+
+    await push(page, myWindow(200, 'BEGINNING', 'UPKEEP'), 'GAME_SELECT')
+    await expect.poll(passes, { timeout: 5_000 }).toBe(before + 1)
+    await push(page, myWindow(201, 'BEGINNING', 'DRAW'), 'GAME_SELECT')
+    await expect.poll(passes, { timeout: 5_000 }).toBe(before + 2)
+    await push(page, myWindow(202, 'PRECOMBAT_MAIN', 'PRECOMBAT_MAIN'), 'GAME_SELECT')
+    await expect(page.locator('.big-action-btn.interactive')).toBeVisible()
+    await page.waitForTimeout(600)
+    expect(passes(), 'main 1 waits for the player').toBe(before + 2)
+
+    expect(pageErrors, `pageerrors: ${pageErrors.map(String).join(' | ')}`).toEqual([])
+  })
+})
+
 test('BRD-75: the recap is read and closed over the strip it covers @gamefeel', async ({ page }) => {
   await enableTurnRecap(page)
   await withFakeServer(recapScenario, async () => {

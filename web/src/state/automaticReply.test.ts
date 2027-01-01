@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { makeGameView, makePlayer } from '../__fixtures__/gameViews'
 import { initialState } from './state'
 import type { AppState } from './state'
-import { automaticReply } from './automaticReply'
+import { automaticReply, priorityWindowStop } from './automaticReply'
 
 const cast = { basicManaAbilities: [], basicPlayAbilities: [], basicCastAbilities: [{ id: 'c', value: 'Cast Shock' }], other: [] }
 const me = makePlayer({ playerId: 'p1', name: 'Alice', controlled: true, hasPriority: true })
@@ -54,6 +54,26 @@ describe('automaticReply', () => {
     ['attackers can be declared', () => settings, upkeep, { options: { possibleAttackers: ['x'] } }],
   ])('GME-5: leaves the priority window to the player when %s', (_, s, view, data) => {
     expect(automaticReply('GAME_SELECT', 'B', { message: 'Priority', ...data }, view as typeof upkeep, s())).toBeNull()
+  })
+
+  describe('SET-17: the own upkeep with a spell in hand', () => {
+    const mine = { ...upkeep, players: [{ ...me, isActive: true }], canPlayObjects: { objects: { shock: cast } } } as typeof upkeep
+    const reply = (view: typeof upkeep, s = settings) => automaticReply('GAME_SELECT', 'B', { message: 'Priority' }, view, s)
+
+    it('SET-17: is passed', () => {
+      expect(reply(mine)).toEqual({ kind: 'boolean', value: false })
+    })
+
+    it('SET-17: is left to the player with smart stops off or the stop marked', () => {
+      expect(reply(mine, { ...settings, smartStops: false })).toBeNull()
+      expect(reply(mine, { ...settings, phaseStops: { yourTurn: { upkeep: true }, opponentTurn: {} } })).toBeNull()
+    })
+
+    it('SET-17: is left to the player while they control another player', () => {
+      const controlling = { ...mine, priorityPlayerName: 'Bob', opponentHands: { Bob: {} } } as typeof upkeep
+      expect(priorityWindowStop(controlling, settings.phaseStops)).toBe('controlled-priority')
+      expect(reply(controlling)).toBeNull()
+    })
   })
 
   it.each(['Mulligan down to 6 cards?', 'Draw a card or not?'])('GME-5: leaves "%s" to the player', (message) => {

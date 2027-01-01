@@ -1031,7 +1031,7 @@ export const fr: TranslationSchema = {
     hold_priority_title: 'Conserver la priorité lors du lancement de sorts',
     auto_starting_player: 'Premier joueur automatique',
     smart_stops: 'Arrêts intelligents',
-    smart_stops_hint: 'Passe la priorité automatiquement sauf si vous pouvez jouer quelque chose (terrain, sort ou capacité) ou avez une décision de combat. Prioritaire sur le passage automatique.',
+    smart_stops_hint: 'Passe la priorité automatiquement sauf si vous pouvez jouer quelque chose (terrain, sort ou capacité) ou avez une décision de combat. Pendant votre tour, l’entretien et la pioche passent quand même, sauf si quelque chose ne peut être joué qu’à ce moment ou si vous marquez l’arrêt (UP, DR). Prioritaire sur le passage automatique.',
     rewind_setting: 'Enregistrer l\'historique du plateau (rewind)',
     rewind_setting_hint: 'Garde une capture du plateau à chaque étape pour revenir en arrière et le lire tel qu\'il était. En mémoire seulement, rien n\'est envoyé ; effacé à la fin de la partie ou si vous le désactivez.',
     recap_setting: 'Afficher le récapitulatif du tour',

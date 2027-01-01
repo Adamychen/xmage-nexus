@@ -1031,7 +1031,7 @@ export const pt: TranslationSchema = {
     hold_priority_title: 'Reter prioridade ao conjurar mágicas ou habilidades',
     auto_starting_player: 'Jogador inicial automático',
     smart_stops: 'Paradas inteligentes',
-    smart_stops_hint: 'Passa a prioridade automaticamente, a menos que você possa jogar algo (terreno, mágica ou habilidade) ou tenha uma decisão de combate. Tem precedência sobre o passe automático.',
+    smart_stops_hint: 'Passa a prioridade automaticamente, a menos que você possa jogar algo (terreno, mágica ou habilidade) ou tenha uma decisão de combate. No seu turno, manutenção e compra passam mesmo assim, a menos que algo só possa ser jogado ali ou você marque a parada (UP, DR). Tem precedência sobre o passe automático.',
     rewind_setting: 'Gravar histórico do tabuleiro (rewind)',
     rewind_setting_hint: 'Guarda uma captura do tabuleiro a cada passo para voltar e lê-lo como estava. Só em memória, nada é enviado; apagado ao fim da partida ou ao desativar.',
     recap_setting: 'Mostrar o resumo do turno',
