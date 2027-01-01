@@ -29,6 +29,7 @@ export const BADGE_ZONE_PRIORITY = [
   'designation',
   'keyword',
   'stats',
+  'token',
   'hint',
   'counters',
   'icons',
@@ -49,6 +50,7 @@ function placeEdge(
   edge: BadgeEdge,
   fits: (top: number, bottom: number) => boolean,
   out: BadgeLayout,
+  cardTop: number,
 ): BadgeBox[] {
   const placed: Array<{ box: BadgeBox; dy: number }> = []
   for (const box of boxes.filter((b) => b.edge === edge).sort(byPriority)) {
@@ -57,6 +59,11 @@ function placeEdge(
       const hit = placed.find((p) => overlaps(box, p.box, dy, p.dy))
       if (!hit) break
       dy = edge === 'top' ? hit.box.bottom + hit.dy - box.top + GAP : hit.box.top + hit.dy - box.bottom - GAP
+    }
+    // BRD-64: what says a card is a token goes up to the edge of a small card before it is dropped.
+    if (box.zone === 'token' && !fits(box.top + dy, box.bottom + dy)) {
+      const up = cardTop - box.top
+      if (!placed.some((p) => overlaps(box, p.box, up, p.dy))) dy = up
     }
     if (!fits(box.top + dy, box.bottom + dy)) {
       out.hidden.add(box.id)
@@ -71,8 +78,8 @@ function placeEdge(
 
 export function resolveBadgeLayout(boxes: readonly BadgeBox[], bounds: BadgeBounds): BadgeLayout {
   const out: BadgeLayout = { shifts: new Map(), hidden: new Set() }
-  const bottomPlaced = placeEdge(boxes, 'bottom', (top) => top >= bounds.top, out)
+  const bottomPlaced = placeEdge(boxes, 'bottom', (top) => top >= bounds.top, out, bounds.top)
   const ceiling = bottomPlaced.reduce((min, b) => Math.min(min, b.top), bounds.bottom)
-  placeEdge(boxes, 'top', (_top, bottom) => bottom <= Math.min(bounds.bottom, ceiling), out)
+  placeEdge(boxes, 'top', (_top, bottom) => bottom <= Math.min(bounds.bottom, ceiling), out, bounds.top)
   return out
 }

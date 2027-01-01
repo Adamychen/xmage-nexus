@@ -89,6 +89,10 @@ export function isAbilityCard(card: Pick<CardView, 'mageObjectType'>): boolean {
   return t.includes('Ability') || t.includes('ABILITY')
 }
 
+/**
+ * `copy` says nothing here: the engine sets it on a token made from a card as well as on a Clone, which
+ * is a card (BRD-64). The type is for a view made from a bare object, where the engine leaves `isToken` unset.
+ */
 export function isTokenCard(card: CardView): boolean {
   return card.isToken === true || card.mageObjectType === 'TOKEN'
 }

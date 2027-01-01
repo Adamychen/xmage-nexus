@@ -315,7 +315,8 @@ Retired 2026-11-23: the phone layout is no longer a target (user decision with t
 Three or more identical permanents pile up (two lands are enough on the own board of the Arena layout, as
 in MTG Arena, BRD-32), and the pile holds every copy there is: fifty Soldiers are one pile of fifty, not
 ten piles of five. Identical means identical to the player: the same card, the same tapped state, the same
-power and toughness, and, for a creature, the same ability to act. So fifteen 1/1 Goblins are one pile;
+power and toughness, and, for a creature, the same ability to act. A land and a token copy of it are not
+the same card (BRD-64). So fifteen 1/1 Goblins are one pile;
 give seven of them +1/+0 and those seven leave for a pile of 2/1 Goblins; make seventeen more and they
 stay apart while they cannot attack, joining the ready ones on the turn their sickness ends. A copy with
 counters, with damage marked, with something attached, mutated, face down or disguised is in no pile at
@@ -1356,16 +1357,23 @@ numbers and the exact damage. Damage clears when the turn does, and with it the 
 - Guard: `src/board/CardSlot.test.tsx`
 
 ### BRD-64 · A token says on the table that it is a token
-A token on the battlefield carries a small tag with the word the hover preview uses, in the middle of
-its bottom edge, where the damage mark used to be (BRD-63) and clear of the counters and the power
-and toughness. It is drawn face up in both card renderings and at every card size, because at board
-size a token's type line ("Token Creature — Goblin") cannot be read, and a player has to know a token
+A token on the battlefield carries a small tag with the word the hover preview uses, in the middle,
+under the printed name (over the name plate on a compact tile) and clear of the counters and the power
+and toughness. On a small card, as on a phone, the tag loses the air around its letters and goes up to
+the card's edge before it is cut or dropped. It is drawn face up in both card renderings and at every
+card size, because at board size a token's type line ("Token Creature — Goblin") cannot be read, and a player has to know a token
 from a real card: a token leaves the game when it changes zone and cannot be returned to a hand. A
-copy of a real card is not a token and carries no tag.
+token that is a copy of a card is a token like any other and carries the tag, here and in the hover
+preview. A real card that is a copy (a Clone) is not a token, whatever it copies, and carries none. The
+dialog that shares out an amount (CMB-8) draws its cards too small for the tag and says it in words, so
+two rows with one name can be told apart.
 
 - Why: the player saw the tag in the hover preview and asked why the table did not show it
-  (25-nov-2026). The slot under the card was free, since damage moved onto the toughness.
-- Guard: `src/board/CardSlot.test.tsx`
+  (25-nov-2026). The slot under the card was free, since damage moved onto the toughness. The first
+  version left out every permanent marked as a copy, and the engine marks so each token made from a
+  card, so a token copy of Hare Apparent looked like the real one: the player returned it to hand with
+  Cloudstone Curio and it was gone (play report, 2027-01-01). Only `isToken` tells the two apart.
+- Guard: `src/board/CardSlot.test.tsx` · `src/board/FloatingCardPreview.test.tsx` · `src/game/feedbackModes/AmountSplitBody.test.tsx` · `src/board/gameTransitionEngine.resolve.test.ts` · `src/board/badgeLayout.test.ts` · `e2e/token-tag.spec.ts`
 
 ### BRD-65 · A seat out of the game says why on every board, not only in the panel
 Wherever a seat that is out of the game is drawn, it says which of the three things happened: a skull

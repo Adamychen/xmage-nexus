@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CardView, PermanentView } from '../net/types'
-import { cardName, getSourceCardName, hiddenFaceDownName, isAbilityCard } from '../cards/cardImages'
+import { cardName, getSourceCardName, hiddenFaceDownName, isAbilityCard, isTokenCard } from '../cards/cardImages'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
 import { isSidewaysCard } from '../cards/sidewaysCard'
 import { activeCardFace, cardBeforeCopy, hasOtherFace, isBackFaceShown, isFlipCard, isUpsideDown } from './cardFaces'
@@ -332,7 +332,7 @@ export default function FloatingCardPreview({
             </div>
           )}
 
-          {(perm.isToken || activeCard.mageObjectType === 'TOKEN') && !perm.copy && (
+          {isTokenCard(activeCard) && (
             <div className="floating-card-token-badge">{t('board', 'token')}</div>
           )}
         </div>

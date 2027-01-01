@@ -40,6 +40,7 @@ import { CAST_FLIGHT_MS } from '../board/flightManager'
 import { commanderShowcaseGameView, commanderShowcasePlayableIds, SHOWCASE_GAME_ID } from '../__fixtures__/commanderShowcase'
 import { cardShapesGameView, CARD_SHAPES_GAME_ID } from '../__fixtures__/cardShapes'
 import { cardValuesGameView, CARD_VALUES_GAME_ID } from '../__fixtures__/cardValues'
+import { CURIO_TARGETS, tokenCopiesGameView, TOKEN_COPIES_GAME_ID } from '../__fixtures__/tokenCopies'
 
 interface FrameModule {
   default: { gameId: string; gameView: GameView }
@@ -6859,6 +6860,39 @@ export function buildGalleryEntries(): GalleryEntry[] {
     game: cardValuesGameView(),
     gameId: CARD_VALUES_GAME_ID,
     playableIds: [],
+  })
+  const tokenCopies = tokenCopiesGameView()
+  entries.push({
+    id: 'board:token-copies',
+    group: 'Tablero',
+    label: 'Token copies: a real Hare Apparent beside tokens that are copies of it',
+    description: 'BRD-64: every token says TOKEN, a copy of a card included, and no real card does. Yours: two real Hare Apparent (one tapped), token copies of it (one tapped, one with counters and damage, a pile of three), a Clone that is a Hare Apparent and so has no tag, a plain Rabbit token, a token copy of Saheeli, and three Plains apart from three token copies of Plains. The rival has a real Hare Apparent, two token copies and a Clone of a Rabbit token.',
+    phase: 'game',
+    game: tokenCopies,
+    gameId: TOKEN_COPIES_GAME_ID,
+    playableIds: [],
+  })
+  entries.push({
+    id: 'board:token-copies-target',
+    group: 'Tablero',
+    label: 'Token copies: Cloudstone Curio asks what to return',
+    description: 'BRD-64: the same table while Cloudstone Curio asks for the creature to return to hand. A token returned this way is gone, so each candidate has to say whether it is one.',
+    phase: 'game',
+    game: tokenCopies,
+    gameId: TOKEN_COPIES_GAME_ID,
+    playableIds: [],
+    feedback: {
+      method: 'GAME_TARGET',
+      gameId: TOKEN_COPIES_GAME_ID,
+      title: 'Select another permanent you control that shares a permanent type with Hare Apparent',
+      message: 'Select another permanent you control that shares a permanent type with Hare Apparent',
+      mode: 'uuid',
+      options: CURIO_TARGETS.map((id) => ({ id, label: cardOf(controlledPlayer(tokenCopies), id).name, value: id })),
+      min: 1,
+      max: 1,
+      required: false,
+      sourceName: 'Cloudstone Curio',
+    },
   })
   entries.push({
     id: 'board:table-commander',

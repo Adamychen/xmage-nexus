@@ -4,6 +4,7 @@ import FloatingCardPreview from './FloatingCardPreview'
 import { setLanguage } from '../i18n'
 import { setSetting } from '../state/store'
 import { RECORDED_SHAPES, cardShapesGameView } from '../__fixtures__/cardShapes'
+import { tokenCopiesGameView } from '../__fixtures__/tokenCopies'
 import clonesFrame from '../../fixtures/recorded/clones.json' with { type: 'json' }
 import type { CardView, PermanentView, GameView } from '../net/types'
 
@@ -357,6 +358,18 @@ describe('FloatingCardPreview', () => {
     expect(read()).toEqual(['Elvish Mystic', '1/1', 'Copia (Shift / F)'])
     fireEvent.keyDown(window, { key: 'Shift' })
     expect(read()).toEqual(['Phantasmal Image', '0/0', 'Carta original (Shift / F)'])
+  })
+
+  it('BRD-64: the preview tags a token that copies a card, and not a real card that is a copy', () => {
+    const anchor = { left: 100, top: 100, right: 200, bottom: 240, width: 100, height: 140 } as DOMRect
+    const battlefield = tokenCopiesGameView().players![0].battlefield!
+    const tag = (id: string) => {
+      const { container, unmount } = render(<FloatingCardPreview card={battlefield[id]} anchorRect={anchor} boardRect={dummyBoardRect} />)
+      const text = container.querySelector('.floating-card-token-badge')?.textContent ?? null
+      unmount()
+      return text
+    }
+    expect(['hare-real', 'hare-copy', 'rabbit', 'hare-clone'].map(tag)).toEqual([null, 'TOKEN', 'TOKEN', null])
   })
 
   it('suppresses preview when modal is open and inModal is false', async () => {    const card: PermanentView = {
