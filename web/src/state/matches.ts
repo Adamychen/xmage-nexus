@@ -11,6 +11,7 @@ import { gameEventOrder, gameViewFrom, matchIsOver, noteGameEvent } from './game
 import { pushGameSettings, recordMatch } from './events/game'
 import { handleUserRequestDialog } from './events/prompts'
 import { clearActiveGame, saveActiveGame } from './persistence'
+import { forgetPlayedGame, rememberGameStart } from './playedGames'
 import { clearFlights } from '../board/flightManager'
 import { endLibraryPlan } from './libraryPlanRunner'
 import { exitTableChat } from './actions'
@@ -45,6 +46,7 @@ export function upsertMatch(gameId: string, patch: Partial<MatchEntry>): void {
 }
 
 export function removeMatch(gameId: string): void {
+  forgetPlayedGame(gameId)
   const { matches, leftGames } = getState()
   const { [gameId]: gone, ...rest } = matches
   if (gone) setState({ matches: rest, leftGames: { ...leftGames, [gameId]: true } })
@@ -170,7 +172,10 @@ function gameEvent(entry: MatchEntry, method: string, data: unknown, messageId?:
   const view = gameViewFrom(data)
   if (view) updateView(entry, method, view, messageId)
   if (!getState().matches[gameId]) return
-  if (method === 'GAME_INIT') pushGameSettings(gameId)
+  if (method === 'GAME_INIT') {
+    if (view) rememberGameStart(gameId, view)
+    pushGameSettings(gameId)
+  }
   if (method === 'GAME_OVER') {
     upsertMatch(gameId, { ...NOT_WAITING, request: null, held: null })
   }

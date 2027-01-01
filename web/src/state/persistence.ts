@@ -445,6 +445,28 @@ export function withSeatedDeck(decks: Record<string, DeckJson>, tableId: string,
   return Object.fromEntries([...others, [tableId, deck] as const].slice(-SEATED_DECKS_KEPT))
 }
 
+export interface PlayedGame {
+  deckName: string | null
+  format: string | null
+}
+
+const PLAYED_GAMES_KEY = 'mage-web-played-games'
+const PLAYED_GAMES_KEPT = 12
+
+export function savePlayedGames(games: Record<string, PlayedGame>) {
+  writeJson(PLAYED_GAMES_KEY, games)
+}
+
+export function loadPlayedGames(): Record<string, PlayedGame> {
+  const stored = readJson<Record<string, PlayedGame>>(PLAYED_GAMES_KEY)
+  return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}
+}
+
+export function withPlayedGame(games: Record<string, PlayedGame>, gameId: string, game: PlayedGame): Record<string, PlayedGame> {
+  const others = Object.entries(games).filter(([id]) => id !== gameId)
+  return Object.fromEntries([...others, [gameId, game] as const].slice(-PLAYED_GAMES_KEPT))
+}
+
 export function clearActiveDeck() {
   try {
     getStorage().removeItem(ACTIVE_DECK_KEY)

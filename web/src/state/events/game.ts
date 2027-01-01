@@ -21,26 +21,10 @@ import { clearFlights } from '../../board/flightManager'
 import type { Snapshot, EmbeddedGame } from './context'
 import { waitingForName } from '../../game/waitingState'
 import { removeMatch, upsertMatch } from '../matches'
+import { forgetPlayedGame, playedGame, rememberGameStart } from '../playedGames'
 import { sniffShuffle } from '../../board/shuffleFx'
 
-interface GameMeta {
-  gameId: string
-  deckName: string | null
-  format: string | null
-}
-
-let gameMeta: GameMeta | null = null
 let lastSeenGame: GameView | null = null
-
-function rememberGameStart(gameId: string, game: GameView): void {
-  const me = game.players?.find((p) => p.controlled)
-  if (!me) return
-  const tables = getState().lobby?.tables ?? []
-  const table = tables.find((t) => t.games?.includes(gameId)) ?? tables.find((t) => t.seats?.some((seat) => seat.playerName === me.name))
-  const seated = table ? getState().seatedDecks[table.tableId] : undefined
-  if (seated && seated !== getState().myDeck) setMyDeck(seated)
-  gameMeta = { gameId, deckName: getState().myDeck?.name ?? null, format: table?.deckType || null }
-}
 
 export function recordMatch(
   end: GameEndInfo,
@@ -51,20 +35,22 @@ export function recordMatch(
     const me = game?.players?.find((p) => p.controlled)
     const result = gameResultOf(end, game)
     if (!game || !me || (result !== 'victory' && result !== 'defeat')) return
-    const meta = gameMeta && (!gameId || gameMeta.gameId === gameId) ? gameMeta : null
+    const played = gameId ? playedGame(gameId, game) : null
     void matchHistoryStore
       .add({
         endedAt: Date.now(),
-        gameId: gameId ?? meta?.gameId ?? null,
-        deckName: meta?.deckName ?? null,
-        format: meta?.format ?? null,
+        gameId,
+        deckName: played?.deckName ?? null,
+        format: played?.format ?? null,
         opponents: (game.players ?? []).filter((p) => !p.controlled).map((p) => p.name),
         result: result === 'victory' ? 'win' : 'loss',
         turns: game.turn ?? null,
         life: me.life ?? null,
       })
       .catch(() => {})
-  } catch {}
+  } catch {} finally {
+    if (gameId) forgetPlayedGame(gameId)
+  }
 }
 
 export function handleJoinedTable(data: unknown, s: Snapshot): void {
@@ -145,7 +131,10 @@ export function handleGameUpdate(method: string, objectId: string | null, data: 
     )
     const patch: Partial<typeof s> = { playableIds: ids, playableWindow }
     if (method === 'GAME_INIT') {
-      if (objectId) rememberGameStart(objectId, embeddedGame)
+      if (objectId) {
+        const seated = rememberGameStart(objectId, embeddedGame, getState().myDeck)
+        if (seated && seated !== getState().myDeck) setMyDeck(seated)
+      }
       patch.gameEnd = null
       patch.elimination = null
       patch.feedback = null

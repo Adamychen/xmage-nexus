@@ -555,13 +555,17 @@ same games by deck, format or opponent, and "Server matches" lists the matches t
 (LBY-11). The three lists share one row: the picture (the deck's cover, or the format's card), what was
 played, who was there and the result. Opening a row shows every player of that game. A game played here
 shows only what was recorded, so an opponent has no deck or life total, and in a pod that was lost no
-winner is named. The result comes from the server's end of game message
+winner is named. The deck and the format are kept for each game from its start until it ends, so a reload
+in the middle of a game or a second game at once loses neither; a game whose start this page never saw
+takes them from its table. The result comes from the server's end of game message
 (`END_GAME_INFO`), and a draw is not recorded. The games live in the browser, one list per web address: an empty list says so and leads to
 the server's matches.
 
 - Why: the player's own games were a table of numbers behind a second tab, and the server's matches were
-  large cards in another style (menus redesign of 2026-12-30).
-- Guard: `src/lobby/MatchesSection.test.tsx` · `src/state/store.test.ts`
+  large cards in another style (menus redesign of 2026-12-30). The deck and the format lived in a variable
+  with room for one game, so a game reloaded half way was recorded with an unknown deck and no format
+  (2027-01-01).
+- Guard: `src/lobby/MatchesSection.test.tsx` · `src/state/store.test.ts` · `src/state/playedGames.test.ts`
 
 ### LBY-44 · The leaderboard groups players by tier and marks their division
 The leaderboard lists the players of the room, or the published all-time ranking, under one heading per
