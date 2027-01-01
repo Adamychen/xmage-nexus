@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, type KeyboardEvent } from 'react'
 import CardSlot from '../../board/CardSlot'
+import { isTokenCard } from '../../cards/cardImages'
 import { dynamicT, useTranslation } from '../../i18n'
 import type { GameView } from '../../net/types'
 import { setPointedCard, useStore } from '../../state/store'
@@ -95,6 +96,7 @@ function RowView({ row, value, cap, busy, canTakeAll, preview, onChange, onAll, 
   const name = rowName(row, t)
   const isLethal = lethal !== undefined && lethal > 0 && value >= lethal
   const facts = [
+    card && isTokenCard(card) ? t('dialogs', 'card_inspect_token') : '',
     row.toughness !== undefined ? `${row.power}/${row.toughness}` : '',
     row.life !== undefined ? `${t('game', 'life')}: ${row.life}` : '',
     row.marked > 0 ? t('game', 'split_marked', { count: row.marked }) : '',

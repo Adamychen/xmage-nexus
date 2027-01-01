@@ -132,6 +132,20 @@ describe('CMB-8 sharing out combat damage', () => {
     expect(value(1).getAttribute('aria-label')).toBe('Rabbit Token, 2 of 3, 1/1, Lethal with 1')
   })
 
+  it('BRD-64: two rows with one name say which one is the token', () => {
+    const cards = Object.fromEntries([0, 1].map((n) => [uuid(n), {
+      id: uuid(n), name: 'Hare Apparent', power: '2', toughness: '2', damage: 0, cardTypes: ['CREATURE'], isToken: n === 1, copy: n === 1,
+    }]))
+    open({
+      min: 4,
+      max: 4,
+      messages: [0, 1].map((n) => ({ message: `${logName(uuid(n), 'Hare Apparent')}, P/T: 2/2`, min: 0, max: 4, defaultValue: 2 })),
+      options: { title: 'Assign combat damage', header: `Assign combat damage among creatures blocking ${logName(ATTACKER, 'Terra Stomper')}, P/T: 4/4` },
+    }, { players: [{ playerId: 'sim', battlefield: cards }] })
+    expect([0, 1].map((n) => value(n).getAttribute('aria-label'))).toEqual(['Hare Apparent, 1 of 2, 2/2, Lethal', 'Hare Apparent, 2 of 2, Token, 2/2, Lethal'])
+    expect(rows().map((row) => row.querySelector('.multi-amount-facts')?.textContent?.includes('Token'))).toEqual([false, true])
+  })
+
   it('CMB-8: the row pointed at or focused lights its own creature, and nothing stays lit', () => {
     const { unmount } = openRabbits(true)
     expect(getState().pointedCardId).toBe(uuid(0))

@@ -206,6 +206,13 @@ describe('handleMessage', () => {
       expect(updatePreferences).not.toHaveBeenCalled()
       expect(sendPlayerAction).not.toHaveBeenCalled()
     })
+
+    it('SET-20: hold priority is decided by the client and sends nothing', () => {
+      inGame(true)
+      setSetting('holdPriority', true)
+      setSetting('holdPriority', false)
+      expect(sendPlayerAction).not.toHaveBeenCalled()
+    })
   })
 
   it('starts stack attribution fresh on GAME_INIT of another game', () => {
@@ -1807,7 +1814,7 @@ describe('applyGameplayPreset', () => {
       confirmEmptyManaPool: false,
       appearance: expect.any(String),
     })
-    expect(sendPlayerAction).toHaveBeenCalledWith('UNHOLD_PRIORITY', 'g-1')
+    expect(s.holdPriority).toBe(false)
     expect(loadGameplayPreset()).toBe('simple')
   })
 

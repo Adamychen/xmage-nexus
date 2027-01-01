@@ -14,7 +14,7 @@ If (2) and (3) disagree, fix (3) by regeneration, then fix the code. Never hand-
 
 ## Message shapes
 
-- Client → proxy: `{"requestId", "action", "args"}`. Lobby + game + chat + `validateDeck` + `sendPlayer{Action,UUID,Boolean,Integer,String,ManaType}` (+ `HOLD_PRIORITY`/`UNHOLD_PRIORITY`).
+- Client → proxy: `{"requestId", "action", "args"}`. Lobby + game + chat + `validateDeck` + `sendPlayer{Action,UUID,Boolean,Integer,String,ManaType}`.
 - Proxy → client: `{type: "event", method, messageId, objectId, data}` for server callbacks; lobby broadcasts; result envelopes for request/response.
 - `JsonUtil` rules: UUID/Enum → string, Date → epoch millis, `Optional` unwrapped, null/static/transient/logger/`Class`/`Throwable` skipped, cycles → null.
 

@@ -257,6 +257,13 @@ is asking about, which the stack already shows while it resolves; a paragraph of
 face would cover the board, so a message too long to read there (over 120 characters) stays in the
 bar and the board names the source instead.
 
+While there is a target to choose, the order covers none of the candidates, the wash behind the
+words included: a card that can be picked is seen whole, on every board, and so is a seat's chip. It
+keeps its place when nothing to choose is under it; otherwise it moves to the nearest free place,
+keeping its size, and only when it fits nowhere does it get smaller. It may cover cards that cannot
+be chosen, and it never goes over the own hand or the dock. It is placed again when the board moves
+or the candidates change. On a board so full that no size fits, it stands where it covers the least.
+
 - Why: the dock carried the order, the hint, the source and the controls in one corner panel, so
   the sentence that matters most was the smallest text on the screen and sat furthest from where
   the player was looking. Every other client of this game puts that sentence across the middle of
@@ -264,7 +271,11 @@ bar and the board names the source instead.
   board underneath is what the order is about. Asks went to the board too at first and came back:
   Slicer's trigger read as seven lines of display caps over the whole table (measured in the
   gallery, 24-nov-2026).
-- Guard: `src/game/feedbackModes/boardOrder.test.tsx` · `src/game/feedbackModes/AskBar.test.tsx`
+  A target order had no such limit: the one of Cloudstone Curio takes four lines and hid the top of
+  the nine creatures it asked about, their TOKEN tag (BRD-64) included, for as long as the question
+  was open (measured at 1600x900, 1-jan-2027). Shown a small line between the two boards and the
+  same order moved off the candidates, the user chose to keep the size and move it.
+- Guard: `src/game/feedbackModes/boardOrder.test.tsx` · `src/game/feedbackModes/AskBar.test.tsx` · `src/game/orderPlacement.test.ts` · `e2e/order-clear.spec.ts`
 
 ### PRM-19 · One primary in the corner: the prompt's action takes the big button
 While a prompt is open the big action button has nothing of its own to do — it reads "Loading…" or

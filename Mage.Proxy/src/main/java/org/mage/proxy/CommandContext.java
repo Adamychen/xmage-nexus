@@ -1,5 +1,6 @@
 package org.mage.proxy;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import mage.players.net.UserData;
 import mage.remote.SessionImpl;
@@ -42,6 +43,9 @@ interface CommandContext {
      * alone resets all three for everyone else at the table.
      */
     UserData withConnectionProfile(UserData prefs, String appearance);
+
+    /** A {@code RoomUsersView}, or a list of them, with the picture of every player it knows (APR-7). */
+    JsonElement roomUsersJson(Object roomUsers);
 
     void startSims(JsonObject args, UUID roomId, UUID tableId);
 

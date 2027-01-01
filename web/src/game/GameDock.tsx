@@ -1,8 +1,9 @@
-import { createContext, useContext, useLayoutEffect, useRef } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { HandPromptSlotContext } from '../board/BoardShell'
 import { useFeedbackFx } from '../board/feedbackFx'
+import { useOrderPlacement } from './orderPlacement'
 import './GameDock.css'
 
 const DOCK_GAP = 8
@@ -187,15 +188,19 @@ interface GameDockProps {
  * PRM-18 / FX-10: the slot the order is read in. It yields the rail while the turn banner is up,
  * which is the one thing that speaks louder, so the two are never on screen together. The banner
  * is read from the FX store and not from the DOM, so the handover is decided, not guessed.
+ * `targets` is what the player can choose from, which the order keeps clear of.
  */
-export function OrderSlot({ onSlot }: { onSlot: (el: HTMLElement | null) => void }) {
+export function OrderSlot({ onSlot, targets }: { onSlot: (el: HTMLElement | null) => void; targets?: unknown }) {
   const { banner } = useFeedbackFx()
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useOrderPlacement(slot, targets)
+  useLayoutEffect(() => onSlot(slot), [onSlot, slot])
   return (
     <div
       className={`board-order-slot${banner ? ' is-yielding' : ''}`}
       data-testid="board-order-slot"
       data-yielding={banner ? '1' : undefined}
-      ref={onSlot}
+      ref={setSlot}
       role="status"
       aria-live="polite"
     />

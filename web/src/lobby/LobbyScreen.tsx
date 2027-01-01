@@ -4,7 +4,6 @@ import EmptyState from '../ui/EmptyState'
 import { useLobby, useStore, openStagingTable, clearError } from '../state/store'
 import * as cmds from '../net/commands'
 import type { TableView, UsersView } from '../net/types'
-import { cacheAvatar } from './avatarCache'
 import CreateTableDialog from './CreateTableDialog'
 import type { CreateKind } from './CreateTableDialog'
 import JoinTableDialog from './JoinTableDialog'
@@ -169,13 +168,6 @@ export default function LobbyScreen() {
     onOpenBracket: bracket.openBracket,
     onRemove: (tb: TableView) => void tableActions.removeTable(tb),
   }
-
-  // Cachear automáticamente el avatar real del usuario conectado
-  useEffect(() => {
-    if (conn?.username && conn?.avatarId && conn.avatarId > 0) {
-      cacheAvatar(conn.username, conn.avatarId)
-    }
-  }, [conn?.username, conn?.avatarId])
 
   useEffect(() => {
     const timer = setTimeout(() => {

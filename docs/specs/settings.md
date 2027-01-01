@@ -264,3 +264,34 @@ done, the button says so.
   engine answers by itself (`HumanPlayer.chooseTriggeredAbility`) and that dialog does not open, so the
   rules need a way out that does not depend on it. It was in the game menu (DLG-16, 2027-01-01).
 - Guard: `src/settings/SettingsModal.test.tsx`
+
+### SET-19 · A change in Settings reaches every game being played
+Mana payment, the phase stops and the remembered answers, changed one by one or with a
+preset, are sent at once to every game going on that the player has a seat in: the one on screen, one
+at another table, and one left waiting while the player is in the lobby. Each of them is sent from the
+setting itself, so the same switch does the same in Settings and in the pass menu. A game being watched
+and a game that is over get nothing.
+
+Hold priority is not sent: the client decides it (SET-20).
+
+- Why: the change went only to the game on screen: with a game parked in the lobby (GME-7) or at another
+  table (GME-4), the server kept deciding that game with the old stops and answers, and going back to it
+  did not send the new ones (2027-01-01).
+- Guard: `src/state/matches.test.ts`
+
+### SET-20 · Hold priority keeps the window after your own play
+With Hold priority on, smart stops do not pass the window that follows a spell you cast or an ability
+you activated, even with nothing left to play. It stays yours until you pass, by hand or with a skip:
+using a mana source in between does not give it away. After you pass, the window is decided as any
+other, so an opponent's answer is not held for you. A modifier click does the same for one play (KEY-10).
+
+Your triggered abilities do not count, nor does a play that was cancelled or that put nothing on the
+stack, as a land or a mana ability. With smart stops off every window is already yours, so the switch
+changes nothing. It is off in every preset.
+
+- Why: smart stops do not count a mana ability as something to play, so with Infernal Tutor cast and
+  Lion's Eye Diamond on the battlefield the window was passed before it could be used in response. The
+  switch did not help: it only told the engine to skip its own automatic pass after casting
+  (`HumanPlayer.priority`), which the profile the proxy sends leaves off, so it never did anything. That
+  message is no longer sent (2027-01-01).
+- Guard: `src/game/GameScreen.holdPriority.test.tsx` · `src/state/automaticReply.test.ts` · `src/state/store.test.ts` · `src/game/PassMenu.test.tsx`

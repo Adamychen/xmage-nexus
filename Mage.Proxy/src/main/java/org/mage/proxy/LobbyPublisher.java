@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -55,7 +56,7 @@ final class LobbyPublisher {
         return !inGame || now - lastPublishAt >= LOBBY_IN_GAME_INTERVAL_MS;
     }
 
-    void publish(SessionImpl session, SessionGames games) {
+    void publish(SessionImpl session, SessionGames games, Function<RoomUsersView, JsonElement> usersJson) {
         long now = System.currentTimeMillis();
         if (!lobbyDue(games.inProgressCount(), games.lastEventAt(), lastPublishAt, now)) {
             return;
@@ -73,7 +74,7 @@ final class LobbyPublisher {
             RoomUsersView usersView = (roomUsers != null && !roomUsers.isEmpty())
                     ? roomUsers.iterator().next()
                     : new RoomUsersView(Collections.emptyList(), 0, 0, 0);
-            lobby.add("users", JsonParser.parseString(JsonUtil.toJson(usersView)));
+            lobby.add("users", usersJson.apply(usersView));
             if (serverMessagesCache == null || now - serverMessagesAt >= SERVER_MESSAGES_INTERVAL_MS) {
                 serverMessagesCache = JsonParser.parseString(JsonUtil.toJson(session.getServerMessages()));
                 serverMessagesAt = now;

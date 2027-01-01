@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -44,6 +44,31 @@ describe('a card picture keeps the corner it was printed with', () => {
     expect(body, 'and not by a length, which misses the printed corner at every size but one').not.toMatch(
       /border-radius:\s*(var\(--r-(2xs|xs|sm|base|md|mid|lg|xl)\)|\d)/,
     )
+  })
+
+  it('DCK-33: the share is never listed beside another corner, which makes the whole declaration invalid', () => {
+    const src = fileURLToPath(new URL('../', import.meta.url))
+    const files = (readdirSync(src, { recursive: true }) as string[])
+      .filter((file) => file.endsWith('.css'))
+      .map((file) => [file, readFileSync(`${src}/${file}`, 'utf8')] as const)
+    expect(files.length).toBeGreaterThan(10)
+    const share = String.raw`var\(--r-card(?:,[^)]*)?\)`
+    const beside = new RegExp(String.raw`${share}\s+[^\s;,)/]|[^\s:(/,]\s+${share}`)
+    const offenders = files.flatMap(([file, css]) =>
+      css
+        .split(';')
+        .filter((decl) => beside.test(decl))
+        .map((decl) => `${file}: ${decl.trim().split('\n').pop()}`),
+    )
+    expect(offenders).toEqual([])
+  })
+
+  it('DCK-33: the half-card corners carry the same share as the card', () => {
+    const token = (name: string) => new RegExp(String.raw`--${name}:\s*([^;]+);`).exec(tokens)?.[1].trim()
+    const [x, y] = token('r-card')!.split('/').map((s) => parseFloat(s))
+    expect(token('r-card-top')).toBe(`${x}% ${x}% 0 0 / ${y}% ${y}% 0 0`)
+    expect(token('r-half-card-top')).toBe(`${x}% ${x}% 0 0 / ${y * 2}% ${y * 2}% 0 0`)
+    expect(token('r-half-card-bottom')).toBe(`0 0 ${x}% ${x}% / 0 0 ${y * 2}% ${y * 2}%`)
   })
 
   it('DCK-33: the picture is not inset by a border, which would clip the wrapper and not the card', () => {

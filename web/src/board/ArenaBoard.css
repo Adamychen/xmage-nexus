@@ -188,7 +188,7 @@
   aspect-ratio: auto;
   height: calc(var(--pile-card-w) * 88 / 63 * 0.5);
   overflow: visible;
-  border-radius: var(--r-card, 6px) var(--r-card, 6px) 0 0;
+  border-radius: var(--r-half-card-top);
 }
 
 .resource-pile-cards.has-labels .pile-card > .stack-back-img,
@@ -196,7 +196,7 @@
   position: absolute;
   inset: 0 0 auto 0;
   height: calc(var(--pile-card-w) * 88 / 63) !important;
-  clip-path: inset(0 0 50% 0 round var(--r-card, 6px) var(--r-card, 6px) 0 0);
+  clip-path: inset(0 0 50% 0 round var(--r-card-top));
 }
 
 .resource-pile-cards.has-labels .pile-card-count {
@@ -610,7 +610,7 @@
 }
 
 .arena-opp-piles .resource-pile-cards.has-labels .pile-card {
-  border-radius: 0 0 var(--r-card, 6px) var(--r-card, 6px);
+  border-radius: var(--r-half-card-bottom);
 }
 
 /* BRD-35: the band is as wide as its longest line, so centring the lines leaves the full ones in

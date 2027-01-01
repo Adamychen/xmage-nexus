@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { makeGameView, makePlayer } from '../__fixtures__/gameViews'
+import { makeCard, makeGameView, makePlayer } from '../__fixtures__/gameViews'
 import { initialState } from './state'
 import type { AppState } from './state'
 import { automaticReply, priorityWindowStop } from './automaticReply'
+import { endOwnPlay, noteOwnPlay, resetOwnPlays } from './ownPlay'
 
 const cast = { basicManaAbilities: [], basicPlayAbilities: [], basicCastAbilities: [{ id: 'c', value: 'Cast Shock' }], other: [] }
 const me = makePlayer({ playerId: 'p1', name: 'Alice', controlled: true, hasPriority: true })
@@ -11,6 +12,7 @@ const upkeep = makeGameView({ step: 'UPKEEP', players: [me], canPlayObjects: { o
 let settings: AppState['settings']
 
 beforeEach(() => {
+  resetOwnPlays()
   settings = {
     ...initialState.settings,
     smartStops: true,
@@ -71,8 +73,39 @@ describe('automaticReply', () => {
 
     it('SET-17: is left to the player while they control another player', () => {
       const controlling = { ...mine, priorityPlayerName: 'Bob', opponentHands: { Bob: {} } } as typeof upkeep
-      expect(priorityWindowStop(controlling, settings.phaseStops)).toBe('controlled-priority')
+      expect(priorityWindowStop('B', controlling, settings)).toBe('controlled-priority')
       expect(reply(controlling)).toBeNull()
+    })
+  })
+
+  describe('SET-20: the window after a play, with another table on screen', () => {
+    const played = { ...upkeep, stack: { s1: makeCard({ id: 's1', name: 'Opt', controllerId: 'p1' }) } } as typeof upkeep
+    const reply = (view: typeof upkeep, gameId = 'B', s = settings) => automaticReply('GAME_SELECT', gameId, { message: 'Priority' }, view, s)
+
+    it('SET-20: is left to the player after a play that holds priority, and only in that game', () => {
+      noteOwnPlay('B', upkeep, true)
+      expect(reply(played)).toBeNull()
+      expect(reply(played, 'C')).toEqual({ kind: 'boolean', value: false })
+      endOwnPlay('B')
+      expect(reply(played)).toEqual({ kind: 'boolean', value: false })
+    })
+
+    it('SET-20: follows the switch as it is when the window opens', () => {
+      noteOwnPlay('B', upkeep, false)
+      expect(reply(played)).toEqual({ kind: 'boolean', value: false })
+      expect(reply(played, 'B', { ...settings, holdPriority: true })).toBeNull()
+    })
+
+    it('SET-20: a play cancelled with the modifier held does not hold the next one', () => {
+      noteOwnPlay('B', upkeep, true)
+      noteOwnPlay('B', upkeep, false)
+      expect(reply(played)).toEqual({ kind: 'boolean', value: false })
+    })
+
+    it('SET-20: a mana source used in the held window keeps it held', () => {
+      noteOwnPlay('B', upkeep, true)
+      noteOwnPlay('B', played, false)
+      expect(reply(played)).toBeNull()
     })
   })
 

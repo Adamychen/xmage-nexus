@@ -72,6 +72,7 @@ import { soundManager } from '../audio/soundManager'
 import { inverseZoom } from '../appearance/zoom'
 import { CANCEL_SKIP_ACTION, CANCEL_SKIP_SHORTCUT, skipForShortcut } from './skips'
 import { isControllingPriority } from '../state/control'
+import { endOwnPlay, noteOwnPlay } from '../state/ownPlay'
 import { perfMark } from '../system/perfProbe'
 import { useTargetPick } from './useTargetPick'
 import './GameScreen.css'
@@ -155,6 +156,7 @@ function GameTable() {
   const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null)
   const [poolSlot, setPoolSlot] = useState<HTMLElement | null>(null)
   const [busy, setBusy] = useState(false)
+  const modifierHeldRef = useRef(false)
   const displayStack = useDisplayedStack(game, gameId)
   const stackCount = Object.keys(displayStack).length
 
@@ -204,13 +206,11 @@ function GameTable() {
 
   const onTargetClick = useTargetPick(gameId, (error) => setStoreError(error ?? t('errors', 'send_failed_target')))
 
-  const onPlayableClick = async (id: string, e?: React.MouseEvent) => {
+  const onPlayableClick = async (id: string) => {
     if (!gameId) return
     perfMark('click', feedback?.mode === 'mana' ? 'mana' : 'playable', undefined, { id })
     if (feedback?.mode === 'mana') payByHand()
-    if (e?.ctrlKey || e?.metaKey || e?.shiftKey) {
-      await cmds.sendPlayerAction('HOLD_PRIORITY', gameId)
-    }
+    else noteOwnPlay(gameId, getState().game, modifierHeldRef.current)
     const result = await cmds.sendPlayerUUID(id, gameId)
     if (!result.ok) setStoreError(result.error ?? t('errors', 'send_failed'))
   }
@@ -253,6 +253,7 @@ function GameTable() {
   const onResolveClick = useCallback(async () => {
     if (!gameId || busy) return
     perfMark('click', 'pass')
+    endOwnPlay(gameId)
     setBusy(true)
     perfMark('ack', 'pass')
     try {
@@ -262,6 +263,19 @@ function GameTable() {
       setBusy(false)
     }
   }, [gameId, busy, t])
+
+  // KEY-10: read here once, because the board's click handlers only say which card was clicked.
+  useEffect(() => {
+    const noteModifier = (e: MouseEvent | KeyboardEvent) => {
+      modifierHeldRef.current = e.ctrlKey || e.metaKey || e.shiftKey
+    }
+    window.addEventListener('click', noteModifier, true)
+    window.addEventListener('keydown', noteModifier, true)
+    return () => {
+      window.removeEventListener('click', noteModifier, true)
+      window.removeEventListener('keydown', noteModifier, true)
+    }
+  }, [])
 
   const pointerFocusRef = useRef(false)
   useEffect(() => {
@@ -307,6 +321,7 @@ function GameTable() {
   const sendSkip = useCallback(async (action: string) => {
     if (!gameId || busy) return
     perfMark('click', 'skip', undefined, { action })
+    if (action !== CANCEL_SKIP_ACTION) endOwnPlay(gameId)
     setBusy(true)
     perfMark('ack', 'skip', undefined, { action })
     try {
@@ -460,7 +475,7 @@ function GameTable() {
                 <ArenaBoard {...boardProps} />
               )}
               {/* PRM-18: the order being given is read here, across the middle of the board. */}
-              <OrderSlot onSlot={setOrderSlot} />
+              <OrderSlot onSlot={setOrderSlot} targets={targetIdSet} />
               <LowLifeVignette game={displayGame} />
               {settings.turnRecap && <TurnRecapStrip />}
               <FeedbackOverlay />

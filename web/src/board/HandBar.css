@@ -287,7 +287,7 @@
   inset: 0 0 auto 0;
   width: var(--cmd-w);
   height: calc(var(--cmd-w) * 88 / 63);
-  clip-path: inset(0 0 50% 0 round var(--r-card, 6px) var(--r-card, 6px) 0 0);
+  clip-path: inset(-24px -24px 50% -24px);
   box-shadow: 0 0 0 2px var(--gold-300), 0 0 18px rgb(var(--gold-rgb) / 0.45);
   /* BRD-34: the half-card box already shows what the fan's tuck shows, so the commander takes
      neither the fan's rotation nor its sink: with both, the half slid below the window's edge and

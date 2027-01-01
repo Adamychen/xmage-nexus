@@ -287,6 +287,22 @@ describe('gameTransitionEngine — stack resolution and feedback', () => {
     expect(opponentBounceIds(prevP, { ...nextP, controlled: true }, baseGame({}))).toEqual([])
   })
 
+  it('BRD-64: a token copy returned to a hand does not fly there, mine or an opponent\'s, even as the hand grows', async () => {
+    const copy = { id: 't1', name: 'Hare Apparent', cardTypes: ['Creature'], isToken: true, copy: true, mageObjectType: 'TOKEN' }
+    for (const controlled of [true, false]) {
+      document.body.innerHTML =
+        '<div data-player-id="p1" data-player-name="Alice"><div class="library-stack"></div><div class="hand-zone"></div><div class="card-slot" data-card-id="t1"></div></div>'
+      clearImpacts()
+      const prevP = player({ controlled, handCount: 2, battlefield: { t1: copy as never } })
+      const nextP = player({ controlled, handCount: 3, battlefield: {} })
+      expect(opponentBounceIds(prevP, nextP, baseGame({}))).toEqual([])
+      detectAndAnimateTransitions(baseGame({ players: [prevP] }), baseGame({ players: [nextP] }))
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      expect(hasFlightFor('t1')).toBe(false)
+      expect(getImpacts().some((fx) => fx.kind === 'bounce')).toBe(false)
+    }
+  })
+
   it('flies an opponent bounce to their hand with a swirl and no face-down draw', async () => {
     document.body.innerHTML =
       '<div data-player-id="p1" data-player-name="Alice"><div class="library-stack"></div><div class="hand-zone"></div><div class="card-slot" data-card-id="c1"></div></div>'
