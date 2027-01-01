@@ -5,6 +5,7 @@ import { hideHandHints } from '../game/hiddenHandHints'
 import { soundManager } from '../audio/soundManager'
 import { t as tStatic, translateError } from '../i18n'
 import { automaticReply, sendAutomaticReply } from './automaticReply'
+import { endOwnPlay } from './ownPlay'
 import { getState, setState } from './state'
 import type { AppState, MatchEntry, SideboardScreenState } from './state'
 import { gameEventOrder, gameViewFrom, matchIsOver, noteGameEvent } from './gameUtils'
@@ -191,6 +192,7 @@ function gameEvent(entry: MatchEntry, method: string, data: unknown, messageId?:
     const voting = method === 'GAME_SELECT' && voteOpen(now)
     const reply = voting ? null : automaticReply(method, gameId, data, current, getState().settings)
     if (reply) {
+      if (method === 'GAME_SELECT') endOwnPlay(gameId)
       upsertMatch(gameId, settled(now))
       sendAutomaticReply(reply, gameId)
     } else {

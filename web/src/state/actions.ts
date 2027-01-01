@@ -7,6 +7,7 @@ import { advanceProgress, dungeonProgressKey, findDungeonGraph, parseDungeonEntr
 import { parseSpeedLevel, speedLevelKey } from '../game/speed'
 import { pushServerPreferences } from './serverPreferences'
 import { priorityWindowStop } from './automaticReply'
+import { endOwnPlay } from './ownPlay'
 import { manaPaymentActions } from '../game/manaPayment'
 import { serverAutoAnswerActions } from '../game/autoAnswers'
 import { gameplayPreset, PRESET_OWNED_KEYS, type GameplayPresetId } from '../settings/gameplayPresets'
@@ -510,7 +511,6 @@ export function setSetting<K extends keyof AppState['settings']>(key: K, value: 
   persistClientSettings(next, prev)
   if (key === 'autoAnswers') syncAutoAnswersToServer()
   if (key === 'manaPayment') pushManaPayment(next.manaPayment, prev.manaPayment)
-  if (key === 'holdPriority') pushHoldPriority(next.holdPriority)
   // One set of stops (SET-11): a change from Settings or from the board reaches the
   // running game's HumanPlayer right away, not on the next game. A sleeve (APR-6) and a mat
   // (BRD-72) ride in the same object, so changing either mid-game reaches the other seats the
@@ -526,13 +526,6 @@ function pushManaPayment(next: ManaPaymentStored, prev?: ManaPaymentStored) {
   const changed = manaPaymentActions(next).filter((action) => !known.includes(action))
   for (const gameId of playedGameIds(getState())) {
     for (const action of changed) void cmds.sendManaPaymentMode(action, gameId)
-  }
-}
-
-/** SET-19: not part of `pushGameSettings`, because the server drops it whenever it opens a priority window. */
-function pushHoldPriority(hold: boolean) {
-  for (const gameId of playedGameIds(getState())) {
-    void cmds.sendPlayerAction(hold ? 'HOLD_PRIORITY' : 'UNHOLD_PRIORITY', gameId)
   }
 }
 
@@ -559,7 +552,6 @@ export function applyGameplayPreset(id: GameplayPresetId) {
   if (playedGameIds(s).length === 0) return
   pushManaPayment(next.manaPayment)
   pushServerPreferences(next)
-  pushHoldPriority(next.holdPriority)
 }
 
 let lastSmartAnswer: GameView | null = null
@@ -573,7 +565,7 @@ let lastCuedStop: GameView | null = null
 function priorityStopReason(s: AppState, game: GameView): PriorityStopReason | null {
   if (s.feedback) return 'prompt'
   if (isRollbackVoting(s.rollbackVote, s.gameId)) return 'rollback-vote'
-  const stop = priorityWindowStop(game, s.settings.phaseStops)
+  const stop = priorityWindowStop(s.gameId ?? '', game, s.settings)
   if (stop !== 'controlled-priority' && s.combat && s.combat.selectable.length > 0) return 'combat'
   return stop
 }
@@ -598,6 +590,7 @@ export function maybeAutoPass(game: GameView) {
   }
   if (request === lastSmartAnswer) return
   lastSmartAnswer = request
+  endOwnPlay(s.gameId)
   void cmds.sendPlayerBoolean(false, s.gameId)
 }
 

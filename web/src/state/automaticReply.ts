@@ -1,5 +1,4 @@
 import * as cmds from '../net/commands'
-import type { PhaseStops } from '../net/commands'
 import type { GameView } from '../net/types'
 import { parseFeedback } from '../game/feedback'
 import type { FeedbackPrompt } from '../game/feedback'
@@ -8,6 +7,7 @@ import { findChoiceMemory } from '../game/choiceMemory'
 import { isMulliganAsk, isStartingPlayerMessage, isVotingAsk } from '../game/feedback/detect'
 import { decideStop } from '../game/stopPolicy'
 import { isControllingPriority } from './control'
+import { holdsOwnPlay } from './ownPlay'
 import { targetFirstId } from './gameUtils'
 import type { AppState } from './state'
 
@@ -48,9 +48,10 @@ export function rememberedChoiceReply(feedback: FeedbackPrompt, settings: Settin
   return { kind: 'string', value: rule.value }
 }
 
-export function priorityWindowStop(view: GameView, phaseStops: PhaseStops): 'controlled-priority' | 'phase-stop' | null {
+export function priorityWindowStop(gameId: string, view: GameView, settings: Settings): 'controlled-priority' | 'phase-stop' | 'own-play' | null {
   if (isControllingPriority(view)) return 'controlled-priority'
-  return decideStop(view, phaseStops).action === 'stop' ? 'phase-stop' : null
+  if (decideStop(view, settings.phaseStops).action === 'stop') return 'phase-stop'
+  return holdsOwnPlay(gameId, view, settings.holdPriority) ? 'own-play' : null
 }
 
 /** What the player's own settings answer to a prompt, or null when it needs the player. */
@@ -67,5 +68,5 @@ export function automaticReply(
   if (method !== 'GAME_SELECT') return feedback ? rememberedChoiceReply(feedback, settings) : null
   const myPriority = view?.players?.some((p) => p.controlled && p.hasPriority)
   if (feedback || !view || !myPriority || !settings.smartStops) return null
-  return priorityWindowStop(view, settings.phaseStops) ? null : { kind: 'boolean', value: false }
+  return priorityWindowStop(gameId, view, settings) ? null : { kind: 'boolean', value: false }
 }

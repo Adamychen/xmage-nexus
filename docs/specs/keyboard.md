@@ -102,13 +102,15 @@ turns it back. On a copy it shows the card it was before (CRD-26). A face-down c
 - Guard: `src/board/FloatingCardPreview.test.tsx`
 
 ### KEY-10 · A modifier click on a playable card holds priority
-Clicking a castable card or ability with Ctrl, Cmd or Shift held sends the hold-priority request
-before the play, so the player keeps priority after casting, as with the Hold priority toggle in
-the ▾ menu.
+Clicking a castable card or ability with Ctrl, Cmd or Shift held keeps priority after that play, as
+the Hold priority switch does for every play (SET-20). It works wherever the card is: the hand, the
+battlefield, a graveyard or the command zone.
 
 - Why: so that a player can respond to their own spell without switching the toggle on and off;
   the toggle's tooltip names the modifier.
-- Guard: none yet (no test clicks a playable with a modifier held)
+- Why: no click handler of the board passed the event on, so the modifier never reached the play and
+  the click did nothing more than a plain one (2027-01-01). The game screen reads the modifier itself.
+- Guard: `src/game/GameScreen.holdPriority.test.tsx`
 
 ### KEY-11 · Ctrl or Cmd with =, - and 0 zoom the interface
 On every screen, Ctrl (Cmd on macOS) with = or +, - or _, and 0 steps the interface zoom up,
