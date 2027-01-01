@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { itemModel, type ItemKind, type ItemOpts } from './itemModel'
+import { itemModel, pickedPileRoom, type ItemKind, type ItemOpts } from './itemModel'
 
 const CLASSIC: ItemOpts = { compact: false, tilted: false }
 const CLASSIC_TILTED: ItemOpts = { compact: false, tilted: true }
@@ -130,6 +130,37 @@ describe('itemModel: token and creature-token piles (.token-pile, --pile-edge = 
 
   it('BRD-28: a compact tilted token pile of 4 tapped is 0.75c + 3 x 6px (tapped overlap -0.875c, margin -0.125c)', () => {
     expectLinear(tokens(4, 4), COMPACT_TILTED, 0.75, 3 * 6)
+  })
+})
+
+describe('itemModel: a pile copies are picked from', () => {
+  const shapes = [CLASSIC, CLASSIC_TILTED, COMPACT, COMPACT_TILTED]
+  const widthAt = (model: { a: number; b: number }, c: number) => model.a * c + model.b
+  const drawn = (pile: 'land' | 'token', count: number, tapped: boolean, opts: ItemOpts) => {
+    const shown = Math.min(count, 5)
+    return shown === 0 ? { a: 0, b: 0 } : itemModel({ kind: 'pile', pile, count: shown, tapped: tapped ? shown : 0 }, opts)
+  }
+
+  it('TGT-13: the pile and the copies picked from it take the same room from the first pick to the last', () => {
+    for (const opts of shapes) for (const pile of ['land', 'token'] as const) for (const tapped of [false, true]) {
+      const halves = (picked: number) => {
+        const room = pickedPileRoom(pile, { total: 8, picked, most: 8 }, tapped, opts)
+        return [
+          widthAt(drawn(pile, 8 - picked, tapped, opts), 100) + widthAt(room.after, 100),
+          widthAt(room.before, 100) + widthAt(drawn(pile, picked, tapped, opts), 100) + widthAt(room.rest, 100),
+        ]
+      }
+      const [source] = halves(0)
+      for (let picked = 0; picked <= 8; picked++) {
+        expect(halves(picked)[0]).toBeCloseTo(source, 6)
+        expect(halves(picked)[1]).toBeCloseTo(0, 6)
+      }
+    }
+  })
+
+  it('TGT-13: the solver sizes the row with the room the picked copies are going to need', () => {
+    const whole = { kind: 'pile' as const, pile: 'token' as const, count: 5, tapped: 0 }
+    expectLinear({ ...whole, picks: 4 }, CLASSIC, 2, 4 * 6 + 10 + 3 * 6)
   })
 })
 

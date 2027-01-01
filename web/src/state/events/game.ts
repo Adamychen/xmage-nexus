@@ -7,6 +7,7 @@ import { pushServerPreferences } from '../serverPreferences'
 import { getState, setState, addLog } from '../state'
 import { setMyDeck, sniffDungeonEntry, sniffSpeedLevel, enterTableChat, exitTableChat, armRollbackPending, disarmRollbackPending, sniffElimination, sniffOutReason } from '../actions'
 import { ingestRollbackServerMessage } from '../rollbackVote'
+import { noteManaUndoView } from '../manaUndo'
 import { t as tStatic } from '../../i18n'
 import { saveActiveGame, clearActiveGame, loadActiveGame } from '../persistence'
 import {
@@ -166,6 +167,7 @@ export function handleGameUpdate(method: string, objectId: string | null, data: 
       patch.combat = { ...(s.combat ?? emptyCombat()), mode, chosen: combatChosenFrom(embeddedGame, mode) }
     }
     setState(patch)
+    noteManaUndoView(method)
   }
 }
 

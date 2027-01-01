@@ -12,6 +12,8 @@ import Button from '../ui/Button'
 import { useTranslation } from '../i18n'
 import { useLibraryRunOut } from './libraryRunOut'
 import ManaPoolView, { type ManaPoolKey } from './ManaPoolView'
+import ManaUndoButton from './ManaUndoButton'
+import { useNarrowScreen } from './useNarrowScreen'
 import { useStore } from '../state/store'
 import { sendPlayerManaType } from '../net/commands'
 import { manaTypeOf } from './manaPayment'
@@ -79,6 +81,7 @@ export default function ResourceBar({
   onTargetClick,
 }: ResourceBarProps) {
   const { t } = useTranslation()
+  const narrow = useNarrowScreen()
   const micro = microProp || stats
   const [openPile, setOpenPile] = useState<'graveyard' | 'exile' | 'crosszone' | 'library' | null>(null)
   const gameId = useStore((s) => s.gameId)
@@ -412,6 +415,8 @@ export default function ResourceBar({
           <ManaPoolView pool={pool} canPay={canPayMana} onPay={payMana} showAll={manaPromptOpen && side === 'my'} />
         </div>
       )}
+      {/* MNA-19: wider than a phone the dock draws the own pool, and the undo with it. */}
+      {!stats && narrow && side === 'my' && player.controlled && <ManaUndoButton />}
 
       <div className={`resource-piles ${micro ? 'micro' : ''}`}>
         {micro ? (

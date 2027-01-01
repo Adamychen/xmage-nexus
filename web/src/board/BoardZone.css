@@ -854,6 +854,29 @@
   cursor: pointer;
 }
 
-.board-zone .stack-group[data-picking] > .card-slot {
+.board-zone .stack-group[data-picking]:not([data-pick]) > .card-slot {
   pointer-events: none;
+}
+
+/* TGT-13: a pile a target is picked from keeps its cards under the pointer, so the top one still
+   shows its preview. From the sixth on they lie exactly on the one before, tapped or not: the room
+   beside the pile is worked out from that (`pickedPileRoom`). */
+.board-zone .stack-group[data-pick] > .card-slot {
+  cursor: inherit;
+}
+
+.board-zone .stack-group[data-pick] > .card-slot:nth-child(n + 6) {
+  margin-left: calc(var(--pick-stacked) * var(--card-w)) !important;
+}
+
+.stack-pick-room {
+  flex: none;
+  width: 0;
+}
+
+.stack-group[data-pick='chosen'] > .stack-group-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-0h);
+  border-color: var(--err);
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { CardView, CardsView, PermanentView, PlayerView } from '../net/types'
 import CardSlot from './CardSlot'
@@ -19,15 +19,17 @@ import { useBattlefieldDissolve } from './useBattlefieldDissolve'
 import { hasVigilance } from '../cards/cardImages'
 import { BoardLayoutSeat } from './layout/BoardLayoutProvider'
 import type { BandRegistration, ChipRoomPhase, SeatRegistration } from './layout/layoutEngine'
-import type { ItemKind } from './layout/itemModel'
+import { pickedPileRoom, type ItemKind, type ItemModel } from './layout/itemModel'
 import type { CrossZonePlayable } from './crossZone'
 import { switchedHandCards, switchableHandKeys } from './handSwitch'
 import { useTranslation } from '../i18n'
 import Icon from '../ui/Icon'
 import { setState, setSwitchedHandKey, useStore } from '../state/store'
-import { groupStackables, TOKEN_PILE_FAN_DELAY_MS } from './stackGroups'
+import { groupStackables, pickTrait, TOKEN_PILE_FAN_DELAY_MS } from './stackGroups'
 import type { StackGroup } from './stackGroups'
 import StackPile from './StackPile'
+import { TargetPicksContext } from './targetPicksContext'
+import { chosenPicks } from '../game/targetPicks'
 import { isMarqueePermanent } from './marquee'
 import { isSidewaysCard } from '../cards/sidewaysCard'
 import { chipReserve, chipSignature, restingTop } from './chipReserve'
@@ -349,7 +351,16 @@ export default function BoardZone({
     }
     return busy
   }, [combatChosenSet, blockingSet])
-  const stackExcludedIds = useMemo(() => new Set([...busyIds, ...targetIds]), [busyIds, targetIds])
+  // TGT-13: a target question is answered from the piles too. What still leaves one is a copy the
+  // player can tell from the rest; without the question's picks (an amount to share out) every
+  // target does.
+  const targetPicks = useContext(TargetPicksContext)
+  const picks = targetPicks?.picks
+  const pickChosen = useMemo(() => (picks ? chosenPicks(picks) : new Set<string>()), [picks])
+  const stackExcludedIds = useMemo(
+    () => new Set([...busyIds, ...(picks ? [...picks.pool].filter((id) => picks.aimedAt.has(id)) : targetIds)]),
+    [busyIds, picks, targetIds],
+  )
 
   const finalHand = useMemo((): CardsView => {
     if (!player) return {}
@@ -506,7 +517,7 @@ export default function BoardZone({
   /** BRD-81: only the printed image reads sideways; a compact tile and a rendered card read straight. */
   const liesDown = (perm: PermanentView) => !compactCards && !rendered && !perm.mutated && isSidewaysCard(perm)
 
-  const renderCardItem = (id: string, perm: PermanentView, isCreature: boolean, noPreview = false, extraClass = '') => {
+  const renderCardItem = (id: string, perm: PermanentView, isCreature: boolean, noPreview = false, extraClass = '', inPickedPile = false) => {
     const isSelectable = combatSelectableSet.has(id)
     const isChosen = combatChosenSet.has(id)
     const isAttacking = attackingSet.has(id)
@@ -629,11 +640,11 @@ export default function BoardZone({
         cardId={id}
         card={perm}
         className={extraClass.trim() || undefined}
-        onClick={onCardClick ? () => onCardClick(id) : undefined}
+        onClick={onCardClick && !inPickedPile ? () => onCardClick(id) : undefined}
         onHover={noPreview ? undefined : onCardHover}
-        isTarget={isTarget}
-        isPlayable={isPlayable}
-        isChosen={isChosen || promptChosenSet.has(id)}
+        isTarget={inPickedPile ? picks?.open.has(id) : isTarget}
+        isPlayable={isPlayable && !inPickedPile}
+        isChosen={isChosen || (inPickedPile ? pickChosen.has(id) : promptChosenSet.has(id))}
         tapped={isTapped}
         sideways={isSideways}
         attacking={isAttacking}
@@ -648,9 +659,10 @@ export default function BoardZone({
     )
   }
 
-  const { groups: landGroups, solos: landSolos } = groupStackables(lands, 'lands', { excludeIds: stackExcludedIds, ...(arenaBottom ? { min: 2 } : null) })
-  const { groups: tokenGroups, solos: otherSolos } = groupStackables(restOthers, 'other', { excludeIds: stackExcludedIds })
-  const { groups: creatureTokenGroups, solos: creatureSolosRaw } = groupStackables(creatures, 'creatures', { excludeIds: stackExcludedIds, combatKeys: combatPileKeyOf })
+  const traitOf = picks ? (id: string, perm: PermanentView) => (picks.pool.has(id) ? pickTrait(perm) : 'out') : undefined
+  const { groups: landGroups, solos: landSolos } = groupStackables(lands, 'lands', { excludeIds: stackExcludedIds, traitOf, ...(arenaBottom ? { min: 2 } : null) })
+  const { groups: tokenGroups, solos: otherSolos } = groupStackables(restOthers, 'other', { excludeIds: stackExcludedIds, traitOf })
+  const { groups: creatureTokenGroups, solos: creatureSolosRaw } = groupStackables(creatures, 'creatures', { excludeIds: stackExcludedIds, traitOf, combatKeys: combatPileKeyOf })
   /** CMB-14: in combat the engaged creatures come first, grouped by their column; the rest keep their order. */
   const creatureSolos = combatLive
     ? creatureSolosRaw
@@ -669,7 +681,57 @@ export default function BoardZone({
     return ` combat-engaged${previous === column ? '' : ' combat-column-start'}`
   }
 
+  const isTappedPerm = (id: string, perm: PermanentView) => perm.tapped === true || (attackingSet.has(id) && !hasVigilance(perm))
+  const isPicked = (group: StackGroup) => !!picks && picks.pool.has(group.items[0][0])
+  /** TGT-13: how many copies can leave the pile for the one beside it; with a single pick none does. */
+  const mostPicked = (group: StackGroup) => (picks && picks.max > 1 && isPicked(group) ? Math.min(picks.max, group.items.length) : 0)
+
+  /**
+   * TGT-13: the pile under a target question, and the copies picked from it in a pile beside it.
+   * The second one is drawn from the start, empty, in room the first one keeps for it, so the band
+   * holds the same items at the same widths from the first pick to the last.
+   */
+  const renderPickedGroup = (group: StackGroup, isCreature: boolean) => {
+    const most = mostPicked(group)
+    const ids = group.items.map(([id]) => id)
+    const taken = group.items.filter(([id]) => most > 0 && pickChosen.has(id))
+    const rest = group.items.filter((item) => !taken.includes(item))
+    const room = pickedPileRoom(
+      group.kind === 'land' ? 'land' : 'token',
+      { total: ids.length, picked: taken.length, most },
+      group.items.every(([id, perm]) => isTappedPerm(id, perm)),
+      { compact: compactCards, tilted: tiltedTaps },
+    )
+    const px = ({ a, b }: ItemModel) => `${a} * var(--card-w) + ${b}px`
+    const half = (pick: 'source' | 'chosen', items: StackGroup['items'], style: React.CSSProperties) => {
+      const key = `sg-${group.key}${pick === 'chosen' ? ':chosen' : ''}`
+      if (items.length === 0) return <div key={`${key}:empty`} className="stack-pick-room" aria-hidden="true" style={style} />
+      return (
+        <StackPile
+          key={key}
+          pick={pick}
+          // With a single pick the pile stays whole, and the copy picked is the one on top, which shows it.
+          onPick={() => (pick === 'chosen' ? targetPicks?.giveBack(ids) : targetPicks?.pick(most > 0 ? ids : [...ids].reverse()))}
+          className={`stack-group${group.kind === 'land' ? ' land-group' : ' token-pile'} stack-group--${group.kind}`}
+          name={group.name}
+          count={items.length}
+          cardIds={items.map(([id]) => id)}
+          landName={group.kind === 'land' ? group.name : undefined}
+          style={{ ...style, '--pick-stacked': room.stacked } as React.CSSProperties}
+        >
+          {items.map(([id, perm]) => renderCardItem(id, perm, isCreature, false, '', true))}
+        </StackPile>
+      )
+    }
+    if (most === 0) return [half('source', rest, {})]
+    return [
+      half('source', rest, { marginRight: `calc(${px(room.after)})` }),
+      half('chosen', taken, { marginLeft: `calc(${px(room.before)} - var(--sp-2h))`, marginRight: `calc(${px(room.rest)})` }),
+    ]
+  }
+
   const renderStackGroup = (group: StackGroup, isCreature: boolean) => {
+    if (isPicked(group)) return renderPickedGroup(group, isCreature)
     const isLand = group.kind === 'land'
     const noPreview = !isLand && fannedTokenPile === group.key
     // CMB-15: with a combat selection open the pile is the button: each click takes one copy out
@@ -1088,7 +1150,6 @@ export default function BoardZone({
     </div>
   )
 
-  const isTappedPerm = (id: string, perm: PermanentView) => perm.tapped === true || (attackingSet.has(id) && !hasVigilance(perm))
   const cardItem = (id: string, perm: PermanentView, gapBefore = 0): ItemKind => ({
     kind: 'card',
     tapped: isTappedPerm(id, perm),
@@ -1102,6 +1163,7 @@ export default function BoardZone({
     pile: group.kind === 'land' ? 'land' : 'token',
     count: group.items.length,
     tapped: group.items.filter(([id, perm]) => isTappedPerm(id, perm)).length,
+    ...(mostPicked(group) > 0 ? { picks: mostPicked(group) } : null),
   })
   const permanentsBands: BandRegistration[] = kindColumns
     ? [

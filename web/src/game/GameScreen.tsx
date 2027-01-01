@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ArenaBoard from '../board/ArenaBoard'
 import SpotlightBoard from '../board/SpotlightBoard'
+import { TargetPicksContext } from '../board/targetPicksContext'
 import { spotlightActive, useSpotlight } from '../board/spotlight'
 import { DividerSlotContext } from '../board/BoardShell'
 import HintPlate, { type HintPlateProps } from '../board/HintPlate'
@@ -33,6 +34,7 @@ import PhaseLadder from './PhaseLadder'
 import ActionButton from './ActionButton'
 import GameDock, { OrderSlot, PromptSlotProvider, useDockOffset } from './GameDock'
 import ResourceBar from './ResourceBar'
+import ManaUndoButton from './ManaUndoButton'
 import { poolHasMana } from './ManaPoolView'
 import GameStrip from './GameStrip'
 import { useChangeFlag } from './useChangeFlag'
@@ -74,7 +76,7 @@ import { CANCEL_SKIP_ACTION, CANCEL_SKIP_SHORTCUT, skipForShortcut } from './ski
 import { isControllingPriority } from '../state/control'
 import { endOwnPlay, noteOwnPlay } from '../state/ownPlay'
 import { perfMark } from '../system/perfProbe'
-import { useTargetPick } from './useTargetPick'
+import { useTargetPicks } from './useTargetPicks'
 import './GameScreen.css'
 import './TournamentPanel.css'
 
@@ -204,7 +206,7 @@ function GameTable() {
   const combatActors = useMemo(() => combatActorsFrom(game), [game])
   useAttentionAlerts(liveGame, gameId, feedback, combat, settings.browserNotifications)
 
-  const onTargetClick = useTargetPick(gameId, (error) => setStoreError(error ?? t('errors', 'send_failed_target')))
+  const { onTargetClick, control: targetPicks } = useTargetPicks(gameId, feedback, game, (error) => setStoreError(error ?? t('errors', 'send_failed_target')))
 
   const onPlayableClick = async (id: string) => {
     if (!gameId) return
@@ -437,7 +439,7 @@ function GameTable() {
   // status row (BRD-32), and during a payment the prompt draws its own in the same slot.
   const poolSeat = narrowScreen ? undefined : displayGame?.players?.find((p) => p.controlled)
   const dockPool = poolSeat && feedback?.mode !== 'mana' && poolHasMana(poolSeat.manaPool)
-    ? <ResourceBar player={poolSeat} side="my" poolOnly poolSize={16} />
+    ? <><ManaUndoButton /><ResourceBar player={poolSeat} side="my" poolOnly poolSize={16} /></>
     : null
   if (narrowScreen && isSpectator && !fullBoardOnNarrow) {
     return (
@@ -469,11 +471,13 @@ function GameTable() {
                 '--order-inset-left': spotlightOn ? `${settings.boardSpotlightPanel}%` : '0px',
               } as React.CSSProperties}
             >
-              {spotlightOn ? (
-                <SpotlightBoard {...boardProps} homeId={homeId ?? ''} mainId={spotlight.mainId!} onSelectSeat={spotlight.select} />
-              ) : (
-                <ArenaBoard {...boardProps} />
-              )}
+              <TargetPicksContext.Provider value={targetPicks}>
+                {spotlightOn ? (
+                  <SpotlightBoard {...boardProps} homeId={homeId ?? ''} mainId={spotlight.mainId!} onSelectSeat={spotlight.select} />
+                ) : (
+                  <ArenaBoard {...boardProps} />
+                )}
+              </TargetPicksContext.Provider>
               {/* PRM-18: the order being given is read here, across the middle of the board. */}
               <OrderSlot onSlot={setOrderSlot} targets={targetIdSet} />
               <LowLifeVignette game={displayGame} />

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStore, closeRollbackDialog, requestRollback, requestUndo } from '../state/store'
+import { useStore, closeRollbackDialog, requestRollback } from '../state/store'
 import { soundManager } from '../audio/soundManager'
 import DialogShell from '../ui/DialogShell'
 import Icon from '../ui/Icon'
@@ -57,17 +57,6 @@ export default function RollbackDialog() {
     }
   }
 
-  const handleUndo = async () => {
-    soundManager.play('ui_click', 'ui')
-    setSending(true)
-    const res = await requestUndo(gameId)
-    setSending(false)
-    if (res.ok) {
-      soundManager.play('ui_click', 'ui')
-      closeRollbackDialog()
-    }
-  }
-
   const handleClose = () => {
     soundManager.play('ui_click', 'ui')
     closeRollbackDialog()
@@ -80,7 +69,7 @@ export default function RollbackDialog() {
       legacyBackdropClass="feedback-backdrop"
       legacyPanelClass="feedback-dialog rollback-dialog chrome-surface"
       kickerIcon="undo"
-      kickerLabel={t('dialogs', 'rollback_undo_btn')}
+      kickerLabel={t('dialogs', 'rollback_kicker')}
       title={t('dialogs', 'rollback_title')}
       message={t('dialogs', 'rollback_desc')}
       onBackdropClick={handleClose}
@@ -107,18 +96,6 @@ export default function RollbackDialog() {
               <span className="rollback-option-label">{opt.label}</span>
             </label>
           ))}
-        </div>
-
-        <div className="rollback-undo-box">
-          <div className="rollback-undo-info">
-            <span className="rollback-undo-title">{t('dialogs', 'rollback_undo_btn')}</span>
-            <span className="rollback-undo-hint">{t('dialogs', 'rollback_undo_hint')}</span>
-          </div>
-          <Button variant="subtle" size="sm"
-            onClick={handleUndo}
-            disabled={sending}>
-            <Icon name="undo" size={12} /> Undo
-          </Button>
         </div>
 
         <div className="feedback-dialog-actions rollback-actions">
