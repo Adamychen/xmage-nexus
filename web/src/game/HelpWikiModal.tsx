@@ -255,6 +255,14 @@ export default function HelpWikiModal({ onClose }: HelpWikiModalProps) {
                 </div>
 
                 <div className="shortcut-card">
+                  <span className="shortcut-key">1–9</span>
+                  <div className="shortcut-info">
+                    <strong>{t('wiki', 'shortcuts_digits')}</strong>
+                    <p>{t('wiki', 'shortcuts_digits_hint')}</p>
+                  </div>
+                </div>
+
+                <div className="shortcut-card">
                   <span className="shortcut-key">F4–F11</span>
                   <div className="shortcut-info">
                     <strong>{t('wiki', 'shortcuts_skips')}</strong>

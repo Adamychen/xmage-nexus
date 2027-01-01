@@ -80,8 +80,7 @@ describe('AskBar', () => {
   it('KEY-7: digit shortcuts answer the ask', () => {
     const selectOption = vi.fn()
     render(<AskBar form={stubForm(askPrompt, { selectOption })} />)
-    // PRM-19: the answers are keys in the corner now, so the digits act from the bar that asks.
-    fireEvent.keyDown(document.querySelector('.ask-prompt-bar')!, { key: '2' })
+    fireEvent.keyDown(document.body, { key: '2' })
     expect(selectOption).toHaveBeenCalledWith(askPrompt.options[1])
   })
 

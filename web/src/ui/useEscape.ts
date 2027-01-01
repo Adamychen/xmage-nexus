@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react'
+import { createContext, useEffect, useState } from 'react'
 
 const layers: object[] = []
+
+/** The dialog layer a component is drawn in; null for what is drawn on the page itself. */
+export const LayerContext = createContext<object | null>(null)
 
 export function isTopLayer(layer: object): boolean {
   return layers[layers.length - 1] === layer
