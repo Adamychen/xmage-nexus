@@ -356,8 +356,9 @@ you play is the one you pick when you create a table, join one or change deck in
 the lobby shows no "Playing with" badge. The last deck sent to a table is still kept as the deck in play,
 for the deck tracker, the mulligan help and the match history, and as the dialogs' starting suggestion.
 A click on a deck opens it in the editor. A right click, or the three dots under its cover (always
-visible on touch screens), opens its menu: Edit deck, Rename, Copy, Export and Delete. The decks that
-come with the app have no Rename and no Delete, and are copied before they are edited. A popular deck
+visible on touch screens), opens its menu: Edit deck, Rename, Duplicate, Export and Delete. The decks that
+come with the app have no Rename and no Delete, and are duplicated before they are edited. A duplicate is
+named after its deck, "Burn (copy)". A popular deck
 opens its preview on click, and its menu has Copy to my decks and Export. Creating a deck, importing one
 and the backup of every deck are in the bar at the top, and there is no bar at the bottom.
 

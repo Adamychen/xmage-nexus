@@ -1849,6 +1849,8 @@ export const ja: TranslationSchema = {
     deck_name: 'デッキ名',
     deck_export: 'エクスポート',
     deck_actions: 'デッキの操作',
+    deck_duplicate: '複製',
+    deck_duplicate_name: '{name}（コピー）',
     deck_copy_mine: 'マイデッキにコピー',
     deck_count: '{n}枚',
     mana_curve: 'マナカーブ',

@@ -1849,6 +1849,8 @@ export const pt: TranslationSchema = {
     deck_name: 'Nome do deck',
     deck_export: 'Exportar',
     deck_actions: 'Ações do deck',
+    deck_duplicate: 'Duplicar',
+    deck_duplicate_name: '{name} (cópia)',
     deck_copy_mine: 'Copiar para meus decks',
     deck_count: '{n} cartas',
     mana_curve: 'Curva de Mana',

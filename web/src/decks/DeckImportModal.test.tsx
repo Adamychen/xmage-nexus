@@ -26,7 +26,7 @@ describe('DeckImportModal', () => {
     expect(screen.getAllByText(/Añadir al mazo actual/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/Reemplazar mazo completo/).length).toBeGreaterThanOrEqual(1)
 
-    const textarea = screen.getByPlaceholderText(/Importar mazo|Import deck/i)
+    const textarea = screen.getByRole('textbox')
     fireEvent.change(textarea, {
       target: {
         value: `4 Lightning Bolt\n20 Mountain\nSB: 2 Red Elemental Blast`,
@@ -63,7 +63,7 @@ describe('DeckImportModal', () => {
     const replaceBtn = screen.getByText(/Reemplazar mazo completo/)
     fireEvent.click(replaceBtn)
 
-    const textarea = screen.getByPlaceholderText(/Importar mazo|Import deck/i)
+    const textarea = screen.getByRole('textbox')
     fireEvent.change(textarea, {
       target: {
         value: `4 [M10:146] Lightning Bolt\n16 [LEA:292] Mountain`,
@@ -88,7 +88,7 @@ describe('DeckImportModal', () => {
     const onImport = vi.fn()
     render(<DeckImportModal deckName="Burn" onImport={onImport} onClose={vi.fn()} />)
     fireEvent.click(screen.getByText(/Reemplazar mazo completo/))
-    fireEvent.change(screen.getByPlaceholderText(/Importar mazo|Import deck/i), {
+    fireEvent.change(screen.getByRole('textbox'), {
       target: {
         value: '4 [M10:146] Lightning Bolt\nLAYOUT MAIN:(1,1)(NONE,false,50)|([M10:146],[M10:146],[M10:146],[M10:146])\n',
       },
@@ -115,7 +115,7 @@ describe('DeckImportModal', () => {
 
     fireEvent.click(screen.getByText(/portapapeles|clipboard/i))
     await screen.findByText(/Reconocidas:|Recognized:/)
-    const textarea = screen.getByPlaceholderText(/Importar mazo|Import deck/i) as HTMLTextAreaElement
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
     expect(textarea.value).toContain('Lightning Bolt')
   })
 })

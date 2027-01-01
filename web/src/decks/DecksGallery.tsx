@@ -255,7 +255,7 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
   }
 
   const cloneDeck = async (deck: DeckV2) => {
-    const clone: DeckV2 = { ...deck, id: makeDeckId(), name: `${deck.name} ${t('common', 'copy')}`, createdAt: Date.now(), updatedAt: Date.now(), source: 'custom' as const }
+    const clone: DeckV2 = { ...deck, id: makeDeckId(), name: t('decks', 'deck_duplicate_name', { name: deck.name }), createdAt: Date.now(), updatedAt: Date.now(), source: 'custom' as const }
     await storage.put(clone)
     await load()
   }
@@ -344,7 +344,7 @@ export default function DecksGallery({ onEdit }: { onEdit: (id: string) => void 
       {deck.source !== 'precon' && (
         <MenuItem role="menuitem" icon="tag" onClick={() => setRenaming(deck)}>{t('decks', 'deck_rename')}</MenuItem>
       )}
-      <MenuItem role="menuitem" icon="copy" onClick={() => void cloneDeck(deck)}>{t('common', 'copy')}</MenuItem>
+      <MenuItem role="menuitem" icon="copy" onClick={() => void cloneDeck(deck)}>{t('decks', 'deck_duplicate')}</MenuItem>
       <MenuItem role="menuitem" icon="download" onClick={() => setExporting(deck)}>{t('decks', 'deck_export')}</MenuItem>
       {deck.source !== 'precon' && (
         <MenuItem role="menuitem" icon="trash" danger onClick={() => void handleDelete(deck)}>{t('common', 'delete')}</MenuItem>

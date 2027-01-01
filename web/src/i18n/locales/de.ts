@@ -1849,6 +1849,8 @@ export const de: TranslationSchema = {
     deck_name: 'Deckname',
     deck_export: 'Exportieren',
     deck_actions: 'Deck-Aktionen',
+    deck_duplicate: 'Duplizieren',
+    deck_duplicate_name: '{name} (Kopie)',
     deck_copy_mine: 'In meine Decks kopieren',
     deck_count: '{n} Karten',
     mana_curve: 'Manakurve',

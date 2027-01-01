@@ -337,24 +337,24 @@ export default function JoinTableDialog({
 
         {showImport && (
           <div className="join-inline-importer">
-            <Input
-              value={importName}
-              onChange={(e) => setImportName(e.target.value)}
-              placeholder={t('decks', 'import_placeholder')}
-              aria-label={t('decks', 'import_deck_name_label')}
-            />
             <textarea
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
               placeholder={t('lobby', 'join_import_cards_placeholder')}
-              rows={5}
+              aria-label={t('decks', 'import_hint')}
+              rows={4}
               className="import-textarea"
             />
             {importError && <p className="import-error-msg">{tError(importError)}</p>}
             <div className="import-actions">
+              <Input
+                value={importName}
+                onChange={(e) => setImportName(e.target.value)}
+                placeholder={t('decks', 'import_placeholder')}
+                aria-label={t('decks', 'import_deck_name_label')}
+              />
               <Button variant="primary"
                 type="button"
-                className="import-submit-btn"
                 data-testid="import-submit-btn"
                 onClick={(e) => { void handleImportSubmit(e) }}
                 disabled={!importText.trim() || importing}

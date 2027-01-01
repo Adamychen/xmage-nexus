@@ -1849,6 +1849,8 @@ export const zhs: TranslationSchema = {
     deck_name: '套牌名称',
     deck_export: '导出',
     deck_actions: '套牌操作',
+    deck_duplicate: '复制一份',
+    deck_duplicate_name: '{name}（副本）',
     deck_copy_mine: '复制到我的套牌',
     deck_count: '{n} 张牌',
     mana_curve: '法术力曲线',

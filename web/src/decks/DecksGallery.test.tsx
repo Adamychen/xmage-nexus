@@ -201,7 +201,14 @@ describe('DecksGallery deck menu', () => {
     render(<DecksGallery onEdit={() => {}} />)
     fireEvent.contextMenu(await screen.findByRole('button', { name: 'Mage Web bolt' }))
     const labels = (await screen.findAllByRole('menuitem')).map((el) => el.textContent)
-    expect(labels).toEqual([t('decks', 'deck_edit'), t('common', 'copy'), t('decks', 'deck_export')])
+    expect(labels).toEqual([t('decks', 'deck_edit'), t('decks', 'deck_duplicate'), t('decks', 'deck_export')])
+  })
+
+  it('DCK-23: duplicating a deck adds another one named as its copy', async () => {
+    storeState.decks = [customDeck()]
+    render(<DecksGallery onEdit={() => {}} />)
+    await deckMenuItem('Mi Burn', t('decks', 'deck_duplicate'))
+    await waitFor(() => expect(storeState.decks.map((d) => d.name).sort()).toEqual(['Mi Burn', t('decks', 'deck_duplicate_name', { name: 'Mi Burn' })]))
   })
 })
 

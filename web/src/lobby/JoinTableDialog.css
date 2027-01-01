@@ -131,9 +131,9 @@
   flex-direction: column;
   gap: var(--sp-2);
   padding: var(--sp-3);
-  border-radius: var(--r-md);
-  background: rgb(var(--ink-2-rgb) / 0.7);
-  border: 1px solid rgb(var(--brand-rgb) / 0.3);
+  border-radius: var(--r-mid);
+  background: var(--veil-1);
+  border: 1px solid var(--line-2);
   flex: none;
 }
 
@@ -141,8 +141,9 @@
   font-family: var(--font-mono, monospace);
   width: 100%;
   padding: var(--sp-2) var(--sp-3);
-  font-size: var(--fs-xs);
-  resize: vertical;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  resize: none;
 }
 
 .import-error-msg {
@@ -153,13 +154,12 @@
 
 .import-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: var(--sp-2);
 }
 
-.import-submit-btn {
-  padding: var(--sp-1h) var(--sp-4);
-  font-size: var(--fs-xs);
-}
+.import-actions .ui-input { flex: 1 1 180px; width: auto; }
 
 .join-deck-scroll {
   flex: 1 1 auto;

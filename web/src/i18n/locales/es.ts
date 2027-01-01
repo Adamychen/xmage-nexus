@@ -1849,6 +1849,8 @@ export const es: TranslationSchema = {
     deck_name: 'Nombre del mazo',
     deck_export: 'Exportar',
     deck_actions: 'Acciones del mazo',
+    deck_duplicate: 'Duplicar',
+    deck_duplicate_name: '{name} (copia)',
     deck_copy_mine: 'Copiar a mis mazos',
     deck_count: '{n} cartas',
     mana_curve: 'Curva de Maná',

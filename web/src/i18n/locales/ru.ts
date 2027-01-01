@@ -1849,6 +1849,8 @@ export const ru: TranslationSchema = {
     deck_name: 'Название колоды',
     deck_export: 'Экспорт',
     deck_actions: 'Действия с колодой',
+    deck_duplicate: 'Дублировать',
+    deck_duplicate_name: '{name} (копия)',
     deck_copy_mine: 'Скопировать в мои колоды',
     deck_count: 'Карт: {n}',
     mana_curve: 'Кривая Маны',

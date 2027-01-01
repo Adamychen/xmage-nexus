@@ -447,7 +447,7 @@ test.describe('Decks Gallery', () => {
 
       await precon.locator('.deck-box-open').click({ button: 'right' })
       await expect(items).toHaveCount(3)
-      await items.filter({ hasText: /^Copiar$/ }).click()
+      await items.filter({ hasText: /^Duplicar$/ }).click()
       const copy = page.locator('.deck-box', { has: page.getByTestId('deckbox-quick-fav') }).first()
       await expect(copy).toBeVisible({ timeout: 8000 })
 

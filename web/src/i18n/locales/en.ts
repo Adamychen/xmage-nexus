@@ -1847,6 +1847,8 @@ export const en = {
     deck_name: 'Deck name',
     deck_export: 'Export',
     deck_actions: 'Deck actions',
+    deck_duplicate: 'Duplicate',
+    deck_duplicate_name: '{name} (copy)',
     deck_copy_mine: 'Copy to my decks',
     deck_count: '{n} cards',
     mana_curve: 'Mana Curve',
