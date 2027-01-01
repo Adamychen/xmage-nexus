@@ -275,7 +275,7 @@ Hold priority is not sent: the client decides it (SET-20).
 - Why: the change went only to the game on screen: with a game parked in the lobby (GME-7) or at another
   table (GME-4), the server kept deciding that game with the old stops and answers, and going back to it
   did not send the new ones (2027-01-01).
-- Guard: `src/state/store.test.ts` · `src/state/matches.test.ts`
+- Guard: `src/state/matches.test.ts`
 
 ### SET-20 · Hold priority keeps the window after your own play
 With Hold priority on, smart stops do not pass the window that follows a spell you cast or an ability
@@ -292,5 +292,4 @@ changes nothing. It is off in every preset.
   switch did not help: it only told the engine to skip its own automatic pass after casting
   (`HumanPlayer.priority`), which the profile the proxy sends leaves off, so it never did anything. That
   message is no longer sent (2027-01-01).
-- Guard: `src/game/GameScreen.holdPriority.test.tsx` · `src/state/automaticReply.test.ts` ·
-  `src/state/store.test.ts` · `src/game/PassMenu.test.tsx`
+- Guard: `src/game/GameScreen.holdPriority.test.tsx` · `src/state/automaticReply.test.ts` · `src/state/store.test.ts` · `src/game/PassMenu.test.tsx`
