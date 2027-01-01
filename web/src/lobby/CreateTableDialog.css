@@ -46,6 +46,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  scrollbar-gutter: auto;
 }
 
 .create-table-dialog > * { flex: 0 0 auto; }

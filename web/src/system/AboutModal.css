@@ -6,8 +6,6 @@
 
 .about-pane {
   padding: var(--sp-4) var(--sp-1) var(--sp-1);
-  overflow-y: auto;
-  max-height: min(56vh, 520px);
 }
 
 .about-links {

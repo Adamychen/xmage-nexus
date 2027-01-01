@@ -87,6 +87,14 @@ Every dialog and popup is capped at `--dlg-max-h: 70vh`; longer content scrolls 
   part of the board in view.
 - Guard: `src/ui/DialogShell.overflow.test.ts`
 
+### DLG-16 · A dialog's scrollbar stays inside its frame
+The scrollbar of a dialog never reaches the rounded corners, and a dialog has one vertical scroll:
+either the whole panel, or its body under a header that stays in place (`dlg-scroll-body`).
+
+- Why: the bar was painted over the corner and stuck out of the frame, and the profile had one
+  scroll inside another.
+- Guard: `src/ui/DialogShell.overflow.test.ts`
+
 ### DLG-11 · A dialog opened from the game's top bar is not trapped by it
 The game menu (⋯) opens Settings, Help and Report on the body, not inside the top bar. The top
 bar and the dock are stacking contexts (z-index 36 and 29), so an inline dialog is ranked as a

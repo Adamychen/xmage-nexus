@@ -54,7 +54,7 @@ export default function MatchDetails({
         <h2 id="match-details-title">{title}</h2>
         <p>{[formatDisplayName(deckType ?? ''), ...facts].filter(Boolean).join(' · ')}</p>
       </header>
-      <div className="match-details-body">
+      <div className="match-details-body dlg-scroll-edge">
         <h3>{t('lobby', 'history_players')}</h3>
         <ul>
           {players.map((p, i) => {

@@ -165,7 +165,7 @@ export default function SettingsModal({ onClose, initialSection }: Props) {
           </header>
           <div
             ref={contentRef}
-            className="settings-content"
+            className="settings-content dlg-scroll-edge"
             data-testid={searching ? 'settings-search-results' : `settings-section-${section}`}
           >
             {searching ? (

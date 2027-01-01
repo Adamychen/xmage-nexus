@@ -87,7 +87,7 @@ export default function AboutModal({ onClose, initialTab = 'about' }: AboutModal
       titleId="about-modal-title"
       testId="about-modal"
       legacyBackdropClass="feedback-backdrop about-backdrop"
-      legacyPanelClass="about-modal"
+      legacyPanelClass="about-modal dlg-scroll-body"
       kickerIcon="info"
       kickerLabel={`${t('system', 'app_version')}: ${APP_VERSION}`}
       title={activeTab === 'about' ? t('system', 'about_title') : t('system', 'news_tab')}
@@ -109,7 +109,7 @@ export default function AboutModal({ onClose, initialTab = 'about' }: AboutModal
         />
 
         {activeTab === 'about' ? (
-          <div className="about-pane">
+          <div className="about-pane dlg-scroll">
             <div className="about-links">
               <a
                 href="https://github.com/Adamychen/xmage-nexus"
@@ -133,7 +133,7 @@ export default function AboutModal({ onClose, initialTab = 'about' }: AboutModal
             <p className="about-attribution"><Attribution withFlags /></p>
           </div>
         ) : (
-          <div className="about-pane">
+          <div className="about-pane dlg-scroll">
             {offline && <p className="about-offline">{t('system', 'news_offline')}</p>}
             {loadingNews && releases.length === 0 && <p>{t('common', 'loading')}</p>}
             {renderFeed(nexusReleases, t('system', 'news_nexus'), 'about-feed-nexus')}

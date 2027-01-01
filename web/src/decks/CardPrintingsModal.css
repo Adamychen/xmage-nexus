@@ -18,9 +18,6 @@
 
 .printings-body {
   padding: var(--sp-4h) var(--sp-1) var(--sp-1);
-  overflow-y: auto;
-  min-height: 280px;
-  max-height: min(58vh, 560px);
 }
 
 /* Sección "Mi imagen" (arte personalizado) */

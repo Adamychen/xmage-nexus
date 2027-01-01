@@ -24,9 +24,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  padding: var(--sp-4) var(--sp-4h);
-  overflow-y: auto;
-  max-height: min(70vh, 720px);
+  padding-block: var(--sp-2);
 }
 
 .profile-inspect-banner {

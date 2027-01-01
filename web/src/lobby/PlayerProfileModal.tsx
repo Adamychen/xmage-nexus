@@ -78,7 +78,7 @@ export default function PlayerProfileModal({
       titleId="profile-modal-title"
       size="md"
       legacyBackdropClass="feedback-backdrop profile-backdrop"
-      legacyPanelClass="profile-dialog"
+      legacyPanelClass="profile-dialog dlg-scroll-body"
       kickerIcon="user"
       kickerLabel={isMyProfile ? t('lobby', 'leaderboard_my_profile') : t('lobby', 'leaderboard_profile_of')}
       title={targetUser?.userName ?? viewingUsername}
@@ -88,7 +88,7 @@ export default function PlayerProfileModal({
       onBackdropClick={onClose}
       onEscape={onClose}
     >
-      <div className="profile-body">
+      <div className="profile-body dlg-scroll">
         {!isMyProfile && (
           <div className="profile-inspect-banner">
             <span>
@@ -217,7 +217,7 @@ export default function PlayerProfileModal({
         {isMyProfile && (
           <div className="profile-ignored-box profile-friends-box">
             <div className="profile-ignored-header">
-              <h4><Icon name="heart" size={14} /> {t('lobby', 'friends_title', { count: String(friends.length) })}</h4>
+              <h4><Icon name="users" size={14} /> {t('lobby', 'friends_title', { count: String(friends.length) })}</h4>
               <span className="profile-ignored-hint">{t('lobby', 'friends_hint')}</span>
             </div>
             <form className="profile-friends-form" onSubmit={handleAddFriend}>

@@ -237,6 +237,7 @@
   max-height: var(--dlg-max-h);
   padding: 0;
   overflow: hidden;
+  scrollbar-gutter: auto;
 }
 
 .match-details-head {

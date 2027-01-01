@@ -107,7 +107,7 @@ export function CardPrintingsModal({
       titleId="printings-title"
       size="lg"
       legacyBackdropClass="printings-backdrop"
-      legacyPanelClass="printings-modal"
+      legacyPanelClass="printings-modal dlg-scroll-body"
       kickerIcon="palette"
       kickerLabel={cardName}
       title={t('dialogs', 'card_printings_title')}
@@ -117,7 +117,7 @@ export function CardPrintingsModal({
       onBackdropClick={onClose}
       onEscape={onClose}
     >
-        <div className="printings-body">
+        <div className="printings-body dlg-scroll">
           <CustomCardArtSection cardName={cardName} />
 
           {loading && (

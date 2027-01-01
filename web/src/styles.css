@@ -250,6 +250,7 @@ select option { background: var(--ink-2); color: var(--fg-1); }
 /* Custom scrollbars */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-thumb {
   background: var(--line-3);
   border-radius: var(--r-xs);

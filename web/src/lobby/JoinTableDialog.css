@@ -33,6 +33,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  scrollbar-gutter: auto;
 }
 
 .dlg-panel.join-table-modal > :not(.join-modal-form) {

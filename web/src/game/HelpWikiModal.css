@@ -1,7 +1,10 @@
 .wiki-dialog {
   display: flex;
   flex-direction: column;
+  min-height: min(34rem, var(--dlg-max-h));
   padding: var(--sp-4h) var(--sp-5) var(--sp-4);
+  overflow: hidden;
+  scrollbar-gutter: auto;
 }
 
 .wiki-dialog > * {
@@ -51,22 +54,11 @@
 
 .wiki-content {
   flex: 1 1 auto;
-  min-height: min(22rem, 45vh);
-  overflow-y: auto;
+  min-height: 0;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   margin-top: var(--sp-4);
   padding: var(--sp-1) var(--sp-2) var(--sp-1) 0;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(var(--purple-rgb) / 0.45) transparent;
-}
-
-.wiki-content::-webkit-scrollbar {
-  width: 6px;
-}
-
-.wiki-content::-webkit-scrollbar-thumb {
-  background: rgb(var(--purple-rgb) / 0.4);
-  border-radius: var(--r-xs);
 }
 
 .wiki-search-bar-wrap {
@@ -386,10 +378,6 @@
 
   .wiki-nav-tabs .ui-tab svg {
     display: none;
-  }
-
-  .wiki-content {
-    min-height: min(12rem, 30vh);
   }
 
   .wiki-category-pills {

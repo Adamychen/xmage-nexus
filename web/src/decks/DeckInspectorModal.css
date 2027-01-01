@@ -43,6 +43,7 @@
   height: min(88vh, 900px);
   max-height: none;
   overflow: hidden;
+  scrollbar-gutter: auto;
 }
 
 .dlg-panel.deck-inspector-modal > * {
