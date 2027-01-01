@@ -78,7 +78,7 @@ final class InfoCommands {
             }
             case "getRoomUsers": {
                 UUID roomId = JsonArgs.uuid(args, "roomId", ctx.session().getMainRoomId());
-                ctx.gateway().send(conn, ProxyProtocol.resultJson(action, requestId, true, null, ctx.session().getRoomUsers(roomId)));
+                ctx.gateway().send(conn, ProxyProtocol.resultJson(action, requestId, true, null, ctx.roomUsersJson(ctx.session().getRoomUsers(roomId))));
                 return true;
             }
             case "getRoomChatId": {

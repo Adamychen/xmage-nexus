@@ -86,6 +86,8 @@ class ExpansionsCommandTest {
         }
 
         @Override
+        public com.google.gson.JsonElement roomUsersJson(Object roomUsers) { return null; }
+        @Override
         public void startSims(JsonObject args, java.util.UUID roomId, java.util.UUID tableId) {
         }
 
