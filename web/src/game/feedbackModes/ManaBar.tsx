@@ -6,8 +6,7 @@ import ManaPoolView, { type ManaPoolKey } from '../ManaPoolView'
 import { useTranslation, dynamicT } from '../../i18n'
 import { localizeServerMessage } from '../serverMessageTranslation'
 import type { UseFeedbackForm } from '../useFeedbackForm'
-import type { FeedbackPrompt } from '../feedback'
-import { nextSmartManaAction, parseRemainingManaCost } from '../smartManaPayment'
+import { nextPaymentStep, payByHand } from '../smartManaRun'
 import { DockPrompt, OrderPrompt, PoolPrompt, PromptAction } from '../GameDock'
 import { PromptActionKey, PromptSecondKey } from './PromptKeys'
 import { usePromptCancelKey } from '../usePromptCancelKey'
@@ -33,35 +32,15 @@ export default function ManaBar({ form }: { form: UseFeedbackForm }) {
   /** MNA-12: a phone pays from the pool of its status row; a second one here would float over the cards. */
   const narrow = useNarrowScreen()
   const smart = useSettings().manaPayment.smart
-  const lastHandledRef = useRef<FeedbackPrompt | null>(null)
-  const expectedUnitsRef = useRef<number | null>(null)
-  const givenUpRef = useRef(false)
   const inFlightRef = useRef(false)
   const [autoTick, setAutoTick] = useState(0)
   usePromptCancelKey(prompt && !busy ? cancel : null)
 
   useEffect(() => {
-    if (!prompt || prompt.mode !== 'mana') {
-      lastHandledRef.current = null
-      expectedUnitsRef.current = null
-      givenUpRef.current = false
-      return
-    }
+    if (!prompt || prompt.mode !== 'mana') return
     if (!smart || !game || busy || inFlightRef.current) return
-    if (lastHandledRef.current === prompt || givenUpRef.current) return
-    const cost = parseRemainingManaCost(prompt.message)
-    const units = cost.generic + cost.pips.length
-    if (expectedUnitsRef.current !== null && expectedUnitsRef.current !== units) {
-      givenUpRef.current = true
-      return
-    }
-    const action = nextSmartManaAction(game, prompt.message, poolOf(game))
-    if (!action || (action.kind === 'payPool' && !prompt.playerId)) {
-      givenUpRef.current = true
-      return
-    }
-    lastHandledRef.current = prompt
-    expectedUnitsRef.current = units - 1
+    const action = nextPaymentStep(prompt, game, poolOf(game))
+    if (!action) return
     inFlightRef.current = true
     const fallback = t('errors', 'send_failed_mana')
     const request =
@@ -71,11 +50,11 @@ export default function ManaBar({ form }: { form: UseFeedbackForm }) {
     void request
       .then((result) => {
         if (result.ok) return
-        givenUpRef.current = true
+        payByHand()
         setStoreError(result.error ?? fallback)
       })
       .catch((error) => {
-        givenUpRef.current = true
+        payByHand()
         setStoreError(error instanceof Error ? error.message : fallback)
       })
       .finally(() => {
@@ -118,14 +97,20 @@ export default function ManaBar({ form }: { form: UseFeedbackForm }) {
                 size={16}
                 showAll
                 canPay={!busy}
-                onPay={(key) => void send(() => cmds.sendPlayerManaType(prompt.gameId, prompt.playerId as string, key.toUpperCase()), t('errors', 'send_failed_mana'))}
+                onPay={(key) => {
+                  payByHand()
+                  void send(() => cmds.sendPlayerManaType(prompt.gameId, prompt.playerId as string, key.toUpperCase()), t('errors', 'send_failed_mana'))
+                }}
               />
             </PoolPrompt>
           )}
           <PromptSecondKey
             label={t('game', 'mana_special')}
             disabled={busy}
-            onClick={() => void send(() => cmds.sendPlayerString('special', prompt.gameId), t('errors', 'send_failed_special'))}
+            onClick={() => {
+              payByHand()
+              void send(() => cmds.sendPlayerString('special', prompt.gameId), t('errors', 'send_failed_special'))
+            }}
           />
         </div>
       </div>

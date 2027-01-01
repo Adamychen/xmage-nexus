@@ -55,15 +55,6 @@
   pointer-events: none;
 }
 
-/* DLG-15: while the drawer of the strip is open the strip is the top layer of the board. It sits
-   under the stack (z 38), which is deliberate: a tall stack rises over the board's chrome. A drawer
-   is not chrome, it is what the player is reading, and its own `z-index` cannot escape the strip's
-   own stacking context, so the strip is what rises, and only while the drawer is open. The game
-   menu needs none of this: it is drawn on the body, over its own sheet. */
-.board-shell-top-strip:has(.game-drawer) {
-  z-index: 199;
-}
-
 /* ── Divisor horizontal unificado (diamante púrpura/dorado) ───────────── */
 .board-shell-divider {
   height: 18px;

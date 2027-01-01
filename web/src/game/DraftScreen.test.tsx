@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, render, fireEvent, waitFor, act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import DraftScreen from './DraftScreen'
+import DraftScreen, { PACK_ORDER_WAIT_MS } from './DraftScreen'
 import ConfirmHost from '../ui/ConfirmHost'
 import { reset } from '../state/store'
-import { setState } from '../state/state'
+import { getState, setState } from '../state/state'
+import * as scryfallCards from '../cards/scryfallCards'
 import { soundManager } from '../audio/soundManager'
 import type { DraftClientMessage } from '../net/types'
 
@@ -117,6 +118,22 @@ function dragTo(id: string, x: number, y: number) {
   })
 }
 
+/** Mounts the screen and waits for the pack, which is shown once its order is known (TRN-22). */
+async function renderDraft() {
+  const view = render(<DraftScreen />)
+  const pack = Object.keys(getState().draft?.message.draftPickView?.booster ?? {})
+  if (vi.isFakeTimers()) {
+    for (let t = 0; t < PACK_ORDER_WAIT_MS && boosterIds().length < pack.length; t += 50) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    }
+  } else if (pack.length > 0) await waitFor(() => expect(boosterIds()).toHaveLength(pack.length), { timeout: 5000 })
+  return view
+}
+
+function boosterIds(): string[] {
+  return [...document.querySelectorAll('[data-testid="draft-booster"] [data-arena-card]')].map((el) => el.getAttribute('data-arena-card')!)
+}
+
 describe('DraftScreen', () => {
   beforeEach(() => {
     reset()
@@ -157,7 +174,7 @@ describe('DraftScreen', () => {
 
   it('renders booster and timeout', async () => {
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container, getByTestId } = render(<DraftScreen />)
+    const { container, getByTestId } = await renderDraft()
     expect(container.querySelector('.draft-backdrop')).toBeTruthy()
     expect(getByTestId('draft-booster')).toBeTruthy()
     expect(getByTestId('draft-timeout').textContent).toMatch(/1:00|0:60/)
@@ -167,9 +184,9 @@ describe('DraftScreen', () => {
     expect(container.textContent).toContain('Tu turno')
   })
 
-  it('shows picking vs waiting states', () => {
+  it('shows picking vs waiting states', async () => {
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage({ draftPickView: { booster: { 'c-1': { id: 'c-1', expansionSetCode: 'M21', cardNumber: '1' } }, picks: {}, picking: false, timeout: 30 } }) } })
-    const { container } = render(<DraftScreen />)
+    const { container } = await renderDraft()
     expect(container.textContent).toContain('Esperando')
     const cards = container.querySelectorAll('[data-testid="draft-card"]')
     expect(cards.length).toBeGreaterThan(0)
@@ -180,7 +197,7 @@ describe('DraftScreen', () => {
 
   it('click card triggers sendCardPick', async () => {
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container } = render(<DraftScreen />)
+    const { container } = await renderDraft()
     const card = container.querySelector('[data-testid="draft-card"]') as HTMLButtonElement
     expect(card).toBeTruthy()
     await fireEvent.click(card)
@@ -199,7 +216,7 @@ describe('DraftScreen', () => {
       },
     })
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container, getByTestId, queryByTestId } = render(<DraftScreen />)
+    const { container, getByTestId, queryByTestId } = await renderDraft()
     await fireEvent.click(container.querySelector('[data-testid="draft-card"]') as HTMLButtonElement)
     await waitFor(() => expect(getByTestId('draft-picked-banner')).toBeTruthy())
     expect(container.textContent).toContain('Has elegido Lightning Bolt')
@@ -221,7 +238,7 @@ describe('DraftScreen', () => {
   it('sin data del proxy el acuse local también pone la espera y bloquea el sobre', async () => {
     mockSendCardPick.mockResolvedValueOnce({ ok: true })
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container, getByTestId, queryByTestId } = render(<DraftScreen />)
+    const { container, getByTestId, queryByTestId } = await renderDraft()
     await fireEvent.click(container.querySelector('[data-testid="draft-card"]') as HTMLButtonElement)
     await waitFor(() => expect(getByTestId('draft-picked-banner')).toBeTruthy())
     expect(container.textContent).toContain('Has elegido Lightning Bolt')
@@ -234,7 +251,7 @@ describe('DraftScreen', () => {
   it('el siguiente DRAFT_PICK limpia la espera y rehabilita el sobre', async () => {
     mockSendCardPick.mockResolvedValueOnce({ ok: true })
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container, getByTestId, queryByTestId } = render(<DraftScreen />)
+    const { container, getByTestId, queryByTestId } = await renderDraft()
     await fireEvent.click(container.querySelector('[data-testid="draft-card"]') as HTMLButtonElement)
     await waitFor(() => expect(getByTestId('draft-picked-banner')).toBeTruthy())
     act(() => {
@@ -264,7 +281,7 @@ describe('DraftScreen', () => {
     let resolvePick: (v: unknown) => void = () => {}
     mockSendCardPick.mockImplementationOnce(() => new Promise((r) => { resolvePick = r }))
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container, queryByTestId } = render(<DraftScreen />)
+    const { container, queryByTestId } = await renderDraft()
     void fireEvent.click(container.querySelector('[data-testid="draft-card"]') as HTMLButtonElement)
     act(() => {
       setState({
@@ -294,7 +311,7 @@ describe('DraftScreen', () => {
 
   it('right click triggers sendCardMark', async () => {
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container } = render(<DraftScreen />)
+    const { container } = await renderDraft()
     const card = container.querySelector('[data-testid="draft-card"]') as HTMLButtonElement
     expect(card).toBeTruthy()
     await fireEvent.contextMenu(card)
@@ -317,13 +334,13 @@ describe('DraftScreen', () => {
         }),
       },
     })
-    const { container } = render(<DraftScreen />)
+    const { container } = await renderDraft()
     await waitFor(() => expect(container.textContent).toContain('Mock Card'))
     await fireEvent.click(container.querySelector('[data-testid="draft-card"]') as HTMLButtonElement)
     await waitFor(() => expect(container.textContent).toContain('Has elegido Mock Card'))
   })
 
-  it('TRN-21: picks are drawn as a Deck fan next to a Sideboard fan', () => {
+  it('TRN-21: picks are drawn as a Deck fan next to a Sideboard fan', async () => {
     setState({
       lastDraftMethod: 'DRAFT_PICK',
       draft: {
@@ -338,7 +355,7 @@ describe('DraftScreen', () => {
         }),
       },
     })
-    const { getByTestId } = render(<DraftScreen />)
+    const { getByTestId } = await renderDraft()
     expect(getByTestId('draft-picks').querySelector('[data-arena-zone="deck"]')).toBeTruthy()
     expect(getByTestId('draft-sideboard').querySelector('[data-arena-zone="side"]')).toBeTruthy()
     expect(zoneIds('deck')).toEqual(['p-1'])
@@ -347,7 +364,7 @@ describe('DraftScreen', () => {
 
   it('calls setBoosterLoaded on mount when booster exists', async () => {
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    render(<DraftScreen />)
+    await renderDraft()
     await waitFor(() => expect(mockSetBoosterLoaded).toHaveBeenCalledWith('draft-1'))
   })
 
@@ -366,7 +383,7 @@ describe('DraftScreen', () => {
         }),
       },
     })
-    const { container } = render(<DraftScreen />)
+    const { container } = await renderDraft()
     clickFace('p-1')
     expect(zoneIds('side')).toEqual(['p-1'])
     expect(zoneIds('deck')).toEqual([])
@@ -374,9 +391,9 @@ describe('DraftScreen', () => {
     await waitFor(() => expect(mockSendCardPick).toHaveBeenCalledWith('draft-1', 'c-1', ['p-1']))
   })
 
-  it('TRN-21: clicking a sideboard pick brings it back to the deck', () => {
+  it('TRN-21: clicking a sideboard pick brings it back to the deck', async () => {
     setState({ draft: { draftId: 'draft-1', message: pickedOnlyMessage() } })
-    render(<DraftScreen />)
+    await renderDraft()
     clickFace('p-1')
     expect(zoneIds('side')).toEqual(['p-1'])
     clickFace('p-1')
@@ -384,9 +401,9 @@ describe('DraftScreen', () => {
     expect(zoneIds('side')).toEqual([])
   })
 
-  it('TRN-21: dragging a pick onto the Sideboard fan moves it there', () => {
+  it('TRN-21: dragging a pick onto the Sideboard fan moves it there', async () => {
     setState({ draft: { draftId: 'draft-1', message: pickedOnlyMessage() } })
-    render(<DraftScreen />)
+    await renderDraft()
     dragTo('p-1', 1500, 200)
     expect(zoneIds('side')).toEqual(['p-1'])
     dragTo('p-1', 500, 200)
@@ -404,32 +421,32 @@ describe('DraftScreen', () => {
       },
     })
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    render(<DraftScreen />)
+    await renderDraft()
     dragTo('c-1', 1500, 200)
     await waitFor(() => expect(mockSendCardPick).toHaveBeenCalledWith('draft-1', 'c-1', ['c-1']))
     await waitFor(() => expect(zoneIds('side')).toEqual(['c-1']))
     expect(zoneIds('deck')).toEqual([])
   })
 
-  it('TRN-21: a booster card dropped outside both fans is not picked', () => {
+  it('TRN-21: a booster card dropped outside both fans is not picked', async () => {
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    render(<DraftScreen />)
+    await renderDraft()
     dragTo('c-1', 600, 2000)
     expect(mockSendCardPick).not.toHaveBeenCalled()
   })
 
   it('KEY-12: F9 shows hidden picks again (U9-1)', async () => {
     setState({ draft: { draftId: 'draft-1', message: pickedOnlyMessage() } })
-    render(<DraftScreen />)
+    await renderDraft()
     clickFace('p-1')
     expect(zoneIds('deck')).toEqual([])
     await fireEvent.keyDown(window, { key: 'F9' })
     expect(zoneIds('deck')).toEqual(['p-1'])
   })
 
-  it('TRN-21: the sideboard empties when a new draft starts', () => {
+  it('TRN-21: the sideboard empties when a new draft starts', async () => {
     setState({ draft: { draftId: 'draft-1', message: pickedOnlyMessage() } })
-    render(<DraftScreen />)
+    await renderDraft()
     clickFace('p-1')
     expect(zoneIds('side')).toEqual(['p-1'])
     act(() => setState({ draft: { draftId: 'draft-2', message: pickedOnlyMessage() } }))
@@ -451,9 +468,9 @@ describe('DraftScreen', () => {
     await waitFor(() => expect(mockQuitDraft).toHaveBeenCalledWith('draft-1'))
   })
 
-  it('renders table seats with passing direction (U9-3)', () => {
+  it('renders table seats with passing direction (U9-3)', async () => {
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container, getByTestId } = render(<DraftScreen />)
+    const { container, getByTestId } = await renderDraft()
     const table = getByTestId('draft-table')
     expect(table.textContent).toContain('←')
     expect(table.querySelectorAll('.draft-seat').length).toBe(8)
@@ -462,7 +479,7 @@ describe('DraftScreen', () => {
 
   it('ignores a second pick within the protection window (U9-5)', async () => {
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container } = render(<DraftScreen />)
+    const { container } = await renderDraft()
     const cards = container.querySelectorAll('[data-testid="draft-card"]')
     await fireEvent.click(cards[0] as HTMLButtonElement)
     await fireEvent.click(cards[1] as HTMLButtonElement)
@@ -485,7 +502,7 @@ describe('DraftScreen', () => {
           }),
         },
       })
-      const { container, unmount } = render(<DraftScreen />)
+      const { container, unmount } = await renderDraft()
       expect(container.querySelector('.draft-timer.warn')).toBeTruthy()
       expect(container.querySelector('.draft-timer.urgent')).toBeNull()
       unmount()
@@ -503,7 +520,7 @@ describe('DraftScreen', () => {
           }),
         },
       })
-      const r2 = render(<DraftScreen />)
+      const r2 = await renderDraft()
       expect(r2.container.querySelector('.draft-timer.urgent')).toBeTruthy()
       await waitFor(() => expect(playSpy).toHaveBeenCalledWith('timer_tick', 'game'))
     } finally {
@@ -525,7 +542,7 @@ describe('DraftScreen', () => {
       }),
     }) as unknown as Response)
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container } = render(<DraftScreen />)
+    const { container } = await renderDraft()
     await waitFor(() => {
       const cards = container.querySelectorAll('[data-testid="draft-card"]')
       expect(cards[0].getAttribute('data-card-id')).toBe('c-2')
@@ -547,7 +564,7 @@ describe('DraftScreen', () => {
       }),
     }) as unknown as Response)
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container } = render(<DraftScreen />)
+    const { container } = await renderDraft()
     await waitFor(() => {
       const items = container.querySelectorAll('[data-testid="draft-helper-item"]')
       expect(items.length).toBe(2)
@@ -561,7 +578,7 @@ describe('DraftScreen', () => {
     expect(container.querySelector('[data-card-id="c-1"].is-advised')).toBeNull()
 
     cleanup()
-    const again = render(<DraftScreen />)
+    const again = await renderDraft()
     await waitFor(() => expect(again.container.querySelector('[data-testid="draft-card"]')).toBeTruthy())
     expect(again.container.querySelector('[data-testid="draft-helper"]')).toBeNull()
     fireEvent.click(again.container.querySelector('[data-testid="draft-helper-show"]') as HTMLButtonElement)
@@ -571,7 +588,7 @@ describe('DraftScreen', () => {
   it('pick rechazado muestra aviso visible (antes: silencio)', async () => {
     mockSendCardPick.mockResolvedValueOnce({ ok: false, error: 'rejected' })
     setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-    const { container } = render(<DraftScreen />)
+    const { container } = await renderDraft()
     await fireEvent.click(container.querySelector('[data-testid="draft-card"]') as HTMLButtonElement)
     await waitFor(() => expect(container.querySelector('[data-testid="draft-pick-error"]')).toBeTruthy())
     expect(mockSetBoosterLoaded).toHaveBeenCalledWith('draft-1')
@@ -582,7 +599,7 @@ describe('DraftScreen', () => {
     try {
       mockSendCardPick.mockImplementationOnce(() => new Promise(() => {}))
       setState({ draft: { draftId: 'draft-1', message: makeDraftMessage() }, lastDraftMethod: 'DRAFT_PICK' })
-      const { container } = render(<DraftScreen />)
+      const { container } = await renderDraft()
       const card = container.querySelector('[data-testid="draft-card"]') as HTMLButtonElement
       fireEvent.click(card)
       expect(card.disabled).toBe(true)
@@ -614,7 +631,7 @@ describe('DraftScreen', () => {
           }),
         },
       })
-      const { container } = render(<DraftScreen />)
+      const { container } = await renderDraft()
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2500)
       })
@@ -628,12 +645,12 @@ describe('DraftScreen', () => {
     }
   })
 
-  it('muestra aviso si el draft lleva parado (watchdog de cuña)', () => {
+  it('muestra aviso si el draft lleva parado (watchdog de cuña)', async () => {
     setState({
       draft: { draftId: 'draft-1', message: makeDraftMessage() },
       lastDraftEventAt: Date.now() - 200000,
     })
-    const { queryByTestId } = render(<DraftScreen />)
+    const { queryByTestId } = await renderDraft()
     expect(queryByTestId('draft-stalled')).toBeTruthy()
     cleanup()
     reset()
@@ -641,7 +658,7 @@ describe('DraftScreen', () => {
       draft: { draftId: 'draft-1', message: makeDraftMessage() },
       lastDraftEventAt: Date.now(),
     })
-    const fresh = render(<DraftScreen />)
+    const fresh = await renderDraft()
     expect(fresh.queryByTestId('draft-stalled')).toBeNull()
   })
 
@@ -651,9 +668,75 @@ describe('DraftScreen', () => {
       tournament: { tournamentId: 't-9', view: {} },
       lastDraftEventAt: Date.now() - 200000,
     } as never)
-    const { getByTestId } = render(<DraftScreen />)
+    const { getByTestId } = await renderDraft()
     await fireEvent.click(getByTestId('draft-retry'))
     expect(mockJoinTournament).toHaveBeenCalledWith('t-9')
     expect(mockJoinDraft).toHaveBeenCalledWith('draft-9')
+  })
+
+  describe('TRN-22: the pack is ordered once', () => {
+    const PACK = {
+      'c-1': { id: 'c-1', expansionSetCode: 'TRN', cardNumber: '1' },
+      'c-2': { id: 'c-2', expansionSetCode: 'TRN', cardNumber: '2' },
+      'c-3': { id: 'c-3', expansionSetCode: 'TRN', cardNumber: '3' },
+    }
+    const deal = (booster: Record<string, unknown>) => setState({
+      lastDraftMethod: 'DRAFT_PICK',
+      draft: { draftId: 'draft-1', message: makeDraftMessage({ draftPickView: { booster, picks: {}, picking: true, timeout: 60 } as DraftClientMessage['draftPickView'] }) },
+    })
+    let answer: Map<string, (rarity: string | null) => void>
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      answer = new Map()
+      vi.spyOn(scryfallCards, 'fetchCardJson').mockImplementation((card) => new Promise((resolve) => {
+        answer.set(card.cardNumber!, (rarity) => resolve(rarity ? ({ name: `Card ${card.cardNumber}`, rarity, type_line: 'Creature' } as never) : null))
+      }))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    const reply = (num: string, rarity: string | null) => act(async () => { answer.get(num)!(rarity); await Promise.resolve() })
+
+    it('TRN-22: it is not shown until every rarity is in, and then in its order', async () => {
+      deal(PACK)
+      render(<DraftScreen />)
+      await reply('1', 'mythic')
+      await reply('2', 'common')
+      expect(boosterIds()).toEqual([])
+      await reply('3', 'uncommon')
+      expect(boosterIds()).toEqual(['c-2', 'c-3', 'c-1'])
+    })
+
+    it('TRN-22: a card with no answer does not hold the pack', async () => {
+      deal(PACK)
+      render(<DraftScreen />)
+      await reply('1', 'rare')
+      await reply('2', null)
+      await reply('3', 'common')
+      expect(boosterIds()).toEqual(['c-2', 'c-3', 'c-1'])
+    })
+
+    it('TRN-22: after the wait it is shown, and a rarity that arrives late moves nothing', async () => {
+      deal(PACK)
+      render(<DraftScreen />)
+      await reply('1', 'mythic')
+      await act(async () => { await vi.advanceTimersByTimeAsync(PACK_ORDER_WAIT_MS) })
+      const shown = boosterIds()
+      expect(shown).toEqual(['c-2', 'c-3', 'c-1'])
+      await reply('2', 'rare')
+      await reply('3', 'common')
+      expect(boosterIds()).toEqual(shown)
+    })
+
+    it('TRN-22: what is left of the pack on screen keeps its order', async () => {
+      deal(PACK)
+      render(<DraftScreen />)
+      await act(async () => { await vi.advanceTimersByTimeAsync(PACK_ORDER_WAIT_MS) })
+      await reply('1', 'mythic')
+      await reply('2', 'rare')
+      await reply('3', 'common')
+      act(() => deal({ 'c-1': PACK['c-1'], 'c-3': PACK['c-3'] }))
+      expect(boosterIds()).toEqual(['c-1', 'c-3'])
+    })
   })
 })

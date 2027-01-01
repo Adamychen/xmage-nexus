@@ -4,7 +4,7 @@ import type { CardView, PermanentView } from '../net/types'
 import { cardName, getSourceCardName, hiddenFaceDownName, isAbilityCard } from '../cards/cardImages'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
 import { isSidewaysCard } from '../cards/sidewaysCard'
-import { activeCardFace } from './cardFaces'
+import { activeCardFace, cardBeforeCopy, hasOtherFace, isBackFaceShown, isFlipCard, isUpsideDown } from './cardFaces'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
 import FormattedText from '../game/FormattedText'
@@ -12,6 +12,8 @@ import { ManaCost } from '../decks/ArenaManaSymbols'
 import CounterMark from './CounterMark'
 import { isSaga, sagaChapter, sagaChapters } from './saga'
 import SagaTrack from './SagaTrack'
+import RoomLocks from './RoomLocks'
+import { roomDoorsOf } from '../game/rooms'
 import AbilityCard from './AbilityCard'
 import { counterTip } from './counterName'
 import { DefensePlate, LoyaltyPlate } from './StatPlate'
@@ -98,7 +100,7 @@ export default function FloatingCardPreview({
     return () => window.removeEventListener('pointermove', onMove)
   }, [card, anchorRect, prefersReducedMotion])
 
-  const hasSecondFace = !card?.faceDown && (!!card?.secondCardFace || !!card?.transformable || !!card?.alternateName)
+  const hasSecondFace = hasOtherFace(card)
 
   useEffect(() => {
     if (!hasSecondFace) return
@@ -127,6 +129,7 @@ export default function FloatingCardPreview({
   }
 
   const sideways = cardRender !== 'rendered' && isSidewaysCard(activeCard)
+  const roomDoors = sideways ? roomDoorsOf(activeCard) : null
   const base = previewBase(sideways)
   let style: React.CSSProperties = {}
   const hasKeywords = keywords.length > 0
@@ -228,6 +231,10 @@ export default function FloatingCardPreview({
     .filter((c) => !plusMinus.includes(c))
     .reduce((sum, c) => sum + c.count, 0)
 
+  const faceLabel = cardBeforeCopy(card)
+    ? t('dialogs', showBackFace ? 'card_inspect_original' : 'card_inspect_copy')
+    : isFlipCard(card) ? name : t('wiki', isBackFaceShown(card, showBackFace) ? 'face_back' : 'face_front')
+
   const isNearRightEdge = style.left ? parseInt(String(style.left), 10) + (base.width + KEYWORDS_BASE_WIDTH) * scale > (boardRect?.width ?? window.innerWidth) - 20 : false
 
   return (
@@ -242,7 +249,7 @@ export default function FloatingCardPreview({
           {hasSecondFace && (
             <div className="floating-card-flip-badge" title={t('wiki', 'flip_hint')}>
               <span className="flip-icon"><Icon name="refresh" size={12} /></span>
-              <span className="flip-label">{showBackFace ? t('wiki', 'face_back') : t('wiki', 'face_front')} (Shift / F)</span>
+              <span className="flip-label">{faceLabel} (Shift / F)</span>
             </div>
           )}
 
@@ -250,7 +257,8 @@ export default function FloatingCardPreview({
             <RenderedCard card={activeCard} />
           ) : imgUrl ? (
             <>
-              <img src={imgUrl} alt={name} className={`floating-card-img${sideways ? ' sideways-art' : ''}`} draggable={false} />
+              <img src={imgUrl} alt={name} className={`floating-card-img${sideways ? ' sideways-art' : ''}${isUpsideDown(card, showBackFace) ? ' flipped-art' : ''}`} draggable={false} />
+              {roomDoors && <RoomLocks doors={roomDoors} />}
               <div className="floating-card-foil" aria-hidden="true" />
               <div className="floating-card-glare" aria-hidden="true" />
             </>
@@ -269,7 +277,7 @@ export default function FloatingCardPreview({
               )}
               {rules.length > 0 && (
                 <div className="floating-card-rules">
-                  <FormattedText text={rules.join('\n')} cardName={name} />
+                  <FormattedText text={rules.join('\n')} cardName={name} cardId={activeCard.id} />
                 </div>
               )}
             </div>

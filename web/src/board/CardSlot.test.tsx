@@ -1,11 +1,18 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { act, StrictMode } from 'react'
+import { act, StrictMode, type ReactElement } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import CardSlot from './CardSlot'
+import HintPlate from './HintPlate'
+import { HintPlateContext } from './hintPlateContext'
 import type { PermanentView } from '../net/types'
 import type { FeedbackPrompt } from '../game/feedback'
 import { getState, setState, setSetting } from '../state/store'
 import { perfClear, perfEntries } from '../system/perfProbe'
+import '../cards/tokenTable'
+import { cardShapesGameView } from '../__fixtures__/cardShapes'
+
+const shape = (name: string): PermanentView =>
+  Object.values(cardShapesGameView().players![0].battlefield!).find((p) => p.name === name)!
 
 vi.mock('./cardPositionRegistry', () => ({
   getPreviousCardPosition: vi.fn(() => undefined),
@@ -265,36 +272,27 @@ describe('CardSlot', () => {
     expect(badge?.getAttribute('aria-label')).toContain('Grizzly Bears')
   })
 
-  it('renders a room-door badge from sniffed unlock broadcasts', () => {
-    const card = {
-      id: 'r1',
-      name: 'Dollhouse of Horrors',
-      cardTypes: ['Enchantment'],
-      subTypes: ['Room'],
-    } as unknown as PermanentView
-    setState({ gameId: 'g-room', roomDoors: {} })
-    const { container, rerender } = render(<CardSlot card={card} />)
+  it('BRD-83: a Room lying down has its locked door under a lock, and no badge or face mark over it', () => {
+    const { container } = render(<CardSlot card={shape('Walk-In Closet')} sideways />)
+    expect([...container.querySelectorAll('.room-lock')].map((el) => el.getAttribute('data-room-lock'))).toEqual(['right'])
     expect(container.querySelector('.designation-badge.is-room')).toBeNull()
-    act(() => {
-      setState({ roomDoors: { 'g-room‖dollhouse of horrors': { left: true, right: false } } })
-    })
-    rerender(<CardSlot card={card} />)
-    const badge = container.querySelector('.designation-badge.is-room')
-    expect(badge).not.toBeNull()
-    expect(badge?.textContent).toBe('L')
-    expect(badge?.getAttribute('aria-label')).toContain('L')
+    expect(container.querySelector('.card-transform-badge')).toBeNull()
   })
 
-  it('renders no room-door badge on non-Room cards with a colliding name', () => {
-    const card = {
-      id: 'r2',
-      name: 'Dollhouse of Horrors',
-      cardTypes: ['Enchantment'],
-      subTypes: ['Saga'],
-    } as unknown as PermanentView
-    setState({ gameId: 'g-room', roomDoors: { 'g-room‖dollhouse of horrors': { left: true, right: true } } })
-    const { container } = render(<CardSlot card={card} />)
-    expect(container.querySelector('.designation-badge.is-room')).toBeNull()
+  it('BRD-83: a Room that stands, compact or rendered, tells its two doors on a badge', () => {
+    const { container } = render(<CardSlot card={shape('Walk-In Closet')} compact />)
+    const badge = container.querySelector('.designation-badge.is-room')!
+    expect([...badge.querySelectorAll('.room-door')].map((el) => el.getAttribute('data-open'))).toEqual(['true', 'false'])
+    expect(badge.getAttribute('aria-label')).toBe('Puerta izquierda abierta, derecha cerrada')
+    expect(container.querySelector('.room-lock')).toBeNull()
+  })
+
+  it('BRD-83: a Room in hand and a card that is not a Room say nothing of doors', () => {
+    for (const card of [shape('Walk-In Closet').original as unknown as PermanentView, shape('Wizard Class')]) {
+      const { container, unmount } = render(<CardSlot card={card} />)
+      expect(container.querySelector('.is-room, .room-lock')).toBeNull()
+      unmount()
+    }
   })
 
   it('BRD-64: a token on the table carries its tag; a copy of a real card does not', () => {
@@ -525,6 +523,17 @@ describe('CardSlot target feedback (C1)', () => {
     expect(stateOf({ isTarget: true, isPlayable: true }), 'the question wins over what you could cast').toBe('target')
     expect(stateOf({ isChosen: true, isTarget: true, isPlayable: true }), 'your own answer wins over both').toBe('chosen')
     expect(stateOf({}), 'a card at rest carries no state at all').toBeNull()
+  })
+
+  it('MNA-15: a source of the hovered card is marked over playable, and never over a question', () => {
+    const stateOf = (props: Record<string, boolean>) =>
+      render(<CardSlot card={target} {...props} />).container.querySelector('.card-slot')!.getAttribute('data-state')
+    setState({ manaPreview: ['tgt-1'] })
+    expect(stateOf({ isPlayable: true })).toBe('pays')
+    expect(stateOf({ isTarget: true })).toBe('target')
+    setState({ manaPreview: ['another'] })
+    expect(stateOf({})).toBeNull()
+    setState({ manaPreview: [] })
   })
 
   it('TGT-2: an optional target keeps the static border: no beacon', () => {
@@ -781,6 +790,33 @@ describe('CardSlot hidden name (art branch)', () => {
     const card = { id: 'fd1', name: 'Secret Plans' } as unknown as PermanentView
     const { container } = render(<CardSlot card={card} faceDown />)
     expect(container.querySelector('.visually-hidden')).toBeNull()
+  })
+})
+
+it('BRD-86: the mark of a transformed card is not the moon of the day and night', () => {
+  const { container } = render(<CardSlot card={shape('Insectile Aberration')} />)
+  const mark = container.querySelector('.card-transform-badge.is-transformed')
+  expect(mark?.querySelector('svg')?.getAttribute('class')).toContain('lucide-refresh-cw')
+})
+
+it('BRD-42: a Class says its level once, on its badge', () => {
+  const { container } = render(<CardSlot card={shape('Wizard Class')} />)
+  expect(container.querySelector('.designation-badge.is-classlevel')?.textContent).toContain('2')
+  expect(container.querySelector('.card-icon.ability')).toBeNull()
+})
+
+describe('CRD-24: a flipped flip card', () => {
+  afterEach(cleanup)
+
+  it('CRD-24: shows its printed 3/4 with no bonus and no sun or moon, for it has one face', () => {
+    const { container } = render(<CardSlot card={shape('Kenzo the Hardhearted')} showPt />)
+    expect([...container.querySelectorAll('.pt-value')].map((el) => [el.textContent, el.getAttribute('data-trend')])).toEqual([['3', 'same'], ['4', 'same']])
+    expect(container.querySelector('.card-transform-badge')).toBeNull()
+  })
+
+  it('CRD-24: a bonus over the printed 3/4 still reads as one', () => {
+    const { container } = render(<CardSlot card={{ ...shape('Kenzo the Hardhearted'), power: '5' }} showPt />)
+    expect([...container.querySelectorAll('.pt-value')].map((el) => el.getAttribute('data-trend'))).toEqual(['up', 'same'])
   })
 })
 
@@ -1189,5 +1225,83 @@ describe("the badge of a battle's defense", () => {
     const tip = badge?.getAttribute('title') ?? badge?.getAttribute('aria-label') ?? badge?.textContent ?? ''
     expect(tip, 'the badge names the defense, in whichever language the suite runs').toMatch(/^(Defensa|Defense): 4$/)
     expect(tip).not.toMatch(/Da[ñn]o|Damage/)
+  })
+})
+
+describe('BRD-82: the number of a condition on the card', () => {
+  const stomper = (over: Record<string, unknown> = {}) =>
+    ({
+      id: '5b2f0000', name: 'Topiary Stomper', cardTypes: ['Creature'], power: '4', toughness: '4',
+      rules: ['Vigilance', '<br/><hintstart/>', 'Lands you control: 4'],
+      ...over,
+    }) as unknown as PermanentView
+  const renderInGame = (card: ReactElement) =>
+    render(<HintPlateContext.Provider value={(props) => <HintPlate {...props} />}>{card}</HintPlateContext.Provider>)
+  const plate = (c: HTMLElement) => c.querySelector<HTMLElement>('.hint-value')
+
+  it('BRD-82: draws the number over the power and toughness and says what it counts', () => {
+    const { container } = renderInGame(<CardSlot card={stomper()} showPt />)
+    expect(plate(container)?.textContent).toBe('4')
+    expect(plate(container)?.getAttribute('aria-label')).toBe('Lands you control: 4')
+    expect(plate(container)?.className).toContain('over-stat')
+  })
+
+  it('BRD-82: only a game gives the number, not the draft nor the settings', () => {
+    expect(plate(render(<CardSlot card={stomper()} showPt />).container)).toBeNull()
+  })
+
+  it('BRD-82: takes the corner itself on a card that prints nothing there', () => {
+    const { container } = renderInGame(<CardSlot card={stomper({ cardTypes: ['Enchantment'], power: undefined, toughness: undefined })} />)
+    expect(plate(container)?.className).not.toContain('over-stat')
+  })
+
+  it('BRD-82: draws the first of several numbers and lists them all in the tooltip', () => {
+    const { container } = renderInGame(
+      <CardSlot card={stomper({ rules: ['<br/><hintstart/>', 'Lands you control: 4', 'Creatures you control: 9'] })} showPt />,
+    )
+    expect(container.querySelectorAll('.hint-value')).toHaveLength(1)
+    expect(plate(container)?.textContent).toBe('4')
+    expect(plate(container)?.getAttribute('aria-label')).toBe('Lands you control: 4: Creatures you control: 9')
+  })
+
+  it('BRD-82: marks a zero, so it can be drawn dimmed', () => {
+    const { container } = renderInGame(<CardSlot card={stomper({ rules: ['<br/><hintstart/>', 'Devotion to red: 0'] })} showPt />)
+    expect(plate(container)?.textContent).toBe('0')
+    expect(plate(container)?.className).toContain('is-zero')
+  })
+
+  it('BRD-82: says nothing on a card with no count, nor on a face-down one', () => {
+    expect(plate(renderInGame(<CardSlot card={stomper({ rules: ['Vigilance'] })} showPt />).container)).toBeNull()
+    expect(plate(renderInGame(<CardSlot card={stomper({ faceDown: true, morphed: true })} showPt />).container)).toBeNull()
+  })
+})
+
+describe('BRD-89: a face-down permanent says how it is face down once', () => {
+  const name = (container: HTMLElement) => container.querySelector('.compact-name, .rc-name')?.textContent
+  const label = (container: HTMLElement) => container.querySelector('.facedown-type-badge')?.textContent
+  const manifest = () => Object.values(cardShapesGameView().players![1].battlefield!).find((p) => p.manifested)!
+
+  it('BRD-89: a compact tile has the label, and names the card only to who may look at it', async () => {
+    const mine = render(<CardSlot card={shape('Disguise: Unyielding Gatekeeper')} compact />)
+    await act(async () => {})
+    expect([label(mine.container), name(mine.container)]).toEqual(['Disguise', 'Unyielding Gatekeeper'])
+    const theirs = render(<CardSlot card={manifest()} compact />)
+    await act(async () => {})
+    expect([label(theirs.container), name(theirs.container)]).toEqual(['Manifest', ''])
+  })
+
+  it('BRD-89: drawn as text it says it in its name, and is drawn so from the start', () => {
+    setSetting('cardRender', 'rendered')
+    try {
+      const mine = render(<CardSlot card={shape('Disguise: Unyielding Gatekeeper')} />)
+      expect(mine.container.querySelector('[data-sleeve-id]')).toBeNull()
+      expect([label(mine.container), name(mine.container)]).toEqual([undefined, 'Disguise: Unyielding Gatekeeper'])
+      const theirs = render(<CardSlot card={manifest()} />)
+      expect([label(theirs.container), name(theirs.container)]).toEqual([undefined, 'Manifest'])
+      const unknown = render(<CardSlot card={{ ...manifest(), manifested: false, name: '', displayName: '', expansionSetCode: '', imageFileName: '' }} />)
+      expect(unknown.container.querySelector('[data-sleeve-id]')).not.toBeNull()
+    } finally {
+      setSetting('cardRender', 'image')
+    }
   })
 })

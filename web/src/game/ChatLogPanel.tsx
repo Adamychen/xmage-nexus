@@ -4,7 +4,7 @@ import IconButton from '../ui/IconButton'
 import CloseButton from '../ui/CloseButton'
 import ActionFeed from './ActionFeed'
 import GameChat from './GameChat'
-import { useChatUnread } from './GameDrawer'
+import { useChatUnread } from './useChatUnread'
 import { DrawerHeadSlotContext } from './drawerHeadSlot'
 import './ChatLogPanel.css'
 

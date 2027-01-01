@@ -40,13 +40,40 @@
   object-position: 50% 35%;
 }
 
-.flying-card-fallback {
-  color: var(--fg-hi);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  text-align: center;
-  padding: var(--sp-1h);
-  text-shadow: 0 2px 4px var(--shade-5);
+/* FX-21: a back is only a back: the sheen comes with the face. */
+.flying-card-item.shows-back .flying-card-glow {
+  display: none;
+}
+
+.flying-card-item.is-sharp {
+  border-radius: 6% / 4.3%;
+}
+
+/* The clone turns whole, its glow with it; inside, one side takes the place of the other halfway. */
+.flying-card-item.is-turning-up {
+  animation: flightTurnUp calc(260ms / var(--fx-speed, 1)) ease-in-out both;
+}
+
+.flying-card-item.is-turning-up .face-turn-in {
+  animation: flightFaceShows calc(260ms / var(--fx-speed, 1)) step-end both;
+}
+
+.flying-card-item.is-turning-up .face-turn-out {
+  animation: flightBackHides calc(260ms / var(--fx-speed, 1)) step-end both;
+}
+
+@keyframes flightTurnUp {
+  50% { scale: 0 1; }
+}
+
+@keyframes flightFaceShows {
+  0% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+
+@keyframes flightBackHides {
+  0% { opacity: 1; }
+  50%, 100% { opacity: 0; }
 }
 
 .flying-card-glow {
@@ -201,22 +228,6 @@
   100% { filter: grayscale(0.6) sepia(0.6) hue-rotate(-40deg) brightness(0.3); }
 }
 
-.flight-phase .flying-card-img {
-  animation: flightPhaseOut var(--flight-dur, 600ms) ease-in both;
-}
-
-.flight-phase .flying-card-glow {
-  background: repeating-linear-gradient(0deg, rgb(var(--mana-u-rgb) / 0.45) 0 3px, transparent 3px 7px);
-  animation: flightFadeGlow var(--flight-dur, 600ms) ease-in both;
-}
-
-@keyframes flightPhaseOut {
-  0% { opacity: 1; filter: none; translate: 0 0; }
-  30% { opacity: 0.8; filter: hue-rotate(40deg) saturate(1.4); translate: 3px 0; }
-  45% { translate: -3px 0; }
-  100% { opacity: 0; filter: hue-rotate(80deg) blur(2px) brightness(1.6); translate: 0 0; }
-}
-
 .flying-card-item.flight-copy {
   opacity: 0.85;
   border-color: rgb(var(--mana-u-rgb) / 0.9);
@@ -366,7 +377,6 @@
 
 html.fx-off .flight-mutate .flying-card-img,
 html.fx-off .flight-sacrifice .flying-card-img,
-html.fx-off .flight-phase .flying-card-img,
 html.fx-off .flight-copy .flying-card-img,
 html.fx-off .flight-exile .flying-card-img {
   animation: none !important;

@@ -20,6 +20,10 @@ import { ARENA_EASE, fxShake, fxTimeline, gsap } from '../fx/fxEngine'
 import { vfx } from '../fx/vfxEngine'
 import { entranceBase, entranceStage, playEntrance, type Entrance } from './entranceFlight'
 import { entranceName } from './grandEntry'
+import RenderedCard from '../cards/rendered/RenderedCard'
+import { useSettings } from '../state/store'
+import PlayedBack from './PlayedBack'
+import { usePlayedFace } from './usePlayedFace'
 import { getState } from '../state/state'
 import { isBlockingModal } from '../state/selectors'
 import type { AppState } from '../state/state'
@@ -135,7 +139,15 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
   const nameRef = useRef<HTMLDivElement>(null)
   const resolvedUrl = useCardImageUrl(flight.card)
   const lastSeen = useMemo(() => getPreviousCardImage(String(flight.card.id ?? '')), [flight.card.id])
-  const imgUrl = resolvedUrl ?? lastSeen ?? (flight.card.faceDown === true ? CARD_BACK_URL : null)
+  const picture = resolvedUrl ?? lastSeen
+  const turns = flight.reveal || flight.conceal
+  const drawnAsText = useSettings().cardRender === 'rendered' && !flight.fromCompact && !flight.toCompact
+  // A card drawn as text has nothing to wait for, and one that took off as text lands as it.
+  const [asText] = useState(drawnAsText && !picture)
+  // It may have to be read in the air, so it is drawn as big as it will be seen (the text of a small card is only scaled up).
+  const [sharp] = useState(!picture && flight.card.faceDown !== true && !flight.fromCompact && !flight.toCompact)
+  const imgUrl = asText ? null : picture
+  const { face, from, comingIn } = usePlayedFace(flight.cardId, imgUrl !== null, !drawnAsText && !turns)
   const [cropFailed, setCropFailed] = useState(false)
   const cropUrl = (flight.fromCompact || flight.toCompact) && flight.card.faceDown !== true && !cropFailed
     ? artCropUrl(resolvedUrl)
@@ -147,12 +159,17 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
 
     let toRect = flight.toRect
     const grand = flight.grand
-    const fromRect = grand ? entranceBase(flight.fromRect, entranceStage(grand).height) : flight.fromRect
     const durS = Math.max(0.14, flight.duration / 1000)
     const endRot = destinationRotation(flight)
     const startRot = flight.startRotation ?? (flight.rotated90 ? 90 : 0)
     const entering = flight.variant === 'enter' || flight.variant === 'land'
     const lifted = entering || flight.lift === true
+    const showH = Math.min((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.44, ENTER_SHOW_MAX_H)
+    // Not the size of this trip's end: it can be sent on to a bigger place halfway.
+    const tallest = Math.max(toRect.height, showH)
+    const fromRect = grand
+      ? entranceBase(flight.fromRect, entranceStage(grand).height)
+      : sharp && tallest > flight.fromRect.height ? entranceBase(flight.fromRect, tallest) : flight.fromRect
     const rank = entering ? enterRank(flight.card) : null
     const color = vfxColorOf(flight.card, rank ? 'gold' : 'brand')
 
@@ -196,7 +213,6 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
         lands: () => flight.grand !== undefined,
       })
     } else if (lifted) {
-      const showH = Math.min((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.44, ENTER_SHOW_MAX_H)
       const showW = showH * FLIGHT_CARD_ASPECT
       const showScale = Math.min(showW / m.w, showH / m.h)
       const showX = (typeof window !== 'undefined' ? window.innerWidth : 1200) / 2 - m.w / 2
@@ -394,9 +410,8 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
       tl.kill()
       gsap.killTweensOf(el)
     }
-  }, [flight])
+  }, [flight, sharp])
 
-  const turns = flight.reveal || flight.conceal
   useLayoutEffect(() => {
     if (!turns || !elRef.current) return
     const elapsed = Math.min(flight.duration, Math.max(0, performance.now() - flight.startTime))
@@ -422,15 +437,16 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
   const card = (
     <div
       ref={elRef}
-      className={`flying-card-item${flight.variant ? ` flight-${flight.variant}` : ''}${flight.trail ? ` flight-trail-${flight.trail}` : ''}${rankClass}${flight.grand ? ' flight-grand' : ''}${flight.reveal ? ' flight-reveal' : ''}${flight.conceal ? ' flight-conceal' : ''}`}
+      className={`flying-card-item${flight.variant ? ` flight-${flight.variant}` : ''}${flight.trail ? ` flight-trail-${flight.trail}` : ''}${rankClass}${flight.grand ? ' flight-grand' : ''}${flight.reveal ? ' flight-reveal' : ''}${flight.conceal ? ' flight-conceal' : ''}${sharp ? ' is-sharp' : ''}${face === 'back' ? ' shows-back' : ''}${from === 'back' && comingIn === ' face-turn-in' ? ' is-turning-up' : ''}`}
       data-flight-id={flight.flightId}
       style={flightStyle}
     >
       {flight.card.faceDown === true ? (
         <img src={CARD_BACK_URL} alt="" className="flying-card-img" draggable={false} />
-      ) : imgUrl ? (
+      ) : face === 'picture' && imgUrl ? (
         <>
-          <img src={imgUrl} alt={flight.card.name || 'Card'} className={`flying-card-img${turns ? ' flying-card-face' : ''}`} />
+          {from === 'text' && <RenderedCard card={flight.card} className="played-under" />}
+          <img src={imgUrl} alt={flight.card.name || 'Card'} className={`flying-card-img${turns ? ' flying-card-face' : comingIn}`} />
           {cropUrl && (
             <img
               ref={cropRef}
@@ -443,8 +459,11 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
             />
           )}
         </>
-      ) : (
-        <div className={`flying-card-fallback${turns ? ' flying-card-face' : ''}`}>{flight.card.name || 'Magic Card'}</div>
+      ) : face === 'text' ? (
+        <RenderedCard card={flight.card} className={turns ? 'flying-card-face' : comingIn.trim()} />
+      ) : null}
+      {flight.card.faceDown !== true && (face === 'back' || from === 'back') && (
+        <PlayedBack playerId={flight.card.controllerId ?? flight.card.sourceCard?.controllerId} leaving={face !== 'back'} />
       )}
       {turns && <img src={CARD_BACK_URL} alt="" className="flying-card-img flying-card-back-cover" draggable={false} />}
       <div className="flying-card-glow" />

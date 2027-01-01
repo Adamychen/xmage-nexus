@@ -57,19 +57,17 @@ describe('CommandZone', () => {
     }
   })
 
-  it('renders commanders and emblems as compact tiles with the compact card style', () => {
+  it('renders commanders as compact tiles with the compact card style', () => {
     const fakePlayer: Partial<PlayerView> = {
       name: 'Player1',
       commandList: [
         { id: 'cmd-1', name: 'Krenko, Mob Boss', manaValue: 4, mageObjectType: 'COMMANDER' } as any,
-        { id: 'emb-1', name: 'Emblem Gideon', mageObjectType: 'EMBLEM' } as any,
       ],
     }
 
     const { container, rerender } = render(<CommandZone player={fakePlayer as PlayerView} side="my" compactCards />)
     expect(container.querySelector('.command-zone.art-tiles')).not.toBeNull()
     expect(container.querySelector('[data-card-id="cmd-1"]')?.classList.contains('is-compact')).toBe(true)
-    expect(container.querySelector('[data-card-id="emb-1"]')?.classList.contains('is-compact')).toBe(true)
 
     rerender(<CommandZone player={fakePlayer as PlayerView} side="my" />)
     expect(container.querySelector('.command-zone.art-tiles')).toBeNull()
@@ -166,31 +164,19 @@ describe('CommandZone', () => {
     expect(container.querySelectorAll('.commander-badge .commander-mark').length).toBe(2)
   })
 
-  it('renders emblems stack when helperCards has emblems', () => {
-    const fakePlayer: Partial<PlayerView> = {
+  it('BRD-78: draws the commander and leaves emblems and planes to the plaques', () => {
+    const player = {
       name: 'Player1',
-      helperCards: {
-        'emblem-1': {
-          id: 'emblem-1',
-          name: 'Emblem - Teferi, Hero of Dominaria',
-          manaValue: 0,
-          mageObjectType: 'EMBLEM',
-        },
-        'emblem-2': {
-          id: 'emblem-2',
-          name: 'Emblem - Chandra, Torch of Defiance',
-          manaValue: 0,
-          mageObjectType: 'EMBLEM',
-        },
-      },
-    }
-
-    const { container, getByText } = render(
-      <CommandZone player={fakePlayer as PlayerView} side="my" />
-    )
-
-    expect(container.querySelector('.emblems-wrap')).not.toBeNull()
-    expect(getByText('2')).not.toBeNull() // 2 emblems count badge
+      commandList: [
+        { id: 'cmd', name: 'Krenko, Mob Boss', mageObjectType: 'COMMANDER' },
+        { id: 'em', name: 'Emblem - Teferi, Hero of Dominaria', mageObjectType: 'EMBLEM' },
+        { id: 'pl', name: 'Plane - Akoum', expansionSetCode: 'PCA', rules: [] },
+      ],
+    } as unknown as PlayerView
+    const { container } = render(<CommandZone player={player} side="my" />)
+    expect([...container.querySelectorAll('[data-card-id]')].map((el) => el.getAttribute('data-card-id'))).toEqual(['cmd'])
+    const { container: noCommander } = render(<CommandZone player={{ ...player, commandList: (player.commandList as unknown[]).slice(1) } as PlayerView} side="my" />)
+    expect(noCommander.firstChild).toBeNull()
   })
 
   it('filters out XMage internal system helper emblems like Day/Night trackers', () => {
@@ -276,12 +262,5 @@ describe('CommandZone commander tax pip (real server shape)', () => {
     const { container } = render(<CommandZone player={player} side="opp" />)
     expect(container.querySelector('.commander-badge')).not.toBeNull()
     expect(container.querySelector('[data-testid="commander-tax"]')).toBeNull()
-  })
-  it('draws a plane (a PlaneView, universal) only on my side', () => {
-    const player = { name: 'Player1', commandList: [{ id: 'pl', name: 'Plane - Akoum', expansionSetCode: 'PCA', rules: [] }] } as unknown as PlayerView
-    const mine = render(<CommandZone player={player} side="my" />)
-    expect(mine.container.querySelector('.plane-slot[data-card-id="pl"]')).not.toBeNull()
-    const theirs = render(<CommandZone player={player} side="opp" />)
-    expect(theirs.container.firstChild).toBeNull()
   })
 })

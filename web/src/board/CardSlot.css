@@ -362,9 +362,35 @@ html.fx-off .player-info-bar.gained-life {
   z-index: 15;
 }
 
-/* Phasing in: the permanent fades up from translucent, scan lines sliding off it. */
+/* Phasing (BRD-84): the permanent fades in its place, scan lines and all, and fades back up. */
+@keyframes phaseOut {
+  30% { filter: hue-rotate(40deg) saturate(1.4); translate: 3px 0; }
+  45% { translate: -3px 0; }
+  70% { filter: hue-rotate(80deg) blur(1px) brightness(1.4); translate: 0 0; }
+}
+
+@keyframes phaseOutCard {
+  from { opacity: 1; filter: none; }
+}
+
+@keyframes phaseOutVeil {
+  from { opacity: 0; }
+}
+
+.card-slot.fx-phase-out {
+  animation: phaseOut calc(0.6s / var(--fx-speed, 1)) ease-in;
+}
+
+.card-slot.fx-phase-out > :not(.phased-out-veil) {
+  animation: phaseOutCard calc(0.6s / var(--fx-speed, 1)) ease-in;
+}
+
+.card-slot.fx-phase-out > .phased-out-veil {
+  animation: phaseOutVeil calc(0.6s / var(--fx-speed, 1)) ease-in;
+}
+
 @keyframes phaseIn {
-  0% { opacity: 0; filter: hue-rotate(80deg) blur(2px) brightness(1.6); translate: 0 0; }
+  0% { opacity: 0.35; filter: hue-rotate(80deg) blur(2px) brightness(1.6); translate: 0 0; }
   35% { opacity: 0.45; translate: -3px 0; }
   50% { translate: 3px 0; }
   100% { opacity: 1; filter: none; translate: 0 0; }
@@ -422,33 +448,6 @@ html.fx-off .player-info-bar.gained-life {
   animation: animateSettle calc(0.6s / var(--fx-speed, 1)) ease-out;
 }
 
-/* An emblem arrives in the command zone: it pops in with a violet glow. */
-@keyframes emblemPop {
-  0% { scale: 0.2; opacity: 0; filter: brightness(2.2); box-shadow: 0 0 30px 10px rgb(var(--purple-rgb) / 0.9); }
-  45% { scale: 1.14; opacity: 1; }
-  70% { scale: 0.96; }
-  100% { scale: 1; filter: none; }
-}
-
-.card-slot.fx-emblem-pop {
-  animation: emblemPop calc(0.75s / var(--fx-speed, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
-  z-index: 15;
-}
-
-/* Planeswalk: the new plane rolls down into the command zone out of a planar flash. */
-@keyframes planeRoll {
-  0% { rotate: x -100deg; translate: 0 -30%; opacity: 0; filter: brightness(2) hue-rotate(40deg); }
-  40% { opacity: 1; }
-  70% { rotate: x 14deg; translate: 0 0; filter: brightness(1.4); }
-  100% { rotate: x 0deg; filter: none; }
-}
-
-.card-slot.fx-plane-roll {
-  transform-origin: 50% 0;
-  animation: planeRoll calc(0.95s / var(--fx-speed, 1)) cubic-bezier(0.3, 0.7, 0.4, 1) both;
-  z-index: 15;
-}
-
 /* Kamigawa flip cards: the card lifts, turns a half circle on its face and settles, with a flash. */
 @keyframes flipCardLift {
   0%, 100% { scale: 1; filter: none; }
@@ -483,8 +482,6 @@ html.fx-off .player-info-bar.gained-life {
 
 html.fx-off .card-slot.fx-animate-rise,
 html.fx-off .card-slot.fx-animate-settle,
-html.fx-off .card-slot.fx-emblem-pop,
-html.fx-off .card-slot.fx-plane-roll,
 html.fx-off .card-slot.fx-flip-card,
 html.fx-off .card-slot.fx-unflip-card,
 html.fx-off .card-slot.fx-flip-card .card-image,
@@ -492,6 +489,8 @@ html.fx-off .card-slot.fx-unflip-card .card-image,
 html.fx-off .card-slot.fx-attach-glow,
 html.fx-off .card-slot.fx-mutate-merge,
 html.fx-off .card-slot.fx-flicker,
+html.fx-off .card-slot.fx-phase-out,
+html.fx-off .card-slot.fx-phase-out > *,
 html.fx-off .card-slot.fx-phase-in,
 html.fx-off .card-slot.fx-transform-flip,
 html.fx-off .card-slot.fx-face-up,
@@ -505,8 +504,6 @@ html.fx-off .fx-countered-shake {
   .card-slot.fx-flicker,
   .card-slot.fx-mutate-merge,
   .card-slot.fx-animate-rise,
-  .card-slot.fx-emblem-pop,
-  .card-slot.fx-plane-roll,
   .card-slot.fx-flip-card,
   .card-slot.fx-unflip-card {
     animation: transformFlash 300ms ease-out;
@@ -518,6 +515,8 @@ html.fx-off .fx-countered-shake {
     animation: none;
   }
 
+  .card-slot.fx-phase-out,
+  .card-slot.fx-phase-out > *,
   .card-slot.fx-phase-in {
     animation: none;
   }
@@ -547,7 +546,7 @@ html.fx-off .card-slot.stack-source-pulse {
 }
 
 /* BRD-70: what you can do with a card is a ring on its own edge, in one colour at a time. Which
-   colour is decided in `CardSlot` (chosen, then target, then playable) and not by the order of
+   colour is decided in `CardSlot` (chosen, then target, then pays, then playable) and not by the order of
    this sheet, which is what used to decide it. The glow around it is short on purpose: the 14 px
    spill this used to carry was cut by every band (`overflow-y: hidden`) and bled over the
    neighbours of the hand's fan. Inwards nothing is painted: that is where the keyword auras of
@@ -557,6 +556,12 @@ html.fx-off .card-slot.stack-source-pulse {
   --slot-ring: var(--ok);
   --slot-state-rgb: var(--ok-rgb);
   cursor: pointer;
+}
+
+/* MNA-15: what the card under the pointer would tap. White, the one colour no other state has. */
+.card-slot[data-state='pays'] {
+  --slot-ring: var(--fg-hi);
+  --slot-state-rgb: 255 255 255;
 }
 
 .card-slot[data-state='target'] {
@@ -786,6 +791,7 @@ html.fx-off .card-slot.casting-pop {
 /* Placeholder */
 /* CRD-18: like the picture that replaces it, the empty card leaves the press to the slot. */
 .card-placeholder,
+.played-tile,
 .card-slot > .rc {
   pointer-events: none;
 }
@@ -799,6 +805,40 @@ html.fx-off .card-slot.casting-pop {
   padding: var(--sp-2);
   background: linear-gradient(135deg, var(--ink-4) 0%, var(--ink-2) 100%);
   border-radius: var(--r-base);
+}
+
+.played-tile {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  padding-bottom: var(--sp-3);
+  box-sizing: border-box;
+  background: linear-gradient(135deg, rgb(var(--tint-a) / 0.55), rgb(var(--tint-b) / 0.2)), var(--ink-1);
+  border-radius: inherit;
+}
+
+/* A tile is a field with its name on it, not a card: its back fades off it instead of turning. */
+.card-slot.is-compact .face-turn-in {
+  animation: none;
+}
+
+.card-slot.is-compact .face-turn-out {
+  animation-name: faceFadeOut;
+}
+
+/* FX-21: waiting for its picture, the slot is a plain back; its badges come with its face. */
+.card-slot.waits-for-art > :not(.played-back) {
+  visibility: hidden;
+}
+
+/* While it turns, nothing of the slot shows behind the card. */
+.card-slot.is-turning-up {
+  background: none;
+  box-shadow: none;
+  --slot-ring: transparent;
 }
 
 .card-placeholder-name {
@@ -1335,10 +1375,91 @@ html.fx-off .card-icon.icon-gained {
   bottom: calc(var(--plate-h) + 3px);
 }
 
-/* Summoning Sickness */
+/* BRD-82: the number a condition of the card counts, on the right edge. It stands over the power and
+   toughness, the loyalty or the defense, drawn as a badge or only printed, and takes the corner
+   itself where there is none. Its foot is a property so the keyword column can end above it. */
+.card-slot {
+  --hint-foot: 4px;
+}
+
+.card-slot:has(> .hint-value.over-stat) {
+  --hint-foot: max(calc(6px + var(--stat-badge-h)), calc(var(--card-w, 100px) * 0.18));
+}
+
+/* A drawn card that is both a planeswalker and a creature has two numbers in that corner. */
+.card-slot:has(> .hint-value.over-stat):has(.rc-stats + .rc-badge) {
+  --hint-foot: calc(var(--card-w, 100px) * 0.3);
+}
+
+.card-slot.is-compact:has(> .hint-value) {
+  --hint-foot: calc(var(--plate-h) + 3px);
+}
+
+.hint-value {
+  position: absolute;
+  right: 4px;
+  bottom: var(--hint-foot);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-width: var(--stat-badge-h);
+  height: var(--stat-badge-h);
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--gold-300);
+  border-radius: var(--r-sm);
+  background: rgb(var(--gold-rgb) / 0.95);
+  color: var(--ink-0);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+  box-shadow: 0 2px 5px var(--shade-4);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.hint-value-number {
+  transform: translateY(calc(var(--digit-shift-ui, 0em) * -1));
+}
+
+/* A zero is worth knowing and asks for nothing: the plate goes dark and the gold stays on the rim. */
+.hint-value.is-zero {
+  background: rgb(var(--ink-2-rgb) / 0.92);
+  border-color: rgb(var(--gold-rgb) / 0.5);
+  color: rgb(var(--gold-rgb) / 0.85);
+}
+
+/* The turned-face mark of a compact tile already stands on that spot. */
+.card-slot.is-compact > .card-transform-badge ~ .hint-value {
+  right: calc(6px + var(--badge-size));
+}
+
+/* In hand the foot of a card is off the screen and its neighbour covers the right side: under the
+   printed name, on the left. */
+.hand-card > .hint-value {
+  top: 13%;
+  right: auto;
+  bottom: auto;
+  left: 6%;
+}
+
+/* A card too short for it (`useHintRoom`) keeps its power and toughness and its keywords instead. */
+.card-slot[data-hint-short]:not(.hand-card) > .hint-value {
+  display: none;
+}
+
+/* BRD-52 on a card with a number: the column ends above it, and the badges shrink only as far as
+   the ones the card has need. */
+.card-slot:not([data-hint-short]):not(.hand-card):has(> .hint-value) > .keyword-badges {
+  --badge-fill: count;
+  bottom: calc(var(--hint-foot) + var(--stat-badge-h) + 4px);
+}
+
+/* Summoning Sickness. BRD-87: under the name on the left, and over the mark of BRD-86. */
 .sickness-badge {
   position: absolute;
-  top: 4px;
+  top: calc(var(--card-w, 100px) * 0.22 - 3px);
   left: 4px;
   right: auto;
   font-size: var(--fs-sm);
@@ -1395,10 +1516,47 @@ html.fx-off .card-icon.icon-gained {
   to { opacity: 1; }
 }
 
-/* Face-down Special Type Badges */
+/* BRD-84: a phased-out permanent. The card fades under a ripple; its ring and its ghost stay bright. */
+.card-slot.is-phased-out > :not(.phased-out-veil),
+.card-mutate-pile:has(> .is-phased-out) .mutate-part {
+  opacity: 0.38;
+  filter: saturate(0.25);
+}
+
+.phased-out-veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 6;
+  border-radius: inherit;
+  background: repeating-radial-gradient(circle at center, transparent 0 11%, rgb(var(--mana-u-rgb) / 0.32) 13%, transparent 16% 22%);
+  box-shadow: inset 0 0 0 2px rgb(var(--mana-u-rgb) / 0.75), inset 0 0 16px rgb(var(--mana-u-rgb) / 0.5);
+}
+
+.phased-out-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--badge-size) * 1.5);
+  height: calc(var(--badge-size) * 1.5);
+  color: var(--fg-hi);
+  background: rgb(var(--ink-2-rgb) / 0.8);
+  border: 1px solid rgb(var(--mana-u-rgb) / 0.9);
+  border-radius: 50%;
+}
+
+.phased-out-mark svg {
+  width: 66%;
+  height: 66%;
+}
+
+/* Face-down Special Type Badges. BRD-89: under the name printed on the card, at any size. */
 .facedown-badges {
   position: absolute;
-  top: 4px;
+  top: calc(var(--card-w, 100px) * 0.16);
   left: 4px;
   max-width: calc(100% - 8px);
   display: flex;
@@ -1473,6 +1631,9 @@ html.fx-off .card-icon.icon-gained {
 .designation-badge.is-prepared { border-color: var(--brand-fg); color: var(--fg-1); }
 .designation-badge.is-protector { border-color: var(--ok); color: var(--ok); }
 .designation-badge.is-chosenmode { border-color: var(--brand); color: var(--brand-fg); }
+.designation-badge.is-room { display: flex; gap: var(--sp-0h); padding: var(--sp-0h) var(--sp-1); border-color: var(--line-3); }
+.room-door { display: inline-flex; color: var(--gold); }
+.room-door[data-open='false'] { color: var(--fg-3); }
 
 /* A designation gained between views pops in and glows in its own colour. */
 .designation-badge.designation-gained {
@@ -1521,17 +1682,22 @@ html.fx-off .card-slot.fx-designation-swell {
 
 /* Attached Auras & Equipment: el anfitrión va delante y entero; cada anexo
    queda detrás y asoma a la derecha enseñando su propia carta (BRD-41). */
+/* BRD-85, BRD-88: as wide as its top card, upright or tapped, plus `--pile-peek`, what the cards behind
+   it show. */
 .card-attachment-group,
 .card-mutate-pile {
   --attach-step: 28px;
-}
-
-.card-attachment-group {
   position: relative;
   display: inline-flex;
+  padding-right: var(--pile-peek);
   flex-shrink: 0;
   overflow: visible;
   height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.39344));
+}
+
+.card-attachment-group,
+.card-mutate-pile.has-attachments {
+  min-width: calc(var(--card-w, 100px) + var(--pile-peek));
 }
 
 .card-attachment-group > .card-slot,
@@ -1542,9 +1708,9 @@ html.fx-off .card-slot.fx-designation-swell {
 .attachments-list {
   position: absolute;
   top: 0;
-  left: 0;
+  right: 0;
   height: 100%;
-  width: 100%;
+  width: calc(var(--card-w, 100px) + var(--pile-peek));
   pointer-events: none;
   z-index: 1;
 }
@@ -1574,15 +1740,7 @@ html.fx-off .card-slot.fx-designation-swell {
 }
 
 /* Mutated Permanent Badge (Mutate pile) */
-/* Mutated Permanent Pile: stacked constituent cards behind the top */
-.card-mutate-pile {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  overflow: visible;
-  height: calc(var(--card-w, 100px) * var(--card-h-ratio, 1.39344));
-}
-
+/* Mutated Permanent Pile: stacked constituent cards behind the top. */
 .mutate-parts {
   position: absolute;
   top: 0;
@@ -1604,12 +1762,13 @@ html.fx-off .card-slot.fx-designation-swell {
   overflow: hidden;
 }
 
-/* Double-faced / Transform / MDFC Badge */
+/* BRD-86: the mark of a card with another face, under the name on the left. */
 .card-transform-badge {
   position: absolute;
-  top: 4px;
-  left: calc(8px + var(--badge-size));
+  top: calc(6px + var(--badge-size));
+  left: 4px;
   right: auto;
+  color: var(--gold);
   width: var(--badge-size);
   height: var(--badge-size);
   box-sizing: border-box;
@@ -1626,7 +1785,12 @@ html.fx-off .card-slot.fx-designation-swell {
   box-shadow: 0 2px 6px var(--shade-3);
 }
 
+.sickness-badge ~ .card-transform-badge {
+  top: calc(var(--card-w, 100px) * 0.22 + var(--badge-size) - 1px);
+}
+
 .card-transform-badge.is-transformed {
+  color: var(--purple-fg);
   border-color: var(--purple-fg);
   background: rgb(var(--ink-2-rgb) / 0.88);
 }
@@ -1640,6 +1804,7 @@ html.fx-off .card-slot.fx-designation-swell {
    a card too short for it draws its badges smaller (`--kw-fit`) instead of breaking the group. */
 .keyword-badges {
   --badge-rows: 4;
+  --badge-fill: column;
   --kw-size: var(--kw-fit, var(--badge-size));
   position: absolute;
   top: 22px;
@@ -1763,6 +1928,13 @@ html.fx-off .card-slot[data-recap] {
 @keyframes promptSourcePulse {
   0%, 100% { outline-offset: 3px; }
   50% { outline-offset: 6px; }
+}
+
+/* CMB-8: the creature the pointed row of the damage dialog stands for. */
+.card-slot[data-pointed] {
+  outline: 4px solid var(--fg-hi);
+  outline-offset: 2px;
+  box-shadow: 0 0 26px 8px rgb(var(--gold-rgb) / 0.85);
 }
 
 html.fx-off .card-slot[data-prompt-source] {
@@ -2006,6 +2178,10 @@ html.fx-off .entered-glow {
   margin-left: calc(var(--badge-size) / -2);
 }
 
+.card-slot.is-compact .facedown-badges {
+  top: 4px;
+}
+
 .card-slot.is-compact .sickness-veil svg {
   width: 18px;
   height: 18px;
@@ -2016,22 +2192,25 @@ html.fx-off .entered-glow {
   right: 4px;
 }
 
+/* The text of a drawn card starts under its name: its marks go to its foot, beside the power. */
+.card-slot > .rc ~ .sickness-badge,
+.card-slot > .rc ~ .card-transform-badge {
+  top: auto;
+  bottom: 4px;
+}
+
+.card-slot > .rc ~ .sickness-badge ~ .card-transform-badge {
+  left: calc(6px + var(--badge-size));
+}
+
+/* The text keeps clear of them, as it does of the power, and is fitted again when they go. */
+.card-slot:has(> :is(.sickness-badge, .card-transform-badge)) > .rc .rc-text {
+  padding-bottom: calc(var(--badge-size) + var(--sp-1));
+}
+
 .card-slot.is-compact .card-transform-badge {
   top: auto;
   bottom: calc(var(--plate-h) + 3px);
-  left: auto;
-  right: 4px;
-}
-
-/* Classic cards with the mana pill (settings → show mana sources): the pill
-   takes the top-left corner, so the sickness badge moves to the top centre
-   and the transform badge to the top right, as on compact tiles. */
-.card-slot.has-mana-pill .sickness-badge {
-  left: 50%;
-  margin-left: calc(var(--badge-size) / -2);
-}
-
-.card-slot.has-mana-pill .card-transform-badge {
   left: auto;
   right: 4px;
 }

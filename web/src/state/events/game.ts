@@ -5,13 +5,13 @@ import { manaPaymentActions } from '../../game/manaPayment'
 import { serverAutoAnswerActions } from '../../game/autoAnswers'
 import { pushServerPreferences } from '../serverPreferences'
 import { getState, setState, addLog } from '../state'
-import { sniffDungeonEntry, sniffSpeedLevel, sniffRoomDoor, enterTableChat, exitTableChat, armRollbackPending, disarmRollbackPending, sniffElimination, sniffOutReason } from '../actions'
+import { sniffDungeonEntry, sniffSpeedLevel, enterTableChat, exitTableChat, armRollbackPending, disarmRollbackPending, sniffElimination, sniffOutReason } from '../actions'
 import { ingestRollbackServerMessage } from '../rollbackVote'
 import { t as tStatic } from '../../i18n'
 import { saveActiveGame, clearActiveGame, loadActiveGame } from '../persistence'
 import {
   consolidatePlayables, combatFromSelect,
-  isCombatStep, combatChosenFrom, emptyCombat, matchIsOver,
+  isCombatStep, combatChosenFrom, emptyCombat, gameResultOf, matchIsOver,
 } from '../gameUtils'
 import { soundManager } from '../../audio/soundManager'
 import { notifyFeedbackOpened } from '../../audio/promptSound'
@@ -125,7 +125,6 @@ export function handleGameUpdate(method: string, objectId: string | null, data: 
     addLog('partida', informMessage, objectId ?? undefined)
     sniffDungeonEntry(informMessage, objectId ?? s.gameId)
     sniffSpeedLevel(informMessage, objectId ?? s.gameId)
-    sniffRoomDoor(informMessage, objectId ?? s.gameId)
     sniffElimination(informMessage, objectId ?? s.gameId)
     sniffOutReason(informMessage, objectId ?? s.gameId)
     sniffRollbackAnnounce(informMessage, objectId ?? s.gameId)
@@ -241,7 +240,6 @@ export function handleGameInform(data: unknown, objectId: string | null): void {
   if (msg) {
     sniffDungeonEntry(msg, objectId ?? getState().gameId)
     sniffSpeedLevel(msg, objectId ?? getState().gameId)
-    sniffRoomDoor(msg, objectId ?? getState().gameId)
     sniffElimination(msg, objectId ?? getState().gameId)
     sniffOutReason(msg, objectId ?? getState().gameId)
     sniffRollbackAnnounce(msg, objectId ?? getState().gameId)
@@ -282,15 +280,12 @@ export function handleGameOver(data: unknown, objectId: string | null): void {
 
   const fresh = getState()
   const me = fresh.game?.players?.find((p) => p.controlled)
-  const won = (typeof d === 'object' && !!d?.winnerName && d.winnerName === me?.name) || false
   recordMatch(typeof d === 'object' ? d?.winnerName : undefined, objectId ?? gameIdOf(d))
-  soundManager.play(won ? 'victory' : 'defeat', 'game')
   setState({ feedback: null, playableIds: [], playableWindow: null, combat: null })
   if (!me || !fresh.gameEnd) {
     const syntheticEnd: GameEndInfo = {
       gameInfo: msg,
       matchInfo: msg,
-      won: false,
       matchView: {
         endTime: new Date().toISOString(),
         result: msg,
@@ -309,6 +304,8 @@ export function handleEndGameInfo(data: unknown, objectId?: string | null): void
   // llega tarde y no debe tumbar la partida nueva en curso.
   if (objectId && objectId !== getState().gameId) return
   const end = (data ?? {}) as GameEndInfo
+  const result = gameResultOf(end, getState().game)
+  if (result === 'victory' || result === 'defeat') soundManager.play(result, 'game')
   const matchOver = matchIsOver(end)
   addLog('partida', matchOver ? (end.matchInfo ?? 'Fin del match') : (end.matchInfo ?? 'Fin de la partida'))
   if (matchOver) {

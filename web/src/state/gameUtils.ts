@@ -1,7 +1,7 @@
 import type { GameEndInfo, GameView, PlayerView } from '../net/types'
 import type { FeedbackPrompt } from '../game/feedback'
 import { playableObjectIds } from '../board/playableUtils'
-import type { CombatState } from './state'
+import type { AppState, CombatState } from './state'
 
 export const BASIC_LANDS = ['Mountain', 'Plains', 'Island', 'Swamp', 'Forest']
 
@@ -29,14 +29,37 @@ export function isCombatStep(game: GameView): boolean {
   return game.step === 'DECLARE_ATTACKERS' || game.step === 'DECLARE_BLOCKERS'
 }
 
+/** The game on screen when this player has a seat in it; a spectator has nothing on the server to set up. */
+export function playedGameId({ gameId, game }: Pick<AppState, 'gameId' | 'game'>): string | null {
+  return gameId && game?.players?.some((p) => p.controlled) ? gameId : null
+}
+
 export function everyoneElseLeft(players: readonly PlayerView[] | null | undefined): boolean {
   const others = (players ?? []).filter((p) => !p.controlled)
   return others.length > 0 && others.every((p) => p.hasLeft === true)
 }
 
+export function gamesLostBy(name: string | undefined, end: Pick<GameEndInfo, 'matchView'>): number {
+  const record = end.matchView?.result?.split('], ').find((r) => r.startsWith(`${name} [`))
+  return Number(record?.match(/-(\d+)\]?$/)?.[1] ?? 0)
+}
+
 export function matchIsOver(end: Pick<GameEndInfo, 'matchView' | 'matchInfo'> | null | undefined): boolean {
   if (!end) return false
   return end.matchView?.endTime != null || /won the match/i.test(end.matchInfo ?? '')
+}
+
+export type GameResult = 'victory' | 'defeat' | 'draw'
+
+export function gameResultOf(
+  end: Pick<GameEndInfo, 'won' | 'gameInfo' | 'players'>,
+  game: Pick<GameView, 'players'> | null | undefined,
+): GameResult | null {
+  const players = game?.players ?? end.players
+  if (!players?.some((p) => p.controlled)) return null
+  if (end.won) return 'victory'
+  if (/^game is a draw/i.test(end.gameInfo ?? '')) return 'draw'
+  return end.won === false ? 'defeat' : null
 }
 
 export function stringList(value: unknown): string[] {

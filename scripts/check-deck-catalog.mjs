@@ -13,7 +13,10 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const CATALOG = fileURLToPath(new URL('../web/src/decks/metaDeckCatalog.ts', import.meta.url))
+/** The starter decks are in a file of their own, so the page does not open with the whole catalogue. */
+export const CATALOG_SOURCES = ['metaDeckCatalog.ts', 'starterDeckCatalog.ts'].map((file) =>
+  fileURLToPath(new URL(`../web/src/decks/${file}`, import.meta.url)),
+)
 const TABLE = fileURLToPath(new URL('./deck-catalog-printings.json', import.meta.url))
 const API = 'https://api.scryfall.com/cards/collection'
 const BATCH = 75
@@ -101,8 +104,11 @@ function report(bad) {
 }
 
 async function main() {
-  const entries = catalogEntries(readFileSync(CATALOG, 'utf8'))
-  if (entries.length === 0) throw new Error('no card entries found in metaDeckCatalog.ts')
+  const entries = CATALOG_SOURCES.flatMap((file) => {
+    const found = catalogEntries(readFileSync(file, 'utf8'))
+    if (found.length === 0) throw new Error(`no card entries found in ${file}`)
+    return found
+  })
 
   if (process.argv.includes('--validate')) {
     const table = JSON.parse(readFileSync(TABLE, 'utf8'))

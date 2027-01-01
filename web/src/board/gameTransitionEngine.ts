@@ -4,7 +4,7 @@ import { startCardFlight, clearFlights, noteFlightEvent, CAST_FLIGHT_MS, ENTER_F
 import { enqueueStackResolve, forgetStackHold } from './stackHold'
 import { releaseHeldHit } from './damageHold'
 import { blindCardPositions, getPreviousCardImage, getPreviousCardPosition, getPreviousCardSize, clearCardPositionRegistry, type CardSourceSize } from './cardPositionRegistry'
-import { announceBanner, spawnFloater } from './feedbackFx'
+import { announceBanner, spawnFloater, spawnPlaqueLabel } from './feedbackFx'
 import { t } from '../i18n'
 import { isAbilityCard } from '../cards/cardImages'
 import { fxDuration, fxMotionAllowed, fxMotionDuration, fxOpacityAllowed } from './fx'
@@ -14,12 +14,14 @@ import { stackTargetIds } from './stackEntries'
 import { breakPermanent, deathStyle } from './deathFx'
 import { holdGhost, releaseGhost } from './useBattlefieldDissolve'
 import type { DeathStyle } from '../fx/cardBreak'
-import { clearCombatSnapshots, combatantIds, isOffBattlefield, planDamageStrikes, playDamageStrikes, primeCombatHolds, snapshotCombatants } from './combatStrikes'
+import { clearCombatSnapshots, combatantIds, isOffBattlefield, noteDamagePending, planDamageStrikes, playDamageStrikes, primeCombatHolds, snapshotCombatants } from './combatStrikes'
 import { FALLEN, spawnDamageNumber } from './DamageNumber'
 import { planKeywordStrikes, playKeywordStrikes, survivesLethal } from './keywordStrikeFx'
 import { restingRect } from './restingRect'
 import { observeCoinFlip } from './coinFlipFx'
 import { soundManager } from '../audio/soundManager'
+import { isCombatSplit } from '../game/feedback/amountSplit'
+import { getState } from '../state/state'
 import { consumeSacrificed } from './gameLogFx'
 import { consumeConceded } from './concedeFx'
 import { consumeFizzled, FIZZLE_MS } from './fizzleFx'
@@ -34,6 +36,9 @@ import { ANIMATE_FLIGHT_MS, SETTLE_FLIGHT_MS, animateColor, clearCreatureShifts,
 import { clearGrandEntries, entranceLandingMs, grandEntryOf, isGrandName, primeGrandEntries } from './grandEntry'
 import { commandArrivals } from './commandObjectsFx'
 import { handReveals, spawnHandReveal } from './handRevealFx'
+import { pictureIn } from './pictureIn'
+import { plaqueSelector } from './plaques'
+import { clearPlayedFaces, primePlayedFaces } from './playedFaces'
 import { flySpentMana, manaSpends } from './manaSpentFx'
 import { ARENA_EASE, fxTimeline, resetFxContext } from '../fx/fxEngine'
 import { vfx } from '../fx/vfxEngine'
@@ -61,6 +66,7 @@ export function forgetPreviousView(): void {
   clearCommandReturns()
   clearCreatureShifts()
   clearStackArrivals()
+  clearPlayedFaces()
   forgetStackHold()
   clearFlights()
   resetFxContext()
@@ -285,7 +291,7 @@ function flyAfterLayout(
 function dying(id: string, card: CardView, rect: DOMRect | null) {
   return {
     name: card.name ?? '',
-    img: getPreviousCardImage(id) ?? (document.querySelector<HTMLImageElement>(`[data-card-id="${id}"] img`)?.currentSrc || null),
+    img: getPreviousCardImage(id) ?? pictureIn(document.querySelector(`[data-card-id="${id}"]`)) ?? null,
     rect,
     size: getPreviousCardSize(id),
     onBreak: () => releaseGhost(id, 'gone'),
@@ -444,37 +450,37 @@ function turnFlipCard(permId: string, flipped: boolean, card: CardView): void {
   })
 }
 
-/** Command-zone slot of an emblem or a plane, measured once the update has rendered. */
-function commandSlot(id: string, playerId?: string): HTMLElement | null {
+/** The plaque of an emblem or a plane, measured once the update has rendered. */
+function commandPlaque(id: string, playerId?: string): HTMLElement | null {
   const scope = playerId ? `[data-player-id="${playerId}"] ` : ''
-  return document.querySelector<HTMLElement>(`${scope}.command-zone [data-card-id="${id}"]`) ?? document.querySelector<HTMLElement>(`.command-zone [data-card-id="${id}"]`)
+  return document.querySelector<HTMLElement>(`${scope}[data-plaque-ids~="${id}"]`)
 }
 
-/** Emblems pop into the command zone, a new plane rolls in out of a planar portal, and a dungeon badge lights up as a room is entered. */
+/** Emblems pop into their plaque, a new plane rolls in out of a planar portal, and a dungeon's plaque lights up as a room is entered. */
 function animateCommandArrivals(prevGame: GameView, nextGame: GameView): void {
   if (!fxOpacityAllowed()) return
   const arrivals = commandArrivals(prevGame, nextGame)
   if (arrivals.emblems.length + arrivals.planes.length + arrivals.dungeons.length === 0) return
   scheduleAfterLayout(() => {
     for (const emblem of arrivals.emblems) {
-      const slot = commandSlot(emblem.id, emblem.playerId)
+      const slot = commandPlaque(emblem.id, emblem.playerId)
       spawnImpact('emblem', rectOf(slot) ?? getRect(`.player-info-bar[data-player-id="${emblem.playerId}"]`))
       if (slot) replayClass(slot, 'fx-emblem-pop', fxDuration(EMBLEM_POP_MS) + 40)
     }
     for (const plane of arrivals.planes) {
-      const slot = commandSlot(plane.id)
+      const slot = commandPlaque(plane.id)
       if (!slot) continue
       spawnImpact('planeswalk', rectOf(slot))
       replayClass(slot, 'fx-plane-roll', fxDuration(PLANE_ROLL_MS) + 40)
       if (plane.replaced) soundManager.play('impact_heavy', 'game')
     }
     for (const { playerId, dungeon, entered } of arrivals.dungeons) {
-      const badge = document.querySelector(`.player-info-bar[data-player-id="${playerId}"] .badge-dungeon`)
+      const badge = document.querySelector(plaqueSelector(playerId, 'dungeon'))
       const rect = rectOf(badge) ?? getRect(`.player-info-bar[data-player-id="${playerId}"]`)
       if (badge) replayClass(badge, 'fx-dungeon-advance', fxDuration(DUNGEON_PULSE_MS) + 40)
       spawnImpact('dungeon', rect)
       const label = entered ? dungeon.name : dungeon.room
-      if (label && rect) spawnFloater(`dungeon:${playerId}`, new DOMRect(rect.left, rect.top - PT_FLOAT_GAP, rect.width, 1), label, 'mixed', true)
+      if (label && rect) spawnPlaqueLabel(`dungeon:${playerId}`, rect, label, 'mixed')
     }
   })
 }
@@ -887,7 +893,7 @@ function later(ms: number, fn: () => void): void {
   } else fn()
 }
 
-const PHASE_OUT_MS = 600
+const PHASE_SHIFT_MS = 600
 const COPY_FLIGHT_MS = 520
 const MULLIGAN_RETURN_MS = 300
 const MULLIGAN_DEAL_MS = 320
@@ -908,22 +914,12 @@ function standingRect(permId: string): DOMRect | null {
   return rectOf(battlefieldSlots(permId)[0]) ?? getPreviousCardPosition(permId)
 }
 
-/** A phased-out permanent stops being drawn: a ghost of it fades out in place, scan lines and all. */
-function phaseOut(permId: string, perm: CardView): void {
-  if (!fxMotionAllowed()) return
-  const rect = getPreviousCardPosition(permId) ?? getRect(`[data-card-id="${permId}"]`)
-  if (!rect) return
-  // A tapped card's rect is its rotated box: without a size the flight reads it as rotated and keeps it so.
-  const sourceSize = (perm as { tapped?: boolean }).tapped === true ? null : getPreviousCardSize(permId)
-  startCardFlight(perm, rect, rect, fxMotionDuration(PHASE_OUT_MS), undefined, { static: true, sourceSize, variant: 'phase' })
-  spawnImpact('phase', rect)
-}
-
-function phaseIn(permId: string): void {
+/** BRD-84: a permanent that phases out fades in its place to the dimmed look it keeps, and one phasing in fades back up. */
+function phaseShift(permId: string, fxClass: 'fx-phase-out' | 'fx-phase-in'): void {
   if (!fxMotionAllowed()) return
   scheduleAfterLayout(() => {
     const slots = battlefieldSlots(permId)
-    for (const slot of slots) replayClass(slot, 'fx-phase-in', fxMotionDuration(PHASE_OUT_MS) + 40)
+    for (const slot of slots) replayClass(slot, fxClass, fxMotionDuration(PHASE_SHIFT_MS) + 40)
     const rect = rectOf(slots[0])
     if (rect) spawnImpact('phase', rect)
   })
@@ -1590,14 +1586,14 @@ export function detectAndAnimateTransitions(prevGame: GameView, nextGame: GameVi
     // L) Power/toughness changed (a pump, a shrink, an anthem): the P/T box pops with the difference.
     for (const change of ptChanges(prevP, nextP)) afterLanding(change.id, 0, () => pulsePt(change))
 
-    // F) Phasing: a phased-out permanent is not drawn, so it fades out as a ghost; one phasing in fades up.
+    // F) Phasing: the permanent stays where it is, out of play, and comes back there (BRD-84).
     for (const [permId, nextPerm] of Object.entries(nextBattlefield)) {
       const prevPerm = prevBattlefield[permId]
       if (!prevPerm) continue
       const wasIn = prevPerm.phasedIn !== false
       const isIn = nextPerm.phasedIn !== false
-      if (wasIn && !isIn) phaseOut(permId, prevPerm)
-      else if (!wasIn && isIn) phaseIn(permId)
+      if (wasIn && !isIn) phaseShift(permId, 'fx-phase-out')
+      else if (!wasIn && isIn) phaseShift(permId, 'fx-phase-in')
     }
 
     // H) Planeswalker ultimate: a big loyalty cost slams the board from the planeswalker.
@@ -1852,6 +1848,7 @@ export function useGameTransitions(game: GameView | null, gameId: string | null)
   const prevGameIdRef = useRef<string | null>(null)
   useMemo(() => {
     if (forgetPrevious) return
+    noteDamagePending(prevGameRef.current, game, isCombatSplit(getState().feedback?.split?.kind ?? 'other'))
     primeCombatHolds(prevGameRef.current, game)
     primeHandReturns(myHandReturns(prevGameRef.current, game))
     primeBoardWipe(prevGameRef.current, game)
@@ -1859,6 +1856,7 @@ export function useGameTransitions(game: GameView | null, gameId: string | null)
     primeCommandReturns(prevGameRef.current, game)
     primeStackEntries(prevGameRef.current, game)
     primeStackArrivals(prevGameRef.current, game)
+    primePlayedFaces(prevGameRef.current, game)
     primeCreatureShifts(prevGameRef.current, game)
     primeGrandEntries(prevGameRef.current, game)
   }, [game])
@@ -1875,6 +1873,7 @@ export function useGameTransitions(game: GameView | null, gameId: string | null)
       clearCommandReturns()
       clearCreatureShifts()
       clearGrandEntries()
+      clearPlayedFaces()
       return
     }
 

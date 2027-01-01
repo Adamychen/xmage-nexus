@@ -4,6 +4,7 @@ import { parseFeedback } from '../game/feedback'
 import { getState, setState, addLog } from './state'
 import { translateError } from '../i18n'
 import { attributeStackControllers } from '../game/stackAttribution'
+import { hideHandHints } from '../game/hiddenHandHints'
 import {
   gameViewFrom, isOlderThanCurrentGame, gameEventOrder, noteGameEvent,
 } from './gameUtils'
@@ -180,7 +181,7 @@ function handleEvent(method: string, objectId: string | null, data: unknown, mes
       const switchedValid =
         switched != null && switchableHandKeys(embeddedGame.opponentHands).includes(switched)
       setState({
-        game: attributeStackControllers(sameGame ? currentGame : null, embeddedGame),
+        game: hideHandHints(attributeStackControllers(sameGame ? currentGame : null, embeddedGame), embeddedGame),
         phase: 'game',
         watchingTable: null,
         watchedGameRunning: null,
@@ -212,7 +213,7 @@ function handleEvent(method: string, objectId: string | null, data: unknown, mes
     setState({ waitingFor: null })
   }
   if (method !== 'GAME_ASK' && !(method === 'GAME_TARGET' && getState().libraryPlan)) {
-    const feedback = parseFeedback(method, objectId ?? s.gameId, data)
+    const feedback = parseFeedback(method, objectId ?? s.gameId, hideHandHints(data, getState().game))
     if (feedback && !applyChoiceMemory(feedback, objectId ?? s.gameId, s)) {
       notifyFeedbackOpened(feedback)
       setState({ feedback })

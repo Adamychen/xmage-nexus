@@ -571,13 +571,31 @@
 }
 
 .arena-opp-cell .bz-status-row > .arena-opp-piles {
-  min-width: 0;
-  flex-shrink: 1;
+  flex-shrink: 0;
 }
 
 @container (max-width: 520px) {
   .arena-opp-cell .bz-status-row {
     --opp-row-card-w: clamp(30px, 10cqw, 42px);
+  }
+}
+
+/* BRD-36: a third of a phone on its side has no room for three captions in a row. The card over each
+   count already says which pile it is, so the word goes and the count stays. */
+@container (max-width: 340px) {
+  .arena-opp-cell .arena-opp-piles .pile-caption-short {
+    display: none;
+  }
+}
+
+/* There the piles and the hand close up, so the life keeps its place beside the photo. */
+@container (max-width: 300px) {
+  .arena-opp-cell .bz-status-row:has(> .arena-opp-piles) {
+    --opp-row-card-w: 26px;
+  }
+
+  .arena-opp-cell .arena-opp-piles .resource-pile-cards.has-labels {
+    gap: var(--sp-0h);
   }
 }
 
@@ -841,6 +859,34 @@
     .arena-opp-cell .bz-status-row > .player-info-bar .life-counter .counter-icon {
       display: none;
     }
+  }
+}
+
+/* BRD-36: a board drawn whole at phone width, in its place at the bottom or in the main area, has its
+   piles as chips too. The chip gives way before they leave the window, and the empty pool, which
+   says nothing, gives up its place. */
+@media (max-width: 600px) {
+  .board-zone.zone-bottom > .bz-status-row > .player-info-bar {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .board-zone.zone-bottom > .bz-status-row > .player-info-bar :is(.player-details, .player-name-row) {
+    min-width: 0;
+  }
+
+  .board-zone.zone-bottom > .bz-status-row > .player-info-bar .player-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .board-zone.zone-bottom > .bz-status-row > .resource-bar {
+    padding-inline: 0;
+  }
+
+  .board-zone.zone-bottom > .bz-status-row > .resource-bar > .resource-mana-wrap:has(.mana-inline.is-empty) {
+    display: none;
   }
 }
 

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import HandBar from './HandBar'
 import type { CardView } from '../net/types'
 import { makeCard } from '../__fixtures__/gameViews'
-import { HAND_BAR_MAX_CARD_W, HAND_BAR_MAX_SPAN, HAND_BAR_PADDING_X, HAND_BAR_PEEK_RATIO, HAND_BAR_REST_OVERLAP_RATIO, HAND_CARD_ASPECT, HAND_BAR_PADDING_Y } from './handSizing'
+import { HAND_BAR_MAX_CARD_W, HAND_BAR_MAX_SPAN, HAND_BAR_PADDING_X, HAND_BAR_PEEK_RATIO, HAND_BAR_REST_OVERLAP_RATIO, HAND_CARD_ASPECT, HAND_BAR_PADDING_Y, handFanSpill } from './handSizing'
 import { setSetting } from '../state/store'
 
 vi.mock('./cardPositionRegistry', () => ({
@@ -107,6 +107,39 @@ describe('HandBar', () => {
       const rowW = cardW + (count - 1) * pitch
       const usable = Math.min(containerW - HAND_BAR_PADDING_X, HAND_BAR_MAX_SPAN)
       expect(rowW).toBeGreaterThanOrEqual(usable - 1)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it.each([true, false])('HND-2: the room beside the main area counts the tilt of the outer card (side panel: %s)', (sidePanel) => {
+    const box = (left: number, right: number) =>
+      ({ x: left, y: 0, left, top: 0, right, bottom: 100, width: right - left, height: 100, toJSON: () => ({}) }) as DOMRect
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.matches('.spotlight-panel')) return box(0, 300)
+      if (this.matches('.spotlight-main')) return box(300, 1000)
+      return box(0, 1000)
+    })
+    try {
+      const cards = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`c-${i}`, makeCard({ id: `c-${i}`, name: `Card ${i}`, parentId: `c-${i}` })]))
+      const { getByTestId } = render(
+        <div className="board-wrap">
+          <div>
+            {sidePanel && <div className="spotlight-panel" />}
+            {sidePanel && <div className="spotlight-main" />}
+            <HandBar cards={cards} />
+          </div>
+        </div>,
+      )
+      const bar = getByTestId('hand-bar') as HTMLElement
+      const spill = handFanSpill(10, parseFloat(bar.style.getPropertyValue('--card-w')))
+      expect(spill, 'ten cards tilt').toBeGreaterThan(10)
+      if (sidePanel) {
+        expect(parseFloat(bar.style.left) + HAND_BAR_PADDING_X / 2 - spill, 'the tilted card starts in the main area').toBeGreaterThanOrEqual(300)
+        expect(1000 - parseFloat(bar.style.right) - HAND_BAR_PADDING_X / 2 + spill, 'and the last one ends in it').toBeLessThanOrEqual(1000)
+      } else {
+        expect([bar.style.left, bar.style.right], 'without the panel the bar takes the whole width').toEqual(['0px', '0px'])
+      }
     } finally {
       spy.mockRestore()
     }

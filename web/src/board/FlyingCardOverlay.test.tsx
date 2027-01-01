@@ -52,7 +52,7 @@ describe('FlyingCardOverlay', () => {
     startCardFlight(dummyCard, rect(50, 600), rect(500, 250), 300, undefined, { broken: 'burn' })
     render(<FlyingCardOverlay />)
     expect(document.querySelectorAll('.flying-card-item')).toHaveLength(1)
-    expect(document.querySelector('.flying-card-item img, .flying-card-fallback')).toBeNull()
+    expect(document.querySelector('.flying-card-item img, .flying-card-item .rc')).toBeNull()
     expect(wisp).toHaveBeenCalledWith({ x: 100, y: 670 }, { x: 550, y: 320 }, 'burn', 0.3)
     expect(shatter).not.toHaveBeenCalled()
     vi.restoreAllMocks()
@@ -133,7 +133,10 @@ describe('FlyingCardOverlay retarget', () => {
     toSpy.mockClear()
     runFrames()
     expect(toSpy).toHaveBeenCalledTimes(1)
-    expect(toSpy.mock.calls[0]?.[1]).toMatchObject({ x: 600, y: 250 })
+    const clone = document.querySelector<HTMLElement>('.flying-card-item')!
+    const { x, y } = toSpy.mock.calls[0]![1] as { x: number; y: number }
+    expect(x + parseFloat(clone.style.width) / 2).toBeCloseTo(650)
+    expect(y + parseFloat(clone.style.height) / 2).toBeCloseTo(320)
   })
 })
 

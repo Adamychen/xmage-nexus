@@ -1,0 +1,109 @@
+name: Launcher bundle (one system)
+
+# Builds, signs for the updater and checks the desktop app of ONE system. release.yml calls it
+# for Linux and Windows, which a release needs, and apart from them for the Mac, which it can
+# do without. It publishes nothing: the installers are left as an artifact.
+#
+# `rust_target` is only for cross-compiling (Apple Silicon on an Intel Mac). Cargo then writes
+# to target/<rust_target>/release instead of target/release.
+
+on:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: 'Release tag, for the download links of the updater'
+        required: true
+        type: string
+      os:
+        description: 'Runner label'
+        required: true
+        type: string
+      tag:
+        description: 'Name of the system in the artifacts (linux-x64, win-x64, mac-arm64)'
+        required: true
+        type: string
+      updater_key:
+        description: 'Name of the system in latest.json'
+        required: true
+        type: string
+      rust_target:
+        description: 'Rust target to cross-compile to; empty = the machine itself'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUNDLE_DIR: launcher/target/${{ inputs.rust_target && format('{0}/', inputs.rust_target) || '' }}release/bundle
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: npm ci (web)
+        working-directory: web
+        run: npm ci
+      - name: Build web for Tauri
+        working-directory: web
+        run: npm run build
+        env:
+          TAURI_BUILD: '1'
+      - name: Install Linux webkit deps
+        if: inputs.tag == 'linux-x64'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ inputs.rust_target }}
+      - name: Build Tauri bundles (signed for updater)
+        working-directory: launcher/src-tauri
+        run: cargo install tauri-cli --version '^2' --locked && cargo tauri build ${RUST_TARGET:+--target "$RUST_TARGET"}
+        env:
+          RUST_TARGET: ${{ inputs.rust_target }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      # Checked in the two files a Mac gets, the updater archive and the disk image, not in the
+      # build folder. This machine cannot open the app: an arm64 binary does not run on Intel.
+      - name: Verify the Mac app is a signed arm64 one
+        if: inputs.tag == 'mac-arm64'
+        run: |
+          mkdir -p "$RUNNER_TEMP/updater" "$RUNNER_TEMP/dmg"
+          tar -xzf "$BUNDLE_DIR"/macos/*.app.tar.gz -C "$RUNNER_TEMP/updater"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "$BUNDLE_DIR"/dmg/*.dmg
+          bash scripts/check-mac-arm64.sh "$RUNNER_TEMP/updater"/*.app
+          bash scripts/check-mac-arm64.sh "$RUNNER_TEMP/dmg"/*.app
+          hdiutil detach "$RUNNER_TEMP/dmg"
+      - name: Generate updater fragment
+        run: |
+          node scripts/gen-latest.mjs --tag '${{ inputs.release_tag }}' \
+            --repo '${{ github.repository }}' --target-key '${{ inputs.updater_key }}' \
+            --bundle-dir "$BUNDLE_DIR" \
+            --out latest-${{ inputs.updater_key }}.json
+      - name: Stage release assets (flat)
+        run: |
+          mkdir -p dist-assets
+          find "$BUNDLE_DIR" -maxdepth 2 -type f \
+            \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.AppImage.tar.gz' \
+               -o -name '*.exe' -o -name '*.msi' -o -name '*.app.tar.gz' -o -name '*.dmg' \
+               -o -name '*.zip' -o -name '*.sig' \) -exec cp {} dist-assets/ \;
+          cp latest-${{ inputs.updater_key }}.json dist-assets/
+          ls -1 dist-assets
+      - name: Upload bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-bundle-${{ inputs.tag }}
+          path: dist-assets/
+          retention-days: 90
+          overwrite: true

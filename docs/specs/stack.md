@@ -40,7 +40,7 @@ short window instead of pressing its text against that button.
   pays for always being in view, and it stands clear of the turned cards' corners so it never sits
   on one. The floor measured the dock alone, so on a short window the cascade sat right on top of it
   and the bubble was squeezed into what was left between the two (user report, 25-nov-2026).
-- Guard: `src/board/StackZone.test.tsx` · `src/game/GameDrawer.test.tsx` · `e2e/arena-chrome.spec.ts`
+- Guard: `src/board/StackZone.test.tsx` · `src/game/GameScreen.test.tsx` · `e2e/arena-chrome.spec.ts`
 
 ### STK-3 · Only two objects point at their targets
 The object about to resolve always draws its target arrows, and so does the one under the pointer.

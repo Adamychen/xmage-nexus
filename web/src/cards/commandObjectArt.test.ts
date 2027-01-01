@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { CardView, GameView, PlayerView } from '../net/types'
 import { cardKey, resetCardImageCache } from './cardImages'
+import './tokenTable'
 import { rememberPrints, resetSeenPrints } from './seenPrints'
 
 const RECORDED = fileURLToPath(new URL('../../fixtures/recorded/', import.meta.url))

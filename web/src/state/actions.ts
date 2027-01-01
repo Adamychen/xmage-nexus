@@ -4,7 +4,6 @@ import * as cmds from '../net/commands'
 import { cleanMageText } from '../game/gameEventParser'
 import type { ChatMessageEvent, DeckJson, GameView } from '../net/types'
 import { advanceProgress, dungeonProgressKey, findDungeonGraph, parseDungeonEntry } from '../game/dungeons'
-import { parseRoomDoor, roomDoorKey, mergeRoomDoor } from '../game/rooms'
 import { parseSpeedLevel, speedLevelKey } from '../game/speed'
 import { pushServerPreferences } from './serverPreferences'
 import { priorityWindowStop } from './automaticReply'
@@ -12,6 +11,8 @@ import { manaPaymentActions } from '../game/manaPayment'
 import { serverAutoAnswerActions } from '../game/autoAnswers'
 import { gameplayPreset, PRESET_OWNED_KEYS, type GameplayPresetId } from '../settings/gameplayPresets'
 import { emptyScreen, removeMatch } from './matches'
+import { playedGameId } from './gameUtils'
+import type { ManaPaymentStored } from './persistence'
 import { clearActiveGame, saveSmartStops, saveDeckStacksScale, loadDeckStacksScale, DECK_STACKS_SCALE_KEY, saveDeckEditorView, loadDeckEditorView, DECK_EDITOR_VIEW_KEY, saveDeckStacksGroup, loadDeckStacksGroup, DECK_STACKS_GROUP_KEY, saveDeckStacksSort, loadDeckStacksSort, DECK_STACKS_SORT_KEY, saveDeckStacksCopies, loadDeckStacksCopies, DECK_STACKS_COPIES_KEY, saveDeckEditorDrawer, loadDeckEditorDrawer, DECK_EDITOR_DRAWER_KEY, saveDeckStacksSeparateCreatures, loadDeckStacksSeparateCreatures, DECK_STACKS_SEPARATE_CREATURES_KEY, saveDeckExportPrintings, loadDeckExportPrintings, DECK_EXPORT_PRINTINGS_KEY, saveActiveDeck, saveFxSettings, saveAudioSettings, saveMusicSettings, saveAppearanceSettings, saveAutoAnswers, saveChoiceMemory, saveManaPayment, savePhaseStops, saveGameplayPreset, applyAppearanceToDocument, APPEARANCE_KEY, FX_SETTINGS_KEY, AUDIO_SETTINGS_KEY, MUSIC_SETTINGS_KEY, AUTO_ANSWERS_KEY, CHOICE_MEMORY_KEY, MANA_PAYMENT_KEY, PHASE_STOPS_KEY, SMART_STOPS_KEY, loadFxSettings, loadAudioSettings, loadMusicSettings, loadAutoAnswers, loadChoiceMemory, loadManaPayment, loadPhaseStops, loadSmartStops } from './persistence'
 import { loadAppearanceSlice } from './slices/settings'
 import { getLanguage } from '../i18n'
@@ -45,6 +46,17 @@ export function setSeatFocus(choice: { playerId: string; combatTurn: number | nu
 /** BRD-37: the pointer moved onto a seat's pill or board (null when it left). */
 export function setSeatPeek(playerId: string | null) {
   if (getState().seatPeek !== playerId) setState({ seatPeek: playerId })
+}
+
+/** MNA-15: what the pointer's card would tap; empty when it is on no castable card. */
+export function setManaPreview(ids: string[]) {
+  const shown = getState().manaPreview
+  if (shown.length !== ids.length || ids.some((id, i) => shown[i] !== id)) setState({ manaPreview: ids })
+}
+
+/** CMB-8: lights a permanent on the board while a dialog points at it. */
+export function setPointedCard(id: string | null) {
+  if (getState().pointedCardId !== id) setState({ pointedCardId: id })
 }
 
 export function setSpotlight(choice: { gameId: string; playerId: string; pickedIn: string | null } | null) {
@@ -96,15 +108,6 @@ export function sniffOutReason(message: string, gameId: string | null | undefine
   if (alreadyOut && current) return
   const next = mergeOutReason(current, hit.reason)
   if (next !== current) setState({ outReasons: { ...s.outReasons, [key]: next } })
-}
-
-/** Sniff server Room-door broadcasts (`PermanentImpl.unlockDoor`). */
-export function sniffRoomDoor(message: string, gameId: string | null) {
-  if (!gameId) return
-  const hit = parseRoomDoor(message)
-  if (!hit) return
-  const key = roomDoorKey(gameId, hit.card)
-  setState({ roomDoors: { ...getState().roomDoors, [key]: mergeRoomDoor(getState().roomDoors[key], hit.side) } })
 }
 
 /** Mensajes del servidor que sacan al jugador de la partida sin acabarla
@@ -506,13 +509,23 @@ export function setSetting<K extends keyof AppState['settings']>(key: K, value: 
   setState({ settings: next })
   persistClientSettings(next, prev)
   if (key === 'autoAnswers') syncAutoAnswersToServer()
+  if (key === 'manaPayment') pushManaPayment(next.manaPayment, prev.manaPayment)
   // One set of stops (SET-11): a change from Settings or from the board reaches the
   // running game's HumanPlayer right away, not on the next game. A sleeve (APR-6) and a mat
   // (BRD-72) ride in the same object, so changing either mid-game reaches the other seats the
   // same way.
   if (key === 'smartStops' || key === 'phaseStops' || key === 'manaPayment' || key === 'sleeveId' || key === 'playmatId') {
-    const gameId = getState().gameId
-    if (gameId && (getState().game?.players ?? []).some((p) => p.controlled)) pushServerPreferences(next)
+    if (playedGameId(getState())) pushServerPreferences(next)
+  }
+}
+
+/** MNA-4: every change of the payment preferences reaches the running game from here. With `prev`, only the modes that changed. */
+function pushManaPayment(next: ManaPaymentStored, prev?: ManaPaymentStored) {
+  const gameId = playedGameId(getState())
+  if (!gameId) return
+  const known = prev ? manaPaymentActions(prev) : []
+  for (const action of manaPaymentActions(next)) {
+    if (!known.includes(action)) void cmds.sendManaPaymentMode(action, gameId)
   }
 }
 
@@ -520,9 +533,10 @@ export function setSetting<K extends keyof AppState['settings']>(key: K, value: 
  * Deja las respuestas automáticas del servidor (HumanPlayer de XMage) igual que
  * las reglas locales. Solo jugando: un espectador no tiene HumanPlayer.
  */
-export function syncAutoAnswersToServer(gameId = getState().gameId) {
+export function syncAutoAnswersToServer() {
   const s = getState()
-  if (!gameId || !(s.game?.players ?? []).some((p) => p.controlled)) return
+  const gameId = playedGameId(s)
+  if (!gameId) return
   for (const { action, data } of serverAutoAnswerActions(s.settings.autoAnswers ?? [])) {
     void cmds.sendPlayerAction(action, gameId, data)
   }
@@ -536,10 +550,11 @@ export function applyGameplayPreset(id: GameplayPresetId) {
   setState({ settings: next })
   saveGameplayPreset(id)
   persistClientSettings(next, s.settings)
-  if (!s.gameId) return
-  for (const action of manaPaymentActions(next.manaPayment)) void cmds.sendManaPaymentMode(action, s.gameId)
+  const gameId = playedGameId(s)
+  if (!gameId) return
+  pushManaPayment(next.manaPayment)
   pushServerPreferences(next)
-  void cmds.sendPlayerAction(next.holdPriority ? 'HOLD_PRIORITY' : 'UNHOLD_PRIORITY', s.gameId)
+  void cmds.sendPlayerAction(next.holdPriority ? 'HOLD_PRIORITY' : 'UNHOLD_PRIORITY', gameId)
 }
 
 let lastSmartAnswer: GameView | null = null

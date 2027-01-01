@@ -1,10 +1,16 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { act, render, fireEvent } from '@testing-library/react'
 import PlayerInfoBar from './PlayerInfoBar'
-import type { PlayerView } from '../net/types'
+import type { GameView, PlayerView } from '../net/types'
 import { setState } from '../state/store'
 
-import { makePermanent, makePlayer, playerGameView } from '../__fixtures__/gameViews'
+import { makePlayer, playerGameView } from '../__fixtures__/gameViews'
+import landDropFrame from '../../fixtures/recorded/land-drop.json' with { type: 'json' }
+import monarchFrame from '../../fixtures/recorded/monarch.json' with { type: 'json' }
+import dayNightFrame from '../../fixtures/recorded/day-night.json' with { type: 'json' }
+import commanderPodFrame from '../../fixtures/recorded/commander-4.json' with { type: 'json' }
+import restartedFrame from '../../fixtures/recorded/karn-restart.json' with { type: 'json' }
+import clockTimeoutFrame from '../../fixtures/recorded/game-clock-timeout.json' with { type: 'json' }
 
 const basePlayer: PlayerView = makePlayer({
   playerId: 'p1',
@@ -35,185 +41,19 @@ describe('PlayerInfoBar', () => {
     expect(container.textContent).not.toContain('1620')
   })
 
-  it('renders Monarch badge and calls onHover with The Monarch token card', () => {
-    const onHover = vi.fn()
-    const monarchPlayer: PlayerView = {
+  it('BRD-78: the chip leaves emblems and mechanics to the plaques and keeps counters and curses', () => {
+    const player: PlayerView = {
       ...basePlayer,
       monarch: true,
-    }
-    const { container } = render(<PlayerInfoBar player={monarchPlayer} side="my" onHover={onHover} />)
-    const badge = container.querySelector('.badge-monarch')
-    expect(badge).toBeDefined()
-    expect(badge?.querySelector('svg')).not.toBeNull()
-
-    if (badge) {
-      fireEvent.mouseEnter(badge)
-      expect(onHover).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'The Monarch' }),
-        expect.any(Object),
-      )
-
-      fireEvent.mouseLeave(badge)
-      expect(onHover).toHaveBeenCalledWith(null)
-    }
-  })
-
-  it('renders Initiative badge and triggers hover with The Initiative token card', () => {
-    const onHover = vi.fn()
-    const initPlayer: PlayerView = {
-      ...basePlayer,
       initiative: true,
-    }
-    const { container } = render(<PlayerInfoBar player={initPlayer} side="my" onHover={onHover} />)
-    const badge = container.querySelector('.badge-initiative')
-    expect(badge).toBeDefined()
-    expect(badge?.querySelector('svg')).not.toBeNull()
-
-    if (badge) {
-      fireEvent.mouseEnter(badge)
-      expect(onHover).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'The Initiative' }),
-        expect.any(Object),
-      )
-    }
-  })
-
-  it('detects The Ring from commandList, displays level and triggers hover', () => {
-    const onHover = vi.fn()
-    const ringPlayer: PlayerView = {
-      ...basePlayer,
-      commandList: [
-        {
-          id: 'ring-1',
-          name: 'The Ring',
-          rules: ['Your Ring-bearer is legendary...', 'Whenever your Ring-bearer attacks, draw then discard...'],
-        },
-      ],
-    }
-    const { container } = render(<PlayerInfoBar player={ringPlayer} side="my" onHover={onHover} />)
-    const badge = container.querySelector('.badge-ring')
-    expect(badge).toBeDefined()
-    expect(badge?.querySelector('svg')).not.toBeNull()
-    expect(badge?.textContent).toContain('2')
-
-    if (badge) {
-      fireEvent.mouseEnter(badge)
-      expect(onHover).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'The Ring', displayName: expect.stringContaining('Nivel 2') }),
-        expect.any(Object),
-      )
-    }
-  })
-
-  it('detects active Dungeon from commandList and triggers hover', () => {
-    const onHover = vi.fn()
-    const dungeonPlayer: PlayerView = {
-      ...basePlayer,
-      commandList: [
-        {
-          id: 'dungeon-1',
-          name: 'Undercity',
-          cardTypes: ['Dungeon'],
-        },
-      ],
-    }
-    const { container } = render(<PlayerInfoBar player={dungeonPlayer} side="opp" onHover={onHover} />)
-    const badge = container.querySelector('.badge-dungeon')
-    expect(badge).toBeDefined()
-    expect(badge?.querySelector('svg')).not.toBeNull()
-
-    if (badge) {
-      fireEvent.mouseEnter(badge)
-      expect(onHover).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'Undercity' }),
-        expect.any(Object),
-      )
-    }
-  })
-
-  it('shows the sniffed speed level on the Speed badge', () => {
-    const speedy: PlayerView = {
-      ...basePlayer,
-      name: 'Alice',
-      designationNames: ['Speed'],
-    }
-    setState({ gameId: 'g-speed', speedLevels: { 'g-speed‖alice': 3 } })
-    const { container } = render(<PlayerInfoBar player={speedy} side="my" />)
-    const badges = container.querySelectorAll('.badge-designation')
-    expect(badges.length).toBe(1)
-    expect(badges[0].querySelector('.badge-sub-level')?.textContent).toBe('3')
-    expect(badges[0].getAttribute('title')).toContain('3')
-    setState({ gameId: 'g-speed', speedLevels: {} })
-    const { container: plain } = render(<PlayerInfoBar player={speedy} side="my" />)
-    expect(plain.querySelector('.badge-sub-level')).toBeNull()
-  })
-
-  it('renders Citys Blessing and Speed with custom icons and token previews', () => {
-    const onHover = vi.fn()
-    const designatedPlayer: PlayerView = {
-      ...basePlayer,
       designationNames: ["City's Blessing", 'Speed'],
+      commandList: [{ id: 'ring-1', name: 'The Ring', rules: ['One'] }, { id: 'dungeon-1', name: 'Undercity', cardTypes: ['Dungeon'] }],
+      counters: [{ name: 'Poison', count: 2 }],
+      attachments: ['curse-1'],
     }
-    const { container } = render(<PlayerInfoBar player={designatedPlayer} side="my" onHover={onHover} />)
-    const badges = container.querySelectorAll('.badge-designation')
-    expect(badges.length).toBe(2)
-    expect(badges[0].querySelector('svg')).not.toBeNull()
-    expect(badges[1].querySelector('svg')).not.toBeNull()
-
-    fireEvent.mouseEnter(badges[0])
-    expect(onHover).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "City's Blessing" }),
-      expect.any(Object),
-    )
-
-    fireEvent.mouseEnter(badges[1])
-    expect(onHover).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Speed' }),
-      expect.any(Object),
-    )
-  })
-
-  it('renders Day/Night badge from the real rules hint and triggers hover', () => {
-    const onHover = vi.fn()
-    const dayPlayer: PlayerView = {
-      ...basePlayer,
-      battlefield: {
-        perm1: makePermanent({
-          name: 'Reckless Stormseeker',
-          parentId: 'perm1',
-          rules: [
-            'Daybound <i>(If a player casts no spells during their own turn, it becomes night next turn.)</i>',
-            '<br/><hintstart/>',
-            "It's currently day, active player has cast 1 spells this turn. It will not become night next turn.",
-          ],
-        }),
-      },
-    }
-    const { container } = render(<PlayerInfoBar player={dayPlayer} side="my" onHover={onHover} />)
-    const badge = container.querySelector('.badge-daynight')
-    expect(badge).toBeDefined()
-    expect(badge?.querySelector('svg')).not.toBeNull()
-    expect(badge?.classList.contains('is-day')).toBe(true)
-
-    if (badge) {
-      fireEvent.mouseEnter(badge)
-      expect(onHover).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: 'Day // Night',
-          rules: ["It's currently day, active player has cast 1 spells this turn. It will not become night next turn."],
-        }),
-        expect.any(Object),
-      )
-    }
-  })
-
-  it('ignores Day/Night designationNames without a real day/night hint', () => {
-    const stalePlayer: PlayerView = {
-      ...basePlayer,
-      designationNames: ['Night', 'Day'],
-    }
-    const { container } = render(<PlayerInfoBar player={stalePlayer} side="my" />)
-    expect(container.querySelector('.badge-daynight')).toBeNull()
+    const { container } = render(<PlayerInfoBar player={player} side="my" />)
+    expect([...container.querySelectorAll('.badge')].map((el) => el.className)).toEqual([expect.stringContaining('badge-curse')])
+    expect(container.querySelector('.counter-poison')).not.toBeNull()
   })
 
   it('renders player counters and triggers token preview on hover', () => {
@@ -323,6 +163,68 @@ describe('PlayerInfoBar', () => {
     const buf = container.querySelector('.timer-buffer')
     expect(buf).not.toBeNull()
     expect(buf?.textContent).toContain('00:30')
+  })
+
+  describe('the clock of a player', () => {
+    const LOOKS = [{}, { compact: true }, { bare: true }]
+    const frame = (recorded: unknown) => (recorded as { gameView: GameView }).gameView
+    const clocks = (game: GameView | null, players: PlayerView[]) => {
+      setState({ game } as never)
+      return LOOKS.flatMap((look) =>
+        players.map((player) => {
+          const { container, unmount } = render(<PlayerInfoBar player={player} side="opp" {...look} />)
+          const text = container.querySelector('.player-timer-badge')?.textContent ?? null
+          const line = container.querySelector('[data-testid="bare-timer"]') !== null
+          unmount()
+          return line === (text !== null && 'bare' in look) ? text : 'clock line without a clock'
+        }),
+      )
+    }
+
+    afterEach(() => setState({ game: null } as never))
+
+    it.each([
+      ['land-drop', landDropFrame],
+      ['monarch', monarchFrame],
+      ['day-night', dayNightFrame],
+      ['commander-4', commanderPodFrame],
+      ['karn-restart', restartedFrame],
+    ])('BRD-90: no clock is drawn for anybody in a game without a time limit (%s)', (_name, recorded) => {
+      const game = frame(recorded)
+      expect(game.priorityTime).toBe(0)
+      expect(game.players!.filter((p) => p.hasPriority && p.timerActive)).toHaveLength(1)
+      expect(clocks(game, game.players!).filter((text) => text !== null)).toEqual([])
+    })
+
+    it('BRD-90: no clock is drawn for a buffer time without a time limit', () => {
+      const game = frame(landDropFrame)
+      expect(clocks(game, game.players!.map((p) => ({ ...p, bufferTimeLeft: 15 }))).filter((text) => text !== null)).toEqual([])
+    })
+
+    it('BRD-90: the clock stays at 00:00 for the player who ran out, in a game with a time limit', () => {
+      const game = frame(clockTimeoutFrame)
+      expect(game.priorityTime).toBe(300)
+      expect(clocks(game, game.players!)).toEqual(LOOKS.flatMap(() => ['00:00', '05:00']))
+    })
+
+    it.each([[95, '01:35', ''], [20, '00:20', 'warn'], [8, '00:08', 'urgent'], [4, '00:04', 'critical']])(
+      'BRD-90: the clock keeps its time, its buffer and its low-time colours in a game with a time limit (%i s)',
+      (secs, text, tier) => {
+        setState({ game: frame(clockTimeoutFrame) } as never)
+        const player = { ...basePlayer, hasPriority: true, timerActive: true, priorityTimeLeftSecs: secs, bufferTimeLeft: 15 }
+        const { container } = render(<PlayerInfoBar player={player} side="my" bare />)
+        const badge = container.querySelector('.player-timer-badge')!
+        expect(badge.textContent).toBe(`${text}+00:15`)
+        expect(['warn', 'urgent', 'critical'].filter((name) => badge.classList.contains(name)).join()).toBe(tier)
+      },
+    )
+
+    it('BRD-90: the clock needs time left while the limit of the game is not known', () => {
+      const running = { ...basePlayer, hasPriority: true, timerActive: true }
+      expect(clocks(null, [{ ...running, priorityTimeLeftSecs: 0 }, { ...running, priorityTimeLeftSecs: 95 }])).toEqual(
+        LOOKS.flatMap(() => [null, '01:35']),
+      )
+    })
   })
 
   it('renders Curses badge when player has attachments', () => {    const onHover = vi.fn()

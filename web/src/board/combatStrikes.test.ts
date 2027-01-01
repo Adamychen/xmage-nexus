@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearCombatSnapshots,
   combatImpactRemaining,
+  noteDamagePending,
   planBlockerStrikes,
   planDamageStrikes,
   primeCombatHolds,
@@ -95,6 +96,59 @@ describe('planDamageStrikes', () => {
     expect(planDamageStrikes(view('COMBAT_DAMAGE', groups), view('COMBAT_DAMAGE', groups))).toEqual([])
     expect(planDamageStrikes(view('COMBAT_DAMAGE', groups), view('END_COMBAT', groups))).toEqual([])
     expect(planDamageStrikes(view('END_COMBAT', groups), makeGameView({ step: 'POSTCOMBAT_MAIN' }))).toEqual([])
+  })
+})
+
+describe('damage still being shared out', () => {
+  const attacker = makePermanent({ id: 'a1', name: 'Attacker', power: '8', toughness: '8' })
+  const blocker = makePermanent({ id: 'b1', name: 'Blocker', power: '1', toughness: '1' })
+  const groups = [{ attackers: ['a1'], blockers: ['b1', 'b2'], defenderId: 'p-opp' }]
+  const at = (step: string, over: { attacker?: object; blocker?: object | null; life?: number; turn?: number } = {}) =>
+    view(step, step.endsWith('DAMAGE') || step === 'DECLARE_BLOCKERS' ? groups : [], {
+      turn: over.turn ?? 1,
+      players: [
+        makePlayer({ playerId: 'p-opp', name: 'Opp', life: over.life ?? 20, battlefield: over.blocker === null ? {} : { b1: { ...blocker, ...over.blocker } } }),
+        makePlayer({ playerId: 'p-me', name: 'Me', battlefield: { a1: { ...attacker, ...over.attacker } } }),
+      ],
+    })
+  /** Runs the views as the board gets them and says at which ones the attacker strikes. */
+  const strikesAt = (views: Array<[GameView, boolean?]>) => {
+    const out: number[] = []
+    views.forEach(([next, asking], i) => {
+      if (i === 0) return
+      const prev = views[i - 1][0]
+      noteDamagePending(prev, next, asking === true)
+      if (planDamageStrikes(prev, next).length > 0) out.push(i)
+      if (!out.includes(i)) expect(planBlockerStrikes(prev, next)).toEqual([])
+    })
+    return out
+  }
+
+  it('FX-6, CMB-6: the strikes wait for the player to share the damage out', () => {
+    expect(strikesAt([[at('DECLARE_BLOCKERS')], [at('COMBAT_DAMAGE'), true], [at('COMBAT_DAMAGE', { blocker: { damage: 1 } })], [at('COMBAT_DAMAGE', { blocker: null })], [at('END_COMBAT', { blocker: null })]])).toEqual([2])
+    expect(strikesAt([[at('DECLARE_BLOCKERS')], [at('COMBAT_DAMAGE'), true], [at('COMBAT_DAMAGE'), true], [at('POSTCOMBAT_MAIN', { blocker: null })]]), 'two questions').toEqual([3])
+  })
+
+  it('CMB-6: whoever is not asked does not see the strikes early either', () => {
+    expect(strikesAt([[at('DECLARE_BLOCKERS')], [at('COMBAT_DAMAGE')], [at('COMBAT_DAMAGE')], [at('COMBAT_DAMAGE', { attacker: { damage: 1 } })], [at('END_COMBAT', { attacker: { damage: 1 } })]])).toEqual([3])
+    expect(strikesAt([[at('DECLARE_BLOCKERS')], [at('COMBAT_DAMAGE', { life: 18 })], [at('END_COMBAT', { life: 18 })]]), 'the first view has the damage').toEqual([1])
+  })
+
+  it('CMB-6: damage that leaves no mark strikes when the step is over', () => {
+    expect(strikesAt([[at('DECLARE_BLOCKERS')], [at('COMBAT_DAMAGE')], [at('END_COMBAT')], [at('POSTCOMBAT_MAIN')]])).toEqual([2])
+    expect(strikesAt([[at('DECLARE_BLOCKERS')], [at('COMBAT_DAMAGE')], [at('UPKEEP', { turn: 2 })]])).toEqual([2])
+  })
+
+  it('CMB-6: one that dies of first strike does not set off the regular damage', () => {
+    const double = { rules: ['Double strike'] }
+    const first = at('FIRST_COMBAT_DAMAGE', { attacker: double, blocker: { damage: 1 } })
+    expect(strikesAt([
+      [at('DECLARE_BLOCKERS', { attacker: double })],
+      [at('FIRST_COMBAT_DAMAGE', { attacker: double }), true],
+      [first],
+      [at('COMBAT_DAMAGE', { attacker: double, blocker: null })],
+      [at('COMBAT_DAMAGE', { attacker: double, blocker: null, life: 12 })],
+    ])).toEqual([2, 4])
   })
 })
 

@@ -17,6 +17,21 @@ export interface BandRegistration {
   evenLines?: boolean
 }
 
+/** BRD-21: before the board is solved, and once its sizes are written. */
+export type ChipRoomPhase = 'unsolved' | 'solved'
+
+export interface ChipRegistration {
+  el: HTMLElement
+  /** Whose chip it is: a zone is reused for another player, who may hold the same items. */
+  owner: string
+  /**
+   * BRD-21: gives or takes back the room the creatures row leaves beside the chip, and says whether
+   * it changed. `unsolved` drops a room held for another board; `solved` reads the board drawn
+   * without it and makes the room if the cards reach the chip.
+   */
+  room: (phase: ChipRoomPhase) => boolean
+}
+
 export interface SeatRegistration {
   seat: HTMLElement
   creaturesRow: HTMLElement
@@ -25,6 +40,7 @@ export interface SeatRegistration {
   compactPod: boolean
   compact: boolean
   tilted: boolean
+  chip?: ChipRegistration
   rows: { creatures: BandRegistration[]; permanents: BandRegistration[] }
 }
 
@@ -57,6 +73,8 @@ export function registrationSignature(reg: SeatRegistration): string {
     reg.compactPod,
     reg.compact,
     reg.tilted,
+    tokenOf(reg.chip?.el ?? null),
+    reg.chip?.owner,
     reg.rows.creatures.map(band),
     reg.rows.permanents.map(band),
   ])
@@ -213,17 +231,27 @@ function clearBand(el: HTMLElement): boolean {
 }
 
 /**
- * BRD-21: a solve that lands within a pixel of the size the seat already has keeps that size. The
- * cards are what the row's height is made of, so writing a card width changes the box the next
- * solve measures: without this the two answers can chase each other, and a seat sat flipping
- * between 111 px and 112 px on every frame, for ever.
+ * BRD-21: a seat does not go back to a size it has just left by a pixel. The cards are what the
+ * row's height is made of, so writing a card width changes the box the next solve measures: without
+ * this the two answers can chase each other, and a seat sat flipping between 111 px and 112 px on
+ * every frame, for ever. A size it has not had yet is taken, however near (BRD-25): it is the next
+ * step towards the answer, and keeping the one before made the size depend on the way there.
  */
 const CARD_W_HYSTERESIS_PX = 1.5
+const MAX_NEAR_STEPS = 4
+const nearSizesLeft = new WeakMap<HTMLElement, number[]>()
 
 export function settledCardW(seat: HTMLElement, solved: number): number {
   const current = parseFloat(seat.style.getPropertyValue('--zone-card-w'))
-  if (!Number.isFinite(current)) return solved
-  return Math.abs(solved - current) < CARD_W_HYSTERESIS_PX ? current : solved
+  if (!Number.isFinite(current) || Math.abs(solved - current) >= CARD_W_HYSTERESIS_PX) {
+    nearSizesLeft.delete(seat)
+    return solved
+  }
+  if (solved === current) return current
+  const left = nearSizesLeft.get(seat) ?? []
+  if (left.length >= MAX_NEAR_STEPS || left.includes(solved)) return current
+  nearSizesLeft.set(seat, [...left, current])
+  return solved
 }
 
 function writeSeat(reg: SeatRegistration, out: SeatOut): boolean {
@@ -299,6 +327,23 @@ export class BoardLayoutEngine {
   }
 
   flush(): boolean {
+    const chips = [...this.seats.values()].flatMap((reg) => (reg.chip ? [reg.chip] : []))
+    for (const chip of chips) chip.room('unsolved')
+    let solved = this.solve()
+    // BRD-21: the room beside a chip is asked of the board just written and answered in the same
+    // task, so the board is painted once, with its last sizes. One more solve is all it can take:
+    // a room that was made is held, and nothing asks again until the board is another one.
+    if (solved && chips.filter((chip) => chip.room('solved')).length > 0) {
+      const changed = solved.changed
+      solved = this.solve() ?? solved
+      solved.changed ||= changed
+    }
+    this.onSolved?.(solved?.own)
+    if (solved?.changed) window.dispatchEvent(new Event(BOARD_RELAYOUT_EVENT))
+    return solved?.changed ?? false
+  }
+
+  private solve(): { changed: boolean; own: number | undefined } | null {
     const measured: Array<{ reg: SeatRegistration; input: SeatInput }> = []
     for (const [key, reg] of this.seats) {
       const rowBoxes = { creatures: contentBox(reg.creaturesRow), permanents: contentBox(reg.permanentsRow) }
@@ -315,10 +360,7 @@ export class BoardLayoutEngine {
         },
       })
     }
-    if (measured.length === 0) {
-      this.onSolved?.(undefined)
-      return false
-    }
+    if (measured.length === 0) return null
     const out = solveBoardLayout({
       layout: this.options.layout,
       seats: measured.map((m) => m.input),
@@ -332,9 +374,7 @@ export class BoardLayoutEngine {
       changed = writeSeat(reg, seatOut) || changed
       if (reg.own && own === undefined) own = seatOut.zoneCardW
     })
-    this.onSolved?.(own)
-    if (changed) window.dispatchEvent(new Event(BOARD_RELAYOUT_EVENT))
-    return changed
+    return { changed, own }
   }
 
   dispose(): void {
@@ -362,6 +402,7 @@ export class BoardLayoutEngine {
       wanted.add(reg.seat)
       wanted.add(reg.creaturesRow)
       wanted.add(reg.permanentsRow)
+      if (reg.chip) wanted.add(reg.chip.el)
     }
     for (const el of this.observed) {
       if (!wanted.has(el)) {

@@ -15,10 +15,17 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -269,6 +276,71 @@ class ProxyClientLifecycleTest {
         reset.setAccessible(true);
         reset.invoke(pc);
         assertEquals(0, handshakeSize(pc), "a message of a failed attempt must not be flushed at the next login");
+    }
+
+    private static ClientCallback userMessage(int messageId) {
+        ClientCallback cb = new ClientCallback(ClientCallbackMethod.SHOW_USERMESSAGE, null);
+        cb.setMessageId(messageId);
+        return cb;
+    }
+
+    /** What the proxy logs as an error while {@code action} runs. */
+    private static List<LogRecord> errorsOf(Runnable action) {
+        List<LogRecord> errors = new CopyOnWriteArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                if (record.getLevel() == Level.SEVERE) {
+                    errors.add(record);
+                }
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Logger logger = Logger.getLogger(ProxyClient.class.getName());
+        logger.addHandler(handler);
+        try {
+            action.run();
+        } finally {
+            logger.removeHandler(handler);
+        }
+        return errors;
+    }
+
+    @Test
+    void aCallbackThatArrivesAfterTheReleaseIsDroppedQuietly() throws Exception {
+        ProxyClient pc = client(new GatedSession(false));
+        pc.dispose();
+        // SessionImpl logs whatever onCallback throws as "handleCallback error"
+        assertTrue(errorsOf(() -> {
+            pc.onCallback(userMessage(1));
+            pc.onCallback(userMessage(5)); // out of order: this one would wait on the gap timer
+        }).isEmpty());
+    }
+
+    @Test
+    void theHandshakeFlushOfAReleasedClientIsDroppedQuietly() throws Exception {
+        ProxyClient pc = client(new GatedSession(false));
+        @SuppressWarnings("unchecked")
+        List<ClientCallback> buffer = (List<ClientCallback>) get(pc, "handshakeBuffer");
+        buffer.add(userMessage(1));
+        pc.dispose();
+        assertTrue(errorsOf(() -> pc.connected("late")).isEmpty());
+    }
+
+    @Test
+    void aCallbackRefusedWhileTheClientIsAliveIsStillAnError() throws Exception {
+        ProxyClient pc = client(new GatedSession(false));
+        ((ExecutorService) get(pc, "callbackExecutor")).shutdownNow();
+        List<LogRecord> errors = errorsOf(() -> pc.onCallback(userMessage(1)));
+        assertEquals(1, errors.size(), "a message lost by a live session must be seen");
+        assertTrue(errors.get(0).getThrown() instanceof RejectedExecutionException);
     }
 
     private static int handshakeSize(ProxyClient pc) throws Exception {

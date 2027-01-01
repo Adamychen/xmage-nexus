@@ -31,14 +31,6 @@ function commander(id: string, name: string, manaValue: number): Rec {
   return { id, name, mageObjectType: 'COMMANDER', cardTypes: ['CREATURE'], manaValue, rules: ['<b>Commander</b>'] }
 }
 
-function emblem(id: string, name: string): Rec {
-  return { id, name, mageObjectType: 'EMBLEM', cardTypes: ['EMBLEM'], manaValue: 0, rules: ['Emblem text.'] }
-}
-
-function plane(id: string, name: string): Rec {
-  return { id, name, mageObjectType: 'PLANE', cardTypes: ['PLANE'], manaValue: 0, rules: ['Planar text.'] }
-}
-
 function ownBattlefield(): Record<string, Rec> {
   const creature = { power: '2', toughness: '2' }
   const cards: Rec[] = [
@@ -52,6 +44,13 @@ function ownBattlefield(): Record<string, Rec> {
       mutated: true,
       mutateView: { cards: { 'mutant-p1': perm('mutant-p1', 'Mutant Part One', ['CREATURE']), 'mutant-p2': perm('mutant-p2', 'Mutant Part Two', ['CREATURE']) } },
     }),
+    ...[['mutant-t', []], ['mutant-at', ['aura-6']]].map(([id, attachments]) => perm(id as string, 'Tapped Mutant', ['CREATURE'], {
+      ...creature,
+      tapped: true,
+      mutated: true,
+      attachments,
+      mutateView: { cards: { [`${id}-p1`]: perm(`${id}-p1`, 'Mutant Part One', ['CREATURE']) } },
+    })),
     perm('room-u', 'Room Untapped', ['ENCHANTMENT'], { subTypes: ['ROOM'] }),
     perm('room-t', 'Room Tapped', ['ENCHANTMENT'], { subTypes: ['ROOM'], tapped: true }),
     perm('room-a', 'Room With Aura', ['ENCHANTMENT'], { subTypes: ['ROOM'], attachments: ['aura-5'] }),
@@ -60,6 +59,7 @@ function ownBattlefield(): Record<string, Rec> {
     perm('aura-3', 'Journey to Nowhere', ['ENCHANTMENT']),
     perm('aura-4', 'Ghostly Prison', ['ENCHANTMENT']),
     perm('aura-5', 'Imprisoned in the Moon', ['ENCHANTMENT']),
+    perm('aura-6', 'Rancor', ['ENCHANTMENT']),
   ]
   const lands: [string, number, number][] = [
     ['Forest', 3, 0],
@@ -93,15 +93,12 @@ function boardGame(seats: number): Rec {
       battlefield: ownBattlefield(),
       commandList: [
         commander('cmd-adam', 'Korvold, Fae-Cursed King', 5),
-        emblem('emblem-adam-1', 'Emblem - The Ring'),
-        emblem('emblem-adam-2', 'Emblem - Elspeth'),
-        plane('plane-adam', 'Plane - Ravnica'),
       ],
     },
     {
       ...mira,
       battlefield: {},
-      commandList: [commander('cmd-mira-1', 'Yuriko, the Tiger’s Shadow', 2), commander('cmd-mira-2', 'Second Commander', 4), emblem('emblem-mira', 'Emblem - Mira')],
+      commandList: [commander('cmd-mira-1', 'Yuriko, the Tiger’s Shadow', 2), commander('cmd-mira-2', 'Second Commander', 4)],
     },
     tobias,
     ilse,
@@ -169,8 +166,6 @@ async function measure(page: Page): Promise<Measured[]> {
             kind: 'commander',
             commanders: slots,
             compactPod: el.classList.contains('compact'),
-            planes: el.querySelectorAll(':scope > .plane-slot').length,
-            emblems: el.querySelectorAll(':scope > .emblems-wrap > .emblem-slot').length,
           },
           footprint: footprint(el),
         })
@@ -232,6 +227,8 @@ const BOARD_KINDS: ItemKind[] = [
   card(true, 1),
   card(false, 2),
   card(false, 0, 2),
+  card(true, 0, 1),
+  card(true, 1, 1),
   pile('land', 3, 0),
   pile('land', 4, 0),
   pile('land', 5, 0),
@@ -257,7 +254,7 @@ for (const { cardStyle, tapStyle } of STYLE_CASES) {
   const compact = cardStyle === 'compact'
   const tilted = tapStyle === 'tilted'
   const title = `${cardStyle} cards with ${tapStyle} tapped cards`
-  test(`BRD-28: ${title}: every battlefield item and command zone is as wide as itemModel predicts`, async ({ page }) => {
+  test(`BRD-28, BRD-85, BRD-88: ${title}: every battlefield item and command zone is as wide as itemModel predicts`, async ({ page }) => {
     const settings = { boardSpotlight: false, cardStyle, tapStyle }
     await showBoard(page, boardGame(2), settings)
     await expect(page.locator('.board-zone.card-style-compact')).toHaveCount(compact ? 2 : 0)
@@ -269,6 +266,12 @@ for (const { cardStyle, tapStyle } of STYLE_CASES) {
       await setCardWidth(page, width)
       const measured = (await measure(page)).filter((m) => m.kind.kind !== 'commander')
       expect(sortedJson(measured.map((m) => m.kind)), `${title}: items drawn at ${width}px`).toEqual(sortedJson([...BOARD_KINDS, ...roomKinds(compact)]))
+      failures.push(...await page.evaluate((px) => [...document.querySelectorAll<HTMLElement>('.card-attachment-group')].flatMap((group) => {
+        const box = group.getBoundingClientRect()
+        const cards = [...group.querySelectorAll('.card-slot')].map((el) => el.getBoundingClientRect())
+        const over = Math.max(box.left - Math.min(...cards.map((r) => r.left)), Math.max(...cards.map((r) => r.right)) - box.right)
+        return over > 1 ? [`BRD-88: ${group.dataset.attachmentHost} at ${px}px is drawn ${over}px out of its own width`] : []
+      }), width))
       for (const m of measured) {
         const want = predicted(m.kind, opts, width)
         const deviation = Math.abs(m.footprint - want)

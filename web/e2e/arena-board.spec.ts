@@ -207,6 +207,79 @@ for (const [width, height] of [[1280, 800], [1366, 768], [1024, 768], [390, 844]
   })
 }
 
+for (const [width, height, panel] of [[1920, 1080, 22], [1366, 768, 22], [1366, 768, 15], [390, 844, 22]] as const) {
+  test(`MNA-12: floating mana leaves a copy its width and its scale at ${width}x${height} with the panel at ${panel}% @arena`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await dismissSetupWizard(page)
+    await page.waitForTimeout(400)
+    await page.mouse.move(1, 1)
+    const game = commanderShowcaseGameView('You')
+    const seat = (game.players ?? []).find((p) => !p.controlled)!.playerId
+    const show = (colours: number) => page.evaluate(({ game, seat, colours, panel }) => {
+      const store = (globalThis as unknown as { __mageStore?: { getState: () => { settings: object }; setState: (s: unknown) => void } }).__mageStore
+      const names = ['white', 'blue', 'black', 'red', 'green', 'colorless']
+      const pool = (n: number) => Object.fromEntries(names.map((name, i) => [name, i < n ? 2 : 0]))
+      store?.setState({
+        phase: 'game',
+        gameId: 'game-commander-showcase',
+        settings: { ...store.getState().settings, boardSpotlight: true, boardSpotlightPanel: panel },
+        game: { ...game, players: (game.players ?? []).map((p) => ({ ...p, manaPool: pool(p.playerId === seat ? colours : 0) })) },
+      })
+    }, { game, seat, colours, panel })
+    const read = () => page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.spotlight-copy-slot[data-copy-player]')).map((slot) => {
+      const cell = slot.getBoundingClientRect()
+      const board = slot.querySelector('.board-zone')!.getBoundingClientRect()
+      const strip = slot.querySelector('.spotlight-copy-pool')?.getBoundingClientRect()
+      return {
+        id: slot.dataset.copyPlayer,
+        scale: slot.dataset.scale,
+        cell: [cell.left, cell.top, cell.right, cell.bottom].map(Math.round),
+        // The border of the cell and nothing else at either side of the board.
+        spans: board.left - cell.left <= 2 && cell.right - board.right <= 2,
+        clear: !strip || board.bottom <= strip.top + 1,
+        cards: Array.from(slot.querySelectorAll('.bz-band .card-slot')).map((card) => {
+          const r = card.getBoundingClientRect()
+          return { left: r.left, top: r.top, width: r.width }
+        }),
+      }
+    }))
+    type Copies = Awaited<ReturnType<typeof read>>
+    const boxes = (copies: Copies) => copies.map(({ id, scale, cell, spans, clear }) => ({ id, scale, cell, spans, clear }))
+    const others = (copies: Copies) => copies.filter((copy) => copy.id !== seat)
+    const cardsOf = (copies: Copies) => copies.find((copy) => copy.id === seat)!.cards
+    const symbols = page.locator('.spotlight-copy-pool .mana-inline-pip')
+
+    await show(0)
+    await expect(page.locator('.spotlight-copy-slot[data-scale]')).toHaveCount(3, { timeout: 30_000 })
+    await expect(symbols).toHaveCount(0)
+    await page.waitForTimeout(800)
+    const empty = await read()
+    expect(empty.every((copy) => copy.spans)).toBe(true)
+
+    await show(1)
+    await expect(symbols).toHaveCount(1)
+    await page.waitForTimeout(800)
+    const one = await read()
+    expect(boxes(one)).toEqual(boxes(empty))
+    expect(others(one)).toEqual(others(empty))
+    // One line of mana fits in the air of the board: no card changes size or line, and none moves
+    // more than the few pixels a narrow panel is short of.
+    const moved = cardsOf(one).map((card, i) => {
+      const was = cardsOf(empty)[i]
+      return Math.max(Math.abs(card.width - was.width) * 8, Math.abs(card.left - was.left) * 8, Math.abs(card.top - was.top))
+    })
+    expect(Math.max(...moved)).toBeLessThanOrEqual(4)
+
+    await show(6)
+    await expect(symbols).toHaveCount(6)
+    await page.waitForTimeout(800)
+    const six = await read()
+    expect(boxes(six)).toEqual(boxes(empty))
+    expect(others(six)).toEqual(others(empty))
+  })
+}
+
 /**
  * BRD-32: the piles are part of the floor of the board, not a box floating above it. Their row and
  * the hand bar share one bottom inset, so an empty graveyard and an empty exile leave no band of

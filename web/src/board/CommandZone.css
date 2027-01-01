@@ -90,48 +90,6 @@
   pointer-events: none;
 }
 
-/* Emblems Stack */
-.emblems-wrap {
-  position: relative;
-  width: var(--card-w, 116px);
-  height: calc(var(--card-w, 116px) * var(--card-h-ratio, 1.4));
-  flex-shrink: 0;
-}
-
-.emblem-slot {
-  position: absolute;
-  top: 0;
-  left: 0;
-  border-color: rgb(var(--purple-rgb) / 0.6);
-  box-shadow: 0 0 10px rgb(var(--purple-rgb) / 0.4);
-}
-
-.emblems-count-badge {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 var(--sp-1);
-  border-radius: var(--r-base);
-  background: var(--purple);
-  color: var(--fg-hi);
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 6px var(--shade-4);
-  z-index: 20;
-}
-
-.plane-slot {
-  flex-shrink: 0;
-  border-color: rgb(var(--mana-u-rgb) / 0.6);
-  box-shadow: 0 0 12px rgb(var(--mana-u-rgb) / 0.4);
-}
-
-
 .commander-mark {
   width: 13px;
   height: 13px;

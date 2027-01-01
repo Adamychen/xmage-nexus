@@ -146,6 +146,16 @@ describe('SET-14 · the on-stop priority cue', () => {
     expect(priorityCues()).toBe(1)
   })
 
+  it('SET-14, SET-17: my upkeep with a spell in hand stays silent, and main 1 sounds', () => {
+    maybeAutoPass(openWindow({ step: 'UPKEEP', canPlayObjects: CASTABLE }))
+    expect(cmds.sendPlayerBoolean).toHaveBeenCalledTimes(1)
+    expect(priorityCues()).toBe(0)
+
+    maybeAutoPass(openWindow({ step: 'PRECOMBAT_MAIN', canPlayObjects: CASTABLE }))
+    expect(cmds.sendPlayerBoolean).toHaveBeenCalledTimes(1)
+    expect(priorityCues()).toBe(1)
+  })
+
   it('SET-14: a pending combat selection sounds, on a window that would otherwise be passed', () => {
     const game = openWindow()
     maybeAutoPass(game)

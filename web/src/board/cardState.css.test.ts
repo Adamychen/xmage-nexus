@@ -27,10 +27,11 @@ function stateShadows(): string[] {
 }
 
 describe('BRD-70: the state of a card is marked outside it, and only outside', () => {
-  it('BRD-70: the three states are three colours, one declared per state', () => {
+  it('BRD-70: the four states are four colours, one declared per state', () => {
     expect(block(slot, ".card-slot[data-state='playable']")).toContain('--slot-ring: var(--ok)')
     expect(block(slot, ".card-slot[data-state='target']")).toContain('--slot-ring: var(--gold-500)')
     expect(block(slot, ".card-slot[data-state='chosen']")).toContain('--slot-ring: var(--err)')
+    expect(block(slot, ".card-slot[data-state='pays']")).toContain('--slot-ring: var(--fg-hi)')
   })
 
   it('BRD-70: a state never paints inside the card, which is where the keyword auras live', () => {

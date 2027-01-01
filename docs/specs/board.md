@@ -118,7 +118,8 @@ the right edge of the cell (BRD-31). The life leads because the column is narrow
 long name used to push the number off a tidy edge; the boards themselves keep the name first. A copy is the whole board of that seat (status
 row, battlefield bands, command zone, piles) laid out at the size of the main area and scaled down
 as one piece, so it keeps the main area's proportions and its cards never wrap or clip differently
-from the same board in the main area. Every copy spans the panel's width and takes the main area's
+from the same board in the main area. While that seat has floating mana its board is laid out in
+less height, at the same width and the same scale (MNA-12). Every copy spans the panel's width and takes the main area's
 proportions, its height following from that width, so its box never stretches past the board drawn
 in it; when the copies do not fit the panel's height the panel scrolls vertically, never sideways. The room the list keeps for that scrollbar stays reserved whether or not it scrolls, because a bar that comes and goes changes the width the copies size from and the panel never settles; what it costs is the bar itself, drawn at the panel's own width for it, and not a wider band of air beside every copy. Every board, main or copy, is laid out the way the own board
 is (status row at the bottom, creatures above lands), so each kind of permanent sits in the same
@@ -151,7 +152,9 @@ mid-game takes effect at once and never drops an open prompt.
   is waiting.
   With one copy in a duel its box used to stretch to the panel's whole height around a much smaller
   board; the user asked for each box to keep the table's proportions at the panel's width, and for
-  the panel to scroll when the copies do not fit (user report, 2026-11-12).
+  the panel to scroll when the copies do not fit (user report, 2026-11-12). With floating mana the
+  board shrank inside that box instead, with a margin at each side, and the user read it as a
+  different table from the one beside it (user, on a screenshot, 31-dic-2026).
   A duel with the switch off used to fall back to a separate Standard board, and five or more
   players could only be seated there; with Standard gone (2026-11-23) a duel is one Arena column and
   a big table takes the panel, which already scrolls.
@@ -207,15 +210,20 @@ arrows to them stay visible.
 Every arrow the board draws — attackers and blockers (CMB-4) and what a spell or ability points at
 (TGT-9) — whose end is a card or player shown in a copy starts or ends on that card or that copy's
 player portrait, at its scaled-down position, so what each attack, spell or ability points at is
-readable without swapping.
+readable without swapping. They follow the boards: when another board takes the main area, by a click
+(BRD-7), a declaration (BRD-9) or a new turn (BRD-71), or the panel is resized (BRD-13), scrolled,
+hidden or shown, every arrow is on its card as soon as both its ends are drawn, with no view from the
+server in between. A swap never paints a frame with an arrow missing or where its card used to be.
 
 - Why: the issue pointed at EDHPlay, where players draw such arrows by hand, and noted that Nexus
-  already knows targets and attackers.
-- Guard: `src/board/CombatArrowsOverlay.test.tsx`
+  already knows targets and attackers. Swapping boards in a combat took the arrows away, and they
+  came back only when something else made them be read again (user report, 31-dec-2026): a copy is
+  hidden until it is measured, and taking its scale resizes nothing that anyone was watching.
+- Guard: `src/board/CombatArrowsOverlay.test.tsx` · `src/board/ScaledCopy.test.tsx` · `e2e/spotlight-arrows.spec.ts`
 
 ### BRD-11 · The control strip sits in its own top bar above every board
 The turn counter, the phase ladder (BRD-62), the turn-order ring and the right-hand controls
-(log/chat, drawers, menu) sit in their own top row (`.board-shell-top-strip`) above every board —
+(log/chat, menu) sit in their own top row (`.board-shell-top-strip`) above every board —
 both Arena and Spotlight — as floating glass pills over a subtle top bar with a bottom separator
 line dividing it from the board below. The pills are one family: the same height, the same
 glass and the same shadow, each keeping only its own hairline tint. The turn counter is not one
@@ -240,7 +248,7 @@ an empty pile as an outlined slot. A click opens the same viewer the chips open,
 the same cases the chip does: a card in it the player can play (flashback, play from exile, the
 revealed top of the library) or a card in it the current prompt can target. The own board of the
 Arena layout draws its piles at the bottom-left with a caption instead (BRD-32), and an opponent's
-column draws them at the right of its status row (BRD-36).
+column draws them at the right of its status row (BRD-36). At phone width every board has chips (BRD-36).
 
 - Why: players coming from MTG Arena, EDHPlay or paper look for the piles next to the board (issue
   #23); the chips stay where a narrow column has no room for piles.
@@ -265,7 +273,7 @@ Retired 2026-11-23: the Table (v2) interface was removed when every game moved t
 - Guard: none yet (retired)
 
 ### BRD-15 · The own command zone sits in the left column, above the last actions
-Retired 2026-11-23: the Table (v2) interface was removed when every game moved to the one Arena layout; the own emblems, planes and dungeons sit in the Arena board's bottom row (BRD-39).
+Retired 2026-11-23: the Table (v2) interface was removed when every game moved to the one Arena layout; the own emblems, planes and dungeons are plaques at the left edge of the board (BRD-78).
 
 - Guard: none yet (retired)
 
@@ -350,16 +358,21 @@ once per change of input and then stay. This holds for a board drawn at a window
 board already on screen whose window is then resized, with the browser's scrollbars visible. A
 compact hand in a status row (an opponent's hand) takes no height of its own: the row's height
 comes from the rest of the row, the hand stretches to it and sizes its cards from it in one step.
-The room the own creatures leave beside the player chip (BRD-32) is decided only from a settled
-board drawn without it, and kept while the zone, the chip and the number of cards stay the same, so
-a board resized away and back draws the same sizes it had. The chip is drawn against the top of the
+The room the own creatures leave beside the player chip (BRD-32) is decided only from the board
+solved without it, and kept while the player, the zone, its creatures row, the chip and the number
+of cards stay the same, so a board resized away and back draws the same sizes it had. The chip is drawn against the top of the
 first line of cards, so its bottom edge and their top edge land on the same line: the room is made
 only when the cards reach a step of 8 px into the chip, the same step the sizes of that decision are
 read in, and never on the hair of overlap a browser's rounding leaves on one side or the other.
-Both answers, room and no room, wait for the same board: the same sizes and the same card tops for
-two frames, with nothing in the row still animating into place, because a card's rect while it
-slides in is a frame of that animation and not where it lands. A loop that never ends, a ring or a
-pulse, is the board as it stands and does not hold the question open. The guard sweeps the Arena board, with and without the side panel, with 2 and 4 seats, boards of
+The question is asked and answered inside the layout engine's own pass, before the board is
+painted: the row is solved without the room, the cards are read where they rest, and when they
+reach the chip the row is solved once more with it. Where a card rests leaves its animation out (a
+card sliding in, turning or shaking keeps the place it was given, and a tapped one counts as
+upright), so nothing moving on the board can delay the answer or change it. A seat picked for the
+main area is therefore drawn right from its first frame, and its cards never cover the clock, the
+life or the counters of its chip, however busy the board is; the same goes for a card that arrives.
+The chip belongs to its player: the main area reuses the zone for the next one, but the life they
+show does not count up from the last player's total. The guard sweeps the Arena board, with and without the side panel, with 2 and 4 seats, boards of
 several sizes with planeswalkers, sagas, commanders, tokens and attachments, both card styles and
 several window sizes, both drawn fresh and reached by resizing a drawn board. What it forbids is a
 loop: after the board has settled no size may move twice, and none may come back to a value it
@@ -367,10 +380,12 @@ already had. One late correction, in one direction, of a size whose own input is
 is allowed and named in the report, because the dependency runs that way: the hand bar fits its
 cards in the width the board leaves it, so it cannot know that width until the board is still.
 
-A solve that lands within a pixel and a half of the size a seat already has keeps that size, and so
-does the hand bar with its own card width: the cards are what a row's height is made of, and the
-bar's height is what the board reserves for it, so every size written changes the box the next solve
-measures, and two answers a pixel apart would otherwise chase each other. The bar measures again on
+A seat does not go back to a size it has just left by less than a pixel and a half, and the hand bar
+keeps its own card width against a change that small: the cards are what a row's height is made of, and
+the bar's height is what the board reserves for it, so every size written changes the box the next solve
+measures, and two answers a pixel apart would otherwise chase each other. A size the seat has not had
+yet is taken however near it is, up to four in a row: it is the next step towards the answer, and
+stopping one short left the board a pixel off the one drawn fresh (BRD-25). The bar measures again on
 the board's relayout, not only on a resize, so its correction lands inside the same settling.
 
 - Why: the planeswalker column of BRD-2 made a board resize every frame without end (user
@@ -415,8 +430,18 @@ the board's relayout, not only on a resize, so its correction lands inside the s
   arena board take about 200 ms to slide in, holding their first position for a hundred of them.
   The 4-seat compact board at 1000 px read 5 px of overlap mid-animation, answered no and was never
   asked again, while the same board reached by a resize read the 16 px it really had and made the
-  room: 804 px of creatures on one line against 612 on two (12-dic-2026). Both answers wait for the
-  same still board now, and a card on its way counts as a board moving.
+  room: 804 px of creatures on one line against 612 on two (12-dic-2026). Both answers then waited
+  for a board that held still for two frames with nothing animating, and on a busy board that calm
+  does not come: a seat picked in a four-player game stood with ten creatures over its clock and
+  its counter, and seconds later the whole row moved 277 px and shrank (user report with two
+  screenshots, 28-dic-2026). Measured at 1917 px, the wrong board stayed 0.25 s with nothing else
+  happening and 4.3 s under animations of 4 s, and was corrected in two steps, first the place
+  (left 43 to 296 px) and 40 ms later the size (cards of 132 to 106 px); a creature that arrived
+  dropped the room in the same way. Every one of these readings was of painted boxes in some later
+  frame, so waiting longer only traded one wrong board for another. What was missing was a reading
+  that an animation cannot touch, taken where the sizes are written. With it the row was still
+  moving by up to 13 px for a quarter of a second, because the chip counted the life from the
+  previous player's total and its width went into the room on every frame.
 - Guard: `src/board/HandZone.test.tsx` · `src/board/chipReserve.test.ts` · `src/board/layout/layoutEngine.test.ts` · `e2e/board-settle.spec.ts` · `e2e/board-spotlight-settle.spec.ts`
 
 ### BRD-22 · The phase dial shows the steps of combat
@@ -547,11 +572,11 @@ on the board. A band that overflows in several lines keeps them, with the same c
 
 ### BRD-28 · The board's size model matches what the browser draws
 `solveBoardLayout` predicts each item's width from the card size (a card, a tapped card, a card that
-lies down (BRD-81), a pile of lands or tokens, tapped or not, a permanent with attachments, both card styles, upright or tilted
+lies down (BRD-81), a pile of lands or tokens, tapped or not, a permanent with attachments, tapped or not (BRD-88), both card styles, upright or tilted
 tapped cards) without measuring it. Those predictions match the width Chromium lays out for the
 same item at two card sizes within one pixel, so a CSS change to a card's margins or a pile's
 overlap that the model does not follow fails a test instead of overflowing a band. The command zone
-is modelled slot by slot (commanders and companions, planes, and one slot for all emblems). A
+is modelled slot by slot (commanders and companions; emblems and planes are not in it, BRD-78). A
 permanent that carries an attachment (an aura, an equipment) or is mutated is never part of a pile:
 it is not identical to the others (BRD-20) and stays a single card with its attachments beside it.
 
@@ -713,9 +738,9 @@ of a command zone of its own. A card that is face down stays face down there, kn
 is generic mana, so it adds to the cost's generic pip (`{2}{R}{R}` with a tax of 2 reads
 `{4}{R}{R}`) or becomes one in front of the coloured pips (`{G}{W}{U}{B}` reads
 `{2}{G}{W}{U}{B}`), after `{X}` when the cost has one, and it grows with every cast. A first cast
-and a companion show the printed cost. A click casts them as a click on the command zone does. Emblems, planes and dungeons stay in the
-command zone on the board, which is what a hand cannot hold. A phone keeps the commander there
-too: the hand has no room to spare at that width.
+and a companion show the printed cost. A click casts them as a click on the command zone does. Emblems, planes and dungeons are
+plaques at the edge of the board (BRD-78), which is what a hand cannot hold. A phone keeps the
+commander in the command zone on the board: the hand has no room to spare at that width.
 
 - Why: in the middle of the board the uncast commander took room from the creatures; the user
   asked for MTG Arena's Brawl arrangement, the commander as a hand card set apart (2026-11-12).
@@ -789,6 +814,16 @@ one line: there the three chips are a strip of the row, under the chip and the h
 floating mana (MNA-12). It is not a wrap: the row grows by the strip and the battlefield starts under
 it.
 
+A board drawn whole at phone width, the own one at the bottom or whichever is in the main area beside
+the side panel (BRD-6), has its piles as chips too, on screen and in reach like a rival's: beside the
+chip in its place at the bottom, and as a strip under the chip and the hand in the main area, which is
+narrower. The empty mana pool gives up its place there as well. In the main area that row stands over
+the own hand, the action button stands over the row, and an opponent's hand is one back with its count.
+
+On a phone held sideways three opponents leave columns with no room for three captions in a row: there
+the caption is the count alone, under the card that says which pile it is, and the piles and the hand
+close up. In every column the piles keep their width and never run into each other.
+
 - Why: the own board got its piles with captions (BRD-32); the user wanted the opponents to show
   theirs the same way, smaller, as long as they fit (2026-11-12, checked at 1920, 1366 and 390 px
   with three opponents). At 1366 a column with counters on the chip wrapped its status row and the
@@ -801,8 +836,11 @@ it.
   could be neither seen nor opened unless it had floating mana, and with two rivals and mana the chips
   pushed the name and the life out of the chip (measured at 390 and 360 px, 28-dec-2026). For three
   rivals the strip was chosen over a single line without the photo and over one button for the three
-  piles, because it is the one that takes no information away.
-- Guard: `src/board/BoardZone.arenaOwn.test.tsx` · `e2e/arena-board.spec.ts` · `e2e/phone-rival-piles.spec.ts`
+  piles, because it is the one that takes no information away. The own graveyard and exile were left
+  out of the window by the card-sized piles, and in the main area beside the panel the whole row,
+  photo and life included, was under the own hand, because the hand's reserve did not reach that
+  board; the piles in the corner (BRD-12) then lay over the action button (reported 31-dec-2026).
+- Guard: `src/board/BoardZone.arenaOwn.test.tsx` · `e2e/arena-board.spec.ts` · `e2e/phone-rival-piles.spec.ts` · `e2e/phone-piles.spec.ts`
 
 ### BRD-37 · The Arena layout shows the same turn order strip with and without the side panel
 The strip in the divider (or at the top of the board with the side
@@ -901,7 +939,8 @@ holds its command zone in its bottom row (BRD-39), and the own board puts the co
 
 ### BRD-41 · An attached card shows itself, not a tab with its name
 A permanent that carries auras or equipment keeps them behind it, each one
-peeking 28 px to the right, which is what the row reserves for it (BRD-28).
+peeking 28 px to the right, which is what the row reserves for it (BRD-28), also while the card it is
+on is tapped (BRD-88).
 What shows in that strip is the card: its edge, its mana cost and a slice of
 its art, and nothing else, because the art of each card is what tells one
 attachment from the next. Pointing at a strip slides that card a little further
@@ -922,13 +961,14 @@ copies, with the side panel and without it, and in both card styles.
 A planeswalker's loyalty, a battle's defense and a saga's chapter have their own badge, so the
 counter the server sends for them ("loyalty 7", "defense 3", "lore 2") is left out of the counter
 badges, whatever the card style is. Every other counter (+1/+1, charge, poison, oil, stun…) keeps
-its badge.
+its badge. The level of a Class is on its "Lv. 2" badge, so the icon the server sends with the same
+number is left out.
 
 - Why: the board drew "+7" beside the loyalty shield and "3" beside the defense, the same number
   twice, on a card that has little room for badges. The filter existed for the compact tiles only,
   so the full board, which is where the player looks, was the one place that showed the pair
   (13-nov-2026).
-- Guard: `src/board/CardSlot.compact.test.tsx`
+- Guard: `src/board/CardSlot.compact.test.tsx` · `src/board/CardSlot.test.tsx`
 
 ### BRD-43 · Loyalty and defense are printed on their own plates
 Like BRD-42, this is the card and not the board: it holds in every layout and card style, and in the
@@ -1114,7 +1154,7 @@ the "+N" chip, which counts those columns as well.
   badges in two columns on a rival's short card; the user asked for the columns to follow the
   count, four at a time (14-nov-2026). The five-badge cap that came before this went with it: the
   room on the card is what decides.
-- Guard: `src/board/badgeFit.test.ts` · `src/board/CardSlot.test.tsx`
+- Guard: `src/board/badgeFit.test.ts` · `src/board/CardSlot.test.tsx` · `e2e/card-values.spec.ts`
 
 ### BRD-53 · A counter carries the symbol of the game
 A counter is drawn with the symbol the game prints for it, on a player and on a card alike: poison,
@@ -1430,7 +1470,8 @@ it in their padding.
 
 A card carries one state at a time, decided in `CardSlot` and not by the order of the stylesheet:
 the answer you have already given (`chosen`, red), then the question on screen (`target`, gold),
-then what you could cast or activate (`playable`, green). Red on a card is not an error, it is
+then what the card under the pointer would tap (`pays`, white, MNA-15), then what you could cast or
+activate (`playable`, green). Red on a card is not an error, it is
 committed: the attacker and the blocker wear it too, and damage is a flash of brightness, never
 this ring. A required choice adds a second ring just outside the first, fading in and out; an
 optional one does not move.
@@ -1515,7 +1556,8 @@ seat, so wherever that seat is drawn, the main area or a copy in the side panel 
 the light with it, and a seat that is out of the game (BRD-30) never does. In the panel the frame
 goes round the copy's whole cell, the life and the name included, and follows its corners, so the
 seat that is playing is ringed as one piece; a copy draws the line wider than the main area does, so
-the same edge reads on a cell a third of the size. Gold now says whose turn it is, so the frame that
+the same edge reads on a cell a third of the size. The frame is over its own cell and nothing else:
+a card of the own hand that passes over the panel (HND-2) covers it. Gold now says whose turn it is, so the frame that
 marks who holds priority is blue, the colour the turn order ring has used for priority since BRD-37.
 With the effects off (FX-1) or when the system asks for reduced motion (FX-2) nothing travels and
 the hairline alone stays lit, which is the same news; the loop divides by the animation speed (FX-3)
@@ -1535,8 +1577,10 @@ like every other.
   its corners cut the gold off and left the blue frame showing there (user report, 28-dec-2026). With
   the radius matched the blue line still came through as a fringe round the curve on ordinary
   screens, so the two are no longer drawn one over the other. The guard measured the straight edges
-  and never the corners.
-- Guard: `src/board/TurnSweep.css.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts`
+  and never the corners. In the panel the cell was no stacking context, so the frame's own layer
+  (z 25) competed with the hand's (z 20) and its right side was drawn across a hand card from top to
+  bottom (user report with a screenshot, 1-jan-2027).
+- Guard: `src/board/TurnSweep.css.test.ts` · `src/board/BoardZone.css.test.ts` · `e2e/spotlight.spec.ts` · `e2e/hand-panel.spec.ts`
 
 ### BRD-75 · The turn recap is read and closed over the board's chrome
 The recap of the turn that has just been played (SET-2) is drawn at the top of the board, which is
@@ -1594,6 +1638,57 @@ on another seat.
   (checked on 15 layouts, 2026-12-28).
 - Guard: `src/game/ResourceBar.test.tsx` · `src/game/MobileSpectator.test.tsx` · `e2e/revealed-top-card.spec.ts`
 
+### BRD-78 · Emblems and mechanics are plaques at the left edge of their player's board
+What a player has beyond their cards is a column of small plaques at the left edge of that player's
+own board, from their chip down to their piles: planeswalker emblems, the Ring, speed, the city's blessing, the
+monarch, the initiative, the dungeon and any other designation. Day and night and the current plane
+belong to the table, so they are drawn once, on the seat of whoever is looking (for a spectator, on
+the seat drawn at the bottom). The column is there only while it has something in it; a board with
+no plaques keeps the whole width for its cards, and one with plaques keeps them clear of the column.
+None of this is drawn anywhere else: not as a badge on the chip, which keeps counters and curses,
+not as a card in the command zone, which keeps commanders and companions, and not in a panel.
+
+The shape says what it is. A shield is a planeswalker's emblem or the Ring; everything else is a
+rectangle. Its picture is always the art of its own token or card (CRD-19), day and night included, each with its
+side of the token. Only while that art loads, or when there is none, does it show an icon, which
+never leaves the frame. A number appears only where there is something to count: the level of the Ring,
+the speed (no number while the client has not been told it), and `×N` on equal emblems, which share
+one plaque. When the column has no room for all of them, the last place says `+N` and opens the
+whole list. The plane is the first of the column: its planar die is rolled with a click on it, which
+the list does not offer, so it must not be one of those left in the `+N`. A plaque the prompt can pick
+is lit and is picked with a click, like a card.
+
+- Why: each of these looked different and only some had a number: square badges on the chip, whole
+  cards in the bottom row for emblems, a tab for the rest. Emblems took the room of cards nobody can
+  play. The user asked for MTG Arena's arrangement, the left edge and each player's in their own
+  half, and for the mechanics tab to go (2026-12-28). The plane was near the end of the column, and a
+  full one hid it with no way to roll the die; the user asked for it first (2026-12-30).
+- Guard: `src/board/plaques.test.ts` · `src/board/PlaqueColumn.test.tsx` · `src/board/BoardZone.arenaOwn.test.tsx` · `src/board/CommandZone.test.tsx` · `src/game/PlayerInfoBar.test.tsx` · `src/game/GameScreen.test.tsx` · `src/board/gameLogFx.wiring.test.ts` · `e2e/plaques.spec.ts` · `e2e/mechanics.spec.ts`
+
+### BRD-79 · Every plaque is read the same way
+Pointing at a plaque, or reaching it with the keyboard, opens its detail beside it: its name,
+its level or count, whose it is and what it does. The Ring lists its four levels with the current one marked, and
+its bearer; a dungeon draws its map with the current room. A click, a tap or a right click keeps the
+detail open until a click outside, another click on the plaque or Escape. It is drawn at its normal
+size whatever the scale of the board under it, inside the window, and never under the chip or the
+stack. In a side panel copy (BRD-39) the column has the scale of the copy, and a click on a plaque
+reads it: it does not bring that board to the main area.
+The name an animation shows for a plaque (a dungeon entered, its next room) floats beside it, whole.
+
+- Why: a badge showed the card, an emblem opened the card preview, and the dungeon map was two clicks
+  away in a tab. The user asked for the map on hover or right click of its own plaque (2026-12-28).
+- Guard: `src/board/PlaqueColumn.test.tsx` · `src/board/feedbackFx.test.ts` · `e2e/plaques.spec.ts` · `e2e/mechanics.spec.ts`
+
+### BRD-80 · On a phone the plaques are a row over the own chip and one by each photo
+At phone width (600 px or less) there is no column. The own plaques are a row over the own chip, and
+each opponent has a single plaque beside their photo, or under it when several opponents share the
+width: the one they have, or a count when there are several, which opens the list. The own row
+holds four and ends in `+N` like the column. The touch area of each is at least 44 px. A board narrowed to its
+status row shows them the same way.
+
+- Why: a column would take a fifth of a 390 px screen from cards that are already at their minimum.
+- Guard: `src/board/PlaqueColumn.test.tsx` · `e2e/plaques.spec.ts`
+
 ### BRD-81 · A battle and a Room lie down, as they are printed
 Their image comes standing up like every other card's, with the text running up the side. On the
 battlefield, in the hover preview and in the inspector the card lies down, turned a quarter to the
@@ -1613,3 +1708,133 @@ the piles the card stands as the others do, and its preview reads straight. Iden
   that is there to read them, and the preview showed the defense twice. The user chose to lie them
   down (28-dec-2026).
 - Guard: `src/cards/sidewaysCard.test.ts` · `src/board/layout/itemModel.test.ts` · `src/board/FloatingCardPreview.test.tsx` · `e2e/sideways-cards.spec.ts`
+
+### BRD-82 · A card says the number its condition counts
+A card whose text depends on a count (lands you control, devotion to red, card types in your graveyard)
+carries that count on a small gold plate, and the plate says what it is under the pointer: "Lands you
+control: 4". The number is the one the engine calculates and sends with the card as a hint; the client
+counts nothing, and a number printed in the rules text is never taken for one.
+
+The plate stands on the right edge, over the power and toughness, the loyalty or the defense, drawn as
+a badge or only printed, and in the corner itself on a card with none. In hand it goes under the name,
+on the left, because the foot of the card is off the screen and its neighbour covers the right side. It
+touches no other mark of the card, upright or tapped, in the three card styles. The keyword column
+(BRD-52) ends above it, with badges as small as the ones the card has need. A card too short for both
+gives the number up, and the preview still says it.
+
+- One plate per card: with several counts it draws the first the engine sends, and the tooltip lists all.
+- A zero is drawn, dimmed: that nothing counts yet is what the player has to know.
+- What the table already shows with a mark of its own is left out: the class level and the speed.
+- Only public numbers are drawn, the same for the whole table. What a card counts in a hand or a
+  sideboard is on no plate: the player who controls the card reads it in the preview (CRD-22).
+- A face-down card says no number.
+
+- Why: "Can't attack" on Topiary Stomper did not say how many lands were missing, and the count was only
+  in the text of the hover preview. The user asked for the number on the card, as MTG Arena shows it, and
+  chose the place over the power and toughness from three mockups (28-dec-2026). Arena uses the opposite
+  corner, which here belongs to the counters. The plate is part of the table, so the user asked for
+  public numbers only (30-dec-2026): the player who controls the card still had the private ones there.
+- Guard: `src/board/hintValues.test.ts` · `src/board/useHintRoom.test.ts` · `src/board/CardSlot.test.tsx` · `src/game/hiddenHandHints.test.tsx` · `e2e/card-values.spec.ts`
+
+### BRD-83 · A Room shows which of its doors are open
+Where the Room lies down as it is printed (BRD-81), on the battlefield and in its preview, the half of a
+locked door is darkened under a lock, which stays clear of its name and of the cost that opens it. An
+open door is drawn as printed, so a Room with both open has no mark. A compact tile and a rendered card
+show one half or none, so they carry a badge with a lock for each door, open or closed, that says it in
+words under the pointer. A rival's Room says the same. In the hand and in the piles a Room has no doors
+to tell. A Room has one face: no sun or moon, and nothing to turn over with Shift or F.
+
+- Why: a Room looked the same with one door open or two. The badge there was waited for a line of the
+  chat and matched it by name, but the server writes the line before the Room has the name of the door it
+  opens, so it never came out in a game (28-dec-2026). The doors are read from the view: the ability that
+  unlocks a half is in the rules only while it is locked, and both names are joined only when both are open.
+- Guard: `src/game/rooms.test.ts` · `src/board/CardSlot.test.tsx` · `src/board/CardInspector.test.tsx` · `e2e/sideways-cards.spec.ts`
+
+### BRD-84 · A phased-out permanent stays in its place, out of play
+A permanent that phases out stays where it stood, on its controller's side and on a rival's, faded under
+a blue ripple with a ghost on it that says "Phased out" and what that means under the pointer. Its
+attachments, and the cards under a mutated one, fade with it. It has no summoning sickness and no keyword
+aura, and a phased-out copy never stands in the pile of the ones that are in play. It still opens its
+preview and its inspector. Phasing out and in is a fade in the same place.
+
+- Why: the card vanished, as in the desktop client, and the player had to remember that it was coming back
+  and with what on it (28-dec-2026). MTG Arena keeps it on the battlefield under a ripple and says that it
+  is phased out.
+- Guard: `src/board/BoardZone.phased.test.tsx` · `src/board/bandWeights.test.ts` · `src/board/stackGroups.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/card-shapes.spec.ts`
+
+### BRD-85 · A mutated pile taps whole
+When a mutated permanent taps, every card of its pile turns with it, a quarter turn or tilted as the
+setting says, and each one keeps showing the same edge behind the top card. The row gives the pile the
+room of a tapped card plus those edges, so it never lies over its neighbour, on either side of the table.
+An attachment stays upright behind it, as behind any tapped card (BRD-88).
+
+- Why: only the top card turned, so the pile was a cross drawn over the next card (28-dec-2026).
+- Guard: `src/board/layout/itemModel.test.ts` · `src/board/BoardZone.battlefield.test.tsx` · `e2e/board-item-model.spec.ts` · `e2e/card-shapes.spec.ts`
+
+### BRD-86 · Only a card that can turn over in play is marked as having another face
+A permanent that can transform or convert carries two arrows in a circle, gold on its front and violet on
+its back, that name the face under the pointer. On a card shown whole they stand under the name, on a
+drawn card at its foot and on a compact tile over its plate, so they never cover the name. In play nothing
+else carries them: not a copy, which has one face, nor a modal card, which stays on the face it was cast
+with, a Room or a flip card. Out of play every card with two faces does, since either may be cast.
+
+- Why: the mark was a sun or a moon over the name, on a copy and on the land of a modal card too: the
+  server sends the name of the printed card in `alternateName` (`PermanentView`), and the client took it for
+  a face. The user took it for a bug (30-dec-2026). The sun and the moon are the plaque of the day and
+  night (BRD-78), and most cards that transform have nothing to do with it. `transformable` is also true on
+  a modal card with two permanents (`ModalDoubleFacedCard.isTransformable`), so what tells them apart is the
+  text of the two faces: transform, convert, daybound, nightbound or craft.
+- Guard: `src/board/cardFaces.test.ts` · `src/board/CardSlot.test.tsx` · `e2e/card-shapes.spec.ts`
+
+### BRD-87 · The clock of a creature that just arrived never covers its name
+The summoning sickness clock stands on the left under the name of a card shown whole, with the mark of
+BRD-86 below it. On a drawn card both stand side by side at the foot, across from the power, and the rules
+text keeps clear of them. A compact tile has its name at the bottom, so its clock stays at the top.
+
+- Why: the clock sat on the corner where the name starts, so a creature that had just arrived read "ver of
+  Secrets" (30-dec-2026), and with the mana pill in that corner it moved to the middle of the name.
+- Guard: `e2e/card-marks.spec.ts`
+
+### BRD-88 · A tapped card with attachments has the room of a tapped card
+When a permanent that carries auras or equipment taps, the row gives it the width of a tapped card plus
+the strips of its attachments (BRD-41). The attachments stay upright behind it and move out with its edge,
+so each one peeks as much as before and nothing lies over the next card, on either side of the table and in
+a full row, where every card shrinks to fit. A compact tile gets narrower when it taps, so there the
+upright attachment sets the width.
+
+- Why: the row kept the width of the upright card, so a tapped creature with one aura lay 29 px over its
+  neighbour (30-dec-2026). BRD-28 had that width written down only because it was what the CSS drew.
+- Guard: `src/board/layout/itemModel.test.ts` · `e2e/board-item-model.spec.ts`
+
+### BRD-89 · A face-down permanent says how it is face down once
+A permanent that is face down says how it got there (morph, manifest, disguise or cloak) in one place. Over
+its picture, on a card shown whole and on a compact tile, it is a label, whose tooltip explains it. On a card
+shown whole the label stands under the printed name, and under the clock of BRD-87 while it is there. A
+compact tile has its name at the foot, so its label stays at the top, and that name is then only that of the
+card, for the player who may look at it (BRD-69); nobody else gets a name there. A card drawn as text says it in its name, "Disguise: Unyielding Gatekeeper"
+or "Manifest", so it carries no label.
+
+A card drawn as text is drawn so from the start and does not show its back first: it has no picture to wait
+for. A face-down card the game says nothing about is a back in every look.
+
+- Why: the tile read "DISGUISE" on the label and "DISGUISE: ..." at the foot, with no room left for the name of
+  the card, and on a drawn card the label lay over that same name. The drawn card was also a back until the
+  picture it does not use had loaded, and then changed under the player (30-dec-2026). On a card shown whole
+  the label sat on the printed name, unless the clock was in that corner and pushed it down.
+- Guard: `src/board/CardSlot.test.tsx` · `e2e/card-marks.spec.ts`
+
+### BRD-90 · A game without a time limit shows no clock
+A player's clock is drawn only in a game with a time limit, wherever the chip is drawn: the main area, the
+copies in the side panel, a phone, a duel, a pod and a watched game. Without a limit there is no clock for
+anybody, whoever has priority, and no buffer time, and the chip keeps no room for them. With a limit every
+player shows the time they have left, and the one who has priority with none left stays at 00:00.
+
+The server has two ways to say "no limit": 0 seconds in the first game of a match, and `Integer.MAX_VALUE`
+in the later ones and after a restart (Karn). Those 0 seconds are also what a player who ran out has, so the
+limit of the game (`GameView.priorityTime`, 0 = none) decides. `timerActive` does not say there is a clock:
+it is on for whoever has priority. While the game is not known, a clock needs time left to be drawn.
+
+- Why: the chip took `timerActive` for a clock, so an untimed game drew a green 00:00 under whoever had
+  priority, and its chip changed size each time priority moved; on the classic board that pushed the row of
+  cards 50 px to the side and back (user report, 2027-01-01).
+- Guard: `src/game/PlayerInfoBar.test.tsx` (recorded frames)

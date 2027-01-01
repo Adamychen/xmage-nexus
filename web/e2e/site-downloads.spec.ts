@@ -81,8 +81,11 @@ test.afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()))
 })
 
+const withUrls = (tag: string, assets: typeof ASSETS) =>
+  assets.map((a) => ({ ...a, browser_download_url: `https://github.com/Adamychen/xmage-nexus/releases/download/${tag}/${a.name}` }))
+
 /** Opens the landing page under a given OS and waits for the release data. */
-async function openAs(browser: import('@playwright/test').Browser, userAgent: string, apiStatus = 200) {
+async function openAs(browser: import('@playwright/test').Browser, userAgent: string, apiStatus = 200, assets = ASSETS, releases: unknown[] | null = null) {
   const page = await browser.newPage({ userAgent })
   const pageErrors: string[] = []
   page.on('pageerror', (e) => pageErrors.push(String(e)))
@@ -90,10 +93,14 @@ async function openAs(browser: import('@playwright/test').Browser, userAgent: st
   await page.route('**api.github.com/**', (route) => {
     apiCalls++
     if (apiStatus !== 200) return route.fulfill({ status: apiStatus, body: 'rate limited' })
+    if (!new URL(route.request().url()).pathname.endsWith('/latest')) {
+      if (!releases) return route.fulfill({ status: 403, body: 'rate limited' })
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(releases) })
+    }
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ tag_name: 'v0.4.5', assets: ASSETS.map((a) => ({ ...a, browser_download_url: `https://github.com/Adamychen/xmage-nexus/releases/download/v0.4.5/${a.name}` })) }),
+      body: JSON.stringify({ tag_name: 'v0.4.5', assets: withUrls('v0.4.5', assets) }),
     })
   })
   await page.goto(`${origin}/`)
@@ -170,4 +177,42 @@ test('the release assets are fetched once per tab @site', async ({ browser }) =>
   await expect(page.locator('.dl-file').first()).toBeVisible({ timeout: 10_000 })
   expect(apiCalls()).toBe(1)
   await page.context().close()
+})
+
+/** A release that went out before its Mac app: GitHub often has no Mac machine to build it. */
+const NO_MAC = ASSETS.filter((a) => !/\.dmg$|\.app\.tar\.gz/.test(a.name))
+const DMG = (version: string) => withUrls(`v${version}`, [{ name: `XMage.Nexus_${version}_aarch64.dmg`, size: 12 * 1048576 }])
+const RELEASES = [
+  { tag_name: 'v0.4.6', prerelease: true, assets: DMG('0.4.6') },
+  { tag_name: 'v0.4.5', assets: withUrls('v0.4.5', NO_MAC) },
+  { tag_name: 'v0.4.4', assets: DMG('0.4.4') },
+  { tag_name: 'v0.4.3', assets: DMG('0.4.3') },
+]
+
+test('a Mac visitor gets the last Mac app when the latest release has none, and is told so @site', async ({ browser }) => {
+  const { page, pageErrors, apiCalls } = await openAs(browser, OS_CASES[1].userAgent, 200, NO_MAC, RELEASES)
+  const card = page.locator('.download-card', { hasText: 'XMage.Nexus_0.4.4_aarch64.dmg' })
+  await expect(card).toBeVisible({ timeout: 10_000 })
+  await expect(card).toHaveAttribute('href', 'https://github.com/Adamychen/xmage-nexus/releases/download/v0.4.4/XMage.Nexus_0.4.4_aarch64.dmg')
+  await expect(page.locator('#download-grid')).toContainText(/todavía no está lista|is not ready yet/)
+  expect(apiCalls()).toBe(2)
+  expect(pageErrors).toEqual([])
+  await page.context().close()
+})
+
+test('a Mac visitor still has a way to the releases when the older ones cannot be read @site', async ({ browser }) => {
+  const { page, pageErrors } = await openAs(browser, OS_CASES[1].userAgent, 200, NO_MAC)
+  await expect(page.locator('.download-card.is-current')).toHaveAttribute('href', 'https://github.com/Adamychen/xmage-nexus/releases', { timeout: 10_000 })
+  expect(pageErrors).toEqual([])
+  await page.context().close()
+})
+
+test('Windows and Linux visitors do not notice a release without Mac @site', async ({ browser }) => {
+  for (const c of [OS_CASES[0], OS_CASES[2]]) {
+    const { page, apiCalls } = await openAs(browser, c.userAgent, 200, NO_MAC, RELEASES)
+    await expect(page.locator('.download-card', { hasText: c.primary })).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator('#download-grid')).not.toContainText(/todavía no está lista|is not ready yet/)
+    expect(apiCalls()).toBe(1)
+    await page.context().close()
+  }
 })

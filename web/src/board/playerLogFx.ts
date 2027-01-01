@@ -3,7 +3,8 @@ import { getState } from '../state/state'
 import { soundManager } from '../audio/soundManager'
 import { fxMotionAllowed, fxMotionDuration } from './fx'
 import { spawnImpact } from './impactFx'
-import { spawnFloater } from './feedbackFx'
+import { spawnFloater, spawnPlaqueLabel } from './feedbackFx'
+import { plaqueSelector } from './plaques'
 import { afterLayout, objectIdAfter, replayClass, visibleRect } from './gameLogFx'
 
 const STACK_ZONES = '.stack-zone'
@@ -79,17 +80,17 @@ export function animatePayChoice(playerId: string, paid: boolean): void {
   })
 }
 
-/** A dungeon room completed: the dungeon badge bursts and the dungeon name floats over the bar. */
+/** A dungeon room completed: the dungeon's plaque bursts and the dungeon name floats beside it. */
 export function animateDungeonCompleted(playerId: string, dungeon: string): void {
   if (!fxMotionAllowed() || typeof document === 'undefined') return
   afterLayout(() => {
     const bar = document.querySelector(`.player-info-bar[data-player-id="${playerId}"]`)
-    const badge = bar?.querySelector('.badge-dungeon') ?? null
+    const badge = document.querySelector(plaqueSelector(playerId, 'dungeon'))
     const rect = visibleRect(badge) ?? visibleRect(bar)
     if (!rect) return
     if (badge) replayClass(badge, 'fx-dungeon-complete', fxMotionDuration(DUNGEON_COMPLETE_MS) + 40)
     spawnImpact('dungeon', rect)
-    spawnFloater(`dungeon-done-${playerId}`, visibleRect(bar) ?? rect, dungeon, 'good', true)
+    spawnPlaqueLabel(`dungeon-done-${playerId}`, rect, dungeon, 'good')
   })
 }
 

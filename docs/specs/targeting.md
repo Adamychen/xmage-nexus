@@ -100,7 +100,7 @@ every layout, so a long chain never becomes a thicket. While a choice is open, a
 from the source to each target already chosen.
 
 - Why: arrows were added in `09f8b123bd`, filtered to the top and the hovered object in the Table
-  layout only; the cascade made that the rule everywhere (`ROADMAP.md` §4).
+  layout only; the cascade made that the rule everywhere (`docs/history/roadmap-resolved-2026-12.md` §4.2).
 - Guard: `src/board/CombatArrowsOverlay.test.tsx` (the source-to-chosen arrow during a choice is
   not asserted)
 

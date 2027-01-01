@@ -1,7 +1,8 @@
 import { test, expect } from './fixtures'
 import { fakeOnly } from './support/fake-mode'
 import { dismissSetupWizard } from './support/start-game'
-import { CALM_MS, DENSE, LAYOUT_SETTINGS, SETTLE_CAP_MS, boardGame, diffRecords, drawBoard, flattenBoard, inspectBoard, type CardStyle } from './support/board-geometry'
+import { CALM_MS, DENSE, LAYOUT_SETTINGS, SETTLE_CAP_MS, boardGame, diffRecords, drawBoard, flattenBoard, inspectBoard, type BoardSpec, type CardStyle } from './support/board-geometry'
+import { keepCardsAnimating, recordRow, rowFrames, seatsGame, showSeats, switchSeat, type RowFrame } from './support/seat-switch'
 
 fakeOnly()
 
@@ -104,5 +105,54 @@ for (const style of ['classic', 'compact'] as CardStyle[]) {
     }
     const back = flattenBoard(await inspectBoard(page))
     expect({ notes, 'fresh 1600 px vs resized back to 1600 px': diffRecords(fresh, back) }).toEqual({ notes: [], 'fresh 1600 px vs resized back to 1600 px': [] })
+  })
+}
+
+const creaturesOnly = (creatures: number): BoardSpec => ({ walkers: 0, creatures, lands: 5, landNames: ['Forest', 'Plains'], treasures: 0, saga: false, rock: false, aura: false })
+/**
+ * Boards whose cards reach far into the chip when no room is made: 41 px with eight creatures and 28
+ * with nine when watching, against the 8 that make the room. A fuller row draws smaller cards that reach less (9 px
+ * with eleven, 2 with twelve), so there the fonts of the machine would decide.
+ */
+const HELD = 8
+const FEWER = HELD - 1
+const ONE_MORE = HELD + 1
+/** Longer than each look at a seat, so nothing in this test ever sees the cards at rest. */
+const BUSY_MS = 2500
+const LOOK_MS = 900
+
+function rowProblems(label: string, frames: RowFrame[], cards: number): string[] {
+  const drawn = frames.filter((frame) => frame.cards === cards)
+  const told = drawn.map((frame) => `${frame.t} ms: left ${frame.left}, card ${frame.width}, chip covered ${frame.covered}`).join('; ')
+  if (drawn.length === 0) return [`${label}: never drawn`]
+  const out: string[] = []
+  if (drawn.length > 1) out.push(`${label}: the row moved after its first frame (${told})`)
+  if (drawn.some((frame) => frame.covered > 8)) out.push(`${label}: the cards cover the player's chip (${told})`)
+  if (!drawn.every((frame) => frame.reserve)) out.push(`${label}: drawn without the room these boards need (${told})`)
+  return out
+}
+
+for (const watched of [true, false]) {
+  test(`BRD-21: ${watched ? 'watching' : 'playing'}, a seat picked for the main area is drawn once and clear of its chip while its cards are animating`, async ({ page }) => {
+    const seats = (mira: number) => seatsGame({ 0: creaturesOnly(3), 1: creaturesOnly(mira), 2: creaturesOnly(FEWER), 3: creaturesOnly(HELD) }, watched)
+    await page.setViewportSize({ width: 1917, height: 910 })
+    await page.goto('/')
+    await dismissSetupWizard(page)
+    await showSeats(page, seats(HELD), LAYOUT_SETTINGS.panel)
+    await expect(page.getByTestId('spotlight-main')).toBeVisible({ timeout: 10_000 })
+    await keepCardsAnimating(page, BUSY_MS)
+    await recordRow(page)
+    const problems: string[] = []
+    // Mira and Ilse hold the same number of cards, in a zone that is reused from one to the other.
+    for (const [seat, cards] of [['p-mira', HELD], ['p-tobias', FEWER], ['p-ilse', HELD], ['p-mira', HELD]] as const) {
+      await switchSeat(page, seat)
+      await page.waitForTimeout(LOOK_MS)
+      problems.push(...rowProblems(seat, await rowFrames(page, seat), cards))
+    }
+    // The same board with one card more: the room is decided again and never let go in between.
+    await showSeats(page, seats(ONE_MORE), LAYOUT_SETTINGS.panel)
+    await page.waitForTimeout(LOOK_MS)
+    problems.push(...rowProblems('p-mira with one creature more', await rowFrames(page, 'p-mira'), ONE_MORE))
+    expect(problems).toEqual([])
   })
 }

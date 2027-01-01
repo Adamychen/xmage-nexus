@@ -112,3 +112,25 @@ not.
 - Why: resuming used the first game of the table's list, and the server lists the games of a match in
   order, so in the second game of a best-of-three it reopened the first.
 - Guard: `src/state/matches.test.ts` · `src/lobby/ActiveTablesBar.test.tsx` · `src/lobby/useTableActions.test.tsx` · `src/game/GameMenu.test.tsx` · `e2e/two-games.spec.ts` · `src/state/gateway-rejoin.test.ts`
+
+### GME-8 · The result of a game is the one the server reports
+The victory or defeat sound plays once, when the server's end-of-game report arrives, and only for a
+player of that game: a spectator and a drawn game hear neither. The end-of-game dialog shows victory,
+defeat or a draw, and a draw has a neutral look. Until the report arrives, and always for a
+spectator, the dialog only says that the game is over. A player still sees the result when the match
+is over and the board is gone.
+
+- Why: the first message of the end of a game (`GAME_OVER`) carries the board and a text, never who
+  won. The client read a `winnerName` that only its own test data had, so every game against a real
+  server ended with the defeat sound, spectators included. The result is in `END_GAME_INFO` (`won`,
+  and `gameInfo` for a draw).
+- Guard: `src/state/events/game.test.ts` · `src/game/GameEndDialog.test.tsx`
+
+### GME-9 · The score counts the games I lost
+The score of the end-of-game dialog is the games I have won and the games I have lost in the match:
+losing the first game of a best-of-three reads 0–1. A drawn game counts for neither side.
+
+- Why: the server's end-of-game report has a `loses` field that XMage never fills, so against a real
+  server every lost game read as 0. The games lost come from `matchView.result`, which lists each
+  player as `Name [won-lost]`, or `Name [won-drawn-lost]` once a game of the match is drawn.
+- Guard: `src/game/GameEndDialog.test.tsx`

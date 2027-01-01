@@ -4,7 +4,12 @@
 // Uso:
 //   node scripts/gen-manifest.mjs --tag v0.1.0 --repo Adamychen/xmage-nexus \
 //     --dir /tmp/artifacts --out components-manifest.json
-//   (--base-url para desarrollo local con tarballs file://)
+//   (--base-url para desarrollo local con tarballs file://; there a partial set is fine)
+//
+// A release manifest always covers every target. A launcher that is already installed reads
+// the manifest of releases/latest and cannot start when its own target is missing from it:
+// it takes the release name as installed and then finds no files. So a missing tarball is an
+// error.
 
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -48,6 +53,11 @@ function sha256(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 }
 
+function missingEntries(components) {
+  return COMPONENTS.flatMap((name) =>
+    TARGETS.filter((target) => !components[name]?.[target]).map((target) => `nexus-${name}-${target}.tar.gz`))
+}
+
 function main() {
   const args = process.argv.slice(2)
   const tag = argValue(args, '--tag')
@@ -81,6 +91,11 @@ function main() {
   }
   if (!files) {
     console.error(`sin tarballs nexus-*-*.tar.gz en ${dir}`)
+    process.exit(1)
+  }
+  const missing = args.includes('--base-url') ? [] : missingEntries(components)
+  if (missing.length) {
+    console.error(`incomplete release, missing: ${missing.join(', ')}`)
     process.exit(1)
   }
   const manifest = {

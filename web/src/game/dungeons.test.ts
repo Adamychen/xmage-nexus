@@ -71,6 +71,8 @@ describe('roomLabel', () => {
     expect(roomLabel('Forge (x) / Lost Well (y)', { name: 'Forge', labelKey: 'k', part: 0 })).toBe('Forge (x)')
     expect(roomLabel('Forge (x) / Lost Well (y)', { name: 'Lost Well', labelKey: 'k', part: 1 })).toBe('Lost Well (y)')
     expect(roomLabel('Solo', { name: 'Solo', labelKey: 'k', part: 2 })).toBe('Solo')
+    expect(roomLabel('Goblin Lair (1/1 Goblin) / Mine Tunnels', { name: 'Mine Tunnels', labelKey: 'k', part: 1 })).toBe('Mine Tunnels')
+    expect(roomLabel('貯蔵庫（+1/+1）／暗い溜まり場', { name: 'Dark Pool', labelKey: 'k', part: 1 })).toBe('暗い溜まり場')
     expect(roomLabel('Solo', { name: 'Solo', labelKey: 'k' })).toBe('Solo')
   })
 })

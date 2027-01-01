@@ -1,18 +1,17 @@
-import { META_DECK_CATALOG, type MetaDeckItem } from './metaDeckCatalog'
+import type { MetaDeckItem } from './metaDeckCatalog'
+import { BURN, KRENKO, MONO_WHITE_HUMANS } from './starterDeckCatalog'
 import { cloneDeckForEdit } from './cloneDeck'
 import { getDeckStorage } from './storage'
 import type { DeckFormat, DeckV2 } from './types'
 
-export const STARTER_DECK_IDS = ['meta-mod-burn', 'meta-pio-mono-white-humans', 'meta-edh-krenko'] as const
+const STARTER_DECKS = [BURN, MONO_WHITE_HUMANS, KRENKO]
+
+export const STARTER_DECK_IDS = STARTER_DECKS.map((d) => d.id)
 
 const VALIDATED_FORMAT: Partial<Record<string, DeckFormat>> = { 'meta-pio-mono-white-humans': 'Modern' }
 
 export function starterDeckItems(): MetaDeckItem[] {
-  return STARTER_DECK_IDS.map((id) => {
-    const item = META_DECK_CATALOG.find((d) => d.id === id)
-    if (!item) throw new Error(`starter deck ${id} is not in the catalog`)
-    return item
-  })
+  return STARTER_DECKS
 }
 
 export async function addStarterDecks(): Promise<DeckV2[]> {

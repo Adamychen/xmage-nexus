@@ -8,7 +8,12 @@ name: Launcher modules (jre+server+proxy)
 # NEXUS_FORK_DIR. Se reutiliza desde release.yml via workflow_call; también
 # se puede lanzar a mano (p. ej. tras tocar el fork).
 #
-# Nota: no hay trigger por push: cada run compila el motor en 3 SOs (~1 h).
+# Nota: no hay trigger por push: cada run compila el motor en 2 SOs.
+#
+# The Mac modules are packed on the Linux machine, because GitHub often has no Mac to give
+# (https://github.com/actions/runner-images/issues/15291). The engine and the proxy are Java
+# and their files are the same on every system. The runtime is native, and jlink can link one
+# for another system from the jmods of its JDK.
 
 on:
   workflow_dispatch:
@@ -56,8 +61,6 @@ jobs:
             tag: linux-x64
           - os: windows-latest
             tag: win-x64
-          - os: macos-15
-            tag: mac-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -101,6 +104,7 @@ jobs:
             --class-path 'staging/server/lib/*' \
             staging/proxy/mage-proxy-*.jar staging/server/classes/*/)
           echo "modules: $MODULES"
+          echo "MODULES=$MODULES" >> "$GITHUB_ENV"
           jlink --add-modules "$MODULES" --strip-debug --no-man-pages --no-header-files \
             --compress=2 --output staging/jre
       - name: Sanity check
@@ -164,6 +168,32 @@ jobs:
           test -f /tmp/layout/server/config/config.xml
           ls /tmp/layout/proxy/mage-proxy-*.jar
           test -x /tmp/layout/jre/bin/java || test -f /tmp/layout/jre/bin/java.exe
+      # Only the Java debug attributes are stripped: --strip-debug would also run objcopy, on
+      # Linux, over binaries that are signed.
+      - name: Pack the Mac components
+        if: matrix.tag == 'linux-x64'
+        run: |
+          curl -fsSL --retry 3 -o mac-jdk.json \
+            'https://api.adoptium.net/v3/assets/latest/17/hotspot?architecture=aarch64&image_type=jdk&os=mac&vendor=eclipse'
+          curl -fsSL --retry 3 -o mac-jdk.tar.gz "$(jq -er '.[0].binary.package.link' mac-jdk.json)"
+          echo "$(jq -er '.[0].binary.package.checksum' mac-jdk.json)  mac-jdk.tar.gz" | sha256sum -c
+          mkdir mac-jdk && tar -xzf mac-jdk.tar.gz -C mac-jdk
+          jlink --module-path "$(find mac-jdk -type d -name jmods)" --add-modules "$MODULES" \
+            --strip-java-debug-attributes --no-man-pages --no-header-files --compress=2 --output staging-mac/jre
+          test -x staging-mac/jre/bin/java
+          test -x staging-mac/jre/lib/jspawnhelper
+          node scripts/check-mac-runtime.mjs staging-mac/jre
+          tar -czf nexus-jre-mac-arm64.tar.gz -C staging-mac/jre .
+          cp nexus-server-linux-x64.tar.gz nexus-server-mac-arm64.tar.gz
+          cp nexus-proxy-linux-x64.tar.gz nexus-proxy-mac-arm64.tar.gz
+      - name: Upload the Mac modules
+        if: matrix.tag == 'linux-x64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-modules-mac-arm64
+          path: nexus-*-mac-arm64.tar.gz
+          retention-days: 30
+          if-no-files-found: error
       - name: Upload modules
         uses: actions/upload-artifact@v4
         with:

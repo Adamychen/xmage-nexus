@@ -11,8 +11,8 @@ import './handCommander.css'
 /**
  * BRD-32: the uncast commander (and companion) is drawn with the hand, as the card it is, because
  * that is where its owner looks for something to cast. It is drawn apart from the hand proper, so
- * it never reads as one more card drawn this game, and the command zone on the board keeps what is
- * not a card in a hand: the emblems, the planes and the dungeons.
+ * it never reads as one more card drawn this game. Emblems, planes and dungeons are not cards in a
+ * hand: they are plaques on the board (BRD-78).
  *
  * It follows the hand wherever the hand is drawn, the fan, the column or the row, because the
  * question it answers is the same in all three. A phone keeps the command zone on the board: the

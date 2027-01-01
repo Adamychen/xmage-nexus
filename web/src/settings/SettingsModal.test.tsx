@@ -1,10 +1,13 @@
-import { describe, expect, it, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
+import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest'
+import { act, render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 import SettingsModal from './SettingsModal'
-import { getState, setSetting } from '../state/store'
-import { loadAppearanceSettings, loadGameplayPreset, loadPhaseStops, loadTurnRecap, saveGameplayPreset } from '../state/persistence'
+import { getState, setSetting, setState } from '../state/store'
+import { setGateway } from '../net/commands'
+import type { Gateway } from '../net/Gateway'
+import { makeGameView, makePlayer } from '../__fixtures__/gameViews'
+import { loadAppearanceSettings, loadChoiceMemory, loadGameplayPreset, loadPhaseStops, loadTurnRecap, saveGameplayPreset } from '../state/persistence'
 import { t } from '../i18n'
-import { normalizeSearch } from './settingsIndex'
+import { normalizeSearch, searchSettings } from './settingsIndex'
 import { DEFAULT_PHASE_STOPS } from '../game/phaseStops'
 
 afterEach(() => cleanup())
@@ -176,6 +179,88 @@ describe('SettingsModal', () => {
     const empty = screen.getByTestId('settings-auto-answers-empty')
     expect(empty.textContent).toContain(t('lobby', 'settings_auto_answers_none'))
     expect(empty.textContent).toContain(t('game', 'auto_answer_remember'))
+  })
+
+  it('SET-8: remembered choices are listed with their answer, deleted one by one or all at once', () => {
+    setSetting('choiceMemory', [])
+    render(<SettingsModal onClose={() => {}} />)
+    const empty = screen.getByTestId('settings-choice-memory-empty')
+    expect(empty.textContent).toContain(t('lobby', 'settings_choice_memory_none'))
+    expect(empty.textContent).toContain(t('game', 'choice_remember'))
+
+    act(() => setSetting('choiceMemory', [
+      { id: 'c1', pattern: 'choose a tactic', value: 'Alpha strike' },
+      { id: 'c2', pattern: 'choose a creature type', value: 'Elf' },
+      { id: 'c3', pattern: 'choose a colour', value: 'Blue' },
+    ]))
+    const rows = screen.getAllByTestId('settings-choice-memory-row')
+    expect(rows.map((row) => row.textContent)).toEqual(['choose a tacticAlpha strike', 'choose a creature typeElf', 'choose a colourBlue'])
+
+    fireEvent.click(screen.getByLabelText(t('game', 'choice_memory_delete', { pattern: 'choose a creature type' })))
+    expect(getState().settings.choiceMemory.map((rule) => rule.id)).toEqual(['c1', 'c3'])
+    expect(loadChoiceMemory().map((rule) => rule.pattern)).toEqual(['choose a tactic', 'choose a colour'])
+
+    fireEvent.click(screen.getByTestId('settings-choice-memory-clear'))
+    expect(getState().settings.choiceMemory).toEqual([])
+    expect(loadChoiceMemory()).toEqual([])
+  })
+
+  describe('during a game', () => {
+    const inGame = (controlled: boolean) => setState({
+      gameId: 'g-set',
+      game: makeGameView({ players: [makePlayer({ playerId: 'p1', name: 'Alice', controlled })] }),
+    })
+
+    const send = vi.fn().mockResolvedValue({ ok: true })
+    /** What the running game was told, in order. */
+    const actions = () => send.mock.calls.filter(([command]) => command === 'sendPlayerAction').map(([, args]) => [args.action, args.gameId, args.data])
+
+    beforeEach(() => {
+      send.mockClear()
+      setGateway({ send } as unknown as Gateway)
+    })
+    afterEach(() => {
+      setState({ gameId: null, game: null })
+      setGateway(null)
+    })
+
+    it('MNA-4: a payment switch in the settings reaches the running game', () => {
+      const before = getState().settings.manaPayment
+      setSetting('manaPayment', { ...before, auto: true })
+      inGame(true)
+      render(<SettingsModal onClose={() => {}} />)
+      fireEvent.click(rowOf(t('game', 'mana_payment_auto')).querySelector('[role="switch"]')!)
+      expect(actions()).toEqual([['MANA_AUTO_PAYMENT_OFF', 'g-set', null]])
+      setSetting('manaPayment', before)
+    })
+
+    it('SET-8: deleting an auto-answer takes it from the running game too', () => {
+      setSetting('autoAnswers', [{ id: 'a1', pattern: 'draw a card?', answer: true, key: 'draw' }, { id: 'a2', pattern: 'pay {2}?', answer: false, key: 'pay' }])
+      inGame(true)
+      render(<SettingsModal onClose={() => {}} />)
+      fireEvent.click(screen.getByLabelText(t('game', 'auto_answers_delete', { pattern: 'draw a card?' })))
+      expect(actions()).toEqual([
+        ['REQUEST_AUTO_ANSWER_RESET_ALL', 'g-set', null],
+        ['REQUEST_AUTO_ANSWER_TEXT_NO', 'g-set', 'pay'],
+      ])
+      setSetting('autoAnswers', [])
+    })
+
+    it('SET-18: the trigger order rules can be forgotten, and only by a player of the running game', async () => {
+      render(<SettingsModal onClose={() => {}} />)
+      expect(screen.queryByTestId('settings-trigger-rules-forget')).toBeNull()
+      expect(searchSettings(t('game', 'trigger_rules'), t).map((hit) => hit.entry.id)).not.toContain('trigger-rules')
+      act(() => inGame(false))
+      expect(screen.queryByTestId('settings-trigger-rules-forget')).toBeNull()
+
+      act(() => inGame(true))
+      expect(searchSettings(t('game', 'trigger_rules'), t).map((hit) => hit.entry.id)).toContain('trigger-rules')
+      expect(document.querySelector('[data-setting="trigger-rules"]')).not.toBeNull()
+      const forget = screen.getByTestId('settings-trigger-rules-forget') as HTMLButtonElement
+      fireEvent.click(forget)
+      expect(actions()).toEqual([['TRIGGER_AUTO_ORDER_RESET_ALL', 'g-set', null]])
+      await waitFor(() => expect(forget.textContent).toContain(t('common', 'done')))
+    })
   })
 
   it('SET-2: the gameplay section has a turn recap toggle, off by default, that saves its value', () => {

@@ -21,26 +21,26 @@ function Pips({ symbols }: { symbols: string[] }) {
   )
 }
 
-function Rules({ rules, cardName }: { rules: string[]; cardName: string }) {
+function Rules({ rules, cardName, cardId }: { rules: string[]; cardName: string; cardId?: string }) {
   return (
     <>
       {rules.map((rule, i) => (
         <p key={i} className="rc-rule">
-          <FormattedText text={rule} cardName={cardName} />
+          <FormattedText text={rule} cardName={cardName} cardId={cardId} />
         </p>
       ))}
     </>
   )
 }
 
-function Rows({ rows, cardName, kind }: { rows: RuleRow[]; cardName: string; kind: CardLayout['kind'] }) {
+function Rows({ rows, cardName, cardId, kind }: { rows: RuleRow[]; cardName: string; cardId?: string; kind: CardLayout['kind'] }) {
   return (
     <>
       {rows.map((row, i) => (
         <div key={i} className={`rc-row${row.label ? ' has-label' : ''}`}>
           {row.label && <span className={`rc-row-label rc-row-label--${kind}`}>{row.label}</span>}
           <p className="rc-rule">
-            <FormattedText text={row.text} cardName={cardName} />
+            <FormattedText text={row.text} cardName={cardName} cardId={cardId} />
           </p>
         </div>
       ))}
@@ -150,9 +150,9 @@ export default function RenderedCard({ card, className = '' }: RenderedCardProps
           )}
           <div ref={textRef} className="rc-text">
             {layout.rows ? (
-              <Rows rows={layout.rows} cardName={layout.name} kind={layout.kind} />
+              <Rows rows={layout.rows} cardName={layout.name} cardId={card.id} kind={layout.kind} />
             ) : (
-              <Rules rules={layout.rules} cardName={layout.name} />
+              <Rules rules={layout.rules} cardName={layout.name} cardId={card.id} />
             )}
           </div>
         </>

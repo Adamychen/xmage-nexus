@@ -11,7 +11,7 @@ import { cardTypeLine } from '../cards/rendered/cardLayout'
 import { CardPrintingsModal } from '../decks/CardPrintingsModal'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
-import { activeCardFace } from './cardFaces'
+import { activeCardFace, cardBeforeCopy, hasOtherFace, isBackFaceShown, isFlipCard, isUpsideDown } from './cardFaces'
 import {
   findPermanent,
   hasBattlefieldDetails,
@@ -153,10 +153,10 @@ export default function CardInspector() {
   const live = useMemo(() => findPermanent(game, card?.id), [game, card?.id])
   const source: CardView | PermanentView | null = live ?? card
   const active = useMemo(() => (source ? activeCardFace(source, showBackFace) : null), [source, showBackFace])
-  const hasSecondFace = !source?.faceDown && (!!source?.secondCardFace || !!source?.transformable || !!source?.alternateName)
+  const hasSecondFace = hasOtherFace(source)
   const canCustomize = !!source && !source.faceDown && !!customArtName(active as CardView)
-  const transformedInPlay = (live as PermanentView | null)?.transformed === true
-  const showingBack = transformedInPlay ? !showBackFace : showBackFace
+  const backInPlay = !!live && isBackFaceShown(live, false)
+  const showingBack = !!source && isBackFaceShown(source, showBackFace)
 
   useEffect(() => {
     if (!card || !hasSecondFace) return
@@ -194,13 +194,21 @@ export default function CardInspector() {
   const showLocalizedNote = !!text?.rules?.length && getEffectiveCardLang() !== 'en'
   const rarity = inspectorRarity(active as CardView) ?? inspectorRarity(source as CardView)
   const setLabel = inspectorSetLabel(active as CardView)
-  const state = live && showingBack === transformedInPlay ? inspectorState(live, game) : null
+  const state = live && showingBack === backInPlay ? inspectorState(live, game) : null
   const loyalty = loyaltyRows(active as CardView, rules, state?.loyalty ?? null)
   const openPermanent = (id: string) => {
     const target = findPermanent(game, id)
     if (target) setState({ inspectedCard: target })
   }
-  const pickFace = (back: boolean) => setShowBackFace(transformedInPlay ? !back : back)
+  const isCopy = !!cardBeforeCopy(source)
+  const facesTitle = t('dialogs', isCopy ? 'card_inspect_copy_title' : 'card_inspect_flip_title')
+  const inPlayTitle = t('dialogs', isCopy ? 'card_inspect_on_battlefield' : 'card_inspect_face_in_play')
+  const faceLabel = (back: boolean) => {
+    if (isCopy) return t('dialogs', back ? 'card_inspect_original' : 'card_inspect_copy')
+    if (isFlipCard(source)) return cardName(back === showingBack ? active : activeCardFace(source, !showBackFace))
+    return t('dialogs', back ? 'card_inspect_face_back' : 'card_inspect_face_front')
+  }
+  const pickFace = (back: boolean) => { if (back !== showingBack) setShowBackFace((turned) => !turned) }
 
   return createPortal(
     <div className="card-inspector-backdrop" onClick={closeInspector} data-space-shortcut-off="true">
@@ -224,7 +232,7 @@ export default function CardInspector() {
             <img
               src={imgFailed ? url : largeUrl ?? url}
               alt={displayName}
-              className={`card-inspector-img${sideways ? ' sideways-art' : ''}`}
+              className={`card-inspector-img${sideways ? ' sideways-art' : ''}${isUpsideDown(source, showBackFace) ? ' flipped-art' : ''}`}
               draggable={false}
               onError={() => setImgFailed(true)}
             />
@@ -235,7 +243,7 @@ export default function CardInspector() {
         <div className="card-inspector-info">
           <header className="card-inspector-head">
             {hasSecondFace && (
-              <div className="card-inspector-faces" role="group" aria-label={t('dialogs', 'card_inspect_face_group')} title={t('dialogs', 'card_inspect_flip_title')}>
+              <div className="card-inspector-faces" role="group" aria-label={isCopy ? facesTitle : t('dialogs', 'card_inspect_face_group')} title={facesTitle}>
                 {([false, true] as const).map((back) => (
                   <ChipButton
                     key={String(back)}
@@ -244,11 +252,11 @@ export default function CardInspector() {
                     aria-pressed={showingBack === back}
                     onClick={() => pickFace(back)}
                   >
-                    {live && transformedInPlay === back && (
-                      <span className="card-inspector-face-dot" title={t('dialogs', 'card_inspect_face_in_play')} aria-label={t('dialogs', 'card_inspect_face_in_play')} />
+                    {live && backInPlay === back && (
+                      <span className="card-inspector-face-dot" title={inPlayTitle} aria-label={inPlayTitle} />
                     )}
                     {back && <Icon name="swap" size={13} />}
-                    {t('dialogs', back ? 'card_inspect_face_back' : 'card_inspect_face_front')}
+                    {faceLabel(back)}
                   </ChipButton>
                 ))}
                 <kbd className="card-inspector-kbd" aria-hidden="true">F</kbd>
@@ -299,13 +307,13 @@ export default function CardInspector() {
                             </span>
                           )}
                           <span className="card-inspector-ability-text">
-                            <FormattedText text={row.text} cardName={displayName} />
+                            <FormattedText text={row.text} cardName={displayName} cardId={source.id} />
                           </span>
                         </div>
                       ))
                     : rules.map((line, i) => (
                         <p key={i} className="card-inspector-rule">
-                          <FormattedText text={line} cardName={displayName} />
+                          <FormattedText text={line} cardName={displayName} cardId={source.id} />
                         </p>
                       ))}
                 </div>

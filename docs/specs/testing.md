@@ -59,7 +59,7 @@ Every spec tagged `@real` (a spec that exercises a server round-trip the fake se
 faithfully reproduce) must be in that set, and every spec in the set must be tagged `@real`.
 
 - Why: the nightly real-mode job covers eleven of ~330 specs; the set is the bound of what the
-  real protocol proves, so it must be explicit and drift-checked (`ROADMAP.md` §4.4).
+  real protocol proves, so it must be explicit and drift-checked (`docs/history/roadmap-resolved-2026-12.md` §4.4).
 - Guard: `scripts/integration-report.test.mjs`
 
 ### TST-6 · Each guard has a verified fail mode
@@ -123,8 +123,8 @@ The gallery entry "Card shapes" and the FakeServer scenario `shapes` (`SCENARIO=
 play:fake`) show one two-player table. Your side has a Class on level 2 of 3, a Room with its left door
 unlocked and its right one locked, a disguised card, a mutated creature, a transformed double-faced
 card, a flipped Kamigawa flip card and a phased-out creature. The rival has a manifested card, which
-names nothing, and the mutated, transformed and flipped creatures again, tapped. Every card carries
-what the XMage server sends: the five shapes with a recording are the recorded permanents, field by
+names nothing, and the mutated, transformed, flipped and phased-out creatures again, tapped. Every card
+carries what the XMage server sends: the five shapes with a recording are the recorded permanents, field by
 field, and the Room and the flip card, which no recording has, are written from the Java of the server
 with the fields a recorded permanent has.
 
@@ -134,3 +134,22 @@ with the fields a recorded permanent has.
   things a real game never does, such as a stack label the server does not send, so a fixture that only
   looks right is worse than none. Vehicles are left out on purpose.
 - Guard: `fixtures/cardShapes.test.ts` · `e2e/card-shapes.spec.ts`
+
+### TST-11 · The page opens without the data of screens nobody has opened yet
+CI fails when the entry chunk goes over 470 KB gzip (`scripts/check-bundle-size.mjs`). A large table
+that one screen needs loads with that screen, and the lobby fetches it ahead of time so opening the
+screen does not wait: the token table comes with the game (CRD-21) and the deck catalogue with the deck
+browser. The three starter decks stay in the entry chunk (`src/decks/starterDeckCatalog.ts`), because
+joining or creating a table reads them at once. The keyword catalogue (`src/data/mtgKeywords.ts`) stays
+too, because the help of the lobby and the cards read it, and it is generated with only the fields they
+read. Code that only moves to another chunk the page also opens with is not a saving, even if the check
+goes down.
+
+- Why: the entry chunk had grown to 469.8 KB, so almost any pull request turned the check red
+  (29-dec-2026). Raising the budget would only have made every first visit slower. Loading the
+  whole deck browser on demand looked like 88 KB less, but the bundler had moved 60 of them to a shared
+  chunk that `index.html` asks for as well, so only its data is loaded on demand. The waiting room is
+  the same case and stays where it is: on demand it takes 203 KB off the entry chunk and 2 KB off what
+  the page opens with, and the check would no longer notice growth (30-dec-2026). The keyword catalogue
+  carried 8 KB of names and summaries nobody read, because the client shows the ones of `i18n.keywords`.
+- Guard: `src/entryChunk.test.ts`

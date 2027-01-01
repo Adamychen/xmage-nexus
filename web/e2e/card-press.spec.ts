@@ -27,7 +27,7 @@ async function holdArt(page: Page): Promise<() => void> {
 }
 
 const PLACES: Array<{ where: string; scenario: () => Scenario; card: string; empty: string }> = [
-  { where: 'on the stack', scenario: stackTargetScenario, card: '.stack-card[data-card-id="stack-growth"]', empty: '.stack-thumb-placeholder' },
+  { where: 'on the stack', scenario: stackTargetScenario, card: '.stack-card[data-card-id="stack-growth"]', empty: '.stack-thumb .rc' },
   { where: 'in hand', scenario: () => spellsScenario('blaze'), card: '.hand-bar .card-slot.playable[data-card-name="Blaze"]', empty: '.card-placeholder' },
 ]
 

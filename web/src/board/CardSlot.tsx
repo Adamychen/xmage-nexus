@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CardView, PermanentView } from '../net/types'
 import { cardKey, cardName, hiddenFaceDownName, stableCardName, visibleCardName } from '../cards/cardImages'
 import { artDebugOn, printedAs } from '../cards/artDebug'
@@ -6,6 +6,7 @@ import { artCropUrl } from '../cards/cardImageUris'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
 import RenderedCard from '../cards/rendered/RenderedCard'
 import { getPreviousCardPosition, getPreviousCardSize, getPreviousCardZone, recordCardPosition } from './cardPositionRegistry'
+import { pictureIn } from './pictureIn'
 import { abilitySourceOrigin } from './stackLinks'
 import { startCardFlight, onFlightLanded, getActiveFlights, subscribeFlights, noteFlightEvent, flightLandingDelay, ENTER_FLIGHT_MS } from './flightManager'
 import { combatHoldRemaining, isOffBattlefield } from './combatStrikes'
@@ -14,19 +15,27 @@ import { COMMAND_FLIGHT_MS, commandReturnSource } from './commandFx'
 import { ANIMATE_FLIGHT_MS, SETTLE_FLIGHT_MS, animateTint, creatureShiftOf } from './creatureShiftFx'
 import { DamageNumbers } from './DamageNumber'
 import { useCombatHeld } from './useCombatHeld'
+import { cardManaColors } from './impactFx'
+import PlayedBack from './PlayedBack'
+import { entryFlightPending } from './playedFaces'
+import { usePlayedFace } from './usePlayedFace'
+import { useImageReady } from './useImageReady'
 import { fxMotionAllowed, fxMotionDuration } from './fx'
 import { counterPulseClass as pulseClass, useCounterPulse } from './useCounterPulse'
 import { counterTip } from './counterName'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { keywordDisplayName, keywordSummary } from '../data/keywordI18n'
 import { cardDesignations, gainedDesignations, pairedPartnerName, classLevelOf, evidenceCounts, protectorName, chosenModeOf, type Designation } from './designations'
-import { roomDoorKey, roomSidesLabel } from '../game/rooms'
+import { roomDoorsOf } from '../game/rooms'
+import { showsFaceMark } from './cardFaces'
+import RoomLocks from './RoomLocks'
 import { useChangeFlag } from '../game/useChangeFlag'
 import CardIcons from './CardIcons'
 import BadgeTip from '../ui/BadgeTip'
 import { mergeBadgeKeywords } from './cardBadges'
 import { useBadgeFit } from './useBadgeFit'
 import { useBadgeLayout } from './useBadgeLayout'
+import { HintPlateContext } from './hintPlateContext'
 import { basePtValue, ptTrend } from './ptTrend'
 import Icon from '../ui/Icon'
 import { clickableProps } from '../ui/clickable'
@@ -58,8 +67,28 @@ const PENDING_ACK_MS = 3000
 /** Grace after the clone's landing time before the real card is revealed anyway. */
 const FLIGHT_BACKSTOP_MARGIN_MS = 40
 const FLIGHT_LAND_FADE_MS = 180
+/** How long a permanent keeps its place empty for a flight that has not started yet. */
+const ENTRY_WAIT_MS = 120
 const seenKeywordsByCard = new Map<string, string>()
 const KEYWORD_GAIN_MS = 900
+const FACE_DOWN_KINDS = [['morphed', 'morph'], ['manifested', 'manifest'], ['disguised', 'disguise'], ['cloaked', 'cloak']] as const
+
+/** FX-21: a compact tile has no room for the card's text, so without art it is a field of its mana, with its symbols. */
+function PlayedTile({ card, className }: { card: CardView; className: string }) {
+  const made = manaSourceSymbols(card).filter((s) => s !== 'ANY')
+  const symbols = made.length > 0 ? made : cardManaColors(card).map((c) => c.toUpperCase())
+  const shown = symbols.length > 0 ? symbols : ['C']
+  const tint = (symbol: string) => symbol === 'C' ? 'var(--gold-rgb)' : `var(--mana-${symbol.toLowerCase()}-rgb)`
+  return (
+    <div
+      className={`played-tile${className}`}
+      data-played-tile
+      style={{ ['--tint-a' as string]: tint(shown[0]!), ['--tint-b' as string]: tint(shown.at(-1)!) }}
+    >
+      {shown.slice(0, 2).map((symbol) => <ManaPip key={symbol} symbol={symbol} size={34} />)}
+    </div>
+  )
+}
 
 interface CardSlotProps {
   cardId?: string
@@ -126,8 +155,15 @@ export default function CardSlot({
   const imgUrl = demo ? demo.artUrl : resolvedImgUrl
   const isDemo = demo !== undefined
   const isFaceDownCard = faceDown || card.faceDown === true
-  const showBack = faceDown || (card.faceDown === true && !imgUrl)
-  const renderedFace = settings.cardRender === 'rendered' && !compact && !demo && !showBack
+  const drawnAsText = settings.cardRender === 'rendered' && !compact && !demo
+  // BRD-89: a card drawn as text does not wait for a picture; one with no picture to wait for is only a back.
+  const isBack = faceDown || (card.faceDown === true && !imgUrl && !(drawnAsText && cardKey(card) !== null))
+  const { played, face, from: leavingFace, comingIn } = usePlayedFace(isBack || isDemo ? null : cardId || card.id, imgUrl !== null, !drawnAsText)
+  // FX-21: a card just played waits behind its back for its picture, and without one it is its text.
+  const waitsForArt = played && !drawnAsText && face === 'back'
+  const showBack = isBack || waitsForArt
+  const readsAsText = played && !compact && face === 'text'
+  const renderedFace = (drawnAsText || readsAsText) && !showBack
   const cropUrl = compact ? (demo ? demo.artUrl : artCropUrl(imgUrl)) : null
   const [cropFailed, setCropFailed] = useState<string | null>(null)
   const [pendingAck, setPendingAck] = useState<'pending' | 'chosen-pending' | null>(null)
@@ -139,6 +175,7 @@ export default function CardSlot({
   const [entering, setEntering] = useState(false)
   const [flightState, setFlightState] = useState<'none' | 'hidden' | 'landing'>('none')
   const [flightId, setFlightId] = useState<string | null>(null)
+  const [awaitingFlight, setAwaitingFlight] = useState(false)
   const [held, setHeld] = useState(false)
   const [hold, setHold] = useState<{ ms: number } | null>(null)
   const holdFlyRef = useRef<((rect: DOMRect) => void) | null>(null)
@@ -146,6 +183,8 @@ export default function CardSlot({
   const effectiveId = cardId || card.id
   const recapMark = useStore((s) => (effectiveId ? s.turnRecap?.marks[effectiveId] : undefined))
   const isPromptSource = useStore((s) => !!effectiveId && s.feedback?.sourceId === effectiveId)
+  const isPointed = useStore((s) => !!effectiveId && s.pointedCardId === effectiveId)
+  const paysHovered = useStore((s) => (effectiveId ? s.manaPreview.includes(effectiveId) : false))
   const enteredThisTurn = useStore((s) => (effectiveId ? s.enteredThisTurn[effectiveId] === true : false))
   const shownDamage = useCombatHeld(effectiveId ? String(effectiveId) : null, (card as PermanentView).damage ?? 0)
   const targetOptional = useStore((s) => s.feedback?.method === 'GAME_TARGET' && s.feedback.required === false)
@@ -203,6 +242,29 @@ export default function CardSlot({
     const release = setTimeout(() => setEntering(false), 250)
     return () => clearTimeout(release)
   }, [entering])
+
+  // FX-21: the board flies in a card that left no trace of its own (an opponent's hand); its place is
+  // empty until the clone lands on it, as on the stack (FX-14).
+  useEffect(() => {
+    if (!awaitingFlight) return
+    const take = () => {
+      const flight = getActiveFlights().find((f) => f.cardId === effectiveId)
+      if (!flight) return
+      setAwaitingFlight(false)
+      setFlightState('hidden')
+      setFlightId(flight.flightId)
+    }
+    take()
+    const unsub = subscribeFlights(take)
+    const giveUp = setTimeout(() => {
+      setAwaitingFlight(false)
+      setEntering(true)
+    }, ENTRY_WAIT_MS)
+    return () => {
+      unsub()
+      clearTimeout(giveUp)
+    }
+  }, [awaitingFlight, effectiveId])
 
   useEffect(() => {
     if (flightState !== 'landing') return
@@ -286,7 +348,8 @@ export default function CardSlot({
         } else {
           const mountZone = el.closest('.opponent-zone, .player-zone, .stack-zone, .hand-zone')
           noteFlightEvent({ kind: 'skip', reason: 'no-prev', cardId: String(effectiveId), detail: `slot-mount:${mountZone ? mountZone.className.split(' ')[0] : '?'}` })
-          setEntering(true)
+          if (fxMotionAllowed() && el.closest('.creatures-band, .permanents-band') && entryFlightPending(String(effectiveId))) setAwaitingFlight(true)
+          else setEntering(true)
         }
       }
     }
@@ -301,7 +364,7 @@ export default function CardSlot({
           zoneClass,
           // BRD-81: without a size the flight reads the wide box as a turned card, which is how it was seen.
           el.classList.contains('is-sideways') ? undefined : { w: el.offsetWidth, h: el.offsetHeight, compact: el.classList.contains('is-compact') },
-          el.querySelector('img')?.currentSrc || undefined,
+          pictureIn(el),
         )
       }
     }
@@ -328,6 +391,9 @@ export default function CardSlot({
   const isPlaneswalker = types.includes('planeswalker') || String(card.mageObjectType ?? '').toUpperCase().includes('PLANESWALKER')
   const isBattle = types.includes('battle') || String(card.mageObjectType ?? '').toUpperCase().includes('BATTLE')
   const isFlipped = perm.flipped === true
+  const faceDownKind = isFaceDownCard ? FACE_DOWN_KINDS.find(([flag]) => perm[flag])?.[1] : undefined
+  // BRD-89: the label already says how it is face down, so the tile only names the card you may look at.
+  const tileName = faceDownKind ? hiddenFaceDownName(card as CardView) ?? '' : visibleCardName(card)
 
   const saga = isSaga(card)
   const sagaNow = saga ? sagaChapter(perm) : 0
@@ -339,7 +405,8 @@ export default function CardSlot({
   const loyaltyPulse = useCounterPulse(loyaltySamples).loyalty
   const defenseVal = perm.defense ? parseInt(String(perm.defense), 10) : 0
 
-  const hasSummoningSickness = isRealCreature && !tapped && perm.summoningSickness === true
+  const isPhasedOut = perm.phasedIn === false
+  const hasSummoningSickness = isRealCreature && !tapped && !isPhasedOut && perm.summoningSickness === true
   // BRD-64: a token, not a copy of a real card, which is a card like any other.
   const isTokenPermanent =
     (perm.isToken === true || String(card.mageObjectType ?? '').toUpperCase() === 'TOKEN') && perm.copy !== true
@@ -348,8 +415,8 @@ export default function CardSlot({
   const toughnessNumber = Number(perm.toughness)
   const damaged = showDamage && isRealCreature && shownDamage > 0 && Number.isFinite(toughnessNumber)
   const liveToughness = damaged ? Math.max(0, toughnessNumber - shownDamage) : perm.toughness
-  const basePower = basePtValue(perm.originalPower)
-  const baseToughness = basePtValue(perm.originalToughness)
+  const basePower = basePtValue(perm.originalPower, perm.flipped)
+  const baseToughness = basePtValue(perm.originalToughness, perm.flipped)
   const ptTitle = (pt.power !== 'same' || pt.toughness !== 'same') && basePower != null && baseToughness != null
     ? t('game', 'pt_base', { pt: `${basePower}/${baseToughness}` })
     : undefined
@@ -384,10 +451,11 @@ export default function CardSlot({
     const expire = setTimeout(() => setGainedKeywords([]), KEYWORD_GAIN_MS)
     return () => clearTimeout(expire)
   }, [gainedKeywords])
-  const auraKeyword = keywordAura && auraMode !== 'off' && !showBack && !isFaceDownCard
+  const auraKeyword = keywordAura && auraMode !== 'off' && !showBack && !isFaceDownCard && !isPhasedOut
     ? dominantAuraKeyword(allKeywords.map((kw) => kw.id))
     : null
 
+  const drawHintPlate = useContext(HintPlateContext)
   const badgeRowRef = useRef<HTMLDivElement>(null)
   const shownBadges = useBadgeFit(badgeRowRef, keywordBadges.length)
   const hiddenBadges = allKeywords.slice(shownBadges)
@@ -404,14 +472,7 @@ export default function CardSlot({
     setGainedDes([...gainedDes.filter((d) => designations.includes(d) && !fresh.includes(d)), ...fresh])
     if (fresh.includes('monstrous') || fresh.includes('renowned')) setSwell(true)
   }
-  // Duskmourn Room doors never travel in the DTO; the unlocked sides are
-  // sniffed from the server chat (`sniffRoomDoor`), keyed by card name.
-  const roomSides = useStore((s) => {
-    const rawSubs = (card as CardView).subTypes
-    const subs = Array.isArray(rawSubs) ? rawSubs : []
-    if (!subs.some((x) => String(x).toLowerCase() === 'room') || !s.gameId) return ''
-    return roomSidesLabel(s.roomDoors[roomDoorKey(s.gameId, cardName(card))])
-  })
+  const roomDoors = useMemo(() => roomDoorsOf(card), [card])
   const pairPartner = useMemo(() => pairedPartnerName(card.rules), [card.rules])
   const classLevel = useMemo(() => classLevelOf(card.rules), [card.rules])
   const evidence = useMemo(() => evidenceCounts(card.rules), [card.rules])
@@ -430,7 +491,8 @@ const showPtBadge =
     && isRealCreature && perm.power != null && perm.toughness != null
     && (damaged || ptBadgeMode === 'always' || !ptBaseKnown || pt.power !== 'same' || pt.toughness !== 'same')
   const hasCornerStat = showPtBadge || (isPlaneswalker && loyaltyVal > 0) || (isBattle && defenseVal > 0)
-  const tileArt = cropUrl && cropFailed !== cropUrl ? cropUrl : null
+  const cropReady = useImageReady(compact && played ? cropUrl : null)
+  const tileArt = cropUrl && cropFailed !== cropUrl && (!played || cropReady) ? cropUrl : null
   // BRD-42: the loyalty, the defense and the chapter already have their own
   // badge, so the counter the server sends for them is dropped instead of
   // drawn twice.
@@ -515,10 +577,11 @@ const showPtBadge =
       data-damage={showDamage && isRealCreature && (perm.damage ?? 0) > 0 ? String(perm.damage) : undefined}
       data-recap={recapMark}
       data-prompt-source={isPromptSource ? '1' : undefined}
+      data-pointed={isPointed ? '1' : undefined}
       data-entered={enteredThisTurn ? 'turn' : undefined}
       data-counters={showCounters && counters.length > 0 ? counters.map((c) => `${c.name}:${c.count}`).join('|') : undefined}
       /* BRD-70: one state at a time, decided here and not by the order of the stylesheet. */
-      data-state={isChosen ? 'chosen' : isTarget ? 'target' : isPlayable ? 'playable' : undefined}
+      data-state={isChosen ? 'chosen' : isTarget ? 'target' : paysHovered ? 'pays' : isPlayable ? 'playable' : undefined}
       className={[
         'card-slot',
         tapped ? 'tapped' : '',
@@ -537,11 +600,14 @@ const showPtBadge =
         castPhase === 'pop' ? 'casting-pop' : '',
         isFaceDownCard ? 'face-down' : '',
         isFlipped ? 'is-flipped-card' : '',
+        isPhasedOut ? 'is-phased-out' : '',
         compact ? 'is-compact' : '',
         showManaPill && !compact ? 'has-mana-pill' : '',
         onClick ? 'clickable' : '',
         entering ? 'entering' : '',
-        flightState === 'hidden' || held ? 'flight-hidden' : '',
+        waitsForArt ? 'waits-for-art' : '',
+        leavingFace === 'back' && !compact ? 'is-turning-up' : '',
+        flightState === 'hidden' || awaitingFlight || held ? 'flight-hidden' : '',
         flightState === 'landing' ? 'flight-land' : '',
         swell ? 'fx-designation-swell' : '',
         className,
@@ -559,7 +625,8 @@ const showPtBadge =
       onContextMenu={handleContextMenu}
       style={style}
     >
-      {showBack ? (
+      {leavingFace === 'text' && !drawnAsText && (compact ? <PlayedTile card={card} className=" played-under" /> : <RenderedCard card={card} className="played-under" />)}
+      {waitsForArt ? null : showBack ? (
         sleeve.kind === 'css' ? (
           <div className="sleeve-css-back" style={{ background: sleeve.css }} data-sleeve-id={sleeve.id} title={sleeve.name}>
             <span className="sleeve-emblem" style={{ color: sleeve.accent }}>{sleeve.emblem}</span>
@@ -569,7 +636,7 @@ const showPtBadge =
         )
       ) : renderedFace ? (
         <>
-          <RenderedCard card={card} />
+          <RenderedCard card={card} className={comingIn.trim()} />
           <span className="visually-hidden">{stableCardName(card)}</span>
         </>
       ) : imgUrl ? (
@@ -577,7 +644,7 @@ const showPtBadge =
           <img
             src={compact && tileArt ? tileArt : imgUrl}
             alt={visibleCardName(card)}
-            className={compact ? (tileArt ? 'card-image card-art-crop' : 'card-image card-art-fallback') : sideways ? 'card-image sideways-art' : 'card-image'}
+            className={`${compact ? (tileArt ? 'card-image card-art-crop' : 'card-image card-art-fallback') : sideways ? 'card-image sideways-art' : 'card-image'}${comingIn}`}
             draggable={false}
             onError={tileArt ? () => setCropFailed(tileArt) : undefined}
           />
@@ -586,11 +653,17 @@ const showPtBadge =
               estar localizado; este span oculto conserva el inglés estable. */}
           <span className="visually-hidden">{stableCardName(card)}</span>
         </>
+      ) : played ? (
+        <PlayedTile card={card} className={comingIn} />
       ) : (
         <div className="card-placeholder">
           {!compact && <span className="card-placeholder-name">{visibleCardName(card)}</span>}
         </div>
       )}
+
+      {(waitsForArt || leavingFace === 'back') && <PlayedBack playerId={card.controllerId} leaving={!waitsForArt} />}
+
+      {sideways && roomDoors && <RoomLocks doors={roomDoors} />}
 
       {artDebugOn() && <span className="art-debug" data-art-where="board">{cardKey(card) ?? 'none'} · {printedAs(card)}</span>}
 
@@ -612,7 +685,7 @@ const showPtBadge =
             </BadgeTip>
           )}
           <div className={`compact-plate${hasCornerStat ? ' has-stat' : ''}`} aria-hidden="true">
-            <span className="compact-name">{visibleCardName(card)}</span>
+            <span className="compact-name">{tileName}</span>
             {tileType && !hasCornerStat && (
               <span className="compact-type">{t('game', `type_${tileType}`)}</span>
             )}
@@ -743,6 +816,14 @@ const showPtBadge =
         </div>
       )}
 
+      {isPhasedOut && (
+        <div className="phased-out-veil">
+          <BadgeTip className="phased-out-mark" tip={{ title: t('dialogs', 'card_inspect_phased_out'), body: t('dialogs', 'phased_out_tip') }}>
+            <KeywordGlyph id="phasing" category="static" />
+          </BadgeTip>
+        </div>
+      )}
+
       {enteredThisTurn && <span className="entered-glow" aria-hidden="true" />}
 
       {auraKeyword && (
@@ -782,35 +863,37 @@ const showPtBadge =
         </div>
       )}
 
-      {isFaceDownCard && (
+      {faceDownKind && !renderedFace && (
         <div className="facedown-badges" data-badge-zone="facedown">
-          {([['morphed', 'morph'], ['manifested', 'manifest'], ['disguised', 'disguise'], ['cloaked', 'cloak']] as const).map(([flag, id]) =>
-            perm[flag] ? (
-              <BadgeTip
-                key={id}
-                className={`facedown-type-badge ${id}`}
-                tip={{ title: t('board', id), body: keywordSummary(id, (k) => t('keywords', k)) || undefined }}
-              >
-                {t('board', id)}
-              </BadgeTip>
-            ) : null,
-          )}
+          <BadgeTip
+            className={`facedown-type-badge ${faceDownKind}`}
+            tip={{ title: t('board', faceDownKind), body: keywordSummary(faceDownKind, (k) => t('keywords', k)) || undefined }}
+          >
+            {t('board', faceDownKind)}
+          </BadgeTip>
         </div>
       )}
 
-      {(card.transformable || card.secondCardFace != null || card.alternateName != null) && !isFaceDownCard && (
+      {showsFaceMark(card) && !isFaceDownCard && (
         <BadgeTip
           className={`card-transform-badge ${perm.transformed ? 'is-transformed' : ''}`}
           data-badge-zone="transform"
           tip={{ title: perm.transformed ? t('wiki', 'face_back') : t('wiki', 'face_front') }}
         >
-          {perm.transformed ? <Icon name="moon" size={11} /> : <Icon name="sun" size={11} />}
+          <Icon name="refresh" size={11} />
         </BadgeTip>
       )}
 
-      <CardIcons icons={hideFaceDownKeywords ? undefined : card.cardIcons} />
+      {!isFaceDownCard && !showBack && drawHintPlate?.({
+        card,
+        overStat: isRealCreature || isPlaneswalker || isBattle,
+        keywords: keywordBadges.length,
+        compact,
+      })}
 
-      {(designations.length > 0 || roomSides !== '') && (
+      <CardIcons icons={hideFaceDownKeywords ? undefined : card.cardIcons} cardId={card.id} />
+
+      {(designations.length > 0 || (roomDoors && !sideways)) && (
         <div className="designation-badges" data-badge-zone="designation">
           {designations.map((d) => {
             const texts = designationTexts(d)
@@ -824,9 +907,16 @@ const showPtBadge =
               </BadgeTip>
             )
           })}
-          {roomSides !== '' && (
-            <BadgeTip className="designation-badge is-room" tip={{ title: t('board', 'designation_room_title', { sides: roomSides }) }}>
-              {roomSides}
+          {roomDoors && !sideways && (
+            <BadgeTip
+              className="designation-badge is-room"
+              tip={{ title: t('board', `designation_room_${roomDoors.left ? (roomDoors.right ? 'both' : 'left') : roomDoors.right ? 'right' : 'none'}`) }}
+            >
+              {(['left', 'right'] as const).map((side) => (
+                <span key={side} className="room-door" data-door={side} data-open={roomDoors[side]}>
+                  <Icon name={roomDoors[side] ? 'unlock' : 'lock'} size={12} />
+                </span>
+              ))}
             </BadgeTip>
           )}
         </div>

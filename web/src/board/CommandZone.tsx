@@ -15,12 +15,9 @@ interface CommandZoneProps {
   onCardHover?: (card: CardView | PermanentView | null, rect?: DOMRect) => void
   playableIds?: Set<string>
   targetIds?: Set<string>
-  helperEmblems?: Record<string, CardView>
   compact?: boolean
-  /** Card style "compact": commanders and emblems render as art-crop tiles like the battlefield. */
+  /** Card style "compact": commanders render as art-crop tiles like the battlefield. */
   compactCards?: boolean
-  /** BRD-32: only the commanders (drawn in the hand) or only the rest (emblems, planes). */
-  only?: 'commanders' | 'others'
 }
 
 /** A command-zone entry as it arrives: a card view, plus flags only some objects carry. */
@@ -145,39 +142,18 @@ export function parseCommandList(
   return items
 }
 
-/** A plane is universal: every player's command list carries it, so only my side's command zone draws it. */
-function shownOn(item: CommandObject, side: 'my' | 'opp' | undefined): boolean {
-  return !item.isPlane || side === 'my'
+/** The commanders and companions a player has in the command zone; the rest of it is drawn as plaques (BRD-78). */
+function commandersOf(player: PlayerView | undefined): CommandObject[] {
+  if (!player) return []
+  return parseCommandList(player.commandList, player.helperCards ?? {}).filter((item) => item.isCommander || item.isCompanion)
 }
 
-export function hasCommandObjects(
-  player: PlayerView | undefined,
-  helperEmblems?: Record<string, CardView>,
-  side?: 'my' | 'opp'
-): boolean {
-  if (!player) return false
-  const items = parseCommandList(player.commandList, {
-    ...(player.helperCards ?? {}),
-    ...(side === 'my' ? (helperEmblems ?? {}) : {}),
-  })
-  return items.some((item) => shownOn(item, side))
+export function commanderCount(player: PlayerView | undefined): number {
+  return commandersOf(player).length
 }
 
-export function commandSlotCounts(
-  player: PlayerView | undefined,
-  helperEmblems?: Record<string, CardView>,
-  side?: 'my' | 'opp'
-): { commanders: number; planes: number; emblems: number } {
-  if (!player) return { commanders: 0, planes: 0, emblems: 0 }
-  const items = parseCommandList(player.commandList, {
-    ...(player.helperCards ?? {}),
-    ...(side === 'my' ? (helperEmblems ?? {}) : {}),
-  }).filter((item) => shownOn(item, side))
-  return {
-    commanders: items.filter((item) => item.isCommander || item.isCompanion).length,
-    planes: items.filter((item) => item.isPlane).length,
-    emblems: items.filter((item) => item.isEmblem).length,
-  }
+export function hasCommandObjects(player: PlayerView | undefined): boolean {
+  return commanderCount(player) > 0
 }
 
 export default function CommandZone({
@@ -188,28 +164,18 @@ export default function CommandZone({
   onCardHover,
   playableIds = new Set(),
   targetIds = new Set(),
-  helperEmblems,
   compact = false,
   compactCards = false,
-  only,
 }: CommandZoneProps) {
   const { t } = useTranslation()
   const hoverHandler = onHover ?? onCardHover
 
-  const items = useMemo(() => {
-    return parseCommandList(player?.commandList, {
-      ...(player?.helperCards ?? {}),
-      ...(side === 'my' ? (helperEmblems ?? {}) : {}),
-    }).filter((item) => shownOn(item, side))
-  }, [player?.commandList, player?.helperCards, helperEmblems, side])
+  const commanders = useMemo(() => commandersOf(player), [player])
 
-  if (items.length === 0) {
+  if (commanders.length === 0) {
     return null
   }
 
-  const commanders = only === 'others' ? [] : items.filter((item) => item.isCommander || item.isCompanion)
-  const emblems = only === 'commanders' ? [] : items.filter((item) => item.isEmblem)
-  const planes = only === 'commanders' ? [] : items.filter((item) => item.isPlane)
   const isMulti = commanders.length > 1
 
   return (
@@ -250,42 +216,6 @@ export default function CommandZone({
           </div>
         )
       })}
-
-      {planes.map((item) => (
-        <CardSlot
-          key={item.id}
-          cardId={item.id}
-          card={item.card}
-          onClick={onCardClick ? () => onCardClick(item.id) : undefined}
-          onHover={hoverHandler}
-          className="plane-slot"
-          compact={compactCards}
-        />
-      ))}
-
-      {emblems.length > 0 && (
-        <div className="emblems-wrap">
-          {emblems.map((item, ei) => (
-            <CardSlot
-              key={item.id}
-              cardId={item.id}
-              card={item.card}
-              onClick={onCardClick ? () => onCardClick(item.id) : undefined}
-              onHover={hoverHandler}
-              className="emblem-slot"
-              compact={compactCards}
-              style={{
-                top: `${ei * 6}px`,
-                left: `${ei * 6}px`,
-                zIndex: ei + 1,
-              }}
-            />
-          ))}
-          <span className="emblems-count-badge" title={`${emblems.length} ${t('board', 'zone_command')}`}>
-            {emblems.length}
-          </span>
-        </div>
-      )}
     </div>
   )
 }

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { BOARD_PLACED_EVENT } from './layout/relayout'
 
 export function copyScale(outerW: number, outerH: number, refW: number, refH: number): number {
   if (outerW <= 0 || outerH <= 0 || refW <= 0 || refH <= 0) return 0
@@ -40,6 +41,12 @@ export default function ScaledCopy({ refWidth, refHeight, className, testId, pla
   const left = ready ? (outer.w - refWidth * scale) / 2 : 0
   const top = ready ? (outer.h - refHeight * scale) / 2 : 0
 
+  // BRD-10: a copy is hidden until it is measured, and a transform resizes nothing anyone observes,
+  // so the copy says where it landed. In the commit that draws it, so both are painted together.
+  useLayoutEffect(() => {
+    if (ready) window.dispatchEvent(new Event(BOARD_PLACED_EVENT))
+  }, [ready, scale, left, top, refWidth, refHeight])
+
   return (
     <div
       ref={outerRef}
@@ -54,13 +61,15 @@ export default function ScaledCopy({ refWidth, refHeight, className, testId, pla
         style={{
           width: refWidth,
           height: refHeight,
+          // MNA-12: what the foot of the cell takes on screen, the board gives up at its own size.
+          '--copy-scale': ready ? scale : 1,
           transform: `scale(${scale})`,
           transformOrigin: 'top left',
           position: 'absolute',
           top,
           left,
           visibility: ready ? undefined : 'hidden',
-        }}
+        } as CSSProperties}
       >
         {children}
       </div>

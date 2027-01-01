@@ -1,6 +1,8 @@
 import { render, fireEvent } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import FormattedText, { cleanMageHtml, decodeHtmlEntities } from './FormattedText'
+import FormattedText from './FormattedText'
+import { decodeHtmlEntities } from '../utils/htmlEntities'
+import { plainEngineText } from '../utils/textRefs'
 
 describe('FormattedText', () => {
   it('decodes HTML entities properly', () => {
@@ -19,7 +21,7 @@ describe('FormattedText', () => {
 
   it('cleans XMage internal object hashes and raw div tags', () => {
     const raw = "Pay {R}<div style='font-size:11pt'><font color='#FF6347' object_id='3736f396-aef9-421c-ae65-453d81b8d0aa'>Lightning Bolt</font> [373]</div>"
-    expect(cleanMageHtml(raw)).toBe('Pay {R} Lightning Bolt')
+    expect(plainEngineText(raw)).toBe('Pay {R} Lightning Bolt')
   })
 
   it('renders mana symbols as styled badges', () => {
@@ -68,7 +70,7 @@ describe('FormattedText', () => {
   it('renders complex multi-font XMage chat actions with object_id attributes cleanly without raw tags or hashes', () => {
     const raw = "<font color='#20B2AA'>ForsakenOne</font> discards <font color='#87CEFA' object_id='dcf48010-80b0-45a6-bf5b-f3997042784a'>Murktide Regent</font> [dcf] (source: <font color='#DAA520' object_id='9b43937e-1d89-405c-a630-e796de0eaa17'>Psychic Frog</font> [9b4])"
 
-    expect(cleanMageHtml(raw)).toBe('ForsakenOne discards Murktide Regent (source: Psychic Frog)')
+    expect(plainEngineText(raw)).toBe('ForsakenOne discards Murktide Regent (source: Psychic Frog)')
 
     const { container } = render(<FormattedText text={raw} />)
     expect(container.textContent).toBe('ForsakenOne discards Murktide Regent (source: Psychic Frog)')
@@ -109,7 +111,7 @@ describe('FormattedText', () => {
     const { container } = render(
       <FormattedText text="ICON_GOOD{this} is monstrous" cardName="Polukranos, World Eater" />
     )
-    expect(container.textContent).toBe('✓Polukranos, World Eater is monstrous')
+    expect(container.textContent).toBe('✓ Polukranos, World Eater is monstrous')
     expect(container.querySelector('.mana-badge')).toBeNull()
   })
 

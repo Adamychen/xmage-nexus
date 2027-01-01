@@ -12,6 +12,14 @@ interface CardWithImages {
   card_faces?: { image_uris?: ScryfallImageUris }[]
 }
 
+/**
+ * CRD-25: Scryfall knows the card in this language but has no picture of it, and sends the English one
+ * with a "Localized Image Not Available" band across it, or a blank.
+ */
+export function lacksOwnPicture(card: { lang?: string; image_status?: string } | null | undefined): boolean {
+  return !!card?.lang && card.lang !== 'en' && (card.image_status === 'placeholder' || card.image_status === 'missing')
+}
+
 /** CRD-14: the whole card at 488×680, in WEBP when Scryfall has it. */
 export function cardImageUrl(uris: ScryfallImageUris | undefined): string | null {
   return uris?.grid ?? uris?.normal ?? uris?.small ?? null

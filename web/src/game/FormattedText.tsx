@@ -1,7 +1,8 @@
 import React from 'react'
 import type { CardView } from '../net/types'
 import { t as tStatic } from '../i18n'
-import { substituteCardRefs } from '../board/designations'
+import { decodeHtmlEntities } from '../utils/htmlEntities'
+import { readableEngineText, type TextSubject } from '../utils/textRefs'
 import { symbolToSvgPath } from '../decks/ArenaManaSymbols'
 import './FormattedText.css'
 
@@ -15,152 +16,12 @@ interface FormattedTextProps {
   text: string | null | undefined
   className?: string
   onHover?: (card: CardView | null, rect?: DOMRect) => void
-  /** Nombre de carta para sustituir {this} y los marcadores ICON_GOOD/BAD del servidor */
+  /** The card the text belongs to: its name stands in for {this}. */
   cardName?: string
+  /** Its id: a restriction that comes from the card itself does not name it (CRD-20). */
+  cardId?: string
   /** Plain-text names to highlight: players in their colour, cards as hover links. */
   names?: readonly FormattedName[]
-}
-
-/**
- * Decodifica entidades HTML como &iexcl;, &iquest;, &quot;, &amp;, etc.
- */
-export function decodeHtmlEntities(raw: string): string {
-  if (!raw) return ''
-  const entities: Record<string, string> = {
-    '&iexcl;': '¡',
-    '&iquest;': '¿',
-    '&quot;': '"',
-    '&apos;': "'",
-    '&#39;': "'",
-    '&amp;': '&',
-    '&lt;': '<',
-    '&gt;': '>',
-    '&nbsp;': ' ',
-    '&mdash;': '—',
-    '&ndash;': '–',
-    '&copy;': '©',
-    '&reg;': '®',
-    '&aacute;': 'á',
-    '&eacute;': 'é',
-    '&iacute;': 'í',
-    '&oacute;': 'ó',
-    '&uacute;': 'ú',
-    '&uuml;': 'ü',
-    '&Aacute;': 'Á',
-    '&Eacute;': 'É',
-    '&Iacute;': 'Í',
-    '&Oacute;': 'Ó',
-    '&Uacute;': 'Ú',
-    '&Uuml;': 'Ü',
-    '&agrave;': 'à',
-    '&egrave;': 'è',
-    '&igrave;': 'ì',
-    '&ograve;': 'ò',
-    '&ugrave;': 'ù',
-    '&Agrave;': 'À',
-    '&Egrave;': 'È',
-    '&Igrave;': 'Ì',
-    '&Ograve;': 'Ò',
-    '&Ugrave;': 'Ù',
-    '&acirc;': 'â',
-    '&ecirc;': 'ê',
-    '&icirc;': 'î',
-    '&ocirc;': 'ô',
-    '&ucirc;': 'û',
-    '&Acirc;': 'Â',
-    '&Ecirc;': 'Ê',
-    '&Icirc;': 'Î',
-    '&Ocirc;': 'Ô',
-    '&Ucirc;': 'Û',
-    '&auml;': 'ä',
-    '&euml;': 'ë',
-    '&iuml;': 'ï',
-    '&ouml;': 'ö',
-    '&yuml;': 'ÿ',
-    '&Auml;': 'Ä',
-    '&Euml;': 'Ë',
-    '&Iuml;': 'Ï',
-    '&Ouml;': 'Ö',
-    '&atilde;': 'ã',
-    '&otilde;': 'õ',
-    '&ntilde;': 'ñ',
-    '&Atilde;': 'Ã',
-    '&Otilde;': 'Õ',
-    '&Ntilde;': 'Ñ',
-    '&aring;': 'å',
-    '&Aring;': 'Å',
-    '&aelig;': 'æ',
-    '&AElig;': 'Æ',
-    '&ccedil;': 'ç',
-    '&Ccedil;': 'Ç',
-    '&oslash;': 'ø',
-    '&Oslash;': 'Ø',
-    '&szlig;': 'ß',
-    '&oelig;': 'œ',
-    '&OElig;': 'Œ',
-    '&hellip;': '…',
-    '&lsquo;': '‘',
-    '&rsquo;': '’',
-    '&ldquo;': '“',
-    '&rdquo;': '”',
-    '&laquo;': '«',
-    '&raquo;': '»',
-    '&bull;': '•',
-    '&middot;': '·',
-    '&times;': '×',
-    '&divide;': '÷',
-    '&plusmn;': '±',
-    '&sect;': '§',
-    '&para;': '¶',
-    '&dagger;': '†',
-    '&Dagger;': '‡',
-    '&euro;': '€',
-    '&pound;': '£',
-    '&yen;': '¥',
-    '&cent;': '¢',
-    '&deg;': '°',
-    '&trade;': '™',
-  }
-
-  let str = raw
-  for (const [entity, char] of Object.entries(entities)) {
-    str = str.replaceAll(entity, char)
-  }
-
-  // XMage writes some entities without their semicolon ("&bull Mardu &mdash; ...", `Modes.java`),
-  // so the named pass above never sees them and the raw entity reached the card.
-  str = str.replace(/&(bull|mdash|ndash|nbsp|amp|hellip|middot|times|deg)(?![a-z;])/gi, (_, name) => {
-    const char = entities[`&${String(name).toLowerCase()};`]
-    return char ?? `&${name}`
-  })
-
-  // Decodifica entidades numéricas &#123; o &#x1f;
-  str = str.replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number(dec)))
-  str = str.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-  return str
-}
-
-/**
- * Limpia tags HTML de XMage y hashes de objeto como [373] o [dcf]
- */
-export function cleanMageHtml(raw: string): string {
-  if (!raw) return ''
-  let str = decodeHtmlEntities(raw)
-
-  // Elimina hashes de objeto de XMage: ej. [373], [dcf] o [9b4]
-  str = str.replace(/\s*\[[0-9a-fA-F]{2,8}\]/g, '')
-
-  // Elimina tags de estilo o formato envolventes como <div...>, </div>, <br/>
-  str = str.replace(/<\/?div[^>]*>/gi, ' ')
-  str = str.replace(/<br\s*\/?>/gi, ' ')
-
-  // Convierte <font ...>...</font> en su contenido textual limpio
-  str = str.replace(/<font\b[^>]*>(.*?)<\/font>/gi, '$1')
-  // Elimina cualquier otro tag HTML remanente
-  str = str.replace(/<\/?[a-z][^>]*>/gi, '')
-
-  // Limpia espacios duplicados
-  return str.replace(/\s+/g, ' ').trim()
 }
 
 export interface TextToken {
@@ -174,11 +35,9 @@ export interface TextToken {
 /**
  * Parsea el texto de XMage extrayendo colores de fuente y símbolos de maná {R}, {1}, etc.
  */
-export function parseMageTextTokens(raw: string): TextToken[] {
+export function parseMageTextTokens(raw: string, subject?: TextSubject): TextToken[] {
   if (!raw) return []
-  const decoded = decodeHtmlEntities(raw)
-    // Limpia hashes de objeto de XMage
-    .replace(/\s*\[[0-9a-fA-F]{2,8}\]/g, '')
+  const decoded = readableEngineText(decodeHtmlEntities(raw), subject)
     // Reemplaza divs y brs por espacios
     .replace(/<\/?div[^>]*>/gi, ' ')
     .replace(/<br\s*\/?>/gi, ' ')
@@ -302,11 +161,10 @@ function cardStub(name: string): CardView {
   return { name, manaValue: 0, expansionSetCode: '', cardNumber: '0' } as CardView
 }
 
-export default function FormattedText({ text, className = '', onHover, cardName, names }: FormattedTextProps) {
+export default function FormattedText({ text, className = '', onHover, cardName, cardId, names }: FormattedTextProps) {
   if (!text) return null
 
-  const source = cardName ? substituteCardRefs(text, cardName) : text
-  const tokens = parseMageTextTokens(source)
+  const tokens = parseMageTextTokens(text, { name: cardName, id: cardId })
 
   return (
     <span className={`formatted-text ${className}`.trim()}>

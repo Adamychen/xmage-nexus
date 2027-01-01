@@ -8,7 +8,7 @@ export interface ItemModel {
 export type ItemKind =
   | { kind: 'card'; tapped: boolean; attachments: number; mutateParts?: number; gapBefore?: number; sideways?: boolean }
   | { kind: 'pile'; pile: 'land' | 'token'; count: number; tapped: number }
-  | { kind: 'commander'; commanders: number; compactPod: boolean; planes?: number; emblems?: number }
+  | { kind: 'commander'; commanders: number; compactPod: boolean }
 
 export interface ItemOpts {
   compact: boolean
@@ -73,30 +73,26 @@ function pileModel(pile: 'land' | 'token', count: number, tapped: number, opts: 
   return { a, b }
 }
 
-function commanderModel(commanders: number, compactPod: boolean, planes: number, emblems: number): ItemModel {
+function commanderModel(commanders: number, compactPod: boolean): ItemModel {
   const multi = commanders > 1
   const pad = multi ? 4 : 6
   const gap = multi ? 4 : 6
-  const emblemWrap = emblems > 0 ? 1 : 0
-  const children = commanders + planes + emblemWrap
   const scale = multi && compactPod ? COMMANDER_POD_MULTI_SCALE : 1
-  return { a: commanders * scale + planes + emblemWrap, b: 2 * (pad + 1) + Math.max(0, children - 1) * gap }
+  return { a: commanders * scale, b: 2 * (pad + 1) + Math.max(0, commanders - 1) * gap }
 }
 
 /** Width of one band item as `a * c + b` px, derived from CardSlot.css, BoardZone.css and CommandZone.css (BRD-28). */
 export function itemModel(item: ItemKind, opts: ItemOpts): ItemModel {
   if (item.kind === 'pile') return pileModel(item.pile, item.count, item.tapped, opts)
-  if (item.kind === 'commander') return commanderModel(item.commanders, item.compactPod, item.planes ?? 0, item.emblems ?? 0)
+  if (item.kind === 'commander') return commanderModel(item.commanders, item.compactPod)
   const mutate = item.mutateParts ?? 0
   // CMB-14: the gap a combat column opens before itself is part of the item's width, so the row the
   // solver sizes is the row the board draws and the cards never run past the seat's frame.
   const gap = item.gapBefore ?? 0
-  if (item.attachments > 0 || mutate > 0) {
-    return { a: (item.sideways ? CARD_RATIO : 1) + gap, b: ATTACH_STEP * item.attachments + MUTATE_STEP * mutate }
-  }
   // BRD-81: a card that lies down is as wide as a card is tall; tapped it stands up, and at 45° it
   // fills the same box as before.
-  if (item.sideways) return { a: (item.tapped && !opts.tilted ? 1 : CARD_RATIO) + gap, b: 0 }
-  const side = tapSide(item.tapped, opts)
-  return { a: 1 + gap + 2 * side.a, b: 0 }
+  const lying = item.tapped && !opts.tilted ? 1 : CARD_RATIO
+  const width = item.sideways ? lying : 1 + 2 * tapSide(item.tapped, opts).a
+  // BRD-88: an attachment stays upright behind its card, so the item never gets narrower than that.
+  return { a: (item.attachments > 0 ? Math.max(1, width) : width) + gap, b: ATTACH_STEP * item.attachments + MUTATE_STEP * mutate }
 }

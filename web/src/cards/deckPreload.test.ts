@@ -1,12 +1,13 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CardView, DeckJson, GameView } from '../net/types'
+import { answerPrintingSearch } from '../__fixtures__/scryfallSearch'
 import { setCardLanguage } from '../i18n'
 import { setState } from '../state/store'
 import { resetCardArtPreferences, setCardArtPreference } from './artPreferences'
 import { awaitImageUrl, peekImageUrl, resetCardImageCache } from './cardImages'
 import { resetCustomCardArtCache, setCustomCardArtDataUrl } from './customCardArt'
-import { deckIsInPlay, preloadDeckArt, useDeckPreload } from './deckPreload'
+import { deckIsInPlay, imageAllowance, preloadDeckArt, useDeckPreload } from './deckPreload'
 import { setScryfallPacing } from './scryfallClient'
 
 const COLLECTION = 'https://api.scryfall.com/cards/collection'
@@ -14,6 +15,8 @@ const IMAGE_MS = 200
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 let asked: string[] = []
 let batches: string[][] = []
+/** Cards with no Spanish printing. */
+let untranslated: string[] = []
 let images: { url: string; priority: string }[] = []
 
 const entry = (i: number, over: Partial<DeckJson['cards'][number]> = {}) => ({ cardName: `Card ${i}`, setCode: 'MKM', cardNumber: String(i), amount: 1, ...over })
@@ -25,6 +28,15 @@ function stubConnection(connection: object | undefined) {
   Object.defineProperty(navigator, 'connection', { value: connection, configurable: true })
 }
 
+function stubPointer(pointer: 'coarse' | 'fine') {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === `(pointer: ${pointer})` }))
+}
+
+async function loadAsDrawn(card: CardView) {
+  void awaitImageUrl(card)
+  await vi.advanceTimersByTimeAsync(1000)
+}
+
 describe('CRD-13 preloading the art of the player\'s own deck', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -34,6 +46,7 @@ describe('CRD-13 preloading the art of the player\'s own deck', () => {
     setScryfallPacing({ spacingMs: 150, limitedSpacingMs: 500, maxConcurrent: 3 })
     asked = []
     batches = []
+    untranslated = []
     images = []
     vi.stubGlobal('Image', class {
       fetchPriority = 'auto'
@@ -58,6 +71,11 @@ describe('CRD-13 preloading the art of the player\'s own deck', () => {
         const { identifiers } = JSON.parse(String(init.body)) as { identifiers: { set: string; collector_number: string }[] }
         batches.push(identifiers.map((id) => `${id.set}/${id.collector_number}`))
         return answer({ data: identifiers.map((id) => cardOf(id.set, id.collector_number)) })
+      }
+      if (url.includes('/cards/search?')) {
+        const { asked: cards, body, status } = answerPrintingSearch(url, (_set, n, lang) => lang === 'en' || !untranslated.includes(n))
+        batches.push(cards)
+        return { ...answer(body), ok: status === 200, status }
       }
       const [, set, n, lang] = /cards\/([^/]+)\/([^/?]+)(?:\/(\w+))?\?/.exec(url) ?? []
       return answer(cardOf(set, n, lang))
@@ -104,12 +122,65 @@ describe('CRD-13 preloading the art of the player\'s own deck', () => {
     expect(batches).toEqual([['sld/7', 'mkm/3']])
   })
 
-  it('CRD-13: in another language each card is asked for in it, behind the batch', async () => {
+  it('CRD-13: in another language the deck is brought in batches too', async () => {
     setCardLanguage('es')
-    void preloadDeckArt(deckOf(3))
-    await vi.advanceTimersByTimeAsync(5000)
-    expect(asked.slice(1)).toEqual([1, 2, 3].map((n) => `https://api.scryfall.com/cards/mkm/${n}/es?format=json`))
-    expect(peekImageUrl('MKM/3')).toBe('https://img.test/mkm/3/es')
+    untranslated = ['3']
+    void preloadDeckArt(deckOf(100))
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(batches.map((b) => b.length)).toEqual([45, 45, 10])
+    expect(asked).toHaveLength(3)
+    expect(images).toHaveLength(100)
+    expect(peekImageUrl('MKM/2')).toBe('https://img.test/mkm/2/es')
+    expect(peekImageUrl('MKM/3')).toBe('https://img.test/mkm/3/en')
+  })
+
+  it('CRD-13: on mobile data only the addresses are brought, and a draw asks Scryfall for nothing', async () => {
+    stubConnection({ type: 'cellular' })
+    void preloadDeckArt(deckOf(100))
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(asked).toEqual([COLLECTION, COLLECTION])
+    expect(images).toEqual([])
+    void awaitImageUrl(view(42))
+    await vi.advanceTimersByTimeAsync(IMAGE_MS + 50)
+    expect(asked).toHaveLength(2)
+    expect(images).toEqual([{ url: 'https://img.test/mkm/42/en', priority: 'high' }])
+  })
+
+  it('CRD-13: a phone that does not say how it is connected gets the ten cards with most copies', async () => {
+    stubPointer('coarse')
+    const deck = deckOf(60)
+    for (const n of [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41]) deck.cards[n - 1].amount = 4
+    await loadAsDrawn(view(31))
+    images = []
+    void preloadDeckArt(deck)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(images.map((i) => i.url)).toEqual([32, 33, 34, 35, 36, 37, 38, 39, 40, 41].map((n) => `https://img.test/mkm/${n}/en`))
+  })
+
+  it.each([
+    ['a phone on Wi-Fi', { type: 'wifi' }, 'coarse', Infinity],
+    ['a phone on mobile data', { type: 'cellular' }, 'coarse', 0],
+    ['a phone set to save data, on Wi-Fi', { type: 'wifi', saveData: true }, 'coarse', 0],
+    ['a phone with a connection it does not name', { type: 'unknown' }, 'coarse', 10],
+    ['an iPhone', undefined, 'coarse', 10],
+    ['a computer', undefined, 'fine', Infinity],
+    ['a computer in Chrome, which says how fast and not which', { effectiveType: '4g' }, 'fine', Infinity],
+  ] as const)('CRD-13: images allowed on %s', (_name, connection, pointer, allowed) => {
+    stubConnection(connection)
+    stubPointer(pointer)
+    expect(imageAllowance()).toBe(allowed)
+  })
+
+  it('CRD-13: leaving Wi-Fi in the middle of the preload stops the images', async () => {
+    const connection = { type: 'wifi' }
+    stubConnection(connection)
+    void preloadDeckArt(deckOf(60))
+    await vi.advanceTimersByTimeAsync(1000)
+    connection.type = 'cellular'
+    const before = images.length
+    expect(before).toBeGreaterThan(0)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(images.length).toBe(before)
   })
 
   it('CRD-13: brings nothing when the browser saves data', async () => {

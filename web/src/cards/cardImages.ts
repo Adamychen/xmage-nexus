@@ -2,12 +2,12 @@ import type { CardView } from '../net/types'
 import { getCardLanguage } from '../i18n'
 import { extractOwnedKeywords } from '../data/keywordExtractor'
 import { ScryfallUnavailableError, scryfallCachedJson, scryfallJson } from './scryfallClient'
-import { primeCardsByPrinting, printingUrl, type PrintingRef } from './scryfallCards'
+import { isTokenSet, primeCardsByPrinting, printingUrl, type PrintingRef } from './scryfallCards'
 import { cardArtPreference } from './artPreferences'
-import { cardImageUrl, type ScryfallImageUris } from './cardImageUris'
+import { cardImageUrl, lacksOwnPicture, type ScryfallImageUris } from './cardImageUris'
 import { isForeignCard, isInMyHand } from './foreignCards'
 import { seenPrintOf } from './seenPrints'
-import tokenImageData from '../data/tokenImages.generated.json'
+import { MECHANIC_ART } from '../data/mechanicArt'
 
 const memory = new Map<string, string | null>()
 const inflight = new Map<string, Promise<string | null>>()
@@ -19,8 +19,8 @@ const REQUEST_TIMEOUT_MS = 10_000
 const RETRY_DELAYS_MS = [100, 500, 1000, 2000, 4000]
 const RETRY_FOR_MS = 90_000
 let nextTurn = 0
-/** Turns of the cards in the player's hand come before any other card's, whenever they were asked for. */
-const HAND_FIRST = -1_000_000_000
+/** Turns of the player's hand and of emblems come before any other card's, whenever they were asked for. */
+const GOES_FIRST = -1_000_000_000
 /** From this many unknown cards at once, one batch request is sooner than one lookup per card. */
 const BATCH_FROM = 6
 const BATCH_TIMEOUT_MS = 3000
@@ -29,7 +29,12 @@ const BATCH_FAILS_FOR_MS = 40_000
 const BATCH_OFF_MS = 5 * 60_000
 let batchFailingSince = 0
 let batchOffUntil = 0
-let gathering: { refs: PrintingRef[]; done: Promise<void> } | null = null
+interface Gathered {
+  ref: PrintingRef
+  turn: number
+  answered: () => void
+}
+let gathering: { cards: Gathered[]; done: Promise<void> } | null = null
 
 /** What one card asks with: its place on screen (none for a preload), how long to wait, its batch. */
 interface Ask {
@@ -67,7 +72,13 @@ export interface ScryfallCardInfo {
   imageUrl: string | null
 }
 
-const TOKEN_TABLE = tokenImageData as Record<string, string>
+/** CRD-21: empty until the chunk of the game fills it (`tokenTable.ts`), before any card is drawn. */
+let TOKEN_TABLE: Record<string, string> = {}
+
+export function setTokenTable(table: Record<string, string>) {
+  TOKEN_TABLE = table
+}
+
 const tokenPins = new Map<string, string>()
 
 const metaMemory = new Map<string, ScryfallCardInfo>()
@@ -292,7 +303,7 @@ export function cardKey(card: CardView): string | null {
 /** Imagen ya resuelta y en memoria (sin red), o null. */
 export function peekImageUrl(key: string | null): string | null {
   if (!key) return null
-  return memory.get(key) ?? null
+  return memory.get(key) ?? MECHANIC_ART[key] ?? null
 }
 
 function scryfallKey(setCode: string, cardNumber: string): string | null {
@@ -310,7 +321,8 @@ export function printingOfKey(cleanKey: string): PrintingRef | null {
 
 /**
  * CRD-12: cards that ask for their art at the same time (a hand, the boards of a table, a game
- * rejoined) are looked up together. The promise settles when their answers are in the cache. The
+ * rejoined) are looked up together, the hand in the first request. The promise settles when the
+ * answer for this card is in the cache, without waiting for the requests that carry the others. The
  * timer, and not a microtask, is what lets cards that retry together meet again: each one wakes in
  * a timer of its own.
  */
@@ -318,10 +330,20 @@ function joinBatch(key: string, turn: number): Promise<void> | undefined {
   const printing = Date.now() < batchOffUntil ? null : printingOfKey(key.replace(/#back$/, ''))
   if (!printing) return undefined
   if (!gathering) {
-    const refs: PrintingRef[] = []
+    const cards: Gathered[] = []
     const done = sleep(0).then(() => {
       gathering = null
-      return primeCardsByPrinting(refs, { atLeast: BATCH_FROM, onScreen: true, turn, timeoutMs: BATCH_TIMEOUT_MS })
+      cards.sort((a, b) => a.turn - b.turn)
+      return primeCardsByPrinting(cards.map((card) => card.ref), {
+        lang: getCardLanguage(),
+        atLeast: BATCH_FROM,
+        onScreen: true,
+        turn: cards[0].turn,
+        timeoutMs: BATCH_TIMEOUT_MS,
+        onBatchEnd: (urls) => {
+          for (const card of cards) if (urls.has(printingUrl(card.ref))) card.answered()
+        },
+      })
     })
     done.then(
       () => { batchFailingSince = 0 },
@@ -330,26 +352,26 @@ function joinBatch(key: string, turn: number): Promise<void> | undefined {
         if (Date.now() - batchFailingSince > BATCH_FAILS_FOR_MS) batchOffUntil = Date.now() + BATCH_OFF_MS
       },
     )
-    gathering = { refs, done }
+    gathering = { cards, done }
   }
-  gathering.refs.push(printing)
-  return gathering.done
-}
-
-/** Token sets are the only keys written in lower case (`tgrn/4`); `TDM/4` is a card of a real set. */
-function isTokenSetKey(cleanKey: string): boolean {
-  return /^t[a-z0-9]+\//.test(cleanKey)
+  const { cards, done } = gathering
+  const own = new Promise<void>((answered) => cards.push({ ref: printing, turn, answered }))
+  const first = Promise.race([own, done])
+  first.catch(() => {})
+  return first
 }
 
 function candidateUrls(key: string): string[] {
   const cleanKey = key.replace(/#back$/, '')
   if (cleanKey.startsWith('named:')) {
     const name = cleanKey.slice(6)
+    const walker = /^Emblem (.+)$/.exec(name)?.[1]
     return [
       `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}`,
       `https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(name)}`,
       `https://api.scryfall.com/cards/search?q=${encodeURIComponent(name)}+include:extras`,
       `https://api.scryfall.com/cards/search?q=t:token+name:%22${encodeURIComponent(name)}%22+include:extras`,
+      ...(walker ? [`https://api.scryfall.com/cards/search?q=t:planeswalker+name:%22${encodeURIComponent(walker)}%22`] : []),
     ]
   }
 
@@ -382,7 +404,7 @@ function candidateUrls(key: string): string[] {
   // Standard set/number like "LEA/299"
   if (!printing) return [`https://api.scryfall.com/cards/${cleanKey}?format=json`]
   const cardLang = getCardLanguage()
-  if (cardLang && cardLang !== 'en' && !isTokenSetKey(cleanKey)) {
+  if (cardLang && cardLang !== 'en' && !isTokenSet(printing.setCode)) {
     return [printingUrl(printing, cardLang), printingUrl(printing)]
   }
   return [printingUrl(printing)]
@@ -396,6 +418,8 @@ interface ScryfallImagePayload {
   image_uris?: ScryfallImageUris
   card_faces?: { image_uris?: ScryfallImageUris }[]
   name?: string
+  lang?: string
+  image_status?: string
   type_line?: string
   mana_cost?: string
   power?: string
@@ -417,10 +441,10 @@ async function lookUp(key: string, ask: Ask): Promise<string | null> {
   const isBack = key.endsWith('#back')
   const cleanKey = key.replace(/#back$/, '')
   const printing = printingOfKey(cleanKey)
-  const batched = printing && printingUrl(printing)
 
-  for (const url of candidateUrls(key)) {
-    if (url === batched && (await scryfallCachedJson(url, { persist: true })) === undefined) await ask.batch
+  const urls = candidateUrls(key)
+  for (const url of urls) {
+    if (printing && (await scryfallCachedJson(url, { persist: true })) === undefined) await ask.batch
     const data = await scryfallJson<ScryfallImagePayload>(url, {
       persist: !isSearchUrl(url),
       onScreen: ask.turn !== undefined,
@@ -428,15 +452,16 @@ async function lookUp(key: string, ask: Ask): Promise<string | null> {
       timeoutMs: ask.timeoutMs,
       rejectOnFailure: true,
     })
-    if (!data) continue
+    if (!data || (lacksOwnPicture(data) && url !== urls.at(-1))) continue
 
     // Cache double-faced cards in memory for both front and back
     const faces = data.card_faces || data.data?.[0]?.card_faces
     if (faces && faces.length > 1) {
       const frontUrl = cardImageUrl(faces[0]?.image_uris)
       const backUrl = cardImageUrl(faces[1]?.image_uris)
-      if (frontUrl) memory.set(cleanKey, frontUrl)
-      if (backUrl) memory.set(`${cleanKey}#back`, backUrl)
+      // Not the face asked for: it counts as known once its image has been downloaded.
+      if (frontUrl && cleanKey !== key) memory.set(cleanKey, frontUrl)
+      if (backUrl && !isBack) memory.set(`${cleanKey}#back`, backUrl)
     }
 
     const searchFirst = data.data?.[0]
@@ -486,8 +511,9 @@ async function downloadForScreen(url: string): Promise<void> {
 export async function awaitImageUrl(card: CardView): Promise<string | null> {
   const key = cardKey(card)
   if (!key) return null
-  const cached = memory.get(key)
-  if (cached !== undefined) return cached
+  const cached = memory.get(key) ?? MECHANIC_ART[key]
+  if (cached) return cached
+  if (memory.has(key)) return null
   const current = inflight.get(key)
   if (current) return current
 
@@ -495,7 +521,7 @@ export async function awaitImageUrl(card: CardView): Promise<string | null> {
   const cleanName = name && !/^ability$/i.test(name) && !/^habilidad$/i.test(name) ? name.trim() : null
 
   const p = (async () => {
-    const turn = nextTurn++ + (isInMyHand(card) ? HAND_FIRST : 0)
+    const turn = nextTurn++ + (isInMyHand(card) || numberlessObjectKey(card, isCardBackFace(card)) ? GOES_FIRST : 0)
     const giveUpAt = Date.now() + RETRY_FOR_MS
     let url: string | null = null
     for (let attempt = 0; ; attempt++) {

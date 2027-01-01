@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
-import { BOARD_RELAYOUT_EVENT } from './layout/relayout'
+import { flushSync } from 'react-dom'
+import { BOARD_PLACED_EVENT, BOARD_RELAYOUT_EVENT } from './layout/relayout'
 import { isPlayerOut } from './boardShared'
 import type { CardView, CombatGroupView, GameView } from '../net/types'
 import { stackTargetIds } from './stackEntries'
@@ -376,9 +377,13 @@ export default function CombatArrowsOverlay({
     const update = () => {
       setArrows(computeArrows())
     }
+    // BRD-10: the board writes its sizes and scrolls right before a paint, and a plain update is
+    // drawn after it: the arrows were painted once where the cards had been.
+    const updateBeforePaint = () => flushSync(update)
     update()
     window.addEventListener('resize', update)
-    window.addEventListener(BOARD_RELAYOUT_EVENT, update)
+    window.addEventListener(BOARD_RELAYOUT_EVENT, updateBeforePaint)
+    window.addEventListener(BOARD_PLACED_EVENT, update)
     const boardEl = boardRef.current
     let observer: ResizeObserver | null = null
     if (boardEl && typeof ResizeObserver === 'function') {
@@ -387,13 +392,14 @@ export default function CombatArrowsOverlay({
     }
     const onScroll = (e: Event) => {
       if (boardEl && e.target instanceof Node && boardEl.contains(e.target)) {
-        update()
+        updateBeforePaint()
       }
     }
     document.addEventListener('scroll', onScroll, true)
     return () => {
       window.removeEventListener('resize', update)
-      window.removeEventListener(BOARD_RELAYOUT_EVENT, update)
+      window.removeEventListener(BOARD_RELAYOUT_EVENT, updateBeforePaint)
+      window.removeEventListener(BOARD_PLACED_EVENT, update)
       document.removeEventListener('scroll', onScroll, true)
       observer?.disconnect()
     }

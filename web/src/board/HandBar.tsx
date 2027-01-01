@@ -7,6 +7,7 @@ import {
   computeHandBarSizing,
   computeHandHoverScale,
   computeHandSideReserve,
+  fitHandToMainArea,
   handFanSpill,
   computeCostPipLayout,
   computeCostPipSize,
@@ -213,7 +214,7 @@ export default function HandBar({
       const spill = handFanSpill(entries.length, HAND_BAR_MAX_CARD_W)
       const trailingSpill = trailing.length > 0 ? Math.ceil(HAND_BAR_MAX_CARD_W * 0.2) : 0
       const outside = { left: Math.max(0, band.left - hostRect.left), right: Math.max(0, hostRect.right - band.right) }
-      const reserve = {
+      let reserve = {
         left: outside.left + (base.left > 0 ? base.left + spill + clearRef.current.left : 0),
         right: outside.right + (base.right > 0 ? base.right + (trailing.length > 0 ? trailingSpill : spill) + clearRef.current.right : 0),
       }
@@ -224,23 +225,35 @@ export default function HandBar({
       // window's edge and under the dock. The dock is the one that must be kept clear, because it
       // takes the clicks and the hover; the piles are a row of half cards the fan may lean over.
       const MIN_BAND_W = HAND_BAR_MIN_CARD_W * 2
+      let docked = computeHandSideReserve({ left: band.left, right: band.right }, panelRects.filter((_, i) => dockPanel[i]))
       let availW = hostRect.width - reserve.left - reserve.right
+      const pilesKept = base.left > 0 && availW >= MIN_BAND_W
       if (availW < MIN_BAND_W) {
         // The dock keeps its room whatever happens: it takes the clicks and the hover, and a card
         // under it cannot be read or picked. What gives way is the piles row, half cards the fan
         // may lean over, and the cards shrink to what is left.
-        const docked = computeHandSideReserve({ left: band.left, right: band.right }, panelRects.filter((_, i) => dockPanel[i]))
         reserve.left = outside.left + (docked.left > 0 ? docked.left : 0)
         reserve.right = outside.right + (docked.right > 0 ? docked.right : 0)
         availW = hostRect.width - reserve.left - reserve.right
       }
       if (availW < MIN_BAND_W) {
+        docked = { left: 0, right: 0 }
         reserve.left = outside.left
         reserve.right = outside.right
         availW = hostRect.width - reserve.left - reserve.right
       }
       if (availW <= 0) return
-      const sizing = computeHandBarSizing(availW, entries.length, handTrailingRatio(trailing.length))
+      let sizing = computeHandBarSizing(availW, entries.length, handTrailingRatio(trailing.length))
+      if (band === areaRect) {
+        // HND-2: whatever gave way above, the fan never crosses into the side panel nor over the dock.
+        const edge = {
+          left: outside.left + Math.max(0, docked.left - HAND_BAR_PANEL_GAP_PX),
+          right: outside.right + Math.max(0, docked.right - HAND_BAR_PANEL_GAP_PX),
+        }
+        const fit = fitHandToMainArea(hostRect.width, reserve, edge, entries.length, { trailingCount: trailing.length, tighten: !pilesKept })
+        reserve = fit.reserve
+        sizing = fit.sizing
+      }
       setSideReserve(reserve)
       setCardW((prev) => (Math.abs(prev - sizing.cardW) < CARD_W_HYSTERESIS_PX ? prev : sizing.cardW))
       setGap(sizing.gap)

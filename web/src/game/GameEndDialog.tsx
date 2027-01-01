@@ -8,7 +8,7 @@ import { formatMatchDuration } from '../lobby/FinishedMatchesPanel'
 import { downloadLatestGameLog, toSavedEntries } from '../system/gameLogs'
 import { localizeGameEndMessage } from './serverMessageTranslation'
 import { getMatchStats, keyCardOf } from './matchStats'
-import { matchIsOver } from '../state/gameUtils'
+import { gameResultOf, gamesLostBy, matchIsOver } from '../state/gameUtils'
 import { useCardImageUrl } from '../cards/useCardImageUrl'
 import { particleVectors } from '../board/impactFx'
 import { cardName } from '../cards/cardImages'
@@ -93,8 +93,9 @@ export default function GameEndDialog() {
   const showScore = !isSpectator && (end.wins != null || end.winsNeeded != null)
   const hint = matchOver ? (followGameId ? t('game', 'spectator_game_changed') : null) : t('game', 'match_continues')
 
-  const tone: Tone = isSpectator ? 'neutral' : end.won ? 'victory' : 'defeat'
-  const title = isSpectator ? t('game', 'game_over') : (end.won ? t('game', 'victory') : t('game', 'defeat'))
+  const result = gameResultOf(end, game)
+  const tone: Tone = result === 'victory' || result === 'defeat' ? result : 'neutral'
+  const title = t('game', result === 'draw' ? 'game_draw' : result ?? 'game_over')
   const stats = getMatchStats()
   const ownStats = !isSpectator && stats.gameId != null && stats.gameId === watchedGameId
   const keyCard = ownStats ? keyCardOf(stats) : null
@@ -118,7 +119,7 @@ export default function GameEndDialog() {
       size="sm"
       legacyBackdropClass="end-backdrop"
       legacyPanelClass="end-dialog"
-      kickerIcon={isSpectator || end.won ? 'trophy' : 'skull'}
+      kickerIcon={tone === 'defeat' ? 'skull' : 'trophy'}
       kickerLabel={t('lobby', 'match_result_label')}
       title={title}
       trailing={<EndCinematic tone={tone} title={title} />}
@@ -140,7 +141,7 @@ export default function GameEndDialog() {
           <div className="end-stats">
             {showScore && (
               <p className="end-score">
-                {t('game', 'score')} {end.wins ?? 0}–{end.loses ?? 0} ({t('game', 'match_wins')}: {end.winsNeeded ?? 1})
+                {t('game', 'score')} {end.wins ?? 0}–{gamesLostBy(me?.name, end)} ({t('game', 'match_wins')}: {end.winsNeeded ?? 1})
               </p>
             )}
             {duration && (

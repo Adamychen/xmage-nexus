@@ -67,7 +67,7 @@ card that enters from the hand, the stack, the graveyard or the exile still flie
 
 ### FX-6 · A hit shows when it lands
 Combat strikes start when combat damage is dealt, never while attackers or blockers are being
-declared. A creature's damage and a player's life keep their previous value on screen until the
+declared nor while a player is still sharing that damage out (CMB-6). A creature's damage and a player's life keep their previous value on screen until the
 strike or the spell projectile aimed at them lands, then change with the hit, however late the
 strike runs; a strike that never lands lets go after a 3 s safety net. A strike whose animation
 ends before its impact still shows the hit. When several attackers hit the same player, the whole
@@ -79,7 +79,7 @@ the real game.
   detected by the transition crossing them (`docs/lessons.md`, Web client). Release on the landing,
   not on a clock: under CI load the strike's timers ran ~1 s late and the life still dropped on the
   planned 280 ms (`combat-strikes.spec.ts` red as `life,hit,hit` on five branches).
-- Guard: `src/board/useCombatHeld.test.ts` · `src/board/damageHold.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/projectileFx.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/combat-strikes.spec.ts` · `src/fx/spellEffects.test.ts`
+- Guard: `src/board/useCombatHeld.test.ts` · `src/board/damageHold.test.ts` · `src/board/combatStrikes.test.ts` · `src/board/projectileFx.test.ts` · `src/board/gameTransitionEngine.resolve.test.ts` · `e2e/combat-strikes.spec.ts` · `e2e/combat-multiblock.spec.ts` · `src/fx/spellEffects.test.ts`
 
 ### FX-7 · Spells leave the stack one at a time
 When several spells leave the stack in one update, they resolve on screen one after another: each
@@ -119,14 +119,24 @@ exile. A card that makes an entrance (FX-20) lands on its own and does not slam 
 
 ### FX-9 · The starting-player coin runs once, at the real start of the game
 The coin that shows who plays first spins once per game, on the first view with turn 1 and a phase
-and step set (after the mulligan), and lands on the active player's name. A client whose first view
+and step set (after the mulligan), and lands on the active player. A client whose first view
 is mid-game (a spectator, a reconnect) never sees it. It is skipped with effects off and only fades
 under reduced motion. Its layering against dialogs is DLG-7.
 
+The front is the first player, their initial in relief over their seat's colour; in a game of two
+the back is the rival, and with more players a plain star, since no single player stands for the
+rest. It touches the board once, face up: the burst and the clink happen on that instant, at any
+effects speed, and only then is the whole name read under it, never cut and never on the disc
+("Empieza Bob", or "Empiezas tú" for the viewer). It leaves under the first frames of the turn
+banner (FX-10), which it does not delay.
+
 - Why: the server never sends the real flip result, so the first player is the active player of
   that view (`2916b985f4`); it never sends a turn-0 view either, and the first trigger waited for
-  one and never fired in real games (`e30ae35277`).
-- Guard: `src/board/coinFlipFx.test.ts`
+  one and never fired in real games (`e30ae35277`). The coin was then moved by a CSS animation and
+  a GSAP timeline at once: the CSS one won, so the burst went off with the coin in the air, it
+  landed on its blank face, the name was cut by the disc and it vanished in one frame. One timeline
+  moves all of it now, and the stylesheet animates nothing.
+- Guard: `src/board/coinFlipFx.test.ts` · `src/board/CoinFlipOverlay.test.tsx` · `src/board/CoinFlipOverlay.css.test.ts`
 
 ### FX-10 · The turn banner announces each new turn once
 The banner names whose turn it is when the turn changes, on the first view of that turn with a
@@ -185,7 +195,7 @@ A flying card shows the same image the card was showing where it left from. The 
 asynchronously, so a card whose art was not already loaded would spend its whole flight as a grey
 plate with its name written on it; the board it is leaving had the picture on screen, so the
 registry that already remembers where a card was also remembers what it was wearing, and the
-flight borrows that.
+flight borrows that. A card that was wearing none follows FX-21.
 
 - Why: a spell resolving off the stack flew as an empty frame reading "Lightning Bolt", which is
   the one moment the card most needs to be recognisable. It only showed for cards whose art had
@@ -301,3 +311,28 @@ and choosing a target included, cuts the entrance short.
 - Why: the cards a deck is built around entered like any other; repeating the moment, or playing it
   for four cards at once, would turn it into a wait.
 - Guard: `src/board/grandEntry.test.ts` · `src/fx/entryEffects.test.ts` · `src/board/FlyingCardOverlay.test.tsx` · `src/board/impactFx.test.ts` · `src/board/StackZone.test.tsx` · `e2e/animations-play.spec.ts`
+
+### FX-21 · A card just played never shows a plate with its name
+A card that leaves a hand or a library the player cannot see travels as its back, in its player's
+sleeve, for as long as its picture is on its way, and turns face up when the picture is ready, in the
+air or where it landed. It waits for 0.8 s from the moment it was played: then it is shown as its
+text, the way a player who chose text cards sees every card, and the picture fades in over it when it comes. A
+picture that is ready is there from the first frame. A card the player already knew (from their own
+hand, a graveyard, exile, the command zone or the stack) and an ability are never turned down:
+without a picture they are their text at once. A compact tile has no room for the text: it waits as
+the same back and is then a field of its mana, with its symbols and its name, until its art comes.
+
+The bubble of the stack says the name and the text of a spell from the first moment (STK-10), so the
+wait hides nothing the player can answer to, and it holds up neither the board nor a question of the
+game (FX-4). A face-down card stays a back with nothing written on it. With reduced motion the
+picture fades in instead of turning, and with effects off it is simply there.
+
+The place of a permanent that flies in from a hidden hand is empty until the flight lands on it, as
+the stack does it (FX-14); if no flight has come for it in 0.12 s it shows itself.
+
+- Why: the art of a card the client had never seen takes two answers from Scryfall, and in that time
+  the card flew and landed as a grey plate with its name: 0.5 s with answers of 0.25 s, 2 s with
+  answers of 1 s (user report, 31-dec-2026). A land of an opponent was also drawn in its place while
+  its copy was still flying to it. Asking sooner gains nothing, because the client already asks in
+  the frame the card arrives in, and the small picture is too small to read.
+- Guard: `src/board/playedFaces.test.ts` · `src/board/playedCardArt.test.tsx` · `src/board/CardSlot.flight.test.tsx` · `e2e/played-card-art.spec.ts`

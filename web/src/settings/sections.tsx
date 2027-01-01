@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { useSettings, setSetting } from '../state/store'
+import { useSettings, setSetting, useStore } from '../state/store'
+import { setStoreError } from '../state/actions'
+import { playedGameId } from '../state/gameUtils'
+import { sendTriggerAutoOrder } from '../net/commands'
 import IconButton from '../ui/IconButton'
 import CloseButton from '../ui/CloseButton'
 import { useTranslation } from '../i18n'
@@ -24,12 +27,12 @@ import { saveBoardRewind, saveBrowserNotifications, saveGameLogAutoSave, saveTur
 import { clearRewind } from '../game/rewind'
 import { notificationsSupported, requestNotificationPermission } from '../game/attentionAlerts'
 import { clearAutoAnswers, removeAutoAnswer } from '../game/autoAnswers'
+import { clearChoiceMemory, removeChoiceMemory } from '../game/choiceMemory'
 import { PhaseStopGrid } from '../game/PhaseStopSelector'
 import { togglePhaseStop } from '../game/phaseStops'
-import Icon from '../ui/Icon'
+import Icon, { type IconName } from '../ui/Icon'
 import { BOARD_TABS, type BoardTab } from './settingsIndex'
 import { Segmented, SettingsGroup, SettingsRow, SwitchRow, pickerColumns } from './settingsUi'
-import '../game/GameMenu.css'
 import '../game/PhaseStopSelector.css'
 import './SettingsModal.css'
 import '../appearance/SleevePickerModal.css'
@@ -513,6 +516,89 @@ export function SoundSection() {
   )
 }
 
+interface SavedRule {
+  id: string
+  question: string
+  answer: string
+  tone: 'yes' | 'no' | 'value'
+  deleteLabel: string
+}
+
+/** What the game answers for the player, one row per question, each with its own delete (SET-8). */
+function SavedRulesGroup({ id, title, icon, none, how, clearLabel, rules, onDelete, onClear }: {
+  id: string
+  title: string
+  icon: IconName
+  none: string
+  how: string
+  clearLabel: string
+  rules: SavedRule[]
+  onDelete: (ruleId: string) => void
+  onClear: () => void
+}) {
+  return (
+    <SettingsGroup title={title} settingId={id}>
+      {rules.length === 0 && (
+        <div className="settings-item settings-empty" data-testid={`settings-${id}-empty`}>
+          <span className="settings-empty-icon"><Icon name={icon} size={18} /></span>
+          <span className="settings-row-text">
+            <span className="settings-row-label">{none}</span>
+            <span className="settings-row-hint">{how}</span>
+          </span>
+        </div>
+      )}
+      {rules.map((rule) => (
+        <div key={rule.id} className="settings-item settings-auto-row" data-testid={`settings-${id}-row`}>
+          <span className="settings-auto-text" title={rule.question}>{rule.question}</span>
+          <span className={`settings-auto-badge is-${rule.tone}`} title={rule.answer}>{rule.answer}</span>
+          <CloseButton variant="danger" size="sm" label={rule.deleteLabel} onClick={() => onDelete(rule.id)} />
+        </div>
+      ))}
+      {rules.length > 0 && (
+        <div className="settings-item settings-auto-clear">
+          <Button variant="link" size="sm" onClick={onClear} data-testid={`settings-${id}-clear`}>{clearLabel}</Button>
+        </div>
+      )}
+    </SettingsGroup>
+  )
+}
+
+/**
+ * SET-18: the order rules live in the server's player, so there is something to forget only while
+ * playing. The dialog that sets them may never open again once they answer every trigger.
+ */
+function TriggerRulesGroup() {
+  const { t } = useTranslation()
+  const gameId = useStore(playedGameId)
+  const [forgottenIn, setForgottenIn] = useState<string | null>(null)
+  if (!gameId) return null
+  const forgotten = forgottenIn === gameId
+  const forget = async () => {
+    const result = await sendTriggerAutoOrder('TRIGGER_AUTO_ORDER_RESET_ALL', gameId).catch(() => null)
+    if (result?.ok) setForgottenIn(gameId)
+    else setStoreError(result?.error ?? t('errors', 'send_failed'))
+  }
+  return (
+    <SettingsGroup>
+      <SettingsRow id="trigger-rules" label={t('game', 'trigger_rules')} hint={t('game', 'trigger_rules_hint', { first: t('game', 'trigger_first'), last: t('game', 'trigger_last') })}>
+        {({ controlId, hintId }) => (
+          <Button
+            id={controlId}
+            size="sm"
+            icon={forgotten ? 'check' : undefined}
+            disabled={forgotten}
+            aria-describedby={hintId}
+            onClick={() => void forget()}
+            data-testid="settings-trigger-rules-forget"
+          >
+            {forgotten ? t('common', 'done') : t('game', 'trigger_reset')}
+          </Button>
+        )}
+      </SettingsRow>
+    </SettingsGroup>
+  )
+}
+
 export function GameplaySection() {
   const { t } = useTranslation()
   const settings = useSettings()
@@ -632,38 +718,41 @@ export function GameplaySection() {
           />
         </div>
       </SettingsGroup>
-      <SettingsGroup title={t('game', 'auto_answers_title', { count: settings.autoAnswers.length })} settingId="auto-answers">
-        {settings.autoAnswers.length === 0 && (
-          <div className="settings-item settings-empty" data-testid="settings-auto-answers-empty">
-            <span className="settings-empty-icon"><Icon name="chat" size={18} /></span>
-            <span className="settings-row-text">
-              <span className="settings-row-label">{t('lobby', 'settings_auto_answers_none')}</span>
-              <span className="settings-row-hint">{t('lobby', 'settings_auto_answers_how', { remember: t('game', 'auto_answer_remember') })}</span>
-            </span>
-          </div>
-        )}
-        {settings.autoAnswers.map((rule) => (
-          <div key={rule.id} className="settings-item settings-auto-row">
-            <span className="settings-auto-text" title={rule.pattern}>{rule.pattern}</span>
-            <span className={`settings-auto-badge ${rule.answer ? 'is-yes' : 'is-no'}`}>
-              {rule.answer ? t('common', 'yes') : t('common', 'no')}
-            </span>
-            <CloseButton
-              variant="danger"
-              size="sm"
-              label={t('game', 'auto_answers_delete', { pattern: rule.pattern })}
-              onClick={() => setSetting('autoAnswers', removeAutoAnswer(settings.autoAnswers, rule.id))}
-            />
-          </div>
-        ))}
-        {settings.autoAnswers.length > 0 && (
-          <div className="settings-item settings-auto-clear">
-            <Button variant="link" size="sm" onClick={() => setSetting('autoAnswers', clearAutoAnswers())}>
-              {t('game', 'auto_answers_clear')}
-            </Button>
-          </div>
-        )}
-      </SettingsGroup>
+      <SavedRulesGroup
+        id="auto-answers"
+        title={t('game', 'auto_answers_title', { count: settings.autoAnswers.length })}
+        icon="chat"
+        none={t('lobby', 'settings_auto_answers_none')}
+        how={t('lobby', 'settings_auto_answers_how', { remember: t('game', 'auto_answer_remember') })}
+        clearLabel={t('game', 'auto_answers_clear')}
+        rules={settings.autoAnswers.map((rule) => ({
+          id: rule.id,
+          question: rule.pattern,
+          answer: rule.answer ? t('common', 'yes') : t('common', 'no'),
+          tone: rule.answer ? 'yes' : 'no',
+          deleteLabel: t('game', 'auto_answers_delete', { pattern: rule.pattern }),
+        }))}
+        onDelete={(id) => setSetting('autoAnswers', removeAutoAnswer(settings.autoAnswers, id))}
+        onClear={() => setSetting('autoAnswers', clearAutoAnswers())}
+      />
+      <SavedRulesGroup
+        id="choice-memory"
+        title={t('game', 'choice_memory_title', { count: settings.choiceMemory.length })}
+        icon="check"
+        none={t('lobby', 'settings_choice_memory_none')}
+        how={t('lobby', 'settings_choice_memory_how', { remember: t('game', 'choice_remember') })}
+        clearLabel={t('game', 'choice_memory_clear')}
+        rules={settings.choiceMemory.map((rule) => ({
+          id: rule.id,
+          question: rule.pattern,
+          answer: rule.value,
+          tone: 'value',
+          deleteLabel: t('game', 'choice_memory_delete', { pattern: rule.pattern }),
+        }))}
+        onDelete={(id) => setSetting('choiceMemory', removeChoiceMemory(settings.choiceMemory, id))}
+        onClear={() => setSetting('choiceMemory', clearChoiceMemory())}
+      />
+      <TriggerRulesGroup />
     </>
   )
 }

@@ -64,6 +64,16 @@ test.describe('animations really play @board', { tag: '@timing' }, () => {
     expect(pageErrors).toEqual([])
   })
 
+  test('FX-12: anim:played-without-picture turns its back over on the stack', async ({ page }) => {
+    const pageErrors = trackPageErrors(page)
+    await openGallery(page)
+    await replayEntry(page, 'anim:played-without-picture')
+    await expect(page.locator('.stack-zone [data-played-back]')).toBeAttached({ timeout: 4000 })
+    await expectAnimation(page, '.stack-zone .face-turn-in', 'faceTurnIn')
+    await expect(page.locator('.stack-zone .rc')).toBeVisible()
+    expect(pageErrors).toEqual([])
+  })
+
   test('FX-12: anim:fizzle runs fizzleSmoke', async ({ page }) => {
     const pageErrors = trackPageErrors(page)
     await openGallery(page)
@@ -154,11 +164,11 @@ test.describe('animations really play @board', { tag: '@timing' }, () => {
     expect(pageErrors).toEqual([])
   })
 
-  test('FX-12: anim:dungeon-complete runs badgeDungeonComplete', async ({ page }) => {
+  test('FX-12: anim:dungeon-complete runs plaqueDungeonComplete', async ({ page }) => {
     const pageErrors = trackPageErrors(page)
     await openGallery(page)
     await replayEntry(page, 'anim:dungeon-complete')
-    await expectAnimation(page, '.badge-dungeon.fx-dungeon-complete', 'badgeDungeonComplete')
+    await expectAnimation(page, '[data-plaque="dungeon"].fx-dungeon-complete', 'plaqueDungeonComplete')
     expect(pageErrors).toEqual([])
   })
 
@@ -363,7 +373,7 @@ test.describe('animations really play @board', { tag: '@timing' }, () => {
         const watch = () => {
           const flight = document.querySelector('.flight-broken')
           if (flight) seen.broken++
-          if (flight?.querySelector('img, .flying-card-fallback')) seen.copies++
+          if (flight?.querySelector('img, .rc')) seen.copies++
           ctx.clearRect(0, 0, 150, 90)
           ctx.drawImage(canvas, 0, 0, 150, 90)
           const inked = ctx.getImageData(0, 0, 150, 90).data.some((v) => v > 0)

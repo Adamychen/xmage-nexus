@@ -22,6 +22,7 @@ interface Live {
   combat: boolean
   meaningful: string[]
   lands: number
+  stack: number
 }
 
 async function live(page: Page): Promise<Live> {
@@ -43,6 +44,7 @@ async function live(page: Page): Promise<Live> {
       combat: (s?.combat?.selectable?.length ?? 0) > 0,
       meaningful,
       lands,
+      stack: Object.keys(g?.stack ?? {}).length,
     }
   })
 }
@@ -84,7 +86,9 @@ test('smart stops pass empty windows and hold castable ones (real engine) @real'
       }
 
       const key = `${g.turn}|${g.step}|${g.meaningful.join(',')}`
-      if (g.meaningful.length === 0) {
+      // SET-17: my upkeep and draw step pass even with Bolt castable (this deck has nothing limited to them).
+      const passesAnyway = g.isActive && g.stack === 0 && (g.step === 'UPKEEP' || g.step === 'DRAW')
+      if (g.meaningful.length === 0 || passesAnyway) {
         if (!stallSince || stallSince.key !== key) stallSince = { key, at: Date.now() }
         if (Date.now() - stallSince.at > STALL_MS) {
           throw new Error(`smart stops did not pass an empty window: turn=${g.turn} step=${g.step} active=${g.isActive}`)

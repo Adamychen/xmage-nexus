@@ -101,14 +101,14 @@ board, the side panel's switch, takes the menu with it. Opening one closes the m
 - Guard: `src/game/GameMenu.test.tsx` · `src/game/GameScreen.test.tsx` · `e2e/game-menu-settings-overlay.spec.ts`
 
 ### DLG-15 · A menu of the board opens over the stack and closes on a click anywhere
-The dropdown of the game menu (⋯), the drawer that opens beside it and the menu of the dock's
+The dropdown of the game menu (⋯) and the menu of the dock's
 action button are read over everything the board draws, the stack included, and the sheet that
 closes the game menu on a click outside covers the window, never the menu. The game menu opens
 beside its button, inside the window, and every item takes its click in all of these states:
 playing or watching, on the full board or in the compact spectator view, looking at an earlier
 board in rewind or a replay, and while a heavy spell shakes the board. It is drawn on the body
-together with its sheet. The drawer and the dock's menu stay on the board: while one of them is
-open the strip or the dock holding it rises above the stack and above the arrows; closed, both go
+together with its sheet. The dock's menu stays on the board: while it is
+open the dock holding it rises above the stack and above the arrows; closed, it goes
 back under the stack, which rises over the board's chrome on purpose when it is tall. The only other layer above
 an arrow is the line the order is read on (PRM-18), and `CombatArrowsOverlay.test.tsx` names the
 three, so a fourth is caught.
@@ -130,6 +130,20 @@ three, so a fourth is caught.
   opened upwards, off the screen. Reported as the ⋯ menu that "sometimes does not respond" while
   watching a game (2026-12-12).
 - Guard: `e2e/game-menu-settings-overlay.spec.ts` · `src/game/GameMenu.test.tsx`
+
+### DLG-16 · The game menu is short, and all of it is on screen
+The game menu (⋯) holds what a player does with the game, in three groups with a line between them:
+go to the lobby and rewind; settings, help, report a problem and full screen; concede and leave. The
+last group is at the bottom and stands further off than the others. An item that does not apply is not
+drawn, nor is a group left empty. The menu never scrolls: in a window 440 px high or less, a phone
+lying down, each group runs two items across. Nothing that is an option lives here: how mana is paid,
+the saved answers and the trigger order rules are in Settings, Gameplay (MNA-4, SET-8, SET-18).
+
+- Why: the menu had grown to 781 px of content in a panel limited to 420, with five payment
+  checkboxes and two lists of saved answers between Leave and Settings, and Concede and Leave second
+  and third from the top. "Y este menú hay que hacer que no sea scrolleable y quitar cosas de ahí"
+  (2027-01-01).
+- Guard: `src/game/GameMenu.test.tsx` · `e2e/game-menu-settings-overlay.spec.ts`
 
 ### DLG-12 · A destructive confirmation starts on Cancel; any other confirmation starts on its action
 When a confirmation asks for something destructive (delete, leave, concede, clear), the focus starts on

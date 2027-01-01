@@ -121,6 +121,10 @@ export interface GameSlice {
   /** BRD-37: seat the pointer (or the keyboard) is over in the turn strip or in
    *  the opponents' row, so each one lights the other up. Never persisted. */
   seatPeek: string | null
+  /** MNA-15: the permanents smart payment would tap for the card under the pointer. */
+  manaPreview: string[]
+  /** CMB-8: the permanent the pointed or focused row of a dialog stands for. */
+  pointedCardId: string | null
   spotlight: { gameId: string; playerId: string; pickedIn: string | null } | null
   playableIds: string[]
   playableWindow: { turn: number; phase: string | null } | null
@@ -155,8 +159,6 @@ export interface GameSlice {
   dungeonProgress: Record<string, string[]>
   /** Speed level 1-4 by `speedLevelKey(gameId, player)` (chat sniff, engine field not in DTO). */
   speedLevels: Record<string, number>
-  /** Unlocked Room doors by `roomDoorKey(gameId, cardName)` (chat sniff, engine fields not in DTO). */
-  roomDoors: Record<string, { left: boolean; right: boolean }>
   /** Why each player left the game by `outReasonKey(gameId, player)` (log sniff, the view only has `hasLeft`). */
   outReasons: Record<string, OutReason>
   turnRecap: TurnRecap | null
@@ -175,6 +177,8 @@ export const initialGame: GameSlice = {
   switchedHandKey: null,
   seatFocus: null,
   seatPeek: null,
+  manaPreview: [],
+  pointedCardId: null,
   spotlight: null,
   playableIds: [],
   playableWindow: null,
@@ -198,7 +202,6 @@ export const initialGame: GameSlice = {
   gameModal: null,
   dungeonProgress: {},
   speedLevels: {},
-  roomDoors: {},
   outReasons: {},
   turnRecap: null,
   enteredThisTurn: {},

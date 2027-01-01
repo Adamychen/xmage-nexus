@@ -1,7 +1,8 @@
-import type { GameView, PlayerView } from '../net/types'
-import { dayNightStateOf } from '../board/dayNight'
-import { commandItems } from './commandItems'
+import type { PlayerView } from '../net/types'
+import { commandItems, type CommandEntry } from './commandItems'
 import { dungeonProgressKey, dungeonRoot, findDungeonGraph, pathToRoom, type DungeonGraph } from './dungeons'
+import { speedLevelKey } from './speed'
+import { dungeonOf } from '../board/commandObjectsFx'
 
 export const RING_MAX_LEVEL = 4
 export const SPEED_MAX = 4
@@ -34,7 +35,8 @@ export function findRingBearer(player: PlayerView): string | undefined {
 }
 
 export function ringStateOf(player: PlayerView): RingState | null {
-  const ring = commandItems(player).find((c) => String(c?.name ?? '').toLowerCase().startsWith('the ring'))
+  const helpers: (CommandEntry | null | undefined)[] = Object.values(player.helperCards ?? {})
+  const ring = [...commandItems(player), ...helpers].find((c) => /^the ring\b/i.test(String(c?.name ?? '').trim()) || /^the ring\b/i.test(String(c?.displayName ?? '').trim()))
   if (!ring) return null
   const level = Math.min(RING_MAX_LEVEL, Math.max(1, (ring.rules ?? []).length))
   return { level, bearerName: findRingBearer(player), player }
@@ -54,12 +56,13 @@ export function dungeonStateOf(
   const graph = findDungeonGraph(item.name)
   if (!graph) return { name: item.name, player, graph: null, visited: [], current: null, depth: null, depthCount: null }
   const root = dungeonRoot(graph)
+  const room = dungeonOf(player)?.room
   const tracked = gameId ? progress[dungeonProgressKey(gameId, player.name, graph.id)] : undefined
   const visited =
     tracked && tracked.length > 0
       ? tracked
-      : item.currentRoom
-        ? pathToRoom(graph, item.currentRoom) ?? (root ? [root] : [])
+      : room
+        ? pathToRoom(graph, room) ?? (root ? [root] : [])
         : root
           ? [root]
           : []
@@ -76,30 +79,19 @@ export function dungeonStateOf(
   }
 }
 
-export function speedOf(player: PlayerView): number | null {
+/**
+ * Whether a player has speed, and which one. The view only says that they have it: the 1-4 level
+ * comes from the server's chat (`sniffSpeedLevel`), so it stays undefined until the engine says it.
+ */
+export function speedLevelOf(player: PlayerView, gameId: string | null | undefined, levels: Record<string, number>): { level?: number } | null {
   const counter = (player.counters ?? []).find((c) => c.name.toLowerCase().includes('speed') && c.count > 0)
-  if (counter) return counter.count
   const designation = (player.designationNames ?? []).find((d) => d.toLowerCase().includes('speed'))
-  if (!designation) return null
-  const n = Number(/\d+/.exec(designation)?.[0])
-  return Number.isFinite(n) && n > 0 ? n : 1
+  if (!counter && !designation) return null
+  const written = Number(/\d+/.exec(designation ?? '')?.[0])
+  const level = (gameId ? levels[speedLevelKey(gameId, player.name)] : undefined) ?? counter?.count ?? (written > 0 ? written : undefined)
+  return level == null ? {} : { level: Math.min(SPEED_MAX, level) }
 }
 
 export function hasCityBlessing(player: PlayerView): boolean {
   return (player.designationNames ?? []).some((d) => d.toLowerCase().includes('blessing'))
-}
-
-export function activeMechanicsCount(game: GameView | null | undefined): number {
-  if (!game) return 0
-  const players = game.players ?? []
-  let count = dayNightStateOf(game) ? 1 : 0
-  for (const p of players) {
-    if (ringStateOf(p)) count++
-    if (dungeonStateOf(p, null, {})) count++
-    if (p.monarch) count++
-    if (p.initiative) count++
-    if (hasCityBlessing(p)) count++
-    if (speedOf(p) != null) count++
-  }
-  return count
 }

@@ -62,15 +62,55 @@ describe('GameEndDialog', () => {
         gameInfo: 'Opponent has won the game',
         matchInfo: 'Opponent won the match!',
         wins: 0,
-        loses: 2,
+        loses: 0,
         winsNeeded: 2,
-        matchView: { endTime: '2026-08-29T23:50:00Z' },
+        matchView: { result: 'Opponent [2-0], Hero [0-2]', endTime: '2026-08-29T23:50:00Z' },
       },
     })
 
     render(<GameEndDialog />)
     expect(screen.getByText('Derrota')).toBeDefined()
     expect(screen.getByText(/Marcador: 0–2/i)).toBeDefined()
+  })
+
+  describe('the result it shows', () => {
+    const me = makePlayer({ playerId: 'p-hero', name: 'Hero', controlled: true })
+    const rival = makePlayer({ playerId: 'p-rival', name: 'Rival' })
+    const tone = () => screen.getByTestId('end-cinematic').className
+
+    it('GME-8: a draw is shown as a draw', () => {
+      setState({
+        game: makeGameView({ players: [me, rival] }),
+        gameEnd: { won: false, gameInfo: 'Game is a draw on Turn 9.', matchInfo: 'You need one more win to win the match.', players: [me, rival] },
+      })
+      render(<GameEndDialog />)
+      expect(screen.getByRole('heading', { name: 'Empate' })).toBeDefined()
+      expect(screen.getByText('La partida termina en empate en el turno 9')).toBeDefined()
+      expect(tone()).toContain('neutral')
+    })
+
+    it('GME-8: it is neutral until the server sends the result', () => {
+      setState({
+        game: makeGameView({ players: [me, rival] }),
+        gameEnd: { gameInfo: 'Player Hero is the winner', matchInfo: 'Player Hero is the winner' },
+      })
+      render(<GameEndDialog />)
+      expect(screen.getByRole('heading', { name: 'Partida finalizada' })).toBeDefined()
+      expect(tone()).toContain('neutral')
+    })
+
+    it.each([
+      [true, '¡Victoria!', 'victory'],
+      [false, 'Derrota', 'defeat'],
+    ])('GME-8: the player still sees the result once the match is over and the board is gone (won: %s)', (won, title, expected) => {
+      setState({
+        game: null,
+        gameEnd: { won, matchInfo: `${won ? 'You' : 'Rival'} won the match!`, matchView: { endTime: '2026-12-31T10:00:00Z' }, players: [me, rival] },
+      })
+      render(<GameEndDialog />)
+      expect(screen.getByRole('heading', { name: title })).toBeDefined()
+      expect(tone()).toContain(expected)
+    })
   })
 
   it('renders spectator notification with winner badge and return to lobby button', () => {
@@ -312,6 +352,21 @@ describe('GameEndDialog', () => {
     render(<GameEndDialog />)
     expect(screen.queryByRole('button', { name: /Seguir partida/i })).toBeNull()
     expect(screen.getByRole('button', { name: /Volver al lobby/i })).toBeDefined()
+  })
+
+  it.each([
+    ['the first game of a best-of-three lost', 0, 'Rival [1-0], Hero [0-1]', '0–1'],
+    ['one game each', 1, 'Hero [1-1], Rival [1-1]', '1–1'],
+    ['a draw in the match', 1, 'Rival [1-1-1], Hero [1-1-1]', '1–1'],
+    ['a draw and no game lost', 1, 'Hero [1-1-0], Rival [0-1-1]', '1–0'],
+    ['a rival whose name ends like mine', 1, 'SuperHero [0-1], Hero [1-0]', '1–0'],
+  ])('GME-9: the score counts the games I lost: %s', (_case, wins, result, score) => {
+    setState({
+      game: makeGameView({ players: [makePlayer({ playerId: 'p-hero', name: 'Hero', controlled: true })] }),
+      gameEnd: { won: false, wins, loses: 0, winsNeeded: 2, matchView: { result, endTime: null } },
+    })
+    render(<GameEndDialog />)
+    expect(screen.getByText(new RegExp(`Marcador: ${score} `))).toBeDefined()
   })
 
   describe('with another game in progress', () => {

@@ -25,6 +25,7 @@ export type SoundKey =
   | 'projectile_impact'
   | 'card_land'
   | 'coin_flip'
+  | 'coin_land'
   | 'shuffle'
   | 'dice_roll'
 

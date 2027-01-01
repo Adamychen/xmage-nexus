@@ -2,7 +2,9 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PREVIEW_LEAVE_MS, useBoardPresenter } from './useBoardPresenter'
 import type { CardView, GameView, PlayerView } from '../net/types'
-import { getState, setState } from '../state/store'
+import { getState, setSetting, setState } from '../state/store'
+import { DEFAULT_MANA_PAYMENT } from '../state/persistence'
+import { makeCard, makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameViews'
 
 describe('useBoardPresenter preview leaving', () => {
   beforeEach(() => {
@@ -313,5 +315,51 @@ describe('useBoardPresenter clears hovers whose anchor node is gone', () => {
     })
     expect(result.current.floatingCard).toBe(card)
     expect(result.current.previewLeaving).toBe(false)
+  })
+})
+
+describe('useBoardPresenter mana preview', () => {
+  const rect = { left: 0, top: 0, width: 90, height: 126 } as DOMRect
+  const card = makeCard({ id: 'h1', name: 'Knight', cardTypes: ['CREATURE'], manaCostLeftStr: ['{W}'] })
+  const game = (hand: Record<string, CardView> = { h1: card }) =>
+    makeGameView({
+      players: [
+        makePlayer({
+          playerId: 'p1', name: 'Me', controlled: true, isActive: true,
+          battlefield: { l1: makePermanent({ name: 'Plains', cardTypes: ['LAND'], rules: ['{T}: Add {W}.'] }) },
+        }),
+      ],
+      myHand: hand,
+      canPlayObjects: { objects: { h1: { basicCastAbilities: [{ id: 'a', value: 'Cast Knight' }] } } },
+    })
+
+  afterEach(() => {
+    setSetting('manaPayment', { ...DEFAULT_MANA_PAYMENT })
+    setState({ manaPreview: [] })
+  })
+
+  it('MNA-15: marks the sources while the pointer is on the card of the hand, and only then', () => {
+    setSetting('manaPayment', { ...DEFAULT_MANA_PAYMENT, smart: true })
+    const { result, rerender, unmount } = renderHook(({ g }) => useBoardPresenter({ game: g }), { initialProps: { g: game() } })
+    act(() => result.current.handleCardHover(card, rect))
+    expect(getState().manaPreview, 'a hover that is not of the own hand').toEqual([])
+    act(() => result.current.handleCardHover(card, rect, { fromHand: true }))
+    expect(getState().manaPreview).toEqual(['l1'])
+    act(() => result.current.handleCardHover(null))
+    expect(getState().manaPreview, 'the pointer left').toEqual([])
+    act(() => result.current.handleCardHover(card, rect, { fromHand: true }))
+    rerender({ g: game({}) })
+    expect(getState().manaPreview, 'the card left the hand under the pointer').toEqual([])
+    rerender({ g: game() })
+    expect(getState().manaPreview).toEqual(['l1'])
+    unmount()
+    expect(getState().manaPreview, 'the board is gone').toEqual([])
+  })
+
+  it('MNA-15: marks nothing when the player pays by hand', () => {
+    setSetting('manaPayment', { ...DEFAULT_MANA_PAYMENT, smart: false })
+    const { result } = renderHook(() => useBoardPresenter({ game: game() }))
+    act(() => result.current.handleCardHover(card, rect, { fromHand: true }))
+    expect(getState().manaPreview).toEqual([])
   })
 })

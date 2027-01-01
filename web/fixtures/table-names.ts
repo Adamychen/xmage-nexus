@@ -47,6 +47,7 @@ export const TABLE = {
   tokens: 'tokens-test',
   landFan: 'land-fan-test',
   manaStack: 'mana-stack-test',
+  manaPreview: 'mana-preview-test',
   stackTarget: 'stack-target-test',
   thoughtseize: 'thoughtseize-test',
   voting: 'voting-test',

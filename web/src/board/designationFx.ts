@@ -3,6 +3,7 @@ import type { GameView } from '../net/types'
 import { soundManager } from '../audio/soundManager'
 import { fxMotionDuration } from './fx'
 import { spawnImpact } from './impactFx'
+import { plaqueSelector } from './plaques'
 
 export type PassedDesignation = 'monarch' | 'initiative'
 
@@ -50,7 +51,7 @@ export function clearDesignationFlights(): void {
   notify()
 }
 
-const BADGE_CLASS: Record<PassedDesignation, string> = { monarch: 'badge-monarch', initiative: 'badge-initiative' }
+const plaqueOf = (playerId: string, kind: PassedDesignation) => document.querySelector<HTMLElement>(plaqueSelector(playerId, kind))
 
 function visibleRect(el: Element | null | undefined): DOMRect | null {
   if (!el) return null
@@ -60,7 +61,7 @@ function visibleRect(el: Element | null | undefined): DOMRect | null {
 
 function seatRect(playerId: string, kind?: PassedDesignation): DOMRect | null {
   const bar = `.player-info-bar[data-player-id="${playerId}"]`
-  return (kind ? visibleRect(document.querySelector(`${bar} .${BADGE_CLASS[kind]}`)) : null)
+  return (kind ? visibleRect(plaqueOf(playerId, kind)) : null)
     ?? visibleRect(document.querySelector(`${bar} .player-avatar`))
     ?? visibleRect(document.querySelector(bar))
     ?? visibleRect(document.querySelector(`[data-player-id="${playerId}"]`))
@@ -93,10 +94,10 @@ export function spawnDesignationFlight(kind: PassedDesignation, fromPlayerId: st
   soundManager.play('priority', 'game')
   setTimeout(() => {
     spawnImpact('enter-ring', { left: to.x - 22, top: to.y - 22, width: 44, height: 44 })
-    const badge = document.querySelector(`.player-info-bar[data-player-id="${toPlayerId}"] .${BADGE_CLASS[kind]}`)
+    const badge = plaqueOf(toPlayerId, kind)
     if (badge) {
       badge.classList.remove('badge-arrive')
-      void (badge as HTMLElement).offsetWidth
+      void badge.offsetWidth
       badge.classList.add('badge-arrive')
       setTimeout(() => badge.classList.remove('badge-arrive'), 700)
     }

@@ -1,6 +1,7 @@
 import type { FeedbackCard, FeedbackItem, FeedbackOption, JsonRecord } from './types'
 import { METADATA_OPTION_KEYS } from './types'
 import type { CardView } from '../../net/types'
+import { plainEngineText } from '../../utils/textRefs'
 
 export function asRecord(value: unknown): JsonRecord {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as JsonRecord : {}
@@ -56,9 +57,9 @@ export function splitSourceSuffix(message: string): { message: string; sourceNam
   return { message: message.slice(0, match.index).trimEnd(), sourceName: stripHtml(match[1]) }
 }
 
-/** Elimina tags HTML de un string (el servidor envía secondMessage con <FONT> etc.). */
+/** The name the server writes as HTML with the object's id behind it (`getLogName()`), as a name. */
 export function stripHtml(html: string): string {
-  return html.replace(/<[^>]*>/g, '')
+  return plainEngineText(html)
 }
 
 /**
@@ -210,9 +211,11 @@ export function multiAmountItems(value: unknown, fallbackLabel: (index: number) 
   if (!Array.isArray(value)) return []
   return value.map((item, index) => {
     const record = asRecord(item)
+    const label = stringValue(record.message) ?? fallbackLabel(index)
     return {
       id: stringValue(record.id) ?? String(index),
-      label: stringValue(record.message) ?? fallbackLabel(index),
+      label,
+      objectId: OBJECT_ID_RE.exec(label)?.[1],
       min: numberValue(record.min, 0),
       max: numberValue(record.max, 999),
       defaultValue: numberValue(record.defaultValue, numberValue(record.min, 0)),

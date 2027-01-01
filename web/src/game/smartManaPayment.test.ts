@@ -6,10 +6,10 @@ import {
   nextSmartManaAction,
   opponentOpenManaCount,
   ownManaSources,
-  parseRemainingManaCost,
   reservedColorsForInstants,
-  unknownManaSourceCount,
+  unknownManaAmount,
 } from './smartManaPayment'
+import { parseRemainingManaCost } from './manaCost'
 import { commanderInfoRule, makeCard, makeGameView, makePermanent, makePlayer } from '../__fixtures__/gameViews'
 import attackCostFrame from '../../fixtures/recorded/attack-cost.json'
 import type { CardView, GameView, PermanentView } from '../net/types'
@@ -86,10 +86,17 @@ describe('parseRemainingManaCost', () => {
     expect(cost.unresolved).toEqual([])
   })
 
+  it('MNA-7: reads snow, {2/W}, {C/G} and {G/U/P}', () => {
+    expect(parseRemainingManaCost('Pay {S}{2/W}{C/G}{G/U/P}')).toEqual({
+      generic: 0,
+      pips: [{ options: ['W', 'U', 'B', 'R', 'G', 'C'], snow: true }, { options: ['W'], orGeneric: 2 }, { options: ['C', 'G'] }, { options: ['G', 'U'] }],
+      unresolved: [],
+    })
+  })
+
   it('MNA-7: flags tokens it cannot model instead of guessing', () => {
     expect(parseRemainingManaCost('Pay {X}{R}').unresolved).toEqual(['X'])
-    expect(parseRemainingManaCost('Pay {S}').unresolved).toEqual(['S'])
-    expect(parseRemainingManaCost('Pay {2/W}').unresolved).toEqual(['2/W'])
+    expect(parseRemainingManaCost('Pay {CHAOS}{Q}').unresolved).toEqual(['CHAOS', 'Q'])
   })
 
   it('MNA-7: returns an empty cost when the message has no symbols', () => {
@@ -278,10 +285,10 @@ describe('commanderIdentityOf', () => {
   })
 })
 
-describe('unknownManaSourceCount', () => {
+describe('unknownManaAmount', () => {
   it('MNA-13: counts untapped permanents whose tap-for-mana wording it could not read', () => {
     expect(
-      unknownManaSourceCount(
+      unknownManaAmount(
         me({
           orchard: orchard(),
           treasure: makePermanent({ name: 'Treasure', cardTypes: ['ARTIFACT'], rules: ['{T}, Sacrifice this artifact: Add one mana of any color.'] }),
@@ -295,7 +302,7 @@ describe('unknownManaSourceCount', () => {
 
   it('MNA-13: a commander-identity source is unknown, not absent, while no commander is visible', () => {
     expect(sourcesOf({ sig: signet() })).toEqual([])
-    expect(unknownManaSourceCount(me({ sig: signet() }))).toBe(1)
+    expect(unknownManaAmount(me({ sig: signet() }))).toBe(1)
   })
 })
 
@@ -343,13 +350,13 @@ describe('computeNextManaAction', () => {
 
   it('MNA-13: taps the pips it can cover and leaves the rest of the cost to the player', () => {
     const sources = sourcesOf({ f1: forest() })
-    expect(computeNextManaAction(cost('Pay {G}{W}'), sources, new Set(), 0, 1)).toEqual({ kind: 'tapPermanent', id: 'f1' })
+    expect(computeNextManaAction(cost('Pay {G}{W}'), sources, { unknownMana: 1 })).toEqual({ kind: 'tapPermanent', id: 'f1' })
   })
 
   it('MNA-13: an unreadable wording counts towards the cost instead of stopping the payment', () => {
     const sources = sourcesOf({ f1: forest(), f2: forest() })
-    expect(computeNextManaAction(cost('Pay {2}{G}'), sources, new Set(), 0, 0)).toBeNull()
-    expect(computeNextManaAction(cost('Pay {2}{G}'), sources, new Set(), 0, 1)).toEqual({ kind: 'tapPermanent', id: 'f1' })
+    expect(computeNextManaAction(cost('Pay {2}{G}'), sources)).toBeNull()
+    expect(computeNextManaAction(cost('Pay {2}{G}'), sources, { unknownMana: 1 })).toEqual({ kind: 'tapPermanent', id: 'f1' })
   })
 
   it('MNA-13: a source that adds two mana covers two of the cost on its own', () => {
@@ -398,12 +405,12 @@ describe('computeNextManaAction', () => {
   it('MNA-8: keeps the last source of a color an instant in hand needs', () => {
     const sources = sourcesOf({ a: island(), b: forest() })
     expect(computeNextManaAction(cost('Pay {1}'), sources)).toEqual({ kind: 'tapPermanent', id: 'a' })
-    expect(computeNextManaAction(cost('Pay {1}'), sources, new Set(['U']))).toEqual({ kind: 'tapPermanent', id: 'b' })
+    expect(computeNextManaAction(cost('Pay {1}'), sources, { reserved: new Set(['U']) })).toEqual({ kind: 'tapPermanent', id: 'b' })
   })
 
   it('MNA-8: never lets the reserve change feasibility', () => {
     const sources = sourcesOf({ a: island() })
-    expect(computeNextManaAction(cost('Pay {U}'), sources, new Set(['U']), 6)).toEqual({ kind: 'tapPermanent', id: 'a' })
+    expect(computeNextManaAction(cost('Pay {U}'), sources, { reserved: new Set(['U']), opponentOpenMana: 6 })).toEqual({ kind: 'tapPermanent', id: 'a' })
   })
 })
 

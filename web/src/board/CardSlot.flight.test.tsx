@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
 import { act, cleanup, render } from '@testing-library/react'
 import CardSlot from './CardSlot'
-import { clearFlights, getActiveFlights } from './flightManager'
+import { clearFlights, getActiveFlights, startCardFlight } from './flightManager'
 import { getPreviousCardPosition, recordCardPosition } from './cardPositionRegistry'
 import { soundManager } from '../audio/soundManager'
 import type { PermanentView } from '../net/types'
 import { combatHoldRemaining } from './combatStrikes'
+import { clearPlayedFaces, primePlayedFaces } from './playedFaces'
+import { makeGameView, makePlayer } from '../__fixtures__/gameViews'
 
 const listeners = vi.hoisted(() => ({ subscribed: 0, unsubscribed: 0, landed: 0, landedOff: 0 }))
 
@@ -127,6 +129,37 @@ describe('CardSlot enter flight', () => {
     const { unmount } = mountOnBattlefield()
     unmount()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  describe('FX-21: a permanent the board is about to fly in', () => {
+    const played = () => {
+      const board = (battlefield: Record<string, PermanentView>) => makeGameView({ players: [makePlayer({ playerId: 'them', name: 'Them', battlefield })] })
+      primePlayedFaces(board({}), board({ c1: perm() }))
+      vi.mocked(getPreviousCardPosition).mockReturnValueOnce(null)
+      return mountOnBattlefield().container.querySelector('.card-slot')!
+    }
+
+    afterEach(clearPlayedFaces)
+
+    it('FX-21: leaves its place empty until its clone lands on it, so it is never seen twice', () => {
+      const slot = played()
+      expect(slot.classList.contains('flight-hidden')).toBe(true)
+
+      act(() => {
+        startCardFlight(perm(), rect(0, 0, 63, 88), rect(400, 200, 63, 88), 400, '[data-card-id="c1"]')
+      })
+      act(() => vi.advanceTimersByTime(200))
+      expect(slot.classList.contains('flight-hidden')).toBe(true)
+
+      act(() => vi.advanceTimersByTime(1500))
+      expect(slot.classList.contains('flight-hidden')).toBe(false)
+    })
+
+    it('FX-21: shows itself at once when no flight comes for it', () => {
+      const slot = played()
+      act(() => vi.advanceTimersByTime(130))
+      expect(slot.classList.contains('flight-hidden')).toBe(false)
+    })
   })
 
   it('still reveals the card under StrictMode double mount (dev)', () => {

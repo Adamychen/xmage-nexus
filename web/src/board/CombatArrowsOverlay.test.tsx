@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import CombatArrowsOverlay, { ARROW_HEAD, arrowAnchors, arrowPath, stackLoopPath } from './CombatArrowsOverlay'
+import { BOARD_PLACED_EVENT } from './layout/relayout'
 
 describe('CombatArrowsOverlay', () => {
   it('renders nothing when there are no arrows', () => {
@@ -462,6 +463,46 @@ describe('CombatArrowsOverlay', () => {
     unmount()
     boardDiv.remove()
   })
+
+  it('BRD-10: an arrow into a copy still hidden is drawn as soon as the copy says it is placed', () => {
+    const box = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => {} } as DOMRect)
+    const boardDiv = document.createElement('div')
+    document.body.appendChild(boardDiv)
+    boardDiv.getBoundingClientRect = () => box(0, 0, 1000, 800)
+    const attacker = document.createElement('div')
+    attacker.setAttribute('data-card-id', 'card-goblin-1')
+    attacker.getBoundingClientRect = () => box(600, 400, 100, 140)
+    boardDiv.appendChild(attacker)
+    let copyScale = 0
+    const portrait = document.createElement('div')
+    portrait.setAttribute('data-player-id', 'p-opp')
+    portrait.getBoundingClientRect = () => box(20, 100, 200 * copyScale, 200 * copyScale)
+    boardDiv.appendChild(portrait)
+
+    const game = {
+      step: 'DECLARE_BLOCKERS',
+      combat: [{ attackers: { 'card-goblin-1': {} }, defenderId: 'p-opp' }],
+      players: [
+        { playerId: 'p-me', name: 'Alice', life: 20, controlled: true, battlefield: {} },
+        { playerId: 'p-opp', name: 'Bob', life: 19, controlled: false, battlefield: {} },
+      ],
+    }
+    const { container, unmount } = render(<CombatArrowsOverlay game={game as any} boardRef={{ current: boardDiv }} />)
+    const end = () => container.querySelector('.arrow-path.arrow-attack')?.getAttribute('d')?.split(/[ MC]+/).filter(Boolean).map(Number).slice(-2)
+    expect(end(), 'a copy of no size has nowhere to land on').toBeUndefined()
+
+    copyScale = 0.2
+    act(() => { window.dispatchEvent(new Event(BOARD_PLACED_EVENT)) })
+    const small = end()!
+    expect(small[0]).toBeLessThanOrEqual(60 + ARROW_HEAD)
+    copyScale = 0.4
+    act(() => { window.dispatchEvent(new Event(BOARD_PLACED_EVENT)) })
+    expect(end(), 'and it follows the copy when the panel is made wider').not.toEqual(small)
+
+    unmount()
+    boardDiv.remove()
+  })
 })
 
 describe('CMB-14: a group whose defender the view does not name', () => {
@@ -608,10 +649,10 @@ describe('CombatArrowsOverlay — stacking', () => {
     ].flatMap(layers).filter((l) => !/ghost|overlay|preview/i.test(l.selector))
 
     // Two layers rank above an arrow and neither is resting chrome: the line the order is read on
-    // (PRM-18, an arrow across the letters makes it unreadable) and a strip or dock holding an
-    // open dropdown (DLG-15, a menu the player is reading covers the board, arrows included).
+    // (PRM-18, an arrow across the letters makes it unreadable) and a dock holding an open
+    // dropdown (DLG-15, a menu the player is reading covers the board, arrows included).
     const exception = (selector: string) =>
-      selector === '.board-order-slot' || /:has\(\.ui-popover|:has\(\.game-drawer/.test(selector)
+      selector === '.board-order-slot' || /:has\(\.ui-popover/.test(selector)
     const chrome = boardSheets.filter((l) => !exception(l.selector))
     // Anything else arriving up there is the bug this guard is for.
     expect(
@@ -620,7 +661,6 @@ describe('CombatArrowsOverlay — stacking', () => {
     ).toEqual(
       [
         '.board-order-slot',
-        '.board-shell-top-strip:has(.game-drawer)',
         '.game-dock:has(.ui-popover)',
       ].sort(),
     )

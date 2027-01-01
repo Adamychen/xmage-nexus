@@ -96,7 +96,7 @@ function makeConn(tag) {
     })
   }
   const waitEvent = (pred, label, ms = 30000) => {
-    return new Promise((resolve, reject) => {
+    const event = new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`timeout esperando ${label}`)), ms)
       const waiter = (ev) => {
         if (pred(ev)) {
@@ -108,6 +108,9 @@ function makeConn(tag) {
       }
       waiters.push(waiter)
     })
+    // A wait that nobody is reading yet must not end Node when it times out: that hid the FAIL line.
+    event.catch(() => {})
+    return event
   }
   // Bucle de supervivencia del humano: keep en mulligan, pasa prioridades y
   // elige starting player (él mismo). Sin esto la partida se atasca y el
@@ -215,12 +218,14 @@ async function main() {
     A.autoPlay(myPlayerId, gameId)
 
     // B observa la partida en curso.
+    // Both waits start before the request: WATCHGAME can reach B before the answer to watchTable.
     const bInitP = B.waitEvent((m) => m.method === 'GAME_INIT', 'GAME_INIT de B', 30000)
+    const watchGameP = B.waitEvent((m) => m.method === 'WATCHGAME', 'WATCHGAME de B', 30000)
     res = await Promise.race([B.send('watchTable', { tableId }), timeout(15000, 'watchTable de B')])
     if (!check('watchTable (B espectador)', !!res.ok, res.error ?? '')) return
     try {
       const wgev = await Promise.race([
-        B.waitEvent((m) => m.method === 'WATCHGAME', 'WATCHGAME de B', 30000),
+        watchGameP,
         timeout(30000, 'WATCHGAME de B'),
       ])
       gameId = wgev.objectId ?? gameId
@@ -295,10 +300,11 @@ async function main() {
         await Promise.race([B.send('stopWatching', { gameId }), timeout(15000, 'stopWatching de B')])
       } catch { /* noop */ }
       const reP = B.waitEvent(watchedPred, 'GAME_INIT con watchedHands en B', 60000)
+      const reWatchGameP = B.waitEvent((m) => m.method === 'WATCHGAME', 're-WATCHGAME de B', 30000)
       await Promise.race([B.send('watchTable', { tableId }), timeout(15000, 're-watchTable de B')])
       try {
         await Promise.race([
-          B.waitEvent((m) => m.method === 'WATCHGAME', 're-WATCHGAME de B', 30000),
+          reWatchGameP,
           timeout(30000, 're-WATCHGAME de B'),
         ])
       } catch { /* puede reutilizar el watch previo */ }

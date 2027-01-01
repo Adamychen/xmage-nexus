@@ -77,7 +77,7 @@ that option (the number counts in the filtered list when the grid has a search).
 while focus is inside the options. The trigger-order dialog has no digit shortcuts.
 
 - Why: the keyboard audit added arrows and digits to the grids (`ecef5aa497`); the trigger-order
-  redesign left digits out on purpose (`ROADMAP.md` §4, 2026-09-29 trigger-order row).
+  redesign left digits out on purpose (`docs/history/roadmap-resolved-2026-10.md`, 2026-09-29 trigger-order row).
 - Guard: `src/game/feedbackModes/AskBar.test.tsx` · `src/game/feedbackModes/GenericDialog.test.tsx`
 
 ### KEY-8 · Shortcuts are fixed and shown where they act
@@ -96,7 +96,7 @@ Ctrl/Cmd + click, Shift/F and Esc.
 ### KEY-9 · Shift or F flips the card being looked at
 While the hover preview or the card inspector shows a card with a second face (transforming,
 modal double-faced, or one with an alternate face), Shift or F shows the other face; pressing again
-turns it back. A face-down card has nothing to flip.
+turns it back. On a copy it shows the card it was before (CRD-26). A face-down card has nothing to flip.
 
 - Why: so that the back face can be read without leaving the board.
 - Guard: `src/board/FloatingCardPreview.test.tsx`

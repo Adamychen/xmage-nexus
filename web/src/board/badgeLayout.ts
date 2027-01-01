@@ -29,6 +29,7 @@ export const BADGE_ZONE_PRIORITY = [
   'designation',
   'keyword',
   'stats',
+  'hint',
   'counters',
   'icons',
 ] as const

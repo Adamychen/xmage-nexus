@@ -142,6 +142,52 @@ describe('BoardLayoutEngine', () => {
   })
 })
 
+describe('BRD-21: the room beside the chip', () => {
+  function withChip(reaches: () => boolean) {
+    const { reg, creaturesBand, seat } = seatFixture({ creatures: Array.from({ length: 10 }, card), permanents: [card()] })
+    const calls: string[] = []
+    let made = false
+    reg.chip = {
+      el: document.createElement('div'),
+      owner: 'p1',
+      room: (phase) => {
+        calls.push(`${phase}:${creaturesBand.style.getPropertyValue('--card-w') === '' ? 'unwritten' : 'written'}`)
+        if (phase === 'unsolved' || made || !reaches()) return false
+        made = true
+        sized(reg.creaturesRow, 600, 210)
+        return true
+      },
+    }
+    const engine = new BoardLayoutEngine({ layout: 'standard', opponentsCappedByOwn: false })
+    engine.register('seat', reg)
+    return { engine, reg, seat, creaturesBand, calls }
+  }
+
+  it('BRD-21: a flush leaves the sizes of the row with its room, with no frame of the ones without it', () => {
+    const { engine, creaturesBand, calls } = withChip(() => true)
+    let events = 0
+    const count = () => { events += 1 }
+    window.addEventListener('board-relayout', count)
+    expect(engine.flush()).toBe(true)
+    window.removeEventListener('board-relayout', count)
+    expect(calls).toEqual(['unsolved:unwritten', 'solved:written'])
+    const narrow = seatFixture({ creatures: Array.from({ length: 10 }, card), permanents: [card()] }, 600)
+    const alone = new BoardLayoutEngine({ layout: 'standard', opponentsCappedByOwn: false })
+    alone.register('seat', narrow.reg)
+    alone.flush()
+    expect(creaturesBand.style.getPropertyValue('--card-w')).toBe(narrow.creaturesBand.style.getPropertyValue('--card-w'))
+    expect(events, 'the board is announced once, with its last sizes').toBe(1)
+    expect(engine.flush(), 'a room that is held writes nothing again').toBe(false)
+  })
+
+  it('BRD-21: another player with the same items in the same zone is another board', () => {
+    const { reg } = withChip(() => false)
+    const signature = registrationSignature(reg)
+    expect(registrationSignature({ ...reg, chip: { ...reg.chip!, owner: 'p2' } })).not.toBe(signature)
+    expect(registrationSignature({ ...reg, chip: { ...reg.chip! } })).toBe(signature)
+  })
+})
+
 describe('BRD-35: even lines', () => {
   it('BRD-35: a band in several lines holds the same count on each line', () => {
     expect(bandColumns(10, 2)).toBe(5)
@@ -163,10 +209,29 @@ describe('BRD-21: a seat keeps the size it has when the next solve lands beside 
     return seat
   }
 
-  it('BRD-21: a solve within a pixel and a half of the written size keeps it, so the two cannot chase each other', () => {
-    expect(settledCardW(seatWith(111), 112)).toBe(111)
-    expect(settledCardW(seatWith(112), 111)).toBe(112)
-    expect(settledCardW(seatWith(111), 112.4)).toBe(111)
+  const settle = (seat: HTMLElement, solves: number[]) => solves.map((solved) => {
+    const width = settledCardW(seat, solved)
+    seat.style.setProperty('--zone-card-w', `${width}px`)
+    return width
+  })
+
+  it('BRD-21: two sizes a pixel apart cannot chase each other: the one just left is not taken again', () => {
+    expect(settle(seatWith(111), [112, 111, 112, 111])).toEqual([112, 112, 112, 112])
+    expect(settle(seatWith(112), [111, 112, 111, 112])).toEqual([111, 111, 111, 111])
+  })
+
+  it('BRD-21: sizes that keep moving by less than a pixel stop', () => {
+    const widths = settle(seatWith(111), Array.from({ length: 40 }, (_, i) => 111 + ((i + 1) % 10) / 10))
+    expect(new Set(widths.slice(-20)).size).toBe(1)
+  })
+
+  it('BRD-25: the last step of a resize is taken even when it is one pixel, so the way there does not show', () => {
+    expect(settle(seatWith(95), [121, 122, 122]).at(-1)).toBe(122)
+    expect(settle(seatWith(119), [122, 122]).at(-1)).toBe(122)
+  })
+
+  it('BRD-21: after a real change the sizes left before it are free again', () => {
+    expect(settle(seatWith(111), [112, 111, 95, 112, 111])).toEqual([112, 112, 95, 112, 111])
   })
 
   it('BRD-21: a real change moves the size, and a seat with nothing written takes what it is given', () => {
