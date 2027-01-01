@@ -165,7 +165,7 @@ describe('PlayerInfoBar', () => {
     expect(buf?.textContent).toContain('00:30')
   })
 
-  describe('BRD-90: the clock of a player', () => {
+  describe('the clock of a player', () => {
     const LOOKS = [{}, { compact: true }, { bare: true }]
     const frame = (recorded: unknown) => (recorded as { gameView: GameView }).gameView
     const clocks = (game: GameView | null, players: PlayerView[]) => {
@@ -189,26 +189,26 @@ describe('PlayerInfoBar', () => {
       ['day-night', dayNightFrame],
       ['commander-4', commanderPodFrame],
       ['karn-restart', restartedFrame],
-    ])('is not drawn for anybody in a game without a time limit (%s)', (_name, recorded) => {
+    ])('BRD-90: no clock is drawn for anybody in a game without a time limit (%s)', (_name, recorded) => {
       const game = frame(recorded)
       expect(game.priorityTime).toBe(0)
       expect(game.players!.filter((p) => p.hasPriority && p.timerActive)).toHaveLength(1)
       expect(clocks(game, game.players!).filter((text) => text !== null)).toEqual([])
     })
 
-    it('is not drawn for a buffer time without a time limit', () => {
+    it('BRD-90: no clock is drawn for a buffer time without a time limit', () => {
       const game = frame(landDropFrame)
       expect(clocks(game, game.players!.map((p) => ({ ...p, bufferTimeLeft: 15 }))).filter((text) => text !== null)).toEqual([])
     })
 
-    it('stays at 00:00 for the player who ran out, in a game with a time limit', () => {
+    it('BRD-90: the clock stays at 00:00 for the player who ran out, in a game with a time limit', () => {
       const game = frame(clockTimeoutFrame)
       expect(game.priorityTime).toBe(300)
       expect(clocks(game, game.players!)).toEqual(LOOKS.flatMap(() => ['00:00', '05:00']))
     })
 
     it.each([[95, '01:35', ''], [20, '00:20', 'warn'], [8, '00:08', 'urgent'], [4, '00:04', 'critical']])(
-      'keeps its time, its buffer and its low-time colours in a game with a time limit (%i s)',
+      'BRD-90: the clock keeps its time, its buffer and its low-time colours in a game with a time limit (%i s)',
       (secs, text, tier) => {
         setState({ game: frame(clockTimeoutFrame) } as never)
         const player = { ...basePlayer, hasPriority: true, timerActive: true, priorityTimeLeftSecs: secs, bufferTimeLeft: 15 }
@@ -219,7 +219,7 @@ describe('PlayerInfoBar', () => {
       },
     )
 
-    it('needs time left while the limit of the game is not known', () => {
+    it('BRD-90: the clock needs time left while the limit of the game is not known', () => {
       const running = { ...basePlayer, hasPriority: true, timerActive: true }
       expect(clocks(null, [{ ...running, priorityTimeLeftSecs: 0 }, { ...running, priorityTimeLeftSecs: 95 }])).toEqual(
         LOOKS.flatMap(() => [null, '01:35']),
