@@ -107,3 +107,25 @@ same rule.
   XMage 1.4.64 made `userIdStr` a server-only field (upstream `3e7e29d54f`). The proxy carries the
   token and not a patch in the fork, because the official server does not run the fork.
 - Guard: `src/appearance/appearanceToken.test.ts` · `src/board/CardSlot.sleeves.test.tsx`
+
+### APR-7 · Everybody sees the picture each player chose
+A player has the same profile picture for every viewer and on every screen: the lobby, the table cards,
+the chat, the waiting room, the ranking, the profile, the finished matches and the game. XMage only sends
+a picture inside a game view, so the proxy keeps the one each account logged in with and adds it, as
+`avatarId`, to the room's users it hands to every client. For a player who comes from the desktop client or
+through another proxy it has nothing until they are seen in a game; from then on it reports that one to
+everybody. Until the picture is known, the client draws one made from the name, which is the same on every
+device. A browser keeps no memory of other players' pictures, drawing one stores nothing, and no screen
+passes a default as if it were the player's choice. In a game the view has the last word, with one
+exception: the server turns the animated pictures (ids from 1000) into the default, so the proxy writes
+them back for the seats logged in through it. Logging in again with another picture replaces the old one
+for everybody, also when the session was still alive; a window that only resumes its connection does not.
+The field is optional: with an older proxy the others get the picture made from their name, and an older
+client reads the same field. A desktop player sees what the server says.
+
+- Why: in a game with three friends everyone saw different pictures of the same people (user report,
+  2027-01-01). Each browser remembered the pictures of its own past games and made up the rest, and
+  opening a profile or the finished matches stored the default (Jace) as the real one. The animated
+  pictures travel as the seat's `avatarId` and not in the APR-6 token, so the lobby and the game read one
+  source and a client without this rule shows them too. The field adds 14 bytes per user.
+- Guard: `src/lobby/sharedAvatars.test.tsx`

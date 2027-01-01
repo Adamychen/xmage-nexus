@@ -1,5 +1,3 @@
-import { getCachedAvatar, cacheAvatar } from './avatarCache'
-
 export interface AvatarDefinition {
   id: number
   name: string
@@ -48,7 +46,7 @@ export const OFFICIAL_AVATARS: AvatarDefinition[] = [
   { id: 1021, name: 'Animated: Cosmic Crystal', path: '/avatars/special/21.gif', isSpecial: true, nameKey: 'avatar_sp_cosmic_crystal' },
 ]
 
-/** Genera un ID de avatar temático determinista a partir del nombre de usuario cuando el servidor no emite avatarId. */
+/** The picture of a player nobody has reported one for: made from the name, so it is the same for every viewer (APR-7). */
 export function getDeterministicAvatarId(username?: string): number {
   if (!username || !username.trim()) return 10
   let hash = 0
@@ -65,15 +63,9 @@ export function getDeterministicAvatarId(username?: string): number {
   return availableIds[absHash % availableIds.length]
 }
 
+/** Depends on its arguments alone: what a browser remembers of other players differs on every device (APR-7). */
 export function resolveAvatarPath(avatarId?: number | null, username?: string): string {
-  if (avatarId !== undefined && avatarId !== null && avatarId > 0 && username) {
-    cacheAvatar(username, avatarId)
-  }
-
-  const effectiveId =
-    avatarId !== undefined && avatarId !== null && avatarId > 0
-      ? avatarId
-      : (getCachedAvatar(username) ?? getDeterministicAvatarId(username))
+  const effectiveId = avatarId && avatarId > 0 ? avatarId : getDeterministicAvatarId(username)
 
   // Check in curated list
   const found = OFFICIAL_AVATARS.find((a) => a.id === effectiveId)

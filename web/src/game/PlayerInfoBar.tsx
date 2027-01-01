@@ -108,15 +108,12 @@ export default function PlayerInfoBar({
   pool,
   bare = false,
 }: PlayerInfoBarProps) {
-  const myConn = useStore((s) => s.conn)
   const game = useStore((s) => s.game)
   const { t } = useTranslation()
   const rawUserData = player.userData as
     | { avatarId?: number; flagName?: string; constructedRating?: number; limitedRating?: number; generalRating?: number }
     | undefined
-  const avatarId =
-    rawUserData?.avatarId ??
-    (player.isHuman ? (player.controlled ? (myConn?.avatarId ?? 10) : 10) : 13)
+  const avatarId = rawUserData?.avatarId ?? (player.isHuman ? undefined : 13)
   const flagName = rawUserData?.flagName
   // Real per-player rating from the wire (userData travels with every PlayerView);
   // null when absent → no badge (never a fabricated default).

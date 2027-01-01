@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { resolveAvatarPath } from './avatars'
+import { useStore } from '../state/store'
 import { t as tStatic } from '../i18n'
 import './AvatarImage.css'
 
@@ -18,11 +19,14 @@ export default function AvatarImage({
   className = '',
   onClick,
 }: AvatarImageProps) {
-  const [errored, setErrored] = useState(false)
+  const [erroredPath, setErroredPath] = useState<string | null>(null)
+  // My own choice is known here even when the proxy is too old to report anybody's.
+  const ownAvatarId = useStore((s) =>
+    username && s.conn?.username?.toLowerCase() === username.toLowerCase() ? s.conn.avatarId : undefined)
   const initial = username.trim().charAt(0).toUpperCase() || 'M'
-  const path = resolveAvatarPath(avatarId, username)
+  const path = resolveAvatarPath(avatarId ?? ownAvatarId, username)
 
-  if (errored) {
+  if (erroredPath === path) {
     return (
       <div
         className={`avatar-image-fallback avatar-size-${size} ${className}`}
@@ -40,7 +44,7 @@ export default function AvatarImage({
       alt={username || tStatic('login', 'avatar')}
       title={username ? `${tStatic('login', 'avatar')} · ${username}` : tStatic('login', 'avatar')}
       className={`avatar-image avatar-size-${size} ${className}`}
-      onError={() => setErrored(true)}
+      onError={() => setErroredPath(path)}
       onClick={onClick}
       loading="lazy"
     />

@@ -110,7 +110,7 @@ export default function PlayerProfileModal({
         <div className="profile-card">
           <div className="profile-header">
             <AvatarImage
-              avatarId={targetUser?.avatarId ?? 10}
+              avatarId={targetUser?.avatarId}
               username={targetUser?.userName ?? ''}
               size="huge"
             />

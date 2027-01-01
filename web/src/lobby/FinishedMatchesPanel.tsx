@@ -304,7 +304,7 @@ export default function FinishedMatchesPanel({
                             onClick={() => onInspectUser?.(scores[0].name)}
                           >
                             <AvatarImage
-                              avatarId={userMap.get(scores[0].name.toLowerCase())?.avatarId ?? 10}
+                              avatarId={userMap.get(scores[0].name.toLowerCase())?.avatarId}
                               username={scores[0].name}
                               size="medium"
                             />
@@ -349,7 +349,7 @@ export default function FinishedMatchesPanel({
                               <PlayerQuitTag score={scores[1]} />
                             </div>
                             <AvatarImage
-                              avatarId={userMap.get(scores[1].name.toLowerCase())?.avatarId ?? 10}
+                              avatarId={userMap.get(scores[1].name.toLowerCase())?.avatarId}
                               username={scores[1].name}
                               size="medium"
                             />
@@ -370,7 +370,7 @@ export default function FinishedMatchesPanel({
                               onClick={() => onInspectUser?.(score.name)}
                             >
                               <AvatarImage
-                                avatarId={player?.avatarId ?? 10}
+                                avatarId={player?.avatarId}
                                 username={score.name}
                                 size="medium"
                               />
