@@ -11,7 +11,7 @@ import { manaPaymentActions } from '../game/manaPayment'
 import { serverAutoAnswerActions } from '../game/autoAnswers'
 import { gameplayPreset, PRESET_OWNED_KEYS, type GameplayPresetId } from '../settings/gameplayPresets'
 import { emptyScreen, removeMatch } from './matches'
-import { playedGameId } from './gameUtils'
+import { playedGameIds } from './gameUtils'
 import type { ManaPaymentStored } from './persistence'
 import { clearActiveGame, saveSmartStops, saveDeckStacksScale, loadDeckStacksScale, DECK_STACKS_SCALE_KEY, saveDeckEditorView, loadDeckEditorView, DECK_EDITOR_VIEW_KEY, saveDeckStacksGroup, loadDeckStacksGroup, DECK_STACKS_GROUP_KEY, saveDeckStacksSort, loadDeckStacksSort, DECK_STACKS_SORT_KEY, saveDeckStacksCopies, loadDeckStacksCopies, DECK_STACKS_COPIES_KEY, saveDeckEditorDrawer, loadDeckEditorDrawer, DECK_EDITOR_DRAWER_KEY, saveDeckStacksSeparateCreatures, loadDeckStacksSeparateCreatures, DECK_STACKS_SEPARATE_CREATURES_KEY, saveDeckExportPrintings, loadDeckExportPrintings, DECK_EXPORT_PRINTINGS_KEY, saveActiveDeck, saveFxSettings, saveAudioSettings, saveMusicSettings, saveAppearanceSettings, saveAutoAnswers, saveChoiceMemory, saveManaPayment, savePhaseStops, saveGameplayPreset, applyAppearanceToDocument, APPEARANCE_KEY, FX_SETTINGS_KEY, AUDIO_SETTINGS_KEY, MUSIC_SETTINGS_KEY, AUTO_ANSWERS_KEY, CHOICE_MEMORY_KEY, MANA_PAYMENT_KEY, PHASE_STOPS_KEY, SMART_STOPS_KEY, loadFxSettings, loadAudioSettings, loadMusicSettings, loadAutoAnswers, loadChoiceMemory, loadManaPayment, loadPhaseStops, loadSmartStops } from './persistence'
 import { loadAppearanceSlice } from './slices/settings'
@@ -510,22 +510,29 @@ export function setSetting<K extends keyof AppState['settings']>(key: K, value: 
   persistClientSettings(next, prev)
   if (key === 'autoAnswers') syncAutoAnswersToServer()
   if (key === 'manaPayment') pushManaPayment(next.manaPayment, prev.manaPayment)
+  if (key === 'holdPriority') pushHoldPriority(next.holdPriority)
   // One set of stops (SET-11): a change from Settings or from the board reaches the
   // running game's HumanPlayer right away, not on the next game. A sleeve (APR-6) and a mat
   // (BRD-72) ride in the same object, so changing either mid-game reaches the other seats the
   // same way.
   if (key === 'smartStops' || key === 'phaseStops' || key === 'manaPayment' || key === 'sleeveId' || key === 'playmatId') {
-    if (playedGameId(getState())) pushServerPreferences(next)
+    if (playedGameIds(getState()).length > 0) pushServerPreferences(next)
   }
 }
 
-/** MNA-4: every change of the payment preferences reaches the running game from here. With `prev`, only the modes that changed. */
+/** MNA-4: every change of the payment preferences reaches the running games from here. With `prev`, only the modes that changed. */
 function pushManaPayment(next: ManaPaymentStored, prev?: ManaPaymentStored) {
-  const gameId = playedGameId(getState())
-  if (!gameId) return
   const known = prev ? manaPaymentActions(prev) : []
-  for (const action of manaPaymentActions(next)) {
-    if (!known.includes(action)) void cmds.sendManaPaymentMode(action, gameId)
+  const changed = manaPaymentActions(next).filter((action) => !known.includes(action))
+  for (const gameId of playedGameIds(getState())) {
+    for (const action of changed) void cmds.sendManaPaymentMode(action, gameId)
+  }
+}
+
+/** SET-19: not part of `pushGameSettings`, because the server drops it whenever it opens a priority window. */
+function pushHoldPriority(hold: boolean) {
+  for (const gameId of playedGameIds(getState())) {
+    void cmds.sendPlayerAction(hold ? 'HOLD_PRIORITY' : 'UNHOLD_PRIORITY', gameId)
   }
 }
 
@@ -535,10 +542,9 @@ function pushManaPayment(next: ManaPaymentStored, prev?: ManaPaymentStored) {
  */
 export function syncAutoAnswersToServer() {
   const s = getState()
-  const gameId = playedGameId(s)
-  if (!gameId) return
-  for (const { action, data } of serverAutoAnswerActions(s.settings.autoAnswers ?? [])) {
-    void cmds.sendPlayerAction(action, gameId, data)
+  const actions = serverAutoAnswerActions(s.settings.autoAnswers ?? [])
+  for (const gameId of playedGameIds(s)) {
+    for (const { action, data } of actions) void cmds.sendPlayerAction(action, gameId, data)
   }
 }
 
@@ -550,11 +556,10 @@ export function applyGameplayPreset(id: GameplayPresetId) {
   setState({ settings: next })
   saveGameplayPreset(id)
   persistClientSettings(next, s.settings)
-  const gameId = playedGameId(s)
-  if (!gameId) return
+  if (playedGameIds(s).length === 0) return
   pushManaPayment(next.manaPayment)
   pushServerPreferences(next)
-  void cmds.sendPlayerAction(next.holdPriority ? 'HOLD_PRIORITY' : 'UNHOLD_PRIORITY', gameId)
+  pushHoldPriority(next.holdPriority)
 }
 
 let lastSmartAnswer: GameView | null = null

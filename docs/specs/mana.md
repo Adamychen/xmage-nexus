@@ -51,7 +51,7 @@ shows all six, zeros included. An opponent's pool is never clickable.
 ### MNA-4 · Payment preferences are the server's and are re-sent at every game start
 The *Mana payment* group of Settings, Gameplay, holds the server's three toggles: pay automatically,
 pool mana needs manual use and use the first mana ability when tapping. Whatever changes one, a
-switch or a preset, the change is sent at once to the game being played, every value is stored
+switch or a preset, the change is sent at once to every game being played (SET-19), every value is stored
 locally, and all of them are sent again when a game starts with a seat the player controls. A
 spectator sends nothing.
 
