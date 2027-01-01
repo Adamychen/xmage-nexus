@@ -790,3 +790,21 @@ describe('phase ladder walk-through', () => {
     expect(e.action?.apply?.(e.game!).step).toBe('DRAW')
   })
 })
+
+describe('picking targets from a pile', () => {
+  it('TGT-13: the gallery entry goes from no picked copy to three', () => {
+    const e = entry(buildGalleryEntries(), 'board:pile-picks')
+    setState({ feedback: e.feedback })
+    try {
+      const counts = [e.feedback?.chosenTargets?.length]
+      for (let i = 0; i < 4; i++) {
+        e.action!.run!()
+        counts.push(getState().feedback?.chosenTargets?.length)
+      }
+      expect(counts).toEqual([2, 3, 0, 1, 2])
+      expect(getState().feedback?.options.some((o) => getState().feedback?.chosenTargets?.includes(o.id))).toBe(false)
+    } finally {
+      setState({ feedback: null })
+    }
+  })
+})

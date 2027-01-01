@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ArenaBoard from '../board/ArenaBoard'
 import SpotlightBoard from '../board/SpotlightBoard'
+import { TargetPicksContext } from '../board/targetPicksContext'
 import { spotlightActive, useSpotlight } from '../board/spotlight'
 import { DividerSlotContext } from '../board/BoardShell'
 import HintPlate, { type HintPlateProps } from '../board/HintPlate'
@@ -74,7 +75,7 @@ import { CANCEL_SKIP_ACTION, CANCEL_SKIP_SHORTCUT, skipForShortcut } from './ski
 import { isControllingPriority } from '../state/control'
 import { endOwnPlay, noteOwnPlay } from '../state/ownPlay'
 import { perfMark } from '../system/perfProbe'
-import { useTargetPick } from './useTargetPick'
+import { useTargetPicks } from './useTargetPicks'
 import './GameScreen.css'
 import './TournamentPanel.css'
 
@@ -204,7 +205,7 @@ function GameTable() {
   const combatActors = useMemo(() => combatActorsFrom(game), [game])
   useAttentionAlerts(liveGame, gameId, feedback, combat, settings.browserNotifications)
 
-  const onTargetClick = useTargetPick(gameId, (error) => setStoreError(error ?? t('errors', 'send_failed_target')))
+  const { onTargetClick, control: targetPicks } = useTargetPicks(gameId, feedback, game, (error) => setStoreError(error ?? t('errors', 'send_failed_target')))
 
   const onPlayableClick = async (id: string) => {
     if (!gameId) return
@@ -469,11 +470,13 @@ function GameTable() {
                 '--order-inset-left': spotlightOn ? `${settings.boardSpotlightPanel}%` : '0px',
               } as React.CSSProperties}
             >
-              {spotlightOn ? (
-                <SpotlightBoard {...boardProps} homeId={homeId ?? ''} mainId={spotlight.mainId!} onSelectSeat={spotlight.select} />
-              ) : (
-                <ArenaBoard {...boardProps} />
-              )}
+              <TargetPicksContext.Provider value={targetPicks}>
+                {spotlightOn ? (
+                  <SpotlightBoard {...boardProps} homeId={homeId ?? ''} mainId={spotlight.mainId!} onSelectSeat={spotlight.select} />
+                ) : (
+                  <ArenaBoard {...boardProps} />
+                )}
+              </TargetPicksContext.Provider>
               {/* PRM-18: the order being given is read here, across the middle of the board. */}
               <OrderSlot onSlot={setOrderSlot} targets={targetIdSet} />
               <LowLifeVignette game={displayGame} />

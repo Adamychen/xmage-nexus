@@ -7,7 +7,8 @@ export interface ItemModel {
 
 export type ItemKind =
   | { kind: 'card'; tapped: boolean; attachments: number; mutateParts?: number; gapBefore?: number; sideways?: boolean }
-  | { kind: 'pile'; pile: 'land' | 'token'; count: number; tapped: number }
+  /** `picks`: TGT-13, the most copies a target question can take out of the pile, which keeps room for them beside it. */
+  | { kind: 'pile'; pile: 'land' | 'token'; count: number; tapped: number; picks?: number }
   | { kind: 'commander'; commanders: number; compactPod: boolean }
 
 export interface ItemOpts {
@@ -36,6 +37,10 @@ const TOKEN_PAIR_TAPPED = -1.2
 const TOKEN_PAIR_COMPACT_TAPPED = -0.78125
 const TOKEN_PAIR_COMPACT_TAPPED_TILTED = -0.875
 const PILE_EDGE = 6
+/** BRD-20: from the sixth card on, each card of a pile sits exactly on the one before it. */
+const PILE_EDGES_DRAWN = 5
+/** TGT-13: between a pile and the copies picked from it. */
+const PICK_GAP = 10
 
 const ATTACH_STEP = 28
 const MUTATE_STEP = 14
@@ -73,6 +78,34 @@ function pileModel(pile: 'land' | 'token', count: number, tapped: number, opts: 
   return { a, b }
 }
 
+/**
+ * TGT-13: where the two halves of a pile that is being picked from are drawn. Both keep the same
+ * room from the first pick to the last, however many copies each one holds: `after` is the margin
+ * that fills what the source pile has given up, and the picked pile lies inside it (`before` takes
+ * it back there) with `rest` filling what it does not use yet. `stacked` is the left margin that
+ * lays a card exactly on the one before it, whichever way the cards are turned.
+ */
+export function pickedPileRoom(
+  pile: 'land' | 'token',
+  counts: { total: number; picked: number; most: number },
+  tapped: boolean,
+  opts: ItemOpts,
+): { after: ItemModel; before: ItemModel; rest: ItemModel; stacked: number } {
+  const drawn = (count: number) => {
+    const shown = Math.min(count, PILE_EDGES_DRAWN)
+    return pileModel(pile, shown, tapped ? shown : 0, opts)
+  }
+  const less = (x: ItemModel, y: ItemModel): ItemModel => ({ a: x.a - y.a, b: x.b - y.b })
+  const room = drawn(counts.most)
+  const given = less(drawn(counts.total), drawn(counts.total - counts.picked))
+  return {
+    after: { a: given.a + room.a, b: given.b + room.b + PICK_GAP },
+    before: less(NONE, room),
+    rest: less(room, drawn(counts.picked)),
+    stacked: -1 - tapSide(tapped, opts).a,
+  }
+}
+
 function commanderModel(commanders: number, compactPod: boolean): ItemModel {
   const multi = commanders > 1
   const pad = multi ? 4 : 6
@@ -83,7 +116,12 @@ function commanderModel(commanders: number, compactPod: boolean): ItemModel {
 
 /** Width of one band item as `a * c + b` px, derived from CardSlot.css, BoardZone.css and CommandZone.css (BRD-28). */
 export function itemModel(item: ItemKind, opts: ItemOpts): ItemModel {
-  if (item.kind === 'pile') return pileModel(item.pile, item.count, item.tapped, opts)
+  if (item.kind === 'pile') {
+    const model = pileModel(item.pile, item.count, item.tapped, opts)
+    if (!item.picks) return model
+    const { after } = pickedPileRoom(item.pile, { total: item.count, picked: 0, most: item.picks }, item.tapped > 0, opts)
+    return { a: model.a + after.a, b: model.b + after.b }
+  }
   if (item.kind === 'commander') return commanderModel(item.commanders, item.compactPod)
   const mutate = item.mutateParts ?? 0
   // CMB-14: the gap a combat column opens before itself is part of the item's width, so the row the

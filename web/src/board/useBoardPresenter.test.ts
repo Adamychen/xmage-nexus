@@ -363,3 +363,16 @@ describe('useBoardPresenter mana preview', () => {
     expect(getState().manaPreview).toEqual([])
   })
 })
+
+describe('useBoardPresenter chosen targets', () => {
+  it('TGT-3: a click on a chosen target goes back to the server, which no longer offers it', () => {
+    const onTargetClick = vi.fn()
+    const onPlayableClick = vi.fn()
+    const { result } = renderHook(() => useBoardPresenter({
+      game: null, targetIds: ['b'], chosenTargetIds: ['a'], playableIds: ['a'], onTargetClick, onPlayableClick,
+    }))
+    act(() => result.current.handleCardClick('a'))
+    expect(onTargetClick).toHaveBeenCalledExactlyOnceWith('a')
+    expect(onPlayableClick).not.toHaveBeenCalled()
+  })
+})

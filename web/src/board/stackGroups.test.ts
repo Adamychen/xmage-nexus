@@ -89,6 +89,18 @@ describe('groupStackables', () => {
       expect(solos.map(([id]) => id)).toEqual(['b'])
     }
   })
+
+  it('TGT-13: only a pile whose copies differ comes apart, and its first half keeps the key', () => {
+    const soldiers: [string, PermanentView][] = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => [id, creatureToken('Soldier')])
+    const plain = groupStackables(soldiers, 'creatures').groups
+    const same = groupStackables(soldiers, 'creatures', { traitOf: () => 'in' }).groups
+    expect(same.map((g) => g.key)).toEqual(plain.map((g) => g.key))
+    const split = groupStackables(soldiers, 'creatures', { traitOf: (id) => (id < 'd' ? 'in' : 'out') }).groups
+    expect(split.map((g) => g.items.length)).toEqual([3, 3])
+    expect(split[0].key).toBe(plain[0].key)
+    expect(split[1].key).not.toBe(plain[0].key)
+  })
+
   it('splits lands into a tapped pile and an untapped pile, keeping order within each', () => {
     const { groups, solos } = groupStackables(
       entries([

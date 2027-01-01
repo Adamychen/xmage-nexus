@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { spreadLayout } from './stackSpread'
 import { PILE_FAN_MAX } from './stackGroups'
 import { BOARD_RELAYOUT_EVENT } from './layout/relayout'
 import { useTranslation } from '../i18n'
+import Icon from '../ui/Icon'
 
 const SPREAD_GAP = 6
 const BAND_EDGE = 4
@@ -111,6 +112,10 @@ interface StackPileProps {
   /** CMB-15: with a combat selection open the pile is a button that takes one copy out of it per
    *  click. While it is set the pile does not fan: the pile itself is what the player is aiming at. */
   onPick?: () => void
+  /** TGT-13: which half of a pile under a target question this is. Its cards keep the pointer, so the
+   *  top one still shows its preview, and the click they let through is the pile's. */
+  pick?: 'source' | 'chosen'
+  style?: CSSProperties
   children: ReactNode
 }
 
@@ -123,7 +128,7 @@ interface StackPileProps {
  * the fan reaches past the pile, so a mana rock beside a land pile is never
  * covered.
  */
-export default function StackPile({ className, name, count, cardIds, landName, fanDelayMs = 0, fanOnBadge = false, onFanChange, onPick, children }: StackPileProps) {
+export default function StackPile({ className, name, count, cardIds, landName, fanDelayMs = 0, fanOnBadge = false, onFanChange, onPick, pick, style, children }: StackPileProps) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -160,7 +165,7 @@ export default function StackPile({ className, name, count, cardIds, landName, f
     (pile: HTMLElement) => {
       cancelFan()
       // BRD-20: a pile of dozens cannot be fanned into readable cards, so it stays closed; the
-      // copies the game asks the player to pick leave the pile anyway (groupStackables).
+      // copies the game asks the player to pick are taken from the closed pile (CMB-15, TGT-13).
       if (count > PILE_FAN_MAX) return
       spread(pile)
       setOpen(true)
@@ -188,6 +193,10 @@ export default function StackPile({ className, name, count, cardIds, landName, f
 
   useLayoutEffect(() => refresh(), [refresh, cardKey])
 
+  useLayoutEffect(() => {
+    if (pick && ref.current) close(ref.current)
+  }, [pick, close])
+
   useEffect(() => {
     window.addEventListener(BOARD_RELAYOUT_EVENT, refresh)
     window.addEventListener('resize', refresh)
@@ -201,11 +210,13 @@ export default function StackPile({ className, name, count, cardIds, landName, f
     <div
       ref={ref}
       className={className}
+      style={style}
       data-stack-name={name}
       data-count={count}
       data-land-name={landName}
       title={`${name} (×${count})`}
       data-picking={onPick ? '' : undefined}
+      data-pick={pick}
       onClick={onPick ? (e) => {
         e.stopPropagation()
         onPick()
@@ -224,14 +235,16 @@ export default function StackPile({ className, name, count, cardIds, landName, f
       onMouseLeave={(e) => close(e.currentTarget)}
       role={onPick ? 'button' : undefined}
       tabIndex={onPick ? 0 : undefined}
+      aria-pressed={pick ? pick === 'chosen' : undefined}
       onKeyDown={onPick ? (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return
         e.preventDefault()
+        if (pick && e.repeat) return
         onPick()
       } : undefined}
     >
       {children}
-      {fanOnBadge && count <= PILE_FAN_MAX ? (
+      {fanOnBadge && !pick && count <= PILE_FAN_MAX ? (
         <button
           type="button"
           className="stack-group-badge land-group-badge is-toggle"
@@ -249,7 +262,9 @@ export default function StackPile({ className, name, count, cardIds, landName, f
           ×{count}
         </button>
       ) : (
-        <span className="stack-group-badge land-group-badge">×{count}</span>
+        <span className="stack-group-badge land-group-badge">
+          {pick === 'chosen' && <Icon name="check" size={10} />}×{count}
+        </span>
       )}
     </div>
   )

@@ -756,6 +756,39 @@ function withKindColumnsBoard(game: GameView): GameView {
   }
 }
 
+/** TGT-13: every seat with a pile of tokens beside its other cards, for a question over identical copies. */
+function withTokenPiles(game: GameView): GameView {
+  return {
+    ...game,
+    players: players(game).map((p) => {
+      const tokens = Array.from({ length: p.controlled ? 8 : 5 }, (_, i) => {
+        const id = `${p.playerId}-rabbit-${i + 1}`
+        return [id, { id, parentId: id, name: 'Rabbit', displayName: 'Rabbit', cardTypes: ['CREATURE'], subTypes: ['RABBIT'], power: '1', toughness: '1', manaValue: 0, expansionSetCode: 'BLB', cardNumber: '0', controllerId: p.playerId, isToken: true, mageObjectType: 'TOKEN' }]
+      })
+      return { ...p, battlefield: { ...(p.battlefield ?? {}), ...Object.fromEntries(tokens) } as unknown as PlayerView['battlefield'] }
+    }),
+  }
+}
+
+function pilePicksPrompt(game: GameView, gameId: string, picked: number): FeedbackPrompt {
+  const ids = Object.entries(controlledPlayer(game)?.battlefield ?? {}).filter(([, perm]) => perm.isToken === true).map(([id]) => id)
+  const rabbits = ids.filter((id) => id.includes('-rabbit-'))
+  const chosen = rabbits.slice(0, picked)
+  return {
+    method: 'GAME_TARGET',
+    gameId,
+    title: 'Select a target',
+    message: `Select untapped tokens you control (selected ${picked} of 4, min 4)`,
+    mode: 'uuid',
+    options: ids.filter((id) => !chosen.includes(id)).map((id) => ({ id, label: id, value: id })),
+    min: 0,
+    max: 0,
+    required: true,
+    chosenTargets: chosen,
+    progress: { selected: picked, max: 4, min: 4 },
+  }
+}
+
 const LONG_ME = 'Alejandro-de-la-Vega-Fernández-Castillo'
 const LONG_OPP = 'Bartholomew-Montgomery-Fitzwilliam-III'
 const LONG_CARD = 'Asmoranomardicadaistinaculdacar'
@@ -6807,6 +6840,26 @@ export function buildGalleryEntries(): GalleryEntry[] {
     phase: 'game',
     game: KIND_COLUMNS_GAME,
     gameId: GANG_BLOCK_FRAME?.gameId ?? null,
+  })
+  const pilePicks = KIND_COLUMNS_GAME ? withTokenPiles(KIND_COLUMNS_GAME) : null
+  const pilePicksGameId = GANG_BLOCK_FRAME?.gameId ?? ''
+  entries.push({
+    id: 'board:pile-picks',
+    group: 'Tablero',
+    label: 'Targets picked from a pile',
+    description: 'TGT-13: "Tap four untapped tokens you control" over eight Rabbits and three Treasures, two Rabbits already picked. The picked ones are a second pile beside theirs, with a check and their count. Press "Pick one more" to go from none to three: no other card moves.',
+    phase: 'game',
+    game: pilePicks,
+    gameId: pilePicksGameId,
+    feedback: pilePicks ? pilePicksPrompt(pilePicks, pilePicksGameId, 2) : null,
+    action: {
+      label: 'Pick one more',
+      run: () => {
+        if (!pilePicks) return
+        const picked = getState().feedback?.chosenTargets?.length ?? 0
+        setState({ feedback: pilePicksPrompt(pilePicks, pilePicksGameId, (picked + 1) % 4) })
+      },
+    },
   })
   const plaqueStates = [
     { id: 'plaques-4', label: 'Plaques: four players', seats: 4, everything: false, panel: false },
