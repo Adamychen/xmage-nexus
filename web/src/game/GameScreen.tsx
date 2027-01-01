@@ -11,6 +11,7 @@ import { liveOpponentIds, useSeatFocus } from '../board/seatFocus'
 import * as cmds from '../net/commands'
 import RewindBar from './RewindBar'
 import MobileSpectator from './MobileSpectator'
+import { payByHand } from './smartManaRun'
 import { useNarrowScreen } from './useNarrowScreen'
 import { useRewind, viewedSnapshot } from './rewind'
 import { getState, isRollbackVoteBlocking, maybeAutoPass, setState, setStoreError, useGame, useSettings, useStore } from '../state/store'
@@ -206,6 +207,7 @@ function GameTable() {
   const onPlayableClick = async (id: string, e?: React.MouseEvent) => {
     if (!gameId) return
     perfMark('click', feedback?.mode === 'mana' ? 'mana' : 'playable', undefined, { id })
+    if (feedback?.mode === 'mana') payByHand()
     if (e?.ctrlKey || e?.metaKey || e?.shiftKey) {
       await cmds.sendPlayerAction('HOLD_PRIORITY', gameId)
     }

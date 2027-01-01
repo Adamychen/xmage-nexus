@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ManaBar from './ManaBar'
 import { setSetting, setState } from '../../state/store'
 import { DEFAULT_MANA_PAYMENT } from '../../state/persistence'
 import { makeGameView, makePermanent, makePlayer } from '../../__fixtures__/gameViews'
+import { endSmartPayment } from '../smartManaRun'
 import type { UseFeedbackForm } from '../useFeedbackForm'
 import type { FeedbackPrompt } from '../feedback/types'
 
@@ -87,6 +88,7 @@ describe('ManaBar smart mana payment', () => {
   beforeEach(() => {
     sendPlayerUUID.mockReset().mockResolvedValue({ ok: true })
     sendPlayerManaType.mockReset().mockResolvedValue({ ok: true })
+    endSmartPayment()
     setState({ game: gameWith({ f1: forest(), f2: forest() }) as never })
     setSetting('manaPayment', { ...DEFAULT_MANA_PAYMENT, smart: true })
   })
@@ -130,7 +132,7 @@ describe('ManaBar smart mana payment', () => {
     await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(2))
   })
 
-  it('MNA-7: stops for the rest of the payment when the follow-up cost is not what it expected', async () => {
+  it('MNA-7: stops for the rest of the payment when its own tap did nothing', async () => {
     const view = render(<ManaBar form={form(prompt('Pay {G}{1}'))} />)
     await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(1))
     view.rerender(<ManaBar form={form(prompt('Pay {G}{1}'))} />)
@@ -166,8 +168,11 @@ describe('ManaBar smart mana payment', () => {
       await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(2))
     })
 
-    it('MNA-7: still stops when the tap paid for nothing', async () => {
+    it('MNA-7: stops when the mana it made could not be spent on this', async () => {
       const view = await payRingFirst()
+      const pool = { white: 0, blue: 0, black: 0, red: 0, green: 0, colorless: 2 }
+      const battlefield = { ring: { ...ring(), tapped: true }, f1: forest(), f2: forest() }
+      setState({ game: makeGameView({ players: [makePlayer({ playerId: 'p1', name: 'Me', controlled: true, battlefield, manaPool: pool })], myPlayerId: 'p1' }) as never })
       view.rerender(<ManaBar form={form(prompt('Pay {3}'))} />)
       view.rerender(<ManaBar form={form(prompt('Pay {1}'))} />)
       await new Promise((r) => setTimeout(r, 20))
@@ -175,12 +180,50 @@ describe('ManaBar smart mana payment', () => {
     })
   })
 
-  it('MNA-7: stops when a source of one mana made the cost drop by two', async () => {
+  it('MNA-7: goes on when something made the tap add more than the land says', async () => {
     setState({ game: gameWith({ f1: forest(), f2: forest(), f3: forest() }) as never })
     const view = render(<ManaBar form={form(prompt('Pay {3}'))} />)
     await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(1))
     view.rerender(<ManaBar form={form(prompt('Pay {1}'))} />)
+    await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(2))
+  })
+
+  it('MNA-7: goes on after the engine has asked something else in the middle', async () => {
+    const first = render(<ManaBar form={form(prompt('Pay {G}{1} Bear'))} />)
+    await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(1))
+    first.unmount()
+    render(<ManaBar form={form(prompt('Pay {1} Bear'))} />)
+    await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(2))
+  })
+
+  it('MNA-7: stays stopped after the engine has asked something else in the middle', async () => {
+    const pool = { white: 0, blue: 0, black: 0, red: 0, green: 1, colorless: 0 }
+    const battlefield = { f1: forest(), f2: forest() }
+    setState({ game: makeGameView({ players: [makePlayer({ playerId: 'p1', name: 'Me', controlled: true, battlefield, manaPool: pool })], myPlayerId: 'p1' }) as never })
+    setSetting('manaPayment', { ...DEFAULT_MANA_PAYMENT, smart: false })
+    const special = { ...prompt('Pay {G}{2} Bear'), special: true, specialButton: 'Special' } as FeedbackPrompt
+    const first = render(<ManaBar form={form(special)} />)
+    fireEvent.click(first.getByTestId('mana-inline').querySelector('button')!)
+    setSetting('manaPayment', { ...DEFAULT_MANA_PAYMENT, smart: true })
+    first.unmount()
+    render(<ManaBar form={form(prompt('Pay {2} Bear'))} />)
     await new Promise((r) => setTimeout(r, 20))
-    expect(sendPlayerUUID).toHaveBeenCalledTimes(1)
+    expect(sendPlayerUUID).not.toHaveBeenCalled()
+  })
+
+  it('MNA-7: starts again once the engine has given priority', async () => {
+    const pay = async (times: number) => {
+      const view = render(<ManaBar form={form(prompt('Pay {R} Bolt'))} />)
+      view.rerender(<ManaBar form={form(prompt('Pay {1} Bolt'))} />)
+      await new Promise((r) => setTimeout(r, 20))
+      expect(sendPlayerUUID).toHaveBeenCalledTimes(times)
+      view.unmount()
+    }
+    await pay(0)
+    setState({ priorityRequest: gameWith({ f1: forest() }) as never })
+    const view = render(<ManaBar form={form(prompt('Pay {1} Bolt'))} />)
+    await waitFor(() => expect(sendPlayerUUID).toHaveBeenCalledTimes(1))
+    view.unmount()
+    setState({ priorityRequest: null })
   })
 })
