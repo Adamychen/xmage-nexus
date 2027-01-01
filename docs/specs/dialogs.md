@@ -190,4 +190,4 @@ Escape comes back to the question instead of reaching the prompt's own cancel.
   pantalla de la pregunta" (27-nov-2026). The mulligan screen already worked this way (PRM-2),
   which is where the shape comes from; the Alt peek of DLG-5 is the other thing and is unchanged,
   held down and holding its backdrop in front.
-- Guard: `src/game/arena/ArenaPromptShell.test.tsx`
+- Guard: `src/game/arena/ArenaPromptShell.test.tsx` · `src/game/GameScreen.keys.test.tsx`

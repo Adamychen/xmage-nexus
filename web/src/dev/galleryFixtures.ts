@@ -6826,6 +6826,60 @@ export function buildGalleryEntries(): GalleryEntry[] {
     })
   }
 
+  // PRM-25: the action button in each of its states, one entry each, on the same quiet duel.
+  const buttonMe = duelBase ? controlledPlayer(duelBase) : undefined
+  const buttonOpp = duelBase ? opponentPlayer(duelBase) : undefined
+  const buttonGame = (step: string, over: { active?: 'me' | 'opponent'; holder?: 'me' | 'opponent'; me?: Partial<PlayerView>; game?: Partial<GameView> } = {}): GameView | null => {
+    if (!duelBase || !buttonMe || !buttonOpp) return null
+    const active = over.active === 'opponent' ? buttonOpp : buttonMe
+    const holder = over.holder === 'opponent' ? buttonOpp : buttonMe
+    const seat = (p: PlayerView, patch: Partial<PlayerView> = {}) => ({ ...p, isActive: p === active, hasPriority: p === holder, ...patch })
+    return {
+      ...calmGame(duelBase),
+      turn: 4,
+      step,
+      stack: {},
+      opponentHands: {},
+      activePlayerId: active.playerId,
+      activePlayerName: active.name,
+      priorityPlayerName: holder.name,
+      players: [seat(buttonMe, over.me), seat(buttonOpp)],
+      ...over.game,
+    }
+  }
+  const buttonAttack = { combat: duelAttack?.combat ?? [] }
+  const buttonStack = duelBase ? { stack: withFourStackSpells(duelBase, '', '').stack } : {}
+  const buttonStates: Array<[string, string, string, GameView | null]> = [
+    ['upkeep', 'my upkeep', 'To draw.', buttonGame('UPKEEP')],
+    ['draw', 'my draw step', 'To main 1.', buttonGame('DRAW')],
+    ['main1', 'my main 1', 'To combat.', buttonGame('PRECOMBAT_MAIN')],
+    ['begin-combat', 'my beginning of combat', 'To attackers.', buttonGame('BEGIN_COMBAT')],
+    ['attackers', 'attackers declared', 'To blockers.', buttonGame('DECLARE_ATTACKERS', { game: buttonAttack })],
+    ['no-attackers', 'nothing attacks', 'The engine skips blockers and damage, so it says End combat.', buttonGame('DECLARE_ATTACKERS')],
+    ['blockers', 'blockers declared', 'To damage.', buttonGame('DECLARE_BLOCKERS', { game: buttonAttack })],
+    ['first-strike', 'first strike damage', 'Regular damage.', buttonGame('FIRST_COMBAT_DAMAGE', { game: buttonAttack })],
+    ['damage', 'combat damage', 'End combat.', buttonGame('COMBAT_DAMAGE', { game: buttonAttack })],
+    ['end-combat', 'my end of combat', 'To main 2.', buttonGame('END_COMBAT')],
+    ['main2', 'my main 2', 'End turn.', buttonGame('POSTCOMBAT_MAIN')],
+    ['unknown', 'the next step is not known', 'Upkeep of turn 1: some formats skip that draw, so it says Next phase.', buttonGame('UPKEEP', { game: { turn: 1 } })],
+    ['resolve', 'something on the stack', 'Resolve, in blue, with the top object and the count of the stack.', buttonGame('PRECOMBAT_MAIN', { game: buttonStack })],
+    ['opponent', "an opponent's turn", 'Pass, with whose turn and which step it is.', buttonGame('DECLARE_BLOCKERS', { active: 'opponent' })],
+    ['skip', 'a skip is active', 'Pass priority, with where the skip goes.', buttonGame('PRECOMBAT_MAIN', { me: { passedUntilEndOfTurn: true } })],
+    ['controlled', 'a turn I control', 'Pass priority, with whose turn I control.', buttonGame('PRECOMBAT_MAIN', { active: 'opponent', holder: 'opponent', game: { opponentHands: { [buttonOpp?.name ?? '']: {} } } })],
+    ['waiting', 'waiting for a player', 'Who is being waited for and for how long.', buttonGame('PRECOMBAT_MAIN', { active: 'opponent', holder: 'opponent' })],
+  ]
+  for (const [id, label, description, buttonView] of buttonStates) {
+    entries.push({
+      id: `action:${id}`,
+      group: 'Tablero',
+      label: `Action button: ${label}`,
+      description,
+      phase: 'game',
+      game: buttonView,
+      gameId: GANG_BLOCK_FRAME?.gameId ?? null,
+    })
+  }
+
   entries.push({
     id: 'board:table-4-crowded',
     group: 'Tablero',

@@ -43,6 +43,8 @@ describe('HelpWikiModal', () => {
     fireEvent.click(shortcutsTabBtn)
 
     expect(screen.getAllByText('Espacio').length).toBeGreaterThan(0)
+    expect(screen.getByText('1–9')).toBeDefined()
+    expect(screen.getByText(/elegir la respuesta numerada/i)).toBeDefined()
     expect(screen.getAllByText(/Pasar Prioridad/i).length).toBeGreaterThan(0)
   })
 

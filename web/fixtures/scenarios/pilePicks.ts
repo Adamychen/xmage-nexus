@@ -18,6 +18,8 @@ export interface PilePicksOptions {
   /** What the question does to the chosen ones when it closes. */
   effect?: 'tap' | 'none'
   delayMs?: number
+  /** The last answer closes the question only after this, so a test can look at the board before it does. */
+  closeAfter?: Promise<void>
   /** Ids a spell on the stack already points at. */
   stackTargets?: string[]
 }
@@ -46,7 +48,7 @@ const creature = (id: string, name: string, pt: string) =>
 const byId = (cards: PermanentView[]) => Object.fromEntries(cards.map((card) => [card.id as string, card]))
 
 export function pilePicksScenario(options: PilePicksOptions, run: PilePicksRun = { answers: [], chosen: [], done: false }): Scenario {
-  const { pool, count, effect = 'tap', delayMs = 60, stackTargets = [] } = options
+  const { pool, count, effect = 'tap', delayMs = 60, closeAfter, stackTargets = [] } = options
   const message = options.message ?? 'Select untapped tokens you control'
   let conn: FakeConn | null = null
 
@@ -113,11 +115,13 @@ export function pilePicksScenario(options: PilePicksOptions, run: PilePicksRun =
         later(ask)
         return
       }
-      later(() => {
+      const close = () => {
         run.done = true
         conn?.broadcast('GAME_UPDATE', { gameView: getGameView() }, GAME_ID)
         conn?.broadcast('GAME_SELECT', { message: 'Priority', gameView: getGameView() }, GAME_ID)
-      })
+      }
+      if (closeAfter) void closeAfter.then(() => later(close))
+      else later(close)
     },
   })
 }

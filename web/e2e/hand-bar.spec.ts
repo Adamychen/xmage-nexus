@@ -174,6 +174,7 @@ test('HND-3: hovering an own hand card grows it in place until legible, without 
     const count = await slots.count()
     const target = Math.min(1, count - 1)
     const before = await cardBox(target)
+    const nextBefore = count > target + 1 ? await cardBox(target + 1) : null
 
     await expect(async () => {
       await page.mouse.move(8, 8)
@@ -202,7 +203,7 @@ test('HND-3: hovering an own hand card grows it in place until legible, without 
 
     if (count > target + 1) {
       const next = await cardBox(target + 1)
-      expect(next.x, 'the right neighbour slides out of the way').toBeGreaterThanOrEqual(grown.x + grown.width * 0.5)
+      expect(Math.abs(next.x - nextBefore!.x), 'the next card stays where it is aimed at').toBeLessThanOrEqual(10)
     }
 
     await page.locator('.board-shell-divider').hover()

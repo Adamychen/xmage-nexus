@@ -62,13 +62,13 @@ describe('ActionButton con prioridad controlada', () => {
 
   it('con mi propia prioridad no aparece el sublabel de control', () => {
     const game = makeGameView({
-      players: [alice(true), sim(false)],
+      players: [{ ...alice(true), isActive: true }, sim(false)],
       opponentHands: { [SIM_NAME]: { 'oh-1': { id: 'oh-1', name: 'Lightning Bolt' } } },
       activePlayerName: 'Alice',
       priorityPlayerName: 'Alice',
     })
     const { queryByText, getByRole } = renderButton(game, true)
-    expect(getByRole('button', { name: /Pass Priority/ })).not.toBeNull()
+    expect(getByRole('button', { name: /To combat/ })).not.toBeNull()
     expect(queryByText(/You control/)).toBeNull()
   })
 

@@ -122,7 +122,7 @@ export default function BoardShell({ className, testId, presenter, handBar = nul
         <HandRow
           cards={hand.cards}
           onCardClick={hand.onCardClick}
-          onHover={hand.onHover}
+          onHover={(card, rect) => presenter.handleCardHover(card, rect, { fromHand: true, preview: true })}
           playableIds={hand.playableIds}
           targetIds={hand.targetIds}
           trailing={hand.trailing}

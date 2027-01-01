@@ -11,6 +11,8 @@ export interface HoverOptions {
   /** The hover comes from the own hand (HandBar): the card grows in place,
    *  so no floating preview is shown. */
   fromHand?: boolean
+  /** HND-7: in the row the card does not grow, so it is read in the floating preview. */
+  preview?: boolean
 }
 
 export interface BoardPresenterArgs {
@@ -129,7 +131,7 @@ export function useBoardPresenter(args: BoardPresenterArgs): BoardPresenter {
         return
       }
 
-      if (card && rect && opts?.fromHand) {
+      if (card && rect && opts?.fromHand && !opts.preview) {
         hoverAnchorRef.current = null
         setFloatingCard(null)
         setAnchorRect(null)

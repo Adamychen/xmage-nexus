@@ -26,8 +26,11 @@ import {
   HAND_BAR_PADDING_Y,
 } from './handSizing'
 import { costWithCommanderTax } from './commanders'
+import { ownSidePanels, sidePanelsBeside } from './handSidePanels'
+import { handSlotId } from './handAim'
 import { handDropIndex, moveHandCard, reconcileHandOrder } from './handOrder'
 import { useDrawSlide } from './useDrawSlide'
+import { useHandAim } from './useHandAim'
 import { useSettings } from '../state/store'
 import type { HandTrailingCard } from './handCommander'
 import './HandBar.css'
@@ -35,16 +38,12 @@ import './drawSlide.css'
 
 const HAND_DRAG_THRESHOLD_PX = 8
 const NO_TRAILING: HandTrailingCard[] = []
-/** Side panels the hand must not cover: the bottom-left player panel (its mana pool row) and the command wheel. */
-const HAND_SIDE_PANELS = '.pz-bottom-row:not(.arena-own-row), [data-testid="game-dock"], .spotlight-panel, .hand-side-panel'
-const SCALED_COPY = '.spotlight-copy'
 /** BRD-21: the bar's card size feeds the reserve it leaves the board, which feeds the width it
  *  measures itself from, so two answers close together chase each other. The sizes are whole pixels
  *  now (`computeHandBarSizing`), which is what stops the chase without giving the bar a memory of
  *  the path it came by; half a pixel of slack is enough to absorb a rounding of the measurement. */
 const CARD_W_HYSTERESIS_PX = 0.5
 const RESERVE_HYSTERESIS_PX = 1
-const SPOTLIGHT_MAIN_ROW = '.spotlight-main .pz-bottom-row'
 import { BOARD_RELAYOUT_EVENT } from './layout/relayout'
 import './targetZone.css'
 
@@ -106,6 +105,18 @@ export default function HandBar({
   const dragRef = useRef<{ id: string; pointerId: number; startX: number; startY: number; active: boolean } | null>(null)
   const suppressClickRef = useRef(false)
   const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [cardW, setCardW] = useState(HAND_BAR_MAX_CARD_W)
+  const [gap, setGap] = useState(0)
+  const [sideReserve, setSideReserve] = useState<HandSideReserve>({ left: 0, right: 0 })
+  const { grownId, grownRef, track, leave, reaim } = useHandAim({
+    barRef: zoneRef,
+    heldRef: dragRef,
+    layoutKey: [...orderedIds, ...trailing.map((item) => item.id), cardW, gap, sideReserve.left, sideReserve.right].join('|'),
+    onGrow: (id) => {
+      const card = id === null ? null : (cards[id] ?? trailing.find((item) => item.id === id)?.card ?? null)
+      onHover?.(card, card ? zoneRef.current?.getBoundingClientRect() : undefined)
+    },
+  })
   const drawn = useDrawSlide(zoneRef, serverIds, !raised, { scope: '.board-shell', select: '.resource-bar.my .library-chip, .resource-bar.my .library-stack' })
 
   useEffect(() => {
@@ -143,6 +154,7 @@ export default function HandBar({
       if (!drag.active) return
       suppressClickRef.current = true
       setDraggingId(null)
+      reaim()
       window.setTimeout(() => {
         suppressClickRef.current = false
       }, 0)
@@ -155,10 +167,7 @@ export default function HandBar({
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
     }
-  }, [])
-  const [cardW, setCardW] = useState(HAND_BAR_MAX_CARD_W)
-  const [gap, setGap] = useState(0)
-  const [sideReserve, setSideReserve] = useState<HandSideReserve>({ left: 0, right: 0 })
+  }, [reaim])
   const clearRef = useRef<HandSideReserve>({ left: 0, right: 0 })
   const clearPassesRef = useRef(0)
   const panelRectsRef = useRef<DOMRect[]>([])
@@ -197,12 +206,7 @@ export default function HandBar({
       const hostRect = host.getBoundingClientRect()
       if (hostRect.width <= 0) return
       const barRect = el.getBoundingClientRect()
-      const panels = Array.from(scope.querySelectorAll<HTMLElement>(HAND_SIDE_PANELS))
-        .filter((panel) => !panel.closest(SCALED_COPY) && !panel.matches(SPOTLIGHT_MAIN_ROW))
-        .filter((panel) => {
-          const r = panel.getBoundingClientRect()
-          return r.width > 0 && r.top < barRect.bottom && r.bottom > barRect.top
-        })
+      const panels = sidePanelsBeside(scope, barRect)
       const dockPanel = panels.map((panel) => panel.dataset.testid === 'game-dock')
       const panelRects = panels.map((panel) => panel.getBoundingClientRect())
       // BRD-6: with a side panel the hand belongs to the board being played on, so its band is the
@@ -280,9 +284,7 @@ export default function HandBar({
     window.addEventListener(BOARD_RELAYOUT_EVENT, measure)
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     ro?.observe(host)
-    scope.querySelectorAll<HTMLElement>(HAND_SIDE_PANELS).forEach((panel) => {
-      if (!panel.closest(SCALED_COPY)) ro?.observe(panel)
-    })
+    ownSidePanels(scope).forEach((panel) => ro?.observe(panel))
     const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measure)
     mo?.observe(scope, { childList: true })
     return () => {
@@ -331,10 +333,22 @@ export default function HandBar({
   const pipSize = computeCostPipSize(stripW, cardW)
   const isTargetZone = entries.some(([id]) => targetIds.has(id))
 
+  /** HND-3: the grown card covers others and its own hit area reaches past its picture, so a click
+   *  that lands beside the picture is handed to it. A keyboard or scripted click (`detail` 0) names its card. */
+  const handToGrown = (e: React.MouseEvent, hand: (card: HTMLElement) => void) => {
+    if (e.type === 'click' && suppressClickRef.current) return e.stopPropagation()
+    const slot = Array.from(zoneRef.current?.querySelectorAll<HTMLElement>('.hand-card-slot') ?? []).find((el) => handSlotId(el) === grownRef.current)
+    const card = slot?.querySelector<HTMLElement>('.hand-card')
+    if (!card || card.contains(e.target as Node)) return
+    e.stopPropagation()
+    e.preventDefault()
+    hand(card)
+  }
+
   return (
     <div
       ref={zoneRef}
-      className={`hand-bar${raised ? ' is-raised' : ''}${isTargetZone ? ' target-zone' : ''}${draggingId ? ' is-reordering' : ''}`}
+      className={`hand-bar${raised ? ' is-raised' : ''}${isTargetZone ? ' target-zone' : ''}${draggingId ? ' is-reordering' : ''}${grownId !== null ? ' is-pointed' : ''}`}
       data-testid="hand-bar"
       data-hand-count={entries.length}
       style={
@@ -349,6 +363,27 @@ export default function HandBar({
           height: `${cardH * HAND_BAR_PEEK_RATIO + HAND_BAR_PADDING_Y}px`,
         } as React.CSSProperties
       }
+      onPointerMove={track}
+      onPointerOver={track}
+      onPointerLeave={leave}
+      onTransitionEnd={(e) => {
+        if (e.propertyName === 'margin-left') reaim()
+      }}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        track(e)
+        const slot = (e.target as Element).closest<HTMLElement>('.hand-card-slot')
+        const id = grownRef.current ?? slot?.dataset.handId
+        if (!id || !cards[id] || entries.length < 2) return
+        dragRef.current = { id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false }
+      }}
+      onClickCapture={(e) => {
+        if (e.detail > 0) handToGrown(e, (card) => card.click())
+      }}
+      onContextMenuCapture={(e) => {
+        const { button, clientX, clientY } = e
+        if (button === 2) handToGrown(e, (card) => card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY })))
+      }}
     >
       {entries.map(([id, card], i) => {
         const arc = arcEntries[i] ?? { rot: 0, rise: 0 }
@@ -358,17 +393,11 @@ export default function HandBar({
         return (
           <div
             key={id}
-            className={`hand-card-slot${draggingId === id ? ' is-dragging' : ''}${draw ? ` draw-${draw}` : ''}`}
+            className={`hand-card-slot${draggingId === id ? ' is-dragging' : ''}${grownId === id ? ' is-grown' : ''}${draw ? ` draw-${draw}` : ''}`}
             data-hand-id={id}
             style={{ '--rot': `${arc.rot}deg`, '--rise': `${rise}px` } as React.CSSProperties}
-            onMouseEnter={onHover ? (e) => onHover(card, e.currentTarget.getBoundingClientRect()) : undefined}
-            onMouseLeave={onHover ? () => onHover(null) : undefined}
             onFocus={onHover ? (e) => onHover(card, e.currentTarget.getBoundingClientRect()) : undefined}
             onBlur={onHover ? () => onHover(null) : undefined}
-            onPointerDown={(e) => {
-              if (e.button !== 0 || entries.length < 2) return
-              dragRef.current = { id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false }
-            }}
           >
             <CardSlot
               cardId={id}
@@ -392,12 +421,10 @@ export default function HandBar({
       {trailing.map((item, i) => (
         <div
           key={item.id}
-          className={`hand-card-slot hand-trailing${i === 0 ? ' is-first' : ''}`}
+          className={`hand-card-slot hand-trailing${i === 0 ? ' is-first' : ''}${grownId === item.id ? ' is-grown' : ''}`}
           data-testid="hand-trailing"
           data-trailing-id={item.id}
           style={{ '--rot': '0deg', '--rise': `${playableIds.has(item.id) ? HAND_ARC_PLAYABLE_RISE_PX : 0}px` } as React.CSSProperties}
-          onMouseEnter={onHover ? (e) => onHover(item.card, e.currentTarget.getBoundingClientRect()) : undefined}
-          onMouseLeave={onHover ? () => onHover(null) : undefined}
         >
           <CardSlot
             cardId={item.id}

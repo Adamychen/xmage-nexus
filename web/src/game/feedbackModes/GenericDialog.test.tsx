@@ -89,7 +89,24 @@ describe('GenericDialog hooks', () => {
     expect(selectOption).toHaveBeenCalledWith(options[1])
 
     fireEvent.keyDown(grid, { key: '3' })
+    expect(selectOption).toHaveBeenCalledTimes(2)
     expect(selectOption).toHaveBeenCalledWith(options[2])
+  })
+
+  it('KEY-7: a list of names answers to its digits from anywhere but its search box', () => {
+    vi.mocked(cmds.sendPlayerString).mockClear()
+    const options = ['Elf', 'Goblin'].map((name) => ({ id: name, label: name, value: name }))
+    const prompt: FeedbackPrompt = {
+      method: 'GAME_CHOOSE_CHOICE', gameId: 'g1', title: 'Choose', message: 'Choose a creature type', mode: 'string', options, min: 0, max: 1,
+    }
+    const send = vi.fn(async (action: () => Promise<{ ok: boolean }>) => { await action() })
+    const { getByRole } = render(<GenericDialog form={{ ...stubForm(prompt), filteredStringOptions: options, send }} />)
+    fireEvent.keyDown(getByRole('textbox'), { key: '2' })
+    expect(cmds.sendPlayerString).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: '2' })
+    expect(cmds.sendPlayerString).toHaveBeenCalledTimes(1)
+    expect(cmds.sendPlayerString).toHaveBeenCalledWith('Goblin', 'g1')
+    vi.mocked(cmds.sendPlayerString).mockClear()
   })
 
   it('multi-amount: live value plus row-context labels on the steppers', () => {
