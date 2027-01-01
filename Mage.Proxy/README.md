@@ -272,7 +272,7 @@ per-connection lock (`Gateway.send`).
 | `getDeckTypes` | `{}` | Available deck types |
 | `getPlayerTypes` | `{}` | Available player types (HUMAN, COMPUTER_*) |
 | `getExpansionsWithBoosters` | `{}` | Sets with boosters (`{code, name, releaseDate}`), release-date order; `[]` while the card DB is still building |
-| `getRoomUsers` | `{}` | Users in the room |
+| `getRoomUsers` | `{}` | Users in the room. Each one whose profile picture the proxy knows carries `avatarId`, also in the `lobby` snapshot (APR-7) |
 | `getRoomChatId` | `{}` | Chat room ID |
 | `getTables` | `{}` | All tables |
 | `getFinishedMatches` | `{}` | Match history |

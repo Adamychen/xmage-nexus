@@ -209,6 +209,8 @@ class TableStagingCommandsTest {
         }
 
         @Override
+        public com.google.gson.JsonElement roomUsersJson(Object roomUsers) { return null; }
+        @Override
         public void startSims(JsonObject args, UUID roomId, UUID tableId) {
         }
 

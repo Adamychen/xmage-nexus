@@ -796,11 +796,67 @@ public class ProxyClient implements MageClient, CommandContext {
             return;
         }
         for (PlayerView player : view.getPlayers()) {
-            ProxyClient seat = gateway.findSession(sessionKey(live.getHost(), sessionPort, player.getName()));
+            String account = sessionKey(live.getHost(), sessionPort, player.getName());
+            ProxyClient seat = gateway.findSession(account);
             if (seat != null) {
                 UserAppearance.declare(player.getUserData(), seat.appearance);
             }
+            declareAvatar(player, account, seat);
         }
+    }
+
+    /**
+     * The server puts back to the default every picture it does not know, so the animated ones of
+     * the web client are written back here. Any other is left as the server says it, and is kept
+     * for the lobby when the player comes from another client (APR-7).
+     */
+    private void declareAvatar(PlayerView player, String account, ProxyClient seat) {
+        UserData shown = player.getUserData();
+        if (shown == null) {
+            return;
+        }
+        if (seat == null) {
+            if (player.isHuman() && AvatarBook.isPicture(shown.getAvatarId())) {
+                gateway.avatars().put(account, shown.getAvatarId());
+            }
+            return;
+        }
+        Connection login = seat.lastConnection;
+        UserData chosen = login == null ? null : login.getUserData();
+        if (chosen != null && AvatarBook.isAnimated(chosen.getAvatarId())) {
+            shown.setAvatarId(chosen.getAvatarId());
+        }
+    }
+
+    /**
+     * A login that joins this live session may bring a new picture. A page that only resumes its
+     * stream brings the one it opened with, which another window may have changed since.
+     */
+    void adoptAvatar(int avatarId, String resumeStreamId) {
+        Connection live = lastConnection;
+        if (avatarId <= 0 || live == null || live.getUserData() == null || resumesStream(resumeStreamId)) {
+            return;
+        }
+        live.getUserData().setAvatarId(avatarId);
+        rememberAvatar(live);
+    }
+
+    private void rememberAvatar(Connection login) {
+        gateway.avatars().put(sessionKey(login.getHost(), login.getPort(), login.getUsername()),
+                AvatarBook.shownFor(login.getUserData().getAvatarId()));
+    }
+
+    @Override
+    public JsonElement roomUsersJson(Object roomUsers) {
+        if (roomUsers == null) {
+            return null;
+        }
+        JsonElement json = JsonParser.parseString(JsonUtil.toJson(roomUsers));
+        Connection live = lastConnection;
+        if (live != null) {
+            gateway.avatars().describe(json, name -> sessionKey(live.getHost(), sessionPort, name));
+        }
+        return json;
     }
 
     @Override
@@ -996,7 +1052,7 @@ public class ProxyClient implements MageClient, CommandContext {
         if (!connected) {
             return;
         }
-        lobby.publish(session, games);
+        lobby.publish(session, games, this::roomUsersJson);
     }
 
     // ============================ command handling ============================
@@ -1059,7 +1115,7 @@ public class ProxyClient implements MageClient, CommandContext {
                         break;
                     }
                     String flagName = JsonArgs.str(args, "flagName", "world.png");
-                    int avatarId = JsonArgs.getInt(args, "avatarId", 51);
+                    int avatarId = JsonArgs.getInt(args, "avatarId", 0);
                     connect(conn, requestId, host, port, username, password, credential(password, args), flagName, avatarId,
                             resumeStream(args), resumeSeq(args));
                     break;
@@ -1282,6 +1338,7 @@ public class ProxyClient implements MageClient, CommandContext {
                 return;
             }
             logger.info("connect: already connected as " + username + " at " + host + ":" + port + " — no session restart");
+            adoptAvatar(avatarId, resumeStreamId);
             attach(conn, requestId, resumeStreamId, resumeSeq);
             return;
         }
@@ -1357,6 +1414,7 @@ public class ProxyClient implements MageClient, CommandContext {
             appearance = null;
             if (!service) {
                 gateway.registerSession(accountKey, this);
+                rememberAvatar(connection);
             }
             if (activityUser != null && !activityUser.equals(username)) {
                 gameActivity.closeAll("user_switch");

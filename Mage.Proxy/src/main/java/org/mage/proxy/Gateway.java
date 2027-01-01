@@ -41,6 +41,8 @@ public class Gateway extends WebSocketServer {
     private final Map<WebSocket, ProxyClient> byConn = Collections.synchronizedMap(new IdentityHashMap<WebSocket, ProxyClient>());
     /** {@link ProxyClient#sessionKey} -> ProxyClient conectado (para re-adjuntar ventanas de la misma cuenta). */
     private final Map<String, ProxyClient> byAccount = new ConcurrentHashMap<>();
+    /** The profile pictures every session tells its viewers about (APR-7). */
+    private final AvatarBook avatars = new AvatarBook();
 
     /** recuento de mensajes por conexión (ventana deslizante de 1 s) */
     private final Map<WebSocket, String> connIp = Collections.synchronizedMap(new IdentityHashMap<WebSocket, String>());
@@ -144,6 +146,10 @@ public class Gateway extends WebSocketServer {
 
     public ProxyClient findSession(String key) {
         return byAccount.get(key);
+    }
+
+    AvatarBook avatars() {
+        return avatars;
     }
 
     public java.util.Collection<ProxyClient> getSessions() {
@@ -417,6 +423,7 @@ public class Gateway extends WebSocketServer {
         String password;
         String resumeStream;
         long resumeSeq;
+        int avatarId;
         try {
             JsonObject cmd = JsonParser.parseString(message).getAsJsonObject();
             if (cmd.has("requestId") && cmd.get("requestId").isJsonPrimitive()) {
@@ -430,6 +437,7 @@ public class Gateway extends WebSocketServer {
             password = ProxyClient.credential(JsonArgs.str(args, "password", config.getPassword()), args);
             resumeStream = ProxyClient.resumeStream(args);
             resumeSeq = ProxyClient.resumeSeq(args);
+            avatarId = JsonArgs.getInt(args, "avatarId", 0);
         } catch (Exception ex) {
             send(conn, ProxyProtocol.resultJson("connect", requestId, false, ProxyProtocol.ERR_BAD_JSON, "Bad JSON: " + ex.getMessage()));
             return;
@@ -493,6 +501,7 @@ public class Gateway extends WebSocketServer {
             // they get the relink progress and the restored games on the same stream
             logger.info("connect: attach conn to existing session key=" + key);
             byConn.put(conn, existing);
+            existing.adoptAvatar(avatarId, resumeStream);
             existing.attach(conn, requestId, resumeStream, resumeSeq);
             Activity.login(username, ipOf(conn), host, port, true, null, true);
             return;
