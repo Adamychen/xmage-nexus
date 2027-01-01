@@ -286,6 +286,7 @@ export function emptyScreen(s: AppState): Partial<AppState> {
     rollbackDialogOpen: false,
     rollbackPendingFor: null,
     rollbackPendingAt: null,
+    manaUndo: null,
     rollbackVote: null,
     viewer: null,
     playerMenu: null,

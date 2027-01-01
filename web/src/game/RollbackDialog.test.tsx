@@ -68,7 +68,7 @@ describe('RollbackDialog', () => {
     expect(cmds.sendPlayerAction).toHaveBeenCalledWith('ROLLBACK_TURNS', 'g-1', 1)
   })
 
-  it('sends UNDO when Undo button is clicked', async () => {
+  it('MNA-19: only rewinds turns, the mana undo is not in here', () => {
     setState({
       rollbackDialogOpen: true,
       gameId: 'g-1',
@@ -80,10 +80,9 @@ describe('RollbackDialog', () => {
     })
 
     render(<RollbackDialog />)
-    const undoBtn = screen.getByRole('button', { name: /Undo/i })
-    fireEvent.click(undoBtn)
-
-    expect(cmds.sendPlayerAction).toHaveBeenCalledWith('UNDO', 'g-1')
+    expect(screen.queryByRole('button', { name: /undo|deshacer/i })).toBeNull()
+    expect(screen.getAllByText(/Undo last action|Deshacer última acción/i)).toHaveLength(1)
+    expect(screen.getAllByRole('button')).toHaveLength(2)
   })
 
   it('deshabilita solicitar sin prioridad (el servidor lo rechazaría)', () => {

@@ -34,6 +34,7 @@ import PhaseLadder from './PhaseLadder'
 import ActionButton from './ActionButton'
 import GameDock, { OrderSlot, PromptSlotProvider, useDockOffset } from './GameDock'
 import ResourceBar from './ResourceBar'
+import ManaUndoButton from './ManaUndoButton'
 import { poolHasMana } from './ManaPoolView'
 import GameStrip from './GameStrip'
 import { useChangeFlag } from './useChangeFlag'
@@ -438,7 +439,7 @@ function GameTable() {
   // status row (BRD-32), and during a payment the prompt draws its own in the same slot.
   const poolSeat = narrowScreen ? undefined : displayGame?.players?.find((p) => p.controlled)
   const dockPool = poolSeat && feedback?.mode !== 'mana' && poolHasMana(poolSeat.manaPool)
-    ? <ResourceBar player={poolSeat} side="my" poolOnly poolSize={16} />
+    ? <><ManaUndoButton /><ResourceBar player={poolSeat} side="my" poolOnly poolSize={16} /></>
     : null
   if (narrowScreen && isSpectator && !fullBoardOnNarrow) {
     return (

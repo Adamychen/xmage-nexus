@@ -361,3 +361,35 @@ already make.
 - Why: a Mana Vault was tapped for {1} with a Forest open, which wasted two mana and left it tapped
   for the rest of the game (31-dec-2026).
 - Guard: `src/game/smartManaPayment.sources.test.ts`
+
+### MNA-19 · The mana undo stands beside the floating mana, and only when it does something
+"Undo mana" is drawn next to the player's own floating mana while pressing it would give that mana
+back: the server has a state saved for the player (`statesSavedSize > 0`), the stack is empty, the
+player has priority and mana floating, and there is no prompt, payment, attack or block being
+declared, request dialog, rollback vote or finished game. A spectator and a player looking at an
+earlier moment of the game never have it. It is no longer in the rewind dialog, which only rewinds
+turns.
+
+One press takes back every mana made since the player's last play (a land, a spell, an ability, a
+pass), not one land at a time: three lands tapped untap together. Mana that was already floating
+before that play stays. The tooltip says so. A mana ability the engine cannot undo clears what was
+saved, and the button goes. A source that made no mana leaves nothing floating, so there is no button.
+
+On the desktop it is to the left of the pool, which does not move. With four colours or more both do
+not fit in the dock and it goes on a line over them. At phone width it takes the gap between the
+chip and the piles, under the line of the pool: nothing moves, and a long name is shortened.
+
+Once pressed it is disabled until the server answers, and nothing on the board changes until then. If
+the answer leaves the mana where it was, the button is usable again; it never shows an undo that did
+not happen.
+
+- Why: the undo was a box in the rewind dialog, always there, and Darío had never got it to do
+  anything (1-jan-2027). Most of the time there was nothing saved. When there was, a 1.4.63 server
+  answered with the view from before the undo: `GameImpl.undo` runs on the thread of the request, and
+  there `GameSessionPlayer.getGameView` hands out the last view it had sent, so three Forests stayed
+  tapped on screen with the mana already gone. After such an answer the client replies to the priority
+  with the id of the game, which is no card, player or target; `HumanPlayer.priority` takes it as no
+  action and asks again with the real state. Nothing is passed by it. With nothing saved the server
+  sends nothing at all. Attackers and blockers also save a state, with the same counter, which is why
+  a declaration being made hides the button.
+- Guard: `src/state/manaUndo.test.ts` · `src/game/ManaUndoButton.test.tsx` · `src/game/RollbackDialog.test.tsx` · `e2e/mana-undo.spec.ts`
