@@ -6840,6 +6840,31 @@ export function buildGalleryEntries(): GalleryEntry[] {
     gameId: SHOWCASE_GAME_ID,
     playableIds: commanderShowcasePlayableIds(showcase),
   })
+  entries.push({
+    id: 'board:four-players-target',
+    group: 'Tablero',
+    label: 'Commander showcase: a target order with candidates on every board',
+    description: 'PRM-18: the four-player showcase while a spell asks for two creatures, so every creature of the table can be chosen. The order across the board has to stand where it covers none of them.',
+    phase: 'game',
+    game: showcase,
+    gameId: SHOWCASE_GAME_ID,
+    playableIds: [],
+    feedback: {
+      method: 'GAME_TARGET',
+      gameId: SHOWCASE_GAME_ID,
+      title: 'Select two target creatures',
+      message: 'Select two target creatures',
+      mode: 'uuid',
+      options: players(showcase)
+        .flatMap((p) => Object.values(p.battlefield ?? {}))
+        .filter((card) => card.cardTypes?.includes('CREATURE'))
+        .map((card) => ({ id: card.id!, label: card.name, value: card.id! })),
+      min: 2,
+      max: 2,
+      required: true,
+      sourceName: 'Switcheroo',
+    },
+  })
   const shapes = cardShapesGameView()
   entries.push({
     id: 'board:card-shapes',
