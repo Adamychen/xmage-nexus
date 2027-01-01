@@ -1031,7 +1031,7 @@ export const es: TranslationSchema = {
     hold_priority_title: 'Retener prioridad al lanzar hechizos o activar habilidades (o mantén Ctrl/Cmd al hacer clic)',
     auto_starting_player: 'Jugador inicial automático',
     smart_stops: 'Paradas inteligentes',
-    smart_stops_hint: 'Pasa la prioridad automáticamente salvo que puedas jugar algo (una tierra, un hechizo o una habilidad) o tengas una decisión de combate. Tiene prioridad sobre el pase automático.',
+    smart_stops_hint: 'Pasa la prioridad automáticamente salvo que puedas jugar algo (una tierra, un hechizo o una habilidad) o tengas una decisión de combate. En tu turno, mantenimiento y robo pasan aunque puedas jugar algo, salvo que solo se pueda jugar ahí o marques la parada (UP, DR). Tiene prioridad sobre el pase automático.',
     rewind_setting: 'Guardar historial del tablero (rewind)',
     rewind_setting_hint: 'Guarda una captura del tablero en cada paso para volver atrás y leerlo como estaba. Solo en memoria, no se envía nada; se borra al acabar la partida o al desactivarlo.',
     recap_setting: 'Mostrar el resumen del turno',

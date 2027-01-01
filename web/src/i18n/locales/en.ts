@@ -1029,7 +1029,7 @@ export const en = {
     hold_priority_title: 'Hold priority when casting spells or activating abilities (or hold Ctrl/Cmd on click)',
     auto_starting_player: 'Auto starting player',
     smart_stops: 'Smart stops',
-    smart_stops_hint: 'Pass priority automatically unless you can play something (a land, a spell or an ability) or have a combat decision. Takes precedence over auto-pass.',
+    smart_stops_hint: 'Pass priority automatically unless you can play something (a land, a spell or an ability) or have a combat decision. On your own turn, upkeep and draw pass even then, unless something can only be played there or you mark the stop (UP, DR). Takes precedence over auto-pass.',
     rewind_setting: 'Record board history (rewind)',
     rewind_setting_hint: 'Keep a snapshot of the board at every step so you can scrub back and read it as it was. Memory only, nothing is sent; cleared when the game ends or you turn it off.',
     recap_setting: 'Show the turn recap',

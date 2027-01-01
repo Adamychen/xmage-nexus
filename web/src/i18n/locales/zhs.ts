@@ -1031,7 +1031,7 @@ export const zhs: TranslationSchema = {
     hold_priority_title: '施放咒语或启动异能时保留优先权',
     auto_starting_player: '自动选择先手',
     smart_stops: '智能停止',
-    smart_stops_hint: '除非你可以使用某物（地、咒语或异能）或需要做出战斗决定，否则自动让过优先权。优先于自动让过。',
+    smart_stops_hint: '除非你可以使用某物（地、咒语或异能）或需要做出战斗决定，否则自动让过优先权。在你自己的回合，即使可以使用某物，维持和抓牌步骤也会让过，除非某物只能在此时使用，或你标记了该停止（UP、DR）。优先于自动让过。',
     rewind_setting: '记录牌桌历史(回放)',
     rewind_setting_hint: '在每个步骤保存牌桌快照，以便回看当时的局面。仅保存在内存中，不会发送任何内容；对局结束或关闭时清除。',
     recap_setting: '显示回合回顾',

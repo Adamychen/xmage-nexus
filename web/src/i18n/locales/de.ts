@@ -1031,7 +1031,7 @@ export const de: TranslationSchema = {
     hold_priority_title: 'Priorität beim Wirken von Zaubersprüchen halten',
     auto_starting_player: 'Startspieler automatisch',
     smart_stops: 'Intelligente Stopps',
-    smart_stops_hint: 'Priorität automatisch abgeben, außer du kannst etwas spielen (Land, Zauberspruch oder Fähigkeit) oder hast eine Kampfentscheidung. Hat Vorrang vor dem automatischen Passen.',
+    smart_stops_hint: 'Priorität automatisch abgeben, außer du kannst etwas spielen (Land, Zauberspruch oder Fähigkeit) oder hast eine Kampfentscheidung. In deinem Zug wird in Versorgung und Ziehen trotzdem gepasst, außer etwas ist nur dort spielbar oder du markierst den Stopp (UP, DR). Hat Vorrang vor dem automatischen Passen.',
     rewind_setting: 'Spielfeld-Verlauf aufzeichnen (Rewind)',
     rewind_setting_hint: 'Speichert in jedem Schritt eine Momentaufnahme des Spielfelds, damit du zurückblättern kannst. Nur im Speicher, nichts wird gesendet; wird am Spielende oder beim Ausschalten gelöscht.',
     recap_setting: 'Zugzusammenfassung anzeigen',

@@ -136,6 +136,18 @@ describe('a game off screen', () => {
     expect(getState().matches.B.waiting).toBeNull()
   })
 
+  it('GME-5, SET-17: the own upkeep off screen is passed with a spell in hand, and main 1 waits for the player', () => {
+    const shock = { basicManaAbilities: [], basicPlayAbilities: [], basicCastAbilities: [{ id: 'c', value: 'Cast Shock' }], other: [] }
+    const mine = (step: string) => view({ step, canPlayObjects: { objects: { shock } } }, { isActive: true })
+    event('GAME_SELECT', 'B', { message: 'Priority', gameView: mine('UPKEEP') })
+    event('GAME_SELECT', 'B', { message: 'Priority', gameView: mine('DRAW') })
+    expect(sent('sendPlayerBoolean')).toEqual([[false, 'B'], [false, 'B']])
+    expect(getState().matches.B.waiting).toBeNull()
+    event('GAME_SELECT', 'B', { message: 'Priority', gameView: mine('PRECOMBAT_MAIN') })
+    expect(sent('sendPlayerBoolean')).toHaveLength(2)
+    expect(getState().matches.B.waiting).toBe('prompt')
+  })
+
   it('GME-5: an answer given in another window clears the mark', () => {
     setState({ settings: { ...getState().settings, smartStops: false } })
     event('GAME_SELECT', 'B', { message: 'Priority', gameView: view() })
