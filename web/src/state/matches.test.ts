@@ -430,7 +430,6 @@ describe('a setting changed while a game is off screen', () => {
   const changeEverySetting = () => {
     const { settings } = getState()
     setSetting('manaPayment', { ...settings.manaPayment, auto: !settings.manaPayment.auto })
-    setSetting('holdPriority', !settings.holdPriority)
     setSetting('autoAnswers', [{ id: 'r', pattern: 'Pay?', answer: true, key: 'Pay?' }])
     setSetting('phaseStops', { yourTurn: { upkeep: true }, opponentTurn: {} } as never)
   }
@@ -442,7 +441,6 @@ describe('a setting changed while a game is off screen', () => {
     vi.clearAllMocks()
     changeEverySetting()
     expect(gamesSent('sendManaPaymentMode')).toEqual(['A'])
-    expect(gamesSent('sendPlayerAction', 'HOLD_PRIORITY')).toEqual(['A'])
     expect(gamesSent('sendPlayerAction', 'REQUEST_AUTO_ANSWER_TEXT_YES')).toEqual(['A'])
     expect(sent('updatePreferences').length).toBeGreaterThan(0)
   })
@@ -452,7 +450,6 @@ describe('a setting changed while a game is off screen', () => {
     vi.clearAllMocks()
     changeEverySetting()
     expect(gamesSent('sendManaPaymentMode')).toEqual(['A', 'B'])
-    expect(gamesSent('sendPlayerAction', 'HOLD_PRIORITY')).toEqual(['A', 'B'])
     expect(gamesSent('sendPlayerAction', 'REQUEST_AUTO_ANSWER_TEXT_YES')).toEqual(['A', 'B'])
   })
 
@@ -461,7 +458,6 @@ describe('a setting changed while a game is off screen', () => {
     vi.clearAllMocks()
     applyGameplayPreset('manual')
     expect(new Set(gamesSent('sendManaPaymentMode'))).toEqual(new Set(['A']))
-    expect(gamesSent('sendPlayerAction', 'UNHOLD_PRIORITY')).toEqual(['A'])
     expect(sent('updatePreferences')).toHaveLength(1)
   })
 

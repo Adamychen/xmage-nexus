@@ -207,20 +207,9 @@ describe('handleMessage', () => {
       expect(sendPlayerAction).not.toHaveBeenCalled()
     })
 
-    it('SET-19: hold priority reaches the running game from the setting itself', () => {
+    it('SET-20: hold priority is decided by the client and sends nothing', () => {
       inGame(true)
       setSetting('holdPriority', true)
-      expect(vi.mocked(sendPlayerAction).mock.calls).toEqual([['HOLD_PRIORITY', 'g-mana']])
-      vi.clearAllMocks()
-      setSetting('holdPriority', false)
-      expect(vi.mocked(sendPlayerAction).mock.calls).toEqual([['UNHOLD_PRIORITY', 'g-mana']])
-    })
-
-    it('SET-19: hold priority is not sent when a game starts, and never by a spectator', () => {
-      setSetting('holdPriority', true)
-      handleMessage({ type: 'event', method: 'GAME_INIT', messageId: 1, objectId: 'g-mana', data: makeGameView({ players: [makePlayer({ playerId: 'p-me', name: 'Me', controlled: true })] }) })
-      expect(vi.mocked(sendPlayerAction).mock.calls.map(([action]) => action)).not.toContain('HOLD_PRIORITY')
-      inGame(false)
       setSetting('holdPriority', false)
       expect(sendPlayerAction).not.toHaveBeenCalled()
     })
@@ -1784,7 +1773,7 @@ describe('applyGameplayPreset', () => {
       confirmEmptyManaPool: false,
       appearance: expect.any(String),
     })
-    expect(sendPlayerAction).toHaveBeenCalledWith('UNHOLD_PRIORITY', 'g-1')
+    expect(s.holdPriority).toBe(false)
     expect(loadGameplayPreset()).toBe('simple')
   })
 

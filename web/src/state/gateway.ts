@@ -6,6 +6,7 @@ import { handleMessage } from './eventHandler'
 import { pushServerPreferences } from './serverPreferences'
 import { saveConn, loadActiveGame, clearActiveGame, loadActiveDraft, clearActiveDraft, loadActiveConstruct, clearActiveConstruct, saveResumeToken, loadResumeToken, clearResumeToken, type ConnectionInfo } from './persistence'
 import { resetGameEventOrder } from './gameUtils'
+import { resetOwnPlays } from './ownPlay'
 import { t } from '../i18n'
 import { versionMismatchOf, type VersionMismatch } from '../net/versionMismatch'
 import { cancelTournamentPanelJoin } from './events/tournament'
@@ -371,5 +372,6 @@ export function reset() {
   clearActiveDraft()
   clearActiveConstruct()
   resetGameEventOrder()
+  resetOwnPlays()
   setState(initialState)
 }
