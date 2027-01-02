@@ -5,17 +5,17 @@
 > **Note:** XMage Nexus is an independent modern client interface. The rules engine and card database remain the battle-tested XMage Java server (`Mage.Server`).
 
 <p align="center">
-  <img src="docs/media/mythic-summon.gif" alt="Casting a mythic: the board darkens and the card slams onto the battlefield" width="800">
+  <img src="docs/media/mythic-summon.gif" alt="Casting a mythic: the board darkens, the card rises in the light of its colours with its name below, and it slams onto the battlefield" width="800">
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/combat-strikes.gif" alt="Sequential combat strikes: attackers lunge one after another and life drops on impact"></td>
-    <td width="50%"><img src="docs/media/arena-design.gif" alt="Switching the battlefield from classic cards to compact Arena-style tiles"></td>
+    <td width="50%"><img src="docs/media/combat-strikes.gif" alt="Combat strikes: four creatures attack, one is blocked, and they lunge one after another while the life total drops"></td>
+    <td width="50%"><img src="docs/media/arena-design.gif" alt="The battlefield goes from full printed cards to compact Arena-style tiles, and hovering a tile shows the whole card"></td>
   </tr>
   <tr>
-    <td align="center"><b>Combat strikes</b>: attackers lunge one by one, life drops as each hit lands</td>
-    <td align="center"><b>Compact cards</b>: Arena-style art-crop tiles, one click in Settings → Board</td>
+    <td align="center"><b>Combat strikes</b>: attackers lunge one by one, and life drops when the blow lands</td>
+    <td align="center"><b>Compact cards</b>: Arena-style art tiles, one click in Settings → Board → Cards</td>
   </tr>
 </table>
 
@@ -119,26 +119,15 @@ The interface was rebuilt for simplicity and for phones: the lobby, the deck edi
 
 ## What's new in 0.5.0
 
+- **Spell cast**: it lifts to the centre, holds, then flies to the stack.
+- **Permanents entering**: lift, hold and drop, with a ring for legendary and mythic cards.
+- **Counters and loyalty**: the badge pulses and ticks when the count changes.
+- **Equipment**: it flies to its new host when you re-equip.
+
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/v0.5.0/spell-cast.gif" alt="A spell rises to the centre of the board, holds, then flies to the stack"></td>
-    <td width="50%"><img src="docs/media/v0.5.0/permanent-enter.gif" alt="A legendary creature enters the battlefield with lift, hold and drop"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Spell cast</b>: it lifts to the centre, holds, then flies to the stack</td>
-    <td align="center"><b>Permanents entering</b>: lift, hold and drop, with a ring for legendary and mythic cards</td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/v0.5.0/counter-change.gif" alt="A +1/+1 counter badge pulses and ticks up"></td>
-    <td><img src="docs/media/v0.5.0/equip-move.gif" alt="An equipment flies from one creature to another"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Counters and loyalty</b>: the badge pulses and ticks when the count changes</td>
-    <td align="center"><b>Equipment</b>: it flies to its new host when you re-equip</td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/v0.5.0/create-table.gif" alt="The redesigned create-table wizard, step by step"></td>
-    <td><img src="docs/media/v0.5.0/ranking.gif" alt="The public ranking with Constructed and Limited tabs and the match history"></td>
+    <td width="50%"><img src="docs/media/v0.5.0/create-table.gif" alt="The redesigned create-table wizard, step by step"></td>
+    <td width="50%"><img src="docs/media/v0.5.0/ranking.gif" alt="The public ranking with Constructed and Limited tabs and the match history"></td>
   </tr>
   <tr>
     <td align="center"><b>Create table</b>: the redesigned wizard, in six steps</td>

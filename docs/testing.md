@@ -34,6 +34,10 @@ Rules: after touching `web/`, run `unit` + `typecheck` (`build` if the build cha
 - Tags: `@spells` `@targeting` `@combat` `@fullflow` `@board` `@site` are the primary split and each has a `test:e2e:<tag>` script; `@reveal` `@draft` `@keywords` `@voting` `@planeswalker` `@chat` `@decks` `@latency` are secondary markers inside those files. `@timing` marks the tests whose verdict depends on wall-clock timing or animation ordering (`test:e2e:timing`): CI runs them in their own job with retries and excludes them from the shards. `test:e2e:changed` runs only the specs the diff reaches through their imports against `origin/master`: a diff that touches only `src/` usually selects zero specs and passes without running anything, so run the related specs by name as well. `test:e2e:site` runs a single spec, `test:e2e:visual` regenerates the gallery baselines.
 - Assertions: `window.__mageScene` (published by `web/src/board/sceneBridge.ts`) + the DOM. The board renders in DOM/CSS — there is no canvas to pixel-diff. Failure artefacts: `web/test-results/` (screenshots, traces, `ws-frames`, `pageerrors`, `select-dump`).
 
+## README and website clips
+
+`npm --prefix web run record:media [-- <clip>...]` records the gameplay clips of `docs/media/` and `site/assets/demo/` again, from the scenes of `web/fixtures/scenarios/readmeScenes.ts` (fake server, needs Python 3 with Pillow). Look at the frames before committing them.
+
 ## Recorded-frame pipeline (real protocol without depending on beta)
 
 `scripts/record.mjs <mechanic|all>` drives a real local game (HUMAN+SIM, `skipInitShuffling`) and dumps the first `GAME_UPDATE` matching `captureWhen` to `web/fixtures/recorded/<mechanic>.json` (+ `manifest.json` invariants). `recorded.test.ts` validates each frame against the contract schema; `recorded.spec.ts` replays it in the FakeServer and asserts rendering. After proxy/web changes, regenerate with `record.mjs all` and commit the frames.
