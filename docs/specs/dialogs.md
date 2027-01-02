@@ -95,6 +95,14 @@ either the whole panel, or its body under a header that stays in place (`dlg-scr
   scroll inside another.
 - Guard: `src/ui/DialogShell.overflow.test.ts`
 
+### DLG-18 · Opening and closing a dialog does not scroll the page behind it
+The focus goes back to the element that had it (DLG-3) without bringing that element into view: the
+page stays where the player left it.
+
+- Why: closing the printings dialog of the deck editor jumped back up to the last card clicked, when
+  the player had scrolled on and opened it with P over another card (2027-01-02).
+- Guard: `e2e/deck-editor-piles.spec.ts`
+
 ### DLG-11 · A dialog opened from the game's top bar is not trapped by it
 The game menu (⋯) opens Settings, Help and Report on the body, not inside the top bar. The top
 bar and the dock are stacking contexts (z-index 36 and 29), so an inline dialog is ranked as a

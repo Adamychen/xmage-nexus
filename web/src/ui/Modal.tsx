@@ -139,7 +139,7 @@ export default function Modal({
     document.addEventListener('keydown', trapTab, true)
     return () => {
       document.removeEventListener('keydown', trapTab, true)
-      prev?.focus?.()
+      prev?.focus?.({ preventScroll: true })
     }
   }, [z, layer, nonBlocking])
 

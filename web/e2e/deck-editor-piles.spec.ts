@@ -3,7 +3,7 @@ import { test, expect } from './fixtures'
 import { withFakeServer } from './support/fake-backend'
 import { proxyPort } from './dual'
 import { dismissSetupWizard } from './support/start-game'
-import { openCatalogue, openDeckBox, waitForStacksSettled } from './support/deck-editor'
+import { createDeck, openCatalogue, openDeckBox, waitForStacksSettled } from './support/deck-editor'
 import { decksGalleryScenario } from '../fixtures/scenarios/decksGallery'
 
 const PILES = '[data-testid="deck-editor-piles"]'
@@ -62,6 +62,75 @@ async function openPreconInEditor(page: Page, name: string) {
   await openDeckBox(page.locator('.deck-box', { hasText: /Precon/ }).first())
   await expect(page.locator(PILES)).toBeVisible({ timeout: 8000 })
   await waitForStacksSettled(page)
+}
+
+const LONG_DECK_CARDS = 35
+const OTHER_PRINTING = 100
+
+function longDeckCard(n: number) {
+  return {
+    object: 'card',
+    id: `tst-${n}`,
+    name: `Test Bear ${n % OTHER_PRINTING}`,
+    lang: 'en',
+    set: 'tst',
+    collector_number: String(n),
+    mana_cost: '{1}{G}',
+    cmc: 2,
+    type_line: 'Creature — Bear',
+    colors: ['G'],
+    color_identity: ['G'],
+    oracle_text: '',
+  }
+}
+
+/** 140 creatures, so the editor is several screens tall in every view. */
+async function openLongDeckInEditor(page: Page, name: string) {
+  await page.route('**/api.scryfall.com/**', (route) => {
+    const url = new URL(route.request().url())
+    const one = /^\/cards\/tst\/(\d+)/.exec(url.pathname)
+    if (one) return route.fulfill({ json: longDeckCard(Number(one[1])) })
+    if (url.pathname === '/cards/collection') {
+      const { identifiers } = route.request().postDataJSON() as { identifiers: { collector_number?: string; name?: string }[] }
+      const data = identifiers.map((id) => longDeckCard(Number(id.collector_number ?? id.name?.split(' ').pop())))
+      return route.fulfill({ json: { object: 'list', data, not_found: [] } })
+    }
+    const printsOf = /^!"Test Bear (\d+)"/.exec(url.searchParams.get('q') ?? '')
+    const data = printsOf ? [longDeckCard(Number(printsOf[1]) + OTHER_PRINTING)] : []
+    return route.fulfill({ json: { object: 'list', total_cards: data.length, data } })
+  })
+  await page.goto(`/?proxyPort=${proxyPort()}`)
+  await dismissSetupWizard(page)
+  await page.getByPlaceholder(/Usuario|Username/i).fill(name)
+  await page.getByPlaceholder(/Contraseña|Password/i).fill('pass')
+  await page.getByRole('button', { name: /Conectar/i }).click()
+  await expect(page.getByRole('button', { name: /Mesas/ })).toBeVisible({ timeout: 15000 })
+  await page.getByRole('button', { name: /Mis Mazos|Mazos/i }).click()
+  await expect(page.locator('.decks-gallery')).toBeVisible({ timeout: 8000 })
+  await createDeck(page)
+  await page.getByRole('button', { name: /Importar Mazo/i }).click()
+  await page.locator('.deck-import-textarea').fill(
+    Array.from({ length: LONG_DECK_CARDS }, (_, i) => `4 [TST:${i + 1}] Test Bear ${i + 1}`).join('\n'),
+  )
+  await page.locator('[data-testid="import-submit-btn"]').click()
+  await expect(page.locator(`${PILES} [data-card-key$=":Test Bear ${LONG_DECK_CARDS}"]`).first()).toBeAttached({ timeout: 8000 })
+  await waitForStacksSettled(page)
+}
+
+const LONG_DECK_VIEWS = [
+  { view: 'piles', card: `${PILES} .arena-stack-card[data-front="true"]` },
+  { view: 'text', card: `${PILES} .deck-line` },
+] as const
+
+const editorScroll = (page: Page) => page.locator('.deck-builder').evaluate((el) => Math.round(el.scrollTop))
+
+/** The cards whose visible strip is inside the window, by their place in the deck. */
+async function cardsInWindow(page: Page, card: string): Promise<number[]> {
+  return page.locator(card).evaluateAll((els) => els.flatMap((el, i) => {
+    const r = el.getBoundingClientRect()
+    const hit = document.elementFromPoint(r.left + 20, r.top + 8)
+    return hit && el.contains(hit) ? [i] : []
+  }))
 }
 
 function frontBolt(page: Page): Locator {
@@ -282,4 +351,60 @@ test.describe('Deck editor piles', () => {
       await expect(page.locator(`${BAND} .arena-stack-card`).first()).toBeVisible()
     })
   })
+
+  for (const { view, card } of LONG_DECK_VIEWS) {
+    test(`DLG-18: changing a printing with P leaves the editor where it was: ${view} @decks`, async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 768 })
+      await withFakeServer(decksGalleryScenario, async () => {
+        await openLongDeckInEditor(page, user('dlg18'))
+        await page.getByTestId(`deck-view-${view}`).click()
+        await page.locator(card).first().click({ position: { x: 20, y: 8 } })
+        const clicked = await page.evaluateHandle(() => document.activeElement)
+        await page.locator('.deck-builder').evaluate((el) => { el.scrollTop = el.scrollHeight })
+        const inWindow = await cardsInWindow(page, card)
+        expect(inWindow.length, 'there are cards to point at').toBeGreaterThan(0)
+        expect(inWindow, 'the clicked card is out of view').not.toContain(0)
+        await page.locator(card).nth(inWindow[Math.floor(inWindow.length / 2)]).hover({ position: { x: 20, y: 8 } })
+        const before = await editorScroll(page)
+        expect(before).toBeGreaterThan(300)
+
+        await page.keyboard.press('p')
+        await expect(page.locator('.printings-modal')).toBeVisible()
+        const open = await editorScroll(page)
+        await page.keyboard.press('Escape')
+        await expect(page.locator('.printings-modal')).toBeHidden()
+        expect({ open, closed: await editorScroll(page) }).toEqual({ open: before, closed: before })
+        expect(await clicked.evaluate((el) => el === document.activeElement), 'the focus goes back to the clicked card').toBe(true)
+
+        await page.keyboard.press('p')
+        await page.locator('.printing-card-item').click()
+        await expect(page.locator('.printings-modal')).toBeHidden()
+        expect(await editorScroll(page), 'after choosing a printing').toBe(before)
+      })
+    })
+
+    test(`DLG-18: changing a printing from the menu of a half-hidden card leaves the editor where it was: ${view} @decks`, async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 768 })
+      await withFakeServer(decksGalleryScenario, async () => {
+        await openLongDeckInEditor(page, user('dlg18m'))
+        await page.getByTestId(`deck-view-${view}`).click()
+        const target = page.locator(card).nth(20)
+        await target.evaluate((el) => {
+          const editor = el.closest('.deck-builder')!
+          editor.scrollTop += el.getBoundingClientRect().top - editor.getBoundingClientRect().bottom + 14
+        })
+        const box = (await target.boundingBox())!
+        const before = await editorScroll(page)
+        expect(before).toBeGreaterThan(300)
+
+        await page.mouse.click(box.x + 20, box.y + 8, { button: 'right' })
+        await page.getByRole('menuitem', { name: /impresión|printing/i }).click()
+        await expect(page.locator('.printings-modal')).toBeVisible()
+        const open = await editorScroll(page)
+        await page.keyboard.press('Escape')
+        await expect(page.locator('.printings-modal')).toBeHidden()
+        expect({ open, closed: await editorScroll(page) }).toEqual({ open: before, closed: before })
+      })
+    })
+  }
 })
