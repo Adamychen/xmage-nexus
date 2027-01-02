@@ -46,6 +46,19 @@ describe('FlyingCardOverlay', () => {
     expect(getFxDiagnostics().activeTimelines()).toBeGreaterThanOrEqual(1)
   })
 
+  it.each([
+    ['a spell cast from the hand', CAST_FLIGHT_MS, { lift: true }],
+    ['a card going to the graveyard', 360, undefined],
+  ])('%s is where it takes off from before its first frame is painted', (_what, duration, options) => {
+    startCardFlight(dummyCard, rect(50, 600), rect(500, 250), duration, undefined, options)
+    render(<FlyingCardOverlay />)
+    const { style } = document.querySelector<HTMLElement>('.flying-card-item')!
+    const [x, y] = (/translate\(([^)]+)\)/.exec(style.transform)?.[1] ?? '').split(',').map(parseFloat)
+    expect(x! + parseFloat(style.width) / 2).toBeCloseTo(100, 1)
+    expect(y! + parseFloat(style.height) / 2).toBeCloseTo(670, 1)
+    expect(style.opacity).toBe('0.92')
+  })
+
   it('FX-19: a card that broke is not drawn again on its way: a wisp of light makes the trip', () => {
     const wisp = vi.spyOn(vfx, 'wisp')
     const shatter = vi.spyOn(vfx, 'shatter')

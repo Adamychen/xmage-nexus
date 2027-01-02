@@ -9,6 +9,7 @@
     "typecheck": "tsc -b --noEmit && tsc -p tsconfig.e2e.json",
     "lint": "oxlint src e2e",
     "preview": "vite preview",
+    "record:media": "node fixtures/record-media.mjs",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
