@@ -653,9 +653,11 @@ with no printing. The English answer is enough to put a card in its group, so ev
 The toolbar has a field that looks cards up by name, among those legal in the deck's format, from the
 second letter. It lists up to six, the most played first, each with its cost and how many copies the
 deck has. Clicking one, or Enter for the first, adds a copy to the main deck and keeps the field ready
-for the next name. Escape or a click outside closes the list, and "More filters" opens the catalogue
-(DCK-12).
+for the next name. A card the server's XMage does not have says so in the list, in place of its type,
+as the catalogue does; it can still be added. Escape or a click outside closes the list, and "More
+filters" opens the catalogue (DCK-12).
 
 - Why: adding a card whose name is known took opening the catalogue and reading a grid (menus rework of
-  2026-12).
+  2026-12). The list did not mark the cards the server lacks, so the player only found out once the card
+  was in the deck (user, 2027-01-02).
 - Guard: `src/decks/QuickAddCard.test.tsx`

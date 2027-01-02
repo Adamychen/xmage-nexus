@@ -7,6 +7,7 @@ import { buildScryfallQuery } from './filterQuery'
 import { FORMAT_CONFIGS } from './formatRules'
 import { useScryfallSearch, type ScryfallSearchCard } from './scryfallSearch'
 import type { DeckFormat } from './types'
+import { useXmageUnimplemented } from './useXmageImplemented'
 import './QuickAddCard.css'
 
 const MIN_LETTERS = 2
@@ -44,6 +45,7 @@ export function QuickAddCard({
   const query = searching ? buildScryfallQuery({ ...NO_FILTERS, rawQuery: name, formatKey }) : ''
   const { cards, loading, error } = useScryfallSearch(query, cardLang || lang, 300, 'edhrec')
   const hits = cards.slice(0, MAX_HITS)
+  const unimplemented = useXmageUnimplemented(hits.map((card) => card.name))
   const shown = open && searching
 
   useEscape(() => setOpen(false), shown)
@@ -84,11 +86,14 @@ export function QuickAddCard({
         <div className="ui-popover quick-add-panel" data-testid="quick-add-results">
           {hits.map((card) => {
             const inDeck = countMap.get(card.name.toLowerCase()) ?? 0
+            const notOnServer = unimplemented.has(card.name.toLowerCase())
             return (
               <button
                 key={card.id}
                 type="button"
                 className="ui-menu-item quick-add-hit"
+                data-unimplemented={notOnServer || undefined}
+                title={notOnServer ? t('decks', 'card_not_implemented') : undefined}
                 onClick={() => {
                   onAdd(card)
                   inputRef.current?.focus()
@@ -96,7 +101,12 @@ export function QuickAddCard({
               >
                 <span className="quick-add-name">
                   <span>{card.printed_name ?? card.name}</span>
-                  <small>{card.type_line}</small>
+                  {notOnServer && (
+                    <small className="quick-add-missing">
+                      <Icon name="alert" size={12} /> <span>{t('decks', 'card_not_implemented_short')}</span>
+                    </small>
+                  )}
+                  {!notOnServer && <small>{card.type_line}</small>}
                 </span>
                 <ManaCost manaCost={card.mana_cost ?? card.card_faces?.[0]?.mana_cost} size={14} />
                 {inDeck > 0 && <span className="quick-add-count">{t('decks', 'in_deck', { n: inDeck })}</span>}

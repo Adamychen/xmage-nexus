@@ -30,6 +30,11 @@
   font-size: var(--fs-xs);
 }
 
+.quick-add-name .quick-add-missing {
+  color: var(--warn);
+  font-weight: 700;
+}
+
 .quick-add-count { white-space: nowrap; }
 
 .quick-add-empty {

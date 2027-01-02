@@ -16,6 +16,10 @@ vi.mock('./scryfallSearch', async (importOriginal) => ({
   },
 }))
 
+vi.mock('./useXmageImplemented', () => ({
+  useXmageUnimplemented: (names: string[]) => new Set(names.filter((name) => name === 'Goblin 1').map((name) => name.toLowerCase())),
+}))
+
 function open() {
   const onAdd = vi.fn()
   const onMoreFilters = vi.fn()
@@ -46,6 +50,18 @@ describe('QuickAddCard', () => {
     expect(onAdd).toHaveBeenLastCalledWith(search.cards[0])
     fireEvent.click(screen.getByText('Goblin 3'))
     expect(onAdd).toHaveBeenLastCalledWith(search.cards[3])
+  })
+
+  it('DCK-38: a card the server does not have says so before it is added, and only that one', () => {
+    const { field, onAdd } = open()
+    fireEvent.change(field, { target: { value: 'gob' } })
+    const warnings = screen.getAllByText(t('decks', 'card_not_implemented_short'))
+    expect(warnings).toHaveLength(1)
+    const hit = warnings[0].closest('button')!
+    expect(hit.textContent).toContain('Goblin 1')
+    expect(hit.title).toContain(t('decks', 'card_not_implemented'))
+    fireEvent.click(hit)
+    expect(onAdd, 'it can still be added, as in the catalogue').toHaveBeenLastCalledWith(search.cards[1])
   })
 
   it('DCK-38: Escape closes the list, and More filters opens the catalogue', () => {
