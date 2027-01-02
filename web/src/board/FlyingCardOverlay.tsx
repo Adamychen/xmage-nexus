@@ -203,6 +203,8 @@ function FlyingCardItem({ flight }: { flight: FlightRecord }) {
       rotateY: 0,
       opacity: 0.92,
       transformOrigin: 'center center',
+      // A timeline's `set` waits for the next tick, and until then the clone would be painted at the top left corner.
+      immediateRender: true,
     })
 
     let entrance: Entrance | null = null
